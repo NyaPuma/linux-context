@@ -135,3 +135,31 @@ target_link_libraries(tst_activation_service
 
 add_test(NAME activation-service COMMAND tst_activation_service)
 set_tests_properties(activation-service PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+add_executable(tst_window_protocol
+    tst_window_protocol.cpp
+    ../src/infrastructure/window_protocol.cpp
+    ../src/infrastructure/window_protocol.h
+    ../src/infrastructure/kwin/kwin_window_backend.cpp
+    ../src/infrastructure/kwin/kwin_window_backend.h
+    ../src/domain/ports/window_manager_backend.h
+    ../src/domain/window_layout.h
+)
+
+set_target_properties(tst_window_protocol PROPERTIES AUTORCC ON)
+target_sources(tst_window_protocol PRIVATE ../src/infrastructure/kwin/kwin_script.qrc)
+
+target_include_directories(tst_window_protocol
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src
+)
+
+target_link_libraries(tst_window_protocol
+    PRIVATE
+        Qt6::Core
+        Qt6::DBus
+        Qt6::Test
+)
+
+add_test(NAME window-protocol COMMAND tst_window_protocol)
+set_tests_properties(window-protocol PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

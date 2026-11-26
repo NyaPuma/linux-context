@@ -1,0 +1,457 @@
+#include "infrastructure/window_protocol.h"
+
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonValue>
+#include <QTimer>
+#include <cmath>
+
+namespace {
+
+constexpr int kMaxItems = 256;
+constexpr int kMaxCoordinate = 100000;
+
+bool reject(QString* error, const QString& message) {
+    if (error != nullptr) {
+        *error = message;
+    }
+    return false;
+}
+
+bool validId(const QString& value) {
+    return !value.isEmpty() && value.size() <= 256;
+}
+
+bool validGeometry(const QRect& geometry) {
+    return geometry.width() > 0 && geometry.height() > 0 &&
+           std::abs(geometry.x()) <= kMaxCoordinate && std::abs(geometry.y()) <= kMaxCoordinate &&
+           geometry.width() <= kMaxCoordinate && geometry.height() <= kMaxCoordinate;
+}
+
+QJsonObject targetToJson(const WindowProtocol::WindowTarget& target) {
+    QJsonObject json;
+    json.insert(QStringLiteral("windowId"), target.windowId);
+    json.insert(QStringLiteral("x"), target.geometry.x());
+    json.insert(QStringLiteral("y"), target.geometry.y());
+    json.insert(QStringLiteral("width"), target.geometry.width());
+    json.insert(QStringLiteral("height"), target.geometry.height());
+    json.insert(QStringLiteral("desktop"), target.desktop);
+    json.insert(QStringLiteral("screen"), target.screen);
+    return json;
+}
+
+std::optional<WindowProtocol::WindowTarget> targetFromJson(const QJsonObject& json,
+                                                           QString* error) {
+    const QString windowId = json.value(QStringLiteral("windowId")).toString();
+    const QRect geometry(json.value(QStringLiteral("x")).toInt(-100001),
+                         json.value(QStringLiteral("y")).toInt(-100001),
+                         json.value(QStringLiteral("width")).toInt(),
+                         json.value(QStringLiteral("height")).toInt());
+    const int desktop = json.value(QStringLiteral("desktop")).toInt(-1);
+    const int screen = json.value(QStringLiteral("screen")).toInt(-1);
+    if (!validId(windowId)) {
+        reject(error, QStringLiteral("target windowId missing or too long"));
+        return std::nullopt;
+    }
+    if (!validGeometry(geometry)) {
+        reject(error, QStringLiteral("target geometry out of range"));
+        return std::nullopt;
+    }
+    if (desktop < -1 || screen < -1) {
+        reject(error, QStringLiteral("target desktop/screen out of range"));
+        return std::nullopt;
+    }
+    return WindowProtocol::WindowTarget{windowId, geometry, desktop, screen};
+}
+
+QJsonObject windowToJson(const WindowInfo& window) {
+    QJsonObject json;
+    json.insert(QStringLiteral("id"), window.id);
+    json.insert(QStringLiteral("appId"), window.appId);
+    json.insert(QStringLiteral("title"), window.title);
+    json.insert(QStringLiteral("x"), window.geometry.x());
+    json.insert(QStringLiteral("y"), window.geometry.y());
+    json.insert(QStringLiteral("width"), window.geometry.width());
+    json.insert(QStringLiteral("height"), window.geometry.height());
+    json.insert(QStringLiteral("desktop"), window.desktop);
+    json.insert(QStringLiteral("screen"), window.screen);
+    return json;
+}
+
+std::optional<WindowInfo> windowFromJson(const QJsonObject& json, QString* error) {
+    const QString id = json.value(QStringLiteral("id")).toString();
+    const QRect geometry(json.value(QStringLiteral("x")).toInt(-100001),
+                         json.value(QStringLiteral("y")).toInt(-100001),
+                         json.value(QStringLiteral("width")).toInt(),
+                         json.value(QStringLiteral("height")).toInt());
+    const int desktop = json.value(QStringLiteral("desktop")).toInt(-1);
+    const int screen = json.value(QStringLiteral("screen")).toInt(-1);
+    if (!validId(id)) {
+        reject(error, QStringLiteral("window id missing or too long"));
+        return std::nullopt;
+    }
+    if (!validGeometry(geometry)) {
+        reject(error, QStringLiteral("window geometry out of range"));
+        return std::nullopt;
+    }
+    if (desktop < -1 || screen < -1) {
+        reject(error, QStringLiteral("window desktop/screen out of range"));
+        return std::nullopt;
+    }
+    WindowInfo window;
+    window.id = id;
+    window.appId = json.value(QStringLiteral("appId")).toString().left(256);
+    window.title = json.value(QStringLiteral("title")).toString().left(512);
+    window.geometry = geometry;
+    window.desktop = desktop;
+    window.screen = screen;
+    return window;
+}
+
+bool validEnvelope(const QJsonObject& json, QString* error) {
+    if (json.value(QStringLiteral("protocol")).toString() != WindowProtocol::kName) {
+        return reject(error, QStringLiteral("protocol name mismatch"));
+    }
+    if (json.value(QStringLiteral("version")).toInt(-1) != WindowProtocol::kVersion) {
+        return reject(error, QStringLiteral("protocol version mismatch"));
+    }
+    if (!validId(json.value(QStringLiteral("id")).toString())) {
+        return reject(error, QStringLiteral("request id missing or too long"));
+    }
+    return true;
+}
+
+QStringList stringListFromJson(const QJsonValue& value, QString* error, const QString& field) {
+    QStringList result;
+    if (value.isUndefined() || value.isNull()) {
+        return result;
+    }
+    if (!value.isArray() || value.toArray().size() > kMaxItems) {
+        reject(error, field + QStringLiteral(" must be an array of at most 256 items"));
+        return {};
+    }
+    for (const QJsonValue& item : value.toArray()) {
+        const QString text = item.toString();
+        if (!validId(text)) {
+            reject(error, field + QStringLiteral(" contains an invalid id"));
+            return {};
+        }
+        result.append(text);
+    }
+    return result;
+}
+
+} // namespace
+
+namespace WindowProtocol {
+
+QString commandName(CommandKind kind) {
+    switch (kind) {
+    case CommandKind::List:
+        return QStringLiteral("list");
+    case CommandKind::Capture:
+        return QStringLiteral("capture");
+    case CommandKind::Restore:
+        return QStringLiteral("restore");
+    case CommandKind::Move:
+        return QStringLiteral("move");
+    case CommandKind::SwitchDesktop:
+        return QStringLiteral("switchDesktop");
+    }
+    return {};
+}
+
+std::optional<CommandKind> commandKindFromString(const QString& value) {
+    if (value == commandName(CommandKind::List)) {
+        return CommandKind::List;
+    }
+    if (value == commandName(CommandKind::Capture)) {
+        return CommandKind::Capture;
+    }
+    if (value == commandName(CommandKind::Restore)) {
+        return CommandKind::Restore;
+    }
+    if (value == commandName(CommandKind::Move)) {
+        return CommandKind::Move;
+    }
+    if (value == commandName(CommandKind::SwitchDesktop)) {
+        return CommandKind::SwitchDesktop;
+    }
+    return std::nullopt;
+}
+
+QString statusName(CapabilityStatus status) {
+    switch (status) {
+    case CapabilityStatus::Supported:
+        return QStringLiteral("ok");
+    case CapabilityStatus::Unsupported:
+        return QStringLiteral("unsupported");
+    case CapabilityStatus::Unavailable:
+        return QStringLiteral("unavailable");
+    case CapabilityStatus::PermissionRequired:
+        return QStringLiteral("permission-required");
+    case CapabilityStatus::Failed:
+        return QStringLiteral("failed");
+    }
+    return QStringLiteral("failed");
+}
+
+CapabilityStatus statusFromName(const QString& value) {
+    if (value == statusName(CapabilityStatus::Supported)) {
+        return CapabilityStatus::Supported;
+    }
+    if (value == statusName(CapabilityStatus::Unsupported)) {
+        return CapabilityStatus::Unsupported;
+    }
+    if (value == statusName(CapabilityStatus::Unavailable)) {
+        return CapabilityStatus::Unavailable;
+    }
+    if (value == statusName(CapabilityStatus::PermissionRequired)) {
+        return CapabilityStatus::PermissionRequired;
+    }
+    return CapabilityStatus::Failed;
+}
+
+QJsonObject toJson(const Command& command) {
+    QJsonArray targets;
+    for (const WindowTarget& target : command.targets) {
+        targets.append(targetToJson(target));
+    }
+    QJsonObject payload;
+    payload.insert(QStringLiteral("targets"), targets);
+    payload.insert(QStringLiteral("desktop"), command.desktop);
+    payload.insert(QStringLiteral("screen"), command.screen);
+
+    QJsonObject json;
+    json.insert(QStringLiteral("protocol"), kName);
+    json.insert(QStringLiteral("version"), kVersion);
+    json.insert(QStringLiteral("id"), command.id);
+    json.insert(QStringLiteral("command"), commandName(command.kind));
+    json.insert(QStringLiteral("payload"), payload);
+    return json;
+}
+
+std::optional<Command> commandFromJson(const QJsonObject& json, QString* error) {
+    if (error != nullptr) {
+        error->clear();
+    }
+    if (!validEnvelope(json, error)) {
+        return std::nullopt;
+    }
+    const QString commandText = json.value(QStringLiteral("command")).toString();
+    const std::optional<CommandKind> kind = commandKindFromString(commandText);
+    if (!kind.has_value()) {
+        reject(error, QStringLiteral("unknown command"));
+        return std::nullopt;
+    }
+    const QJsonObject payload = json.value(QStringLiteral("payload")).toObject();
+    Command command;
+    command.id = json.value(QStringLiteral("id")).toString();
+    command.kind = *kind;
+    command.desktop = payload.value(QStringLiteral("desktop")).toInt(-1);
+    command.screen = payload.value(QStringLiteral("screen")).toInt(-1);
+    if (command.desktop < -1 || command.screen < -1) {
+        reject(error, QStringLiteral("desktop/screen out of range"));
+        return std::nullopt;
+    }
+
+    const QJsonValue targetsValue = payload.value(QStringLiteral("targets"));
+    if (targetsValue.isUndefined() || targetsValue.isNull()) {
+        if (*kind == CommandKind::Move || *kind == CommandKind::Restore) {
+            reject(error, QStringLiteral("targets missing"));
+            return std::nullopt;
+        }
+        return command;
+    }
+    if (!targetsValue.isArray() || targetsValue.toArray().size() > kMaxItems) {
+        reject(error, QStringLiteral("targets must be an array of at most 256 items"));
+        return std::nullopt;
+    }
+    for (const QJsonValue& value : targetsValue.toArray()) {
+        const std::optional<WindowTarget> target = targetFromJson(value.toObject(), error);
+        if (!target.has_value()) {
+            return std::nullopt;
+        }
+        command.targets.append(*target);
+    }
+    if (*kind == CommandKind::Move && command.targets.size() != 1) {
+        reject(error, QStringLiteral("move requires exactly one target"));
+        return std::nullopt;
+    }
+    return command;
+}
+
+QJsonObject toJson(const Result& result) {
+    QJsonArray windows;
+    QJsonArray missing;
+    QJsonArray immutable;
+    for (const WindowInfo& window : result.windows) {
+        windows.append(windowToJson(window));
+    }
+    for (const QString& id : result.missingWindows) {
+        missing.append(id);
+    }
+    for (const QString& id : result.immutableWindows) {
+        immutable.append(id);
+    }
+
+    QJsonObject json;
+    json.insert(QStringLiteral("protocol"), kName);
+    json.insert(QStringLiteral("version"), kVersion);
+    json.insert(QStringLiteral("id"), result.id);
+    json.insert(QStringLiteral("status"), statusName(result.status));
+    json.insert(QStringLiteral("message"), result.message.left(1024));
+    json.insert(QStringLiteral("windows"), windows);
+    json.insert(QStringLiteral("missingWindows"), missing);
+    json.insert(QStringLiteral("immutableWindows"), immutable);
+    return json;
+}
+
+std::optional<Result> resultFromJson(const QJsonObject& json, QString* error) {
+    if (error != nullptr) {
+        error->clear();
+    }
+    if (!validEnvelope(json, error)) {
+        return std::nullopt;
+    }
+    const QString statusText = json.value(QStringLiteral("status")).toString();
+    if (statusText != statusName(CapabilityStatus::Supported) &&
+        statusText != statusName(CapabilityStatus::Unsupported) &&
+        statusText != statusName(CapabilityStatus::Unavailable) &&
+        statusText != statusName(CapabilityStatus::PermissionRequired) &&
+        statusText != statusName(CapabilityStatus::Failed) &&
+        statusText != QStringLiteral("timeout")) {
+        reject(error, QStringLiteral("unknown status"));
+        return std::nullopt;
+    }
+    const QJsonValue windowsValue = json.value(QStringLiteral("windows"));
+    if (windowsValue.isUndefined() || windowsValue.isNull()) {
+        reject(error, QStringLiteral("windows missing"));
+        return std::nullopt;
+    }
+    if (!windowsValue.isArray() || windowsValue.toArray().size() > kMaxItems) {
+        reject(error, QStringLiteral("windows must be an array of at most 256 items"));
+        return std::nullopt;
+    }
+
+    Result result;
+    result.id = json.value(QStringLiteral("id")).toString();
+    result.status = statusText == QStringLiteral("timeout") ? CapabilityStatus::Failed
+                                                            : statusFromName(statusText);
+    result.message = json.value(QStringLiteral("message")).toString().left(1024);
+    result.missingWindows = stringListFromJson(json.value(QStringLiteral("missingWindows")), error,
+                                               QStringLiteral("missingWindows"));
+    if (error != nullptr && !error->isEmpty()) {
+        return std::nullopt;
+    }
+    result.immutableWindows = stringListFromJson(json.value(QStringLiteral("immutableWindows")),
+                                                 error, QStringLiteral("immutableWindows"));
+    if (error != nullptr && !error->isEmpty()) {
+        return std::nullopt;
+    }
+    for (const QJsonValue& value : windowsValue.toArray()) {
+        const std::optional<WindowInfo> window = windowFromJson(value.toObject(), error);
+        if (!window.has_value()) {
+            return std::nullopt;
+        }
+        result.windows.append(*window);
+    }
+    return result;
+}
+
+BackendResult toBackendResult(const Result& result) {
+    BackendResult backend;
+    backend.status = result.status;
+    backend.message = result.message;
+    backend.windows = result.windows;
+
+    if (!result.missingWindows.isEmpty() || !result.immutableWindows.isEmpty()) {
+        backend.status = CapabilityStatus::Failed;
+        if (!result.missingWindows.isEmpty()) {
+            backend.message += (backend.message.isEmpty() ? QString{} : QStringLiteral("; ")) +
+                               QStringLiteral("janela desaparecida: ") +
+                               result.missingWindows.join(QStringLiteral(", "));
+        }
+        if (!result.immutableWindows.isEmpty()) {
+            backend.message += (backend.message.isEmpty() ? QString{} : QStringLiteral("; ")) +
+                               QStringLiteral("janela não movível: ") +
+                               result.immutableWindows.join(QStringLiteral(", "));
+        }
+    }
+    if (backend.message.isEmpty()) {
+        backend.message = statusName(backend.status);
+    }
+    return backend;
+}
+
+} // namespace WindowProtocol
+
+WindowProtocolSession::WindowProtocolSession(int timeoutMs, QObject* parent)
+    : QObject(parent), m_timeoutMs(timeoutMs) {}
+
+WindowProtocolSession::~WindowProtocolSession() {
+    cancelPending(QStringLiteral("protocolo terminado"));
+}
+
+void WindowProtocolSession::execute(const WindowProtocol::Command& command,
+                                    std::function<void(BackendResult)> callback) {
+    m_outbox.append(
+        QString::fromUtf8(QJsonDocument(toJson(command)).toJson(QJsonDocument::Compact)));
+
+    auto* timer = new QTimer(this);
+    timer->setSingleShot(true);
+    connect(timer, &QTimer::timeout, this, [this, id = command.id] {
+        complete(id, {CapabilityStatus::Failed,
+                      QStringLiteral("timeout: sem resposta do script KWin para %1").arg(id),
+                      {}});
+    });
+    timer->start(m_timeoutMs);
+    m_pending.insert(command.id, PendingRequest{std::move(callback), timer});
+}
+
+void WindowProtocolSession::handleMessage(const QJsonObject& message) {
+    QString error;
+    const std::optional<WindowProtocol::Result> result =
+        WindowProtocol::resultFromJson(message, &error);
+    if (!result.has_value()) {
+        const QString id = message.value(QStringLiteral("id")).toString();
+        if (!id.isEmpty()) {
+            complete(id, {CapabilityStatus::Failed,
+                          QStringLiteral("resposta inválida (%1)").arg(error),
+                          {}});
+        }
+        return;
+    }
+    complete(result->id, toBackendResult(*result));
+}
+
+QString WindowProtocolSession::nextCommand() {
+    return m_outbox.isEmpty() ? QString{} : m_outbox.takeFirst();
+}
+
+int WindowProtocolSession::pendingCount() const {
+    return m_pending.size();
+}
+
+void WindowProtocolSession::cancelPending(const QString& message) {
+    const QList<QString> ids = m_pending.keys();
+    for (const QString& id : ids) {
+        complete(id, {CapabilityStatus::Failed, message, {}});
+    }
+}
+
+void WindowProtocolSession::complete(const QString& id, BackendResult result) {
+    if (!m_pending.contains(id)) {
+        return;
+    }
+    const PendingRequest pending = m_pending.take(id);
+    if (pending.timer != nullptr) {
+        pending.timer->stop();
+        pending.timer->deleteLater();
+    }
+    if (pending.callback) {
+        pending.callback(std::move(result));
+    }
+}
+
+#include "moc_window_protocol.cpp"
