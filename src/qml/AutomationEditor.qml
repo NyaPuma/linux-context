@@ -14,7 +14,9 @@ Kirigami.Page {
                                 i18n("Ficheiro criado"), i18n("Temporizador")]
     property var triggerIds: ["manual", "sessionStart", "fileAppeared", "timer"]
     property string lastRunId: ""
+    property string savedId: ""
     property var previewLines: []
+    property var savedList: []
 
     function encodedActions() {
         const result = []
@@ -34,8 +36,25 @@ Kirigami.Page {
     }
 
     function needsConsent() {
-        const trigger = editor.triggerValue()
+        return editor.triggerNeedsConsent(editor.triggerValue())
+    }
+
+    function triggerNeedsConsent(trigger) {
         return trigger === "fileAppeared" || trigger === "timer"
+    }
+
+    function refreshSaved() {
+        editor.savedList = automationEngine.savedAutomations(editor.selectedWorkspaceId())
+    }
+
+    function saveSequence() {
+        const id = automationEngine.saveAutomation(editor.selectedWorkspaceId(), editor.savedId,
+                                                   nameField.text, editor.triggerValue(),
+                                                   editor.encodedActions())
+        if (id.length > 0) {
+            editor.savedId = id
+            editor.refreshSaved()
+        }
     }
 
     ListModel {
@@ -53,6 +72,10 @@ Kirigami.Page {
             textRole: "name"
             valueRole: "workspaceId"
             enabled: workspaceModel.count > 0
+            onActivated: {
+                editor.savedId = ""
+                editor.refreshSaved()
+            }
             Accessible.name: i18n("Contexto da automatização")
         }
 
@@ -193,6 +216,15 @@ Kirigami.Page {
             }
 
             Controls.Button {
+                text: i18n("Guardar sequência")
+                icon.name: "document-save"
+                enabled: workspaceModel.count > 0 && nameField.text.trim().length > 0
+                         && actionModel.count > 0
+                onClicked: editor.saveSequence()
+                Accessible.name: text
+            }
+
+            Controls.Button {
                 text: i18n("Pré-visualizar")
                 icon.name: "view-list-details"
                 enabled: workspaceModel.count > 0
@@ -234,14 +266,26 @@ Kirigami.Page {
 
         Controls.Label {
             Layout.fillWidth: true
+            visible: automationEngine.saveError.length > 0
+            text: automationEngine.saveError
+            color: Kirigami.Theme.negativeTextColor
+            wrapMode: Text.WordWrap
+            Accessible.name: text
+        }
+
+        Controls.Label {
+            Layout.fillWidth: true
             text: i18n("Automatizações guardadas")
             font.weight: Font.DemiBold
         }
 
         Repeater {
-            model: automationEngine.savedAutomations(editor.selectedWorkspaceId())
+            model: editor.savedList
 
             delegate: RowLayout {
+                id: savedRow
+                required property var modelData
+                property bool rowConsent: false
                 width: editor.width
 
                 Controls.Label {
@@ -251,12 +295,21 @@ Kirigami.Page {
                     Accessible.name: text
                 }
 
+                Controls.CheckBox {
+                    visible: editor.triggerNeedsConsent(modelData.trigger)
+                    text: i18n("Autorizar este gatilho")
+                    checked: savedRow.rowConsent
+                    onToggled: savedRow.rowConsent = checked
+                    Accessible.name: text
+                }
+
                 Controls.Button {
                     text: i18n("Executar")
                     icon.name: "system-run"
                     enabled: modelData.enabled && !automationEngine.running
                     onClicked: editor.lastRunId = automationEngine.runSaved(
-                        editor.selectedWorkspaceId(), modelData.id, consentCheck.checked)
+                        editor.selectedWorkspaceId(), modelData.id,
+                        editor.triggerNeedsConsent(modelData.trigger) ? savedRow.rowConsent : false)
                     Accessible.name: text
                 }
             }
@@ -304,4 +357,6 @@ Kirigami.Page {
             }
         }
     }
+
+    Component.onCompleted: editor.refreshSaved()
 }

@@ -36,16 +36,17 @@ A escolha é explicada em `docs/TOOLING_AND_MCP.md` e nas decisões em `docs/dec
 ## Estado do protótipo
 
 - [x] Estrutura CMake/ECM/KF6 e 11 alvos CTest aprovados.
-- [x] Interface Kirigami completa (gestão, preferências, automatizações, plugins).
+- [x] Interface Kirigami completa (gestão, acções do contexto, preferências, automatizações, plugins).
 - [x] Modelo de lista ligado a QML.
 - [x] Repositório SQLite com migrações transaccionais.
-- [x] Criar, listar, editar, duplicar, ordenar, pesquisar, favoritar e remover contextos.
+- [x] Criar, listar, editar, duplicar, ordenar, pesquisar, favoritar e remover contextos (remoção com confirmação).
+- [x] Editor das acções do contexto (aplicações `.desktop`, ficheiros e URLs) com pré-visualização dos comandos resolvidos.
 - [x] Importação/exportação JSON com esquema versionado e validação.
 - [x] Lançamento seguro de aplicações `.desktop`, ficheiros e URLs, com pré-visualização e confirmação.
 - [x] Captura/restauro limitado de janelas no Plasma Wayland (KWin 6.8.3, sessão real).
 - [x] Detecção local do compositor com matriz de capacidades explícita.
 - [x] Personalização (tema, densidade, vista, confirmação, atalho app-local) guardada em KConfig.
-- [x] Editor e motor de automatizações com histórico auditável.
+- [x] Editor e motor de automatizações com gravação, exportação completa (`target`/`delayMs`) e histórico auditável.
 - [x] API de plugins declarativa com confiança explícita (nenhum código nativo é carregado).
 - [x] Metadados AppStream, ícone, template de tradução, manifesto Flatpak (esqueleto) e CI.
 - [ ] Disposições por monitor e área de trabalho virtual (vetor de janelas existe; perfis/regras não).

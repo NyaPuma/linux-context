@@ -20,7 +20,7 @@ As fases são marcos de produto, não estimativas de calendário. Só marcar com
 - [x] Ordenação manual, favoritos, etiquetas e pesquisa.
 - [x] Migrações de esquema e testes de migração.
 - [x] Importação/exportação JSON com validação e versão.
-- [x] Interface de gestão completa: editor com ícone/cor/etiquetas, estados vazio/carregamento/erro/sucesso, navegação por teclado, nomes acessíveis e painel com capacidades reais do compositor.
+- [x] Interface de gestão completa: editor com ícone/cor/etiquetas, confirmação antes de remover, estados vazio/carregamento/erro/sucesso, navegação por teclado, nomes acessíveis e painel com capacidades reais do compositor.
 
 O formato `org.linuxcontext.workspace`, esquema 1, inclui o contexto, entradas de lançamento, disposição de janelas e automatizações. A importação valida tipo, versão, tamanho (máximo 1 MiB), caminhos e argumentos antes de escrever, e usa uma transacção: ficheiros inválidos não alteram a base de dados.
 
@@ -34,9 +34,11 @@ O formato `org.linuxcontext.workspace`, esquema 1, inclui o contexto, entradas d
 - [x] Abrir URLs no navegador predefinido.
 - [x] Pré-visualizar a sequência de acções antes de activar.
 - [x] Mostrar sucesso, falha, aplicação em falta e timeout por item.
+- [x] Editor das entradas de lançamento na interface (adicionar, editar, remover e ordenar), com validação e pré-visualização reutilizada.
 - [x] Testes com aplicações reais e caminhos com espaços/caracteres especiais.
 
-As entradas `.desktop` são analisadas sem shell: `Exec` com metacharacteres, shells explícitos, códigos de campo desconhecidos ou caminhos inválidos é recusado. O lançamento usa `QProcess::start(programa, argumentos)`; o timeout de 30 s e o cancelamento aplicam-se ao arranque de cada acção, não ao tempo de vida da aplicação iniciada.
+As entradas `.desktop` são analisadas sem shell: `Exec` com metacharacteres, shells explícitos, códigos de campo desconhecidos ou caminhos inválidos é recusado. A única excepção é
+`flatpak run <id>` com identificador validado. O lançamento usa `QProcess::start(programa, argumentos)`; o timeout de 30 s e o cancelamento aplicam-se ao arranque de cada acção, não ao tempo de vida da aplicação iniciada.
 
 **Saída:** o contexto consegue preparar aplicações e materiais de trabalho sem mexer em janelas.
 
@@ -48,6 +50,7 @@ As entradas `.desktop` são analisadas sem shell: `Exec` com metacharacteres, sh
 - [x] Capturar geometria da moldura, ecrã, desktop e permissões de movimento/redimensionamento.
 - [x] Repor posições com tolerância a janelas que abrem mais tarde (janelas ausentes são reportadas, não simuladas).
 - [x] Detectar janelas que não podem ser movidas/redimensionadas e devolver `Failed` explícito.
+- [x] Botões de captura/reposição na interface e reposição automática no fim da activação, com estado do backend explícito e recusa segura quando o backend não está validado.
 - [ ] Testar com aplicações Qt, GTK, XWayland e janelas transitórias.
 - [ ] Tratar alterações na topologia de monitores e no escalonamento.
 
@@ -66,7 +69,7 @@ As entradas `.desktop` são analisadas sem shell: `Exec` com metacharacteres, sh
 ## Fase 5 — automatização
 
 - [x] Modelo de acções tipadas (`launch`, `delay`, `setDesktop`, `openUrl`).
-- [x] Editor visual de sequências com pré-visualização, execução e cancelamento.
+- [x] Editor visual de sequências com pré-visualização, gravação, execução de rascunhos e sequências guardadas, e cancelamento.
 - [ ] Variáveis, condições e atrasos.
 - [ ] Triggers manuais e de sessão.
 - [ ] Triggers de ficheiro e temporizador, sempre com consentimento configurável.
@@ -75,7 +78,7 @@ As entradas `.desktop` são analisadas sem shell: `Exec` com metacharacteres, sh
 
 **Saída:** motor de automatização útil, auditável e previsível.
 
-**Estado parcial (Task 9):** o motor executa acções por ordem sem bloquear a interface (`QTimer`), regista cada passo e persiste o histórico na migração 3 (máximo 50 execuções, com cancelamento e logs). O editor permite montar e executar sequências, escolher o gatilho e dar consentimento; gatilhos `fileAppeared`/`timer` sem consentimento são recusados. `setDesktop` exige a confirmação já configurada em Preferências e falha explicitamente enquanto não existir backend de áreas de trabalho. Atrasos funcionam; variáveis, condições, disparo automático de ficheiro/temporizador, repetição segura e permissões por acção permanecem por implementar. O formato de exportação continua no esquema 1 (só `id` e `type` por acção); `target` e `delayMs` são parâmetros locais e não são exportados.
+**Estado parcial (Task 9):** o motor executa acções por ordem sem bloquear a interface (`QTimer`), regista cada passo e persiste o histórico na migração 3 (máximo 50 execuções, com cancelamento e logs). O editor permite montar e executar sequências, escolher o gatilho e dar consentimento; gatilhos `fileAppeared`/`timer` sem consentimento são recusados. `setDesktop` exige a confirmação já configurada em Preferências e falha explicitamente enquanto não existir backend de áreas de trabalho. Atrasos funcionam; variáveis, condições, disparo automático de ficheiro/temporizador, repetição segura e permissões por acção permanecem por implementar. As sequências podem agora ser guardadas e executadas depois de guardadas; o consentimento de uma sequência guardada é decidido pelo seu próprio gatilho. O formato de exportação continua no esquema 1, mas passa a incluir `target` e `delayMs` em cada acção (aceitando também acções antigas só com `id`/`type` na importação).
 
 ## Fase 6 — personalização e plugins
 
@@ -87,7 +90,7 @@ As entradas `.desktop` são analisadas sem shell: `Exec` com metacharacteres, sh
 - [ ] Ferramentas de desenvolvimento e exemplos de plugins.
 - [x] Gestão de confiança e desactivação de extensões (confiança explícita, activação por plugin, persistência em KConfig do utilizador).
 
-**Estado parcial (Task 10):** manifestos descobertos em `$XDG_DATA_HOME/linuxcontext/plugins/*.json` são validados (ID reverse-DNS, `apiVersion` 1, lista fechada de capacidades) e apresentados na página **Plugins** com origem, autor e capacidades. Confiar exige diálogo de aviso; confiar não activa e retirar a confiança desactiva. O estado fica em `$XDG_CONFIG_HOME/linuxcontext-pluginsrc`. **Nenhum código nativo de plugin é carregado ou executado nesta fase** — a API é declarativa. Configuração de plugins, exemplos, ferramentas e carregamento executado permanecem por fazer.
+**Estado parcial (Task 10):** manifestos descobertos em `$XDG_DATA_HOME/linuxcontext/plugins/*.json` são limitados a 256 KiB, validados (ID reverse-DNS, `apiVersion` 1, lista fechada de capacidades) e apresentados na página **Plugins** com origem, autor e capacidades. Confiar exige diálogo de aviso; confiar não activa e retirar a confiança desactiva. O estado fica em `$XDG_CONFIG_HOME/linuxcontext-pluginsrc`. **Nenhum código nativo de plugin é carregado ou executado nesta fase** — a API é declarativa. Configuração de plugins, exemplos, ferramentas e carregamento executado permanecem por fazer.
 
 **Saída:** ecossistema extensível sem acoplar o core aos plugins.
 

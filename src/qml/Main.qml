@@ -143,6 +143,13 @@ Kirigami.ApplicationWindow {
                 }
 
                 Controls.Button {
+                    text: i18n("Acções do contexto")
+                    icon.name: "view-list-details"
+                    onClicked: pageStack.push(Qt.resolvedUrl("LaunchEditor.qml"))
+                    Accessible.name: text
+                }
+
+                Controls.Button {
                     text: i18n("Automatizações")
                     icon.name: "system-run"
                     onClicked: pageStack.push(Qt.resolvedUrl("AutomationEditor.qml"))
@@ -186,6 +193,16 @@ Kirigami.ApplicationWindow {
                                                                           : "dialog-warning"
                 Accessible.name: text
                 Accessible.description: i18n("Mostra o estado real do backend de janelas")
+            }
+
+            Controls.Label {
+                Layout.fillWidth: true
+                visible: activationService.layoutStatus.length > 0
+                text: activationService.layoutStatus
+                color: activationService.layoutStatus.startsWith(i18n("Falha"))
+                       ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.positiveTextColor
+                wrapMode: Text.WordWrap
+                Accessible.name: text
             }
 
             Controls.Frame {
@@ -477,6 +494,34 @@ Kirigami.ApplicationWindow {
                         }
 
                         Controls.ToolButton {
+                            text: i18n("Capturar janelas")
+                            icon.name: "window-new"
+                            display: Controls.AbstractButton.IconOnly
+                            activeFocusOnTab: true
+                            Accessible.name: text
+                            onClicked: {
+                                activationService.captureWorkspaceLayout(workspaceCard.workspaceId)
+                                activationDialog.open()
+                            }
+                            Controls.ToolTip.visible: hovered
+                            Controls.ToolTip.text: i18n("Guarda a disposição actual das janelas")
+                        }
+
+                        Controls.ToolButton {
+                            text: i18n("Repor janelas")
+                            icon.name: "edit-undo"
+                            display: Controls.AbstractButton.IconOnly
+                            activeFocusOnTab: true
+                            Accessible.name: text
+                            onClicked: {
+                                activationService.restoreWorkspaceLayout(workspaceCard.workspaceId)
+                                activationDialog.open()
+                            }
+                            Controls.ToolTip.visible: hovered
+                            Controls.ToolTip.text: i18n("Repõe a disposição guardada, se existir")
+                        }
+
+                        Controls.ToolButton {
                             text: workspaceCard.archived ? i18n("Restaurar") : i18n("Arquivar")
                             icon.name: workspaceCard.archived ? "edit-undo" : "archive"
                             display: Controls.AbstractButton.IconOnly
@@ -494,7 +539,11 @@ Kirigami.ApplicationWindow {
                             display: Controls.AbstractButton.IconOnly
                             activeFocusOnTab: true
                             Accessible.name: text
-                            onClicked: workspaceModel.removeWorkspace(workspaceCard.workspaceId)
+                            onClicked: {
+                                removeDialog.workspaceId = workspaceCard.workspaceId
+                                removeDialog.workspaceName = workspaceCard.name
+                                removeDialog.open()
+                            }
                             Controls.ToolTip.visible: hovered
                             Controls.ToolTip.text: i18n("Remover contexto")
                         }
@@ -533,7 +582,7 @@ Kirigami.ApplicationWindow {
 
             Controls.Label {
                 Layout.fillWidth: true
-                text: i18n("Os contextos podem ser editados, duplicados, ordenados, marcados como favoritos, arquivados, pesquisados, importados, exportados e activados; a captura e reposição de janelas chegam nas próximas fases.")
+                text: i18n("Os contextos podem ser editados, duplicados, ordenados, marcados como favoritos, arquivados, pesquisados, importados, exportados e activados. A captura e reposição de janelas funcionam em Plasma Wayland com KWin 6 e backend validado; noutros ambientes são recusadas com estado explícito.")
                 color: Kirigami.Theme.disabledTextColor
                 font.pixelSize: Math.max(Kirigami.Units.gridUnit * 0.75, 10)
                 wrapMode: Text.WordWrap
@@ -762,6 +811,51 @@ Kirigami.ApplicationWindow {
         nameFilters: [i18n("Ficheiros JSON (*.json)")]
         property string workspaceId: ""
         onAccepted: workspaceModel.exportWorkspaceToFile(exportDialog.workspaceId, selectedFile)
+    }
+
+    Controls.Dialog {
+        id: removeDialog
+        title: i18n("Remover contexto")
+        modal: true
+        standardButtons: Controls.Dialog.NoButton
+        width: Math.min(root.width - Kirigami.Units.largeSpacing * 4, 520)
+
+        property string workspaceId: ""
+        property string workspaceName: ""
+
+        ColumnLayout {
+            width: parent.width
+            spacing: Kirigami.Units.mediumSpacing
+
+            Controls.Label {
+                Layout.fillWidth: true
+                text: i18n("Vais remover o contexto '%1' e todas as suas acções, disposições e automatizações. Esta operação não pode ser anulada.",
+                           removeDialog.workspaceName)
+                wrapMode: Text.WordWrap
+                Accessible.name: text
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                Item { Layout.fillWidth: true }
+
+                Controls.Button {
+                    text: i18n("Cancelar")
+                    onClicked: removeDialog.close()
+                    Accessible.name: text
+                }
+
+                Controls.Button {
+                    text: i18n("Remover")
+                    icon.name: "edit-delete"
+                    onClicked: {
+                        workspaceModel.removeWorkspace(removeDialog.workspaceId)
+                        removeDialog.close()
+                    }
+                    Accessible.name: text
+                }
+            }
+        }
     }
 
     Controls.Dialog {
