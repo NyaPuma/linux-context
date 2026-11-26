@@ -1,0 +1,19 @@
+#pragma once
+
+#include <QList>
+#include <QString>
+
+struct WindowRule final {
+    QString windowId;
+    int x = 0;
+    int y = 0;
+    int width = 0;
+    int height = 0;
+};
+
+struct WindowLayout final {
+    QString id;
+    QString workspaceId;
+    QString name;
+    QList<WindowRule> windows;
+};

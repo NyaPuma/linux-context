@@ -8,6 +8,11 @@ target_sources(linux-context
     PRIVATE
         main.cpp
         domain/workspace.h
+        domain/launch_entry.h
+        domain/window_layout.h
+        domain/automation.h
+        infrastructure/database.h
+        infrastructure/database.cpp
         infrastructure/workspace_repository.h
         infrastructure/workspace_repository.cpp
         presentation/workspace_list_model.h

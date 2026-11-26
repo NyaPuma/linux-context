@@ -1,9 +1,9 @@
 #pragma once
 
+#include "database.h"
 #include "domain/workspace.h"
 
 #include <QList>
-#include <QSqlDatabase>
 #include <QString>
 
 #include <optional>
@@ -11,6 +11,7 @@
 class WorkspaceRepository final {
 public:
     explicit WorkspaceRepository(QString databasePath);
+    explicit WorkspaceRepository(Database* database);
     ~WorkspaceRepository();
 
     WorkspaceRepository(const WorkspaceRepository&) = delete;
@@ -28,9 +29,7 @@ public:
 private:
     void setError(QString* target, const QString& message) const;
 
-    QString m_databasePath;
-    QString m_connectionName;
-    QSqlDatabase m_database;
+    Database* m_database = nullptr;
+    bool m_ownedDatabase = false;
     bool m_initialized = false;
-    bool m_connectionRegistered = false;
 };
