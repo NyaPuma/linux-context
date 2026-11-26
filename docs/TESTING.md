@@ -128,6 +128,8 @@ Duas correcções foram fechadas nesta fase, com evidência real:
   O teste `delayActionRejectsTarget()` em `tests/tst_automation_engine.cpp` verifica a rejeição e
   que `delay||100` continua a guardar: `PASS`, com `Totals: 10 passed, 0 failed` no binário.
 
+`activationService.layoutStatus` persists until the next capture/restore; Task 13 removed the stale activation-results modal from those buttons, but the status text itself is intentionally not auto-cleared.
+
 Comandos e resultados (exit 0 salvo indicação):
 
 ```text
@@ -139,6 +141,14 @@ clang-tidy -p /tmp/compile-db --quiet --warnings-as-errors=   (sobre find src -n
   17 ficheiros, 149 avisos, 0 erros; compile DB filtrada com -mno-direct-extern-access removido
 clazy-standalone -p /tmp/compile-db                            (mesmos 17 ficheiros)
   34 avisos únicos, 0 erros de compilação; ruído -Wlogical-op (flag GCC-only)
+```
+
+`clang-tidy` e `clazy-standalone` analisaram apenas os 17 ficheiros de `src/*.cpp` (o mesmo
+âmbito do CI), não `tests/*.cpp`: 149 avisos/0 erros no clang-tidy e 34 avisos únicos/0 erros
+de compilação no clazy-standalone. Nenhum aviso novo veio das linhas alteradas nesse âmbito
+(`src/*.cpp`); o estado de `tests/*.cpp` quanto a avisos estáticos não foi medido.
+
+```text
 appstreamcli validate --no-net ...metainfo.xml     -> «Validação bem sucedida: redundante: 1»
 desktop-file-validate ...desktop                    -> sem saída
 msgfmt --check --check-header -o /dev/null ...pot  -> 4 avisos de cabeçalho
