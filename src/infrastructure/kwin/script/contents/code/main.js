@@ -6,6 +6,7 @@ const SERVICE = "org.linuxcontext.Agent";
 const OBJECT_PATH = "/linuxcontext";
 const INTERFACE = "org.linuxcontext.Agent1";
 const POLL_MS = 250;
+const MAX_TARGETS = 256;
 
 function sendResult(id, status, message, extra) {
     const result = {
@@ -73,10 +74,36 @@ function snapshot() {
     return windows;
 }
 
+function finiteNumber(value) {
+    return typeof value === "number" && isFinite(value);
+}
+
+function targetIndex(target, key) {
+    return target[key] === undefined ? -1 : target[key];
+}
+
+function validTarget(target) {
+    return !!target && typeof target === "object" &&
+        typeof target.windowId === "string" && target.windowId.length > 0 &&
+        target.windowId.length <= 256 &&
+        finiteNumber(target.x) && finiteNumber(target.y) &&
+        finiteNumber(target.width) && finiteNumber(target.height) &&
+        target.width > 0 && target.height > 0 &&
+        finiteNumber(targetIndex(target, "desktop")) && finiteNumber(targetIndex(target, "screen")) &&
+        targetIndex(target, "desktop") >= -1 && targetIndex(target, "screen") >= -1;
+}
+
+function validPlacement(target) {
+    const desktop = targetIndex(target, "desktop");
+    const screen = targetIndex(target, "screen");
+    if (Math.floor(desktop) !== desktop || Math.floor(screen) !== screen) return false;
+    return desktop < workspace.desktops.length && screen < workspace.screens.length;
+}
+
 function applyTargets(targets, payload) {
     const missingWindows = [];
     const immutableWindows = [];
-    for (const target of targets || []) {
+    for (const target of targets) {
         const window = findWindow(target.windowId);
         if (!window) {
             missingWindows.push(String(target.windowId));
@@ -92,11 +119,11 @@ function applyTargets(targets, payload) {
             width: target.width,
             height: target.height
         };
-        const desktop = payload.desktop !== undefined ? payload.desktop : target.desktop;
+        const desktop = payload.desktop >= 0 ? payload.desktop : targetIndex(target, "desktop");
         if (desktop >= 0 && desktop < workspace.desktops.length) {
             window.desktops = [workspace.desktops[desktop]];
         }
-        const screen = payload.screen !== undefined ? payload.screen : target.screen;
+        const screen = payload.screen >= 0 ? payload.screen : targetIndex(target, "screen");
         if (screen >= 0 && screen < workspace.screens.length &&
             window.output !== workspace.screens[screen]) {
             workspace.sendClientToScreen(window, workspace.screens[screen]);
@@ -117,7 +144,14 @@ function handle(command) {
         return;
     }
     if (kind === "restore" || kind === "move") {
-        const applied = applyTargets(payload.targets || [], payload);
+        const targets = payload.targets;
+        if (!Array.isArray(targets) || targets.length > MAX_TARGETS ||
+            (kind === "move" && targets.length !== 1) ||
+            !targets.every(validTarget) || !targets.every(validPlacement)) {
+            sendResult(command.id, "failed", "invalid targets");
+            return;
+        }
+        const applied = applyTargets(targets, payload);
         const partial = applied.missingWindows.length > 0 || applied.immutableWindows.length > 0;
         sendResult(command.id, partial ? "failed" : "ok",
                    partial ? "some windows were not applied" : "", applied);

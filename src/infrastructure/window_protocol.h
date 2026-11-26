@@ -17,6 +17,8 @@ namespace WindowProtocol {
 
 inline constexpr int kVersion = 1;
 inline constexpr QLatin1String kName{"org.linuxcontext.kwin.v1"};
+inline constexpr int kMaxRestoreRetries = 3;
+inline constexpr int kRestoreRetryDelayMs = 150;
 
 enum class CommandKind { List, Capture, Restore, Move, SwitchDesktop };
 
@@ -65,7 +67,10 @@ class WindowProtocolSession final : public QObject {
   public:
     struct PendingRequest final {
         std::function<void(BackendResult)> callback;
+        QString commandJson;
+        WindowProtocol::CommandKind kind = WindowProtocol::CommandKind::List;
         QTimer* timer = nullptr;
+        int attempts = 0;
     };
 
     explicit WindowProtocolSession(int timeoutMs = 3000, QObject* parent = nullptr);

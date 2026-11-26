@@ -115,6 +115,7 @@ class WorkspaceSerializerTest final : public QObject {
 
   private Q_SLOTS:
     void roundTripExportValidateImport();
+    void windowRulePlacementRoundTrips();
     void rejectsUnsupportedVersion();
     void rejectsOversizedInput();
     void rejectsUnknownRootKey();
@@ -161,6 +162,66 @@ void WorkspaceSerializerTest::roundTripExportValidateImport() {
     QCOMPARE(tableRowCount(database, QStringLiteral("SELECT COUNT(*) FROM launch_entries")), 2);
     QCOMPARE(tableRowCount(database, QStringLiteral("SELECT COUNT(*) FROM window_layouts")), 1);
     QCOMPARE(tableRowCount(database, QStringLiteral("SELECT COUNT(*) FROM automations")), 1);
+}
+
+void WorkspaceSerializerTest::windowRulePlacementRoundTrips() {
+    WindowRule rule;
+    rule.windowId = QStringLiteral("janela-2");
+    rule.x = 30;
+    rule.y = 40;
+    rule.width = 640;
+    rule.height = 480;
+    rule.desktop = 1;
+    rule.screen = 2;
+
+    WindowLayout layout;
+    layout.id = QStringLiteral("layout-placement");
+    layout.name = QStringLiteral("Secundário");
+    layout.windows = {rule};
+    const QByteArray data =
+        QJsonDocument(WorkspaceSerializer::exportWorkspace(sampleWorkspace(), sampleEntries(),
+                                                           layout, sampleAutomations()))
+            .toJson(QJsonDocument::Compact);
+
+    QString error;
+    QVERIFY2(WorkspaceSerializer::validate(data, &error), qPrintable(error));
+
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    Database database(directory.filePath(QStringLiteral("test.sqlite3")));
+    WorkspaceRepository repository(&database);
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+    QVERIFY2(WorkspaceSerializer::importWorkspace(data, &repository, &error).has_value(),
+             qPrintable(error));
+
+    const auto stored = repository.windowLayout(sampleWorkspace().id, &error);
+    QVERIFY2(stored.has_value(), qPrintable(error));
+    QCOMPARE(stored->windows.size(), 1);
+    QCOMPARE(stored->windows.first().desktop, 1);
+    QCOMPARE(stored->windows.first().screen, 2);
+    QCOMPARE(stored->windows.first().width, 640);
+
+    // Exports created before desktop/screen existed stay importable.
+    QJsonObject root = QJsonDocument::fromJson(data).object();
+    QJsonObject workspace = root.value(QStringLiteral("workspace")).toObject();
+    QJsonObject storedLayout = workspace.value(QStringLiteral("windowLayout")).toObject();
+    QJsonArray windows = storedLayout.value(QStringLiteral("windows")).toArray();
+    QJsonObject window = windows.at(0).toObject();
+    window.remove(QStringLiteral("desktop"));
+    window.remove(QStringLiteral("screen"));
+    windows.replace(0, window);
+    storedLayout.insert(QStringLiteral("windows"), windows);
+    workspace.insert(QStringLiteral("windowLayout"), storedLayout);
+    root.insert(QStringLiteral("workspace"), workspace);
+    const QByteArray legacy = QJsonDocument(root).toJson(QJsonDocument::Compact);
+    QVERIFY2(WorkspaceSerializer::validate(legacy, &error), qPrintable(error));
+
+    window.insert(QStringLiteral("desktop"), -2);
+    windows.replace(0, window);
+    storedLayout.insert(QStringLiteral("windows"), windows);
+    workspace.insert(QStringLiteral("windowLayout"), storedLayout);
+    root.insert(QStringLiteral("workspace"), workspace);
+    QVERIFY(!WorkspaceSerializer::validate(QJsonDocument(root).toJson(), &error));
 }
 
 void WorkspaceSerializerTest::rejectsUnsupportedVersion() {

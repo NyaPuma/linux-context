@@ -55,6 +55,8 @@ QString windowsToJson(const QList<WindowRule>& windows) {
         object.insert(QStringLiteral("y"), rule.y);
         object.insert(QStringLiteral("width"), rule.width);
         object.insert(QStringLiteral("height"), rule.height);
+        object.insert(QStringLiteral("desktop"), rule.desktop);
+        object.insert(QStringLiteral("screen"), rule.screen);
         array.append(object);
     }
     return objectArrayToJson(array);
@@ -85,6 +87,8 @@ QList<WindowRule> windowsFromJson(const QString& json) {
         rule.y = static_cast<int>(object.value(QStringLiteral("y")).toInteger());
         rule.width = static_cast<int>(object.value(QStringLiteral("width")).toInteger());
         rule.height = static_cast<int>(object.value(QStringLiteral("height")).toInteger());
+        rule.desktop = static_cast<int>(object.value(QStringLiteral("desktop")).toInteger(-1));
+        rule.screen = static_cast<int>(object.value(QStringLiteral("screen")).toInteger(-1));
         windows.append(rule);
     }
     return windows;

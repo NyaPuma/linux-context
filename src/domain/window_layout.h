@@ -9,6 +9,8 @@ struct WindowRule final {
     int y = 0;
     int width = 0;
     int height = 0;
+    int desktop = -1;
+    int screen = -1;
 };
 
 struct WindowLayout final {

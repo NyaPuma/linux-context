@@ -25,20 +25,30 @@ QString fieldError(const QString& where, const QString& detail) {
     return QStringLiteral("%1: %2").arg(where, detail);
 }
 
-bool exactKeys(const QJsonObject& object, const QStringList& keys, const QString& where,
-               QString* error) {
+bool knownKeysOnly(const QJsonObject& object, const QStringList& keys, const QString& where,
+                   QString* error) {
     for (auto it = object.constBegin(); it != object.constEnd(); ++it) {
         if (!keys.contains(it.key())) {
             return invalid(
                 error, fieldError(where, QStringLiteral("chave desconhecida '%1'").arg(it.key())));
         }
     }
+    return true;
+}
+
+bool hasKeys(const QJsonObject& object, const QStringList& keys, const QString& where,
+             QString* error) {
     for (const QString& key : keys) {
         if (!object.contains(key)) {
             return invalid(error, fieldError(where, QStringLiteral("falta a chave '%1'").arg(key)));
         }
     }
     return true;
+}
+
+bool exactKeys(const QJsonObject& object, const QStringList& keys, const QString& where,
+               QString* error) {
+    return knownKeysOnly(object, keys, where, error) && hasKeys(object, keys, where, error);
 }
 
 bool isString(const QJsonObject& object, const QString& key, const QString& where, QString* error) {
@@ -187,7 +197,10 @@ bool validateLayout(const QJsonValue& value, QString* error) {
         static const QStringList ruleKeys{QStringLiteral("windowId"), QStringLiteral("x"),
                                           QStringLiteral("y"), QStringLiteral("width"),
                                           QStringLiteral("height")};
-        if (!exactKeys(rule, ruleKeys, where, error) ||
+        static const QStringList placementKeys{QStringLiteral("desktop"), QStringLiteral("screen")};
+        // desktop/screen are optional so exports made before they existed stay importable.
+        if (!knownKeysOnly(rule, ruleKeys + placementKeys, where, error) ||
+            !hasKeys(rule, ruleKeys, where, error) ||
             !isString(rule, QStringLiteral("windowId"), where, error)) {
             return false;
         }
@@ -195,6 +208,13 @@ bool validateLayout(const QJsonValue& value, QString* error) {
                                    QStringLiteral("width"), QStringLiteral("height")}) {
             if (!isInteger(rule, key, where, error)) {
                 return false;
+            }
+        }
+        for (const QString& key : placementKeys) {
+            if (rule.contains(key) &&
+                (!isInteger(rule, key, where, error) || rule.value(key).toInt() < -1)) {
+                return invalid(
+                    error, fieldError(where, QStringLiteral("'%1' fora do intervalo").arg(key)));
             }
         }
     }
@@ -257,6 +277,8 @@ QJsonObject exportLayout(const WindowLayout& layout) {
         object.insert(QStringLiteral("y"), rule.y);
         object.insert(QStringLiteral("width"), rule.width);
         object.insert(QStringLiteral("height"), rule.height);
+        object.insert(QStringLiteral("desktop"), rule.desktop);
+        object.insert(QStringLiteral("screen"), rule.screen);
         windows.append(object);
     }
     QJsonObject object;
@@ -307,6 +329,8 @@ WindowLayout readLayout(const QJsonObject& object) {
         rule.y = static_cast<int>(window.value(QStringLiteral("y")).toInteger());
         rule.width = static_cast<int>(window.value(QStringLiteral("width")).toInteger());
         rule.height = static_cast<int>(window.value(QStringLiteral("height")).toInteger());
+        rule.desktop = static_cast<int>(window.value(QStringLiteral("desktop")).toInteger(-1));
+        rule.screen = static_cast<int>(window.value(QStringLiteral("screen")).toInteger(-1));
         layout.windows.append(rule);
     }
     return layout;

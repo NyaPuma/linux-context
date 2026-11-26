@@ -16,8 +16,14 @@ Estado verificado em 2026-11-26 numa sessão real: KWin 6.8.3, Qt 6.12.1, Plasma
   `timeout` é exposto à aplicação como `Failed`, nunca como sucesso.
 - Timeout de pedido: 3 s. Janelas desaparecidas ou não movíveis produzem `Failed` com os IDs
   explicitos na mensagem; nunca se reporta sucesso parcial como sucesso completo.
+- Todo o comando enviado é revalidado pelo mesmo validador antes de entrar na fila; um comando
+  inválido devolve `Failed` sem chegar ao script. O script exige `targets` como lista (máx. 256),
+  coordenadas finitas e largura/altura positivas.
+- Restauro/move com janelas ainda ausentes reenvia o comando até 3 vezes (150 ms entre tentativas,
+  sem bloquear a interface); cada tentativa é registada no log e o resultado final só é `Failed`
+  com os IDs em falta se as janelas nunca aparecerem.
 - O script é instalado por utilizador em `$XDG_DATA_HOME/kwin/scripts/linux-context/`
-  (`metadata.json` + `contents/code/main.js`), sem root. Não executa comandos externos:
+  (`metadata.json` + `contents/code/main.js`), sem root, recusa symlinks. Não executa comandos externos:
   usa apenas `callDBus`, `workspace.stackingOrder`, `window.internalId`, `frameGeometry`,
   `output.name` (via índice de `workspace.screens`), `desktops`, `moveable`, `resizeable`,
   `sendClientToScreen` e `setCurrentDesktopForScreen`.
@@ -31,6 +37,9 @@ Estado verificado em 2026-11-26 numa sessão real: KWin 6.8.3, Qt 6.12.1, Plasma
 | `SwitchVirtualDesktop` | `Supported` | `switchDesktop(0, ecrã actual)` devolveu `ok` | Sessão de teste tem apenas 1 desktop; troca entre vários desktops não foi exercitada |
 | `MoveWindowBetweenDesktops` | `Supported` por API; não verificado em sessão múltipla | Script usa `window.desktops = [workspace.desktops[i]]` | Índice de desktop é posicional e pode mudar se a topologia virtual mudar; sessão de teste tem 1 desktop |
 | `IdentifyDisplays` | `Supported` | Janelas reportaram `screen = 0`, correspondente a `eDP-1` | É devolvido apenas o índice; nomes e mapeamento multi-monitor não são persistidos |
+
+- `desktop` e `screen` de cada janela são opcionais no formato exportado (compatível com exports
+  antigos) e reaplicados por janela no restauro; valores inválidos falham em vez de serem ignorados.
 
 ## Estados explícitos
 
