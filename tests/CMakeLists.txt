@@ -24,6 +24,8 @@ set_tests_properties(workspace-repository PROPERTIES ENVIRONMENT "QT_QPA_PLATFOR
 
 add_executable(tst_workspace_list_model
     tst_workspace_list_model.cpp
+    ../src/application/workspace_serializer.cpp
+    ../src/application/workspace_serializer.h
     ../src/presentation/workspace_list_model.cpp
     ../src/presentation/workspace_list_model.h
     ../src/infrastructure/workspace_repository.cpp
@@ -47,6 +49,35 @@ target_link_libraries(tst_workspace_list_model
 
 add_test(NAME workspace-list-model COMMAND tst_workspace_list_model)
 set_tests_properties(workspace-list-model PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+add_executable(tst_workspace_serializer
+    tst_workspace_serializer.cpp
+    ../src/application/workspace_serializer.cpp
+    ../src/application/workspace_serializer.h
+    ../src/infrastructure/workspace_repository.cpp
+    ../src/infrastructure/workspace_repository.h
+    ../src/infrastructure/database.h
+    ../src/infrastructure/database.cpp
+    ../src/domain/workspace.h
+    ../src/domain/launch_entry.h
+    ../src/domain/window_layout.h
+    ../src/domain/automation.h
+)
+
+target_include_directories(tst_workspace_serializer
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src
+)
+
+target_link_libraries(tst_workspace_serializer
+    PRIVATE
+        Qt6::Core
+        Qt6::Sql
+        Qt6::Test
+)
+
+add_test(NAME workspace-serializer COMMAND tst_workspace_serializer)
+set_tests_properties(workspace-serializer PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 add_executable(tst_schema_migrations
     tst_schema_migrations.cpp

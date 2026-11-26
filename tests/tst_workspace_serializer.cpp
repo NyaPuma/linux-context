@@ -1,0 +1,294 @@
+#include "application/workspace_serializer.h"
+#include "infrastructure/database.h"
+#include "infrastructure/workspace_repository.h"
+
+#include <QDateTime>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QSqlQuery>
+#include <QTemporaryDir>
+#include <QtTest>
+
+namespace {
+
+Workspace sampleWorkspace() {
+    Workspace workspace;
+    workspace.id = QStringLiteral("11111111-1111-1111-1111-111111111111");
+    workspace.name = QStringLiteral("Desenvolvimento");
+    workspace.description = QStringLiteral("Código e documentação");
+    workspace.createdAt =
+        QDateTime::fromString(QStringLiteral("2026-01-02T03:04:05.000Z"), Qt::ISODateWithMs);
+    workspace.updatedAt =
+        QDateTime::fromString(QStringLiteral("2026-01-03T04:05:06.000Z"), Qt::ISODateWithMs);
+    workspace.iconName = QStringLiteral("applications-development");
+    workspace.accentColor = QStringLiteral("#2980b9");
+    workspace.tags = {QStringLiteral("código"), QStringLiteral("foco")};
+    workspace.favorite = true;
+    workspace.archived = false;
+    workspace.sortOrder = 4;
+    return workspace;
+}
+
+QList<LaunchEntry> sampleEntries() {
+    LaunchEntry editor;
+    editor.id = QStringLiteral("entry-1");
+    editor.desktopId = QStringLiteral("org.kde.kate.desktop");
+    editor.path = QStringLiteral("/home/user/projeto");
+    editor.arguments = {QStringLiteral("--new"), QStringLiteral("--line"), QStringLiteral("10")};
+    editor.workingDirectory = QStringLiteral("/home/user/projeto");
+    editor.type = QStringLiteral("desktop");
+    editor.sortOrder = 2;
+
+    LaunchEntry browser;
+    browser.id = QStringLiteral("entry-2");
+    browser.desktopId = QStringLiteral("org.kde.konqueror.desktop");
+    browser.arguments = {QStringLiteral("https://example.test")};
+    browser.sortOrder = 5;
+    return {editor, browser};
+}
+
+std::optional<WindowLayout> sampleLayout() {
+    WindowRule rule;
+    rule.windowId = QStringLiteral("janela-1");
+    rule.x = 10;
+    rule.y = 20;
+    rule.width = 800;
+    rule.height = 600;
+
+    WindowLayout layout;
+    layout.id = QStringLiteral("layout-1");
+    layout.name = QStringLiteral("Principal");
+    layout.windows = {rule};
+    return layout;
+}
+
+QList<Automation> sampleAutomations() {
+    AutomationAction action;
+    action.id = QStringLiteral("action-1");
+    action.type = QStringLiteral("open");
+
+    Automation automation;
+    automation.id = QStringLiteral("automation-1");
+    automation.name = QStringLiteral("Arranque");
+    automation.trigger = QStringLiteral("manual");
+    automation.enabled = true;
+    automation.actions = {action};
+    return {automation};
+}
+
+QByteArray sampleExport() {
+    return QJsonDocument(WorkspaceSerializer::exportWorkspace(sampleWorkspace(), sampleEntries(),
+                                                              sampleLayout(), sampleAutomations()))
+        .toJson(QJsonDocument::Compact);
+}
+
+QJsonObject rootObject(const QByteArray& data) {
+    return QJsonDocument::fromJson(data).object();
+}
+
+QJsonObject withEntryField(const QJsonObject& root, const QString& field, const QJsonValue& value) {
+    QJsonObject result = root;
+    QJsonObject workspace = result.value(QStringLiteral("workspace")).toObject();
+    QJsonArray entries = workspace.value(QStringLiteral("launchEntries")).toArray();
+    QJsonObject entry = entries.isEmpty() ? QJsonObject() : entries.at(0).toObject();
+    entry.insert(field, value);
+    if (entries.isEmpty()) {
+        entries.append(entry);
+    } else {
+        entries.replace(0, entry);
+    }
+    workspace.insert(QStringLiteral("launchEntries"), entries);
+    result.insert(QStringLiteral("workspace"), workspace);
+    return result;
+}
+
+int tableRowCount(const Database& database, const QString& statement) {
+    QSqlQuery query(statement, database.database());
+    return query.next() ? query.value(0).toInt() : -1;
+}
+
+} // namespace
+
+class WorkspaceSerializerTest final : public QObject {
+    Q_OBJECT
+
+  private Q_SLOTS:
+    void roundTripExportValidateImport();
+    void rejectsUnsupportedVersion();
+    void rejectsOversizedInput();
+    void rejectsUnknownRootKey();
+    void rejectsTraversalPaths();
+    void rejectsShellMetacharacters();
+    void rejectsMalformedAndWrongTypes();
+    void leavesDatabaseUnchangedOnFailure();
+};
+
+void WorkspaceSerializerTest::roundTripExportValidateImport() {
+    const QByteArray data = sampleExport();
+    QString error;
+    QVERIFY2(WorkspaceSerializer::validate(data, &error), qPrintable(error));
+
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    Database database(directory.filePath(QStringLiteral("test.sqlite3")));
+    WorkspaceRepository repository(&database);
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+
+    const auto imported = WorkspaceSerializer::importWorkspace(data, &repository, &error);
+    QVERIFY2(imported.has_value(), qPrintable(error));
+
+    const Workspace expected = sampleWorkspace();
+    QCOMPARE(imported->id, expected.id);
+    QCOMPARE(imported->name, expected.name);
+    QCOMPARE(imported->description, expected.description);
+    QCOMPARE(imported->iconName, expected.iconName);
+    QCOMPARE(imported->accentColor, expected.accentColor);
+    QCOMPARE(imported->tags, expected.tags);
+    QCOMPARE(imported->favorite, expected.favorite);
+    QCOMPARE(imported->archived, expected.archived);
+    QCOMPARE(imported->sortOrder, expected.sortOrder);
+    QCOMPARE(imported->createdAt.toString(Qt::ISODateWithMs),
+             expected.createdAt.toString(Qt::ISODateWithMs));
+    QCOMPARE(imported->updatedAt.toString(Qt::ISODateWithMs),
+             expected.updatedAt.toString(Qt::ISODateWithMs));
+
+    const QList<Workspace> stored = repository.listAll(true, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(stored.size(), 1);
+    QCOMPARE(stored.constFirst().id, expected.id);
+
+    QCOMPARE(tableRowCount(database, QStringLiteral("SELECT COUNT(*) FROM launch_entries")), 2);
+    QCOMPARE(tableRowCount(database, QStringLiteral("SELECT COUNT(*) FROM window_layouts")), 1);
+    QCOMPARE(tableRowCount(database, QStringLiteral("SELECT COUNT(*) FROM automations")), 1);
+}
+
+void WorkspaceSerializerTest::rejectsUnsupportedVersion() {
+    QJsonObject object = rootObject(sampleExport());
+    object.insert(QStringLiteral("schemaVersion"), 2);
+    const QByteArray data = QJsonDocument(object).toJson(QJsonDocument::Compact);
+
+    QString error;
+    QVERIFY(!WorkspaceSerializer::validate(data, &error));
+    QVERIFY(!error.isEmpty());
+    QVERIFY(!WorkspaceSerializer::importWorkspace(data, nullptr, &error).has_value());
+    QVERIFY(!error.isEmpty());
+}
+
+void WorkspaceSerializerTest::rejectsOversizedInput() {
+    const QByteArray data(1024 * 1024 + 1, 'a');
+    QString error;
+    QVERIFY(!WorkspaceSerializer::validate(data, &error));
+    QVERIFY(!error.isEmpty());
+}
+
+void WorkspaceSerializerTest::rejectsUnknownRootKey() {
+    QJsonObject object = rootObject(sampleExport());
+    object.insert(QStringLiteral("unexpected"), true);
+    QString error;
+    QVERIFY(!WorkspaceSerializer::validate(QJsonDocument(object).toJson(), &error));
+    QVERIFY(!error.isEmpty());
+}
+
+void WorkspaceSerializerTest::rejectsTraversalPaths() {
+    {
+        const QJsonObject object = withEntryField(
+            rootObject(sampleExport()), QStringLiteral("path"), QStringLiteral("../../etc/passwd"));
+        QString error;
+        QVERIFY(!WorkspaceSerializer::validate(QJsonDocument(object).toJson(), &error));
+        QVERIFY(!error.isEmpty());
+    }
+    {
+        const QJsonObject object =
+            withEntryField(rootObject(sampleExport()), QStringLiteral("workingDirectory"),
+                           QStringLiteral("foo/../bar"));
+        QString error;
+        QVERIFY(!WorkspaceSerializer::validate(QJsonDocument(object).toJson(), &error));
+    }
+}
+
+void WorkspaceSerializerTest::rejectsShellMetacharacters() {
+    const QStringList dangerous{QStringLiteral("foo; rm -rf /"), QStringLiteral("foo | bar"),
+                                QStringLiteral("foo `whoami`"), QStringLiteral("foo $(id)")};
+    for (const QString& argument : dangerous) {
+        const QJsonObject object = withEntryField(
+            rootObject(sampleExport()), QStringLiteral("arguments"), QJsonArray{argument});
+        QString error;
+        QVERIFY(!WorkspaceSerializer::validate(QJsonDocument(object).toJson(), &error));
+        QVERIFY(!error.isEmpty());
+    }
+}
+
+void WorkspaceSerializerTest::rejectsMalformedAndWrongTypes() {
+    QString error;
+    QVERIFY(!WorkspaceSerializer::validate(QByteArrayLiteral("not json"), &error));
+    QVERIFY(!WorkspaceSerializer::validate(QByteArrayLiteral("[]"), &error));
+
+    QJsonObject object = rootObject(sampleExport());
+    object.remove(QStringLiteral("workspace"));
+    QVERIFY(!WorkspaceSerializer::validate(QJsonDocument(object).toJson(), &error));
+
+    object = rootObject(sampleExport());
+    object.insert(QStringLiteral("format"), QStringLiteral("evil.format"));
+    QVERIFY(!WorkspaceSerializer::validate(QJsonDocument(object).toJson(), &error));
+
+    object = rootObject(sampleExport());
+    QJsonObject workspace = object.value(QStringLiteral("workspace")).toObject();
+    workspace.insert(QStringLiteral("name"), 123);
+    object.insert(QStringLiteral("workspace"), workspace);
+    QVERIFY(!WorkspaceSerializer::validate(QJsonDocument(object).toJson(), &error));
+
+    object = rootObject(sampleExport());
+    workspace = object.value(QStringLiteral("workspace")).toObject();
+    workspace.insert(QStringLiteral("favorite"), QStringLiteral("true"));
+    object.insert(QStringLiteral("workspace"), workspace);
+    QVERIFY(!WorkspaceSerializer::validate(QJsonDocument(object).toJson(), &error));
+
+    object = rootObject(sampleExport());
+    workspace = object.value(QStringLiteral("workspace")).toObject();
+    workspace.insert(QStringLiteral("tags"), QJsonArray{42});
+    object.insert(QStringLiteral("workspace"), workspace);
+    QVERIFY(!WorkspaceSerializer::validate(QJsonDocument(object).toJson(), &error));
+
+    object = rootObject(sampleExport());
+    workspace = object.value(QStringLiteral("workspace")).toObject();
+    workspace.insert(QStringLiteral("unknownField"), true);
+    object.insert(QStringLiteral("workspace"), workspace);
+    QVERIFY(!WorkspaceSerializer::validate(QJsonDocument(object).toJson(), &error));
+
+    QVERIFY(!error.isEmpty());
+}
+
+void WorkspaceSerializerTest::leavesDatabaseUnchangedOnFailure() {
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    Database database(directory.filePath(QStringLiteral("test.sqlite3")));
+    WorkspaceRepository repository(&database);
+    QString error;
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+
+    const auto existing = repository.create(QStringLiteral("Existente"), QString(), &error);
+    QVERIFY2(existing.has_value(), qPrintable(error));
+
+    const QJsonObject object =
+        withEntryField(rootObject(sampleExport()), QStringLiteral("arguments"),
+                       QJsonArray{QStringLiteral("foo; rm -rf /")});
+    const QByteArray invalid = QJsonDocument(object).toJson(QJsonDocument::Compact);
+
+    QVERIFY(!WorkspaceSerializer::importWorkspace(invalid, &repository, &error).has_value());
+    QVERIFY(!error.isEmpty());
+
+    QString listError;
+    const QList<Workspace> stored = repository.listAll(true, &listError);
+    QVERIFY2(listError.isEmpty(), qPrintable(listError));
+    QCOMPARE(stored.size(), 1);
+    QCOMPARE(stored.constFirst().id, existing->id);
+    QCOMPARE(stored.constFirst().name, QStringLiteral("Existente"));
+    QCOMPARE(tableRowCount(database, QStringLiteral("SELECT COUNT(*) FROM launch_entries")), 0);
+    QCOMPARE(tableRowCount(database, QStringLiteral("SELECT COUNT(*) FROM window_layouts")), 0);
+    QCOMPARE(tableRowCount(database, QStringLiteral("SELECT COUNT(*) FROM automations")), 0);
+}
+
+QTEST_GUILESS_MAIN(WorkspaceSerializerTest)
+
+#include "tst_workspace_serializer.moc"

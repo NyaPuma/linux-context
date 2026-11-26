@@ -23,11 +23,13 @@ Um plugin nativo não fica isolado apenas por estar numa pasta de plugins. Execu
 
 ## Importação
 
-- Limitar dimensão de ficheiros de importação.
-- Validar schema e versões.
-- Rejeitar campos desconhecidos quando possam activar funcionalidades perigosas.
-- Não executar scripts presentes num ficheiro importado.
-- Não substituir dados existentes sem apresentar um resumo e pedir confirmação.
+- Limitar dimensão de ficheiros de importação: 1 MiB, verificado antes da leitura e outra vez no validador.
+- Validar o formato exacto `org.linuxcontext.workspace` e a versão 1 do esquema.
+- Rejeitar chaves desconhecidas, tipos incorrectos, datas inválidas e campos obrigatórios em falta.
+- Rejeitar caminhos que contenham `..` e argumentos que contenham `;`, `|`, `` ` `` ou `$(`.
+- Não executar scripts presentes num ficheiro importado e não construir comandos de shell: os valores importados são apenas dados, guardados com declarações preparadas.
+- Importar dentro de uma transacção: qualquer falha anula todas as escritas, deixando os contextos existentes intactos.
+- A importação acrescenta um contexto; identificadores repetidos são rejeitados em vez de substituir dados existentes.
 
 ## D-Bus e Wayland
 

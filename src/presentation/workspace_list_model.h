@@ -8,11 +8,13 @@
 #include <QList>
 #include <QString>
 #include <QStringList>
+#include <QUrl>
 
 class WorkspaceListModel final : public QAbstractListModel {
     Q_OBJECT
     Q_PROPERTY(int count READ count NOTIFY countChanged)
     Q_PROPERTY(QString errorMessage READ errorMessage NOTIFY errorMessageChanged)
+    Q_PROPERTY(QString statusMessage READ statusMessage NOTIFY statusMessageChanged)
     Q_PROPERTY(bool showArchived READ showArchived WRITE setShowArchived NOTIFY showArchivedChanged)
 
   public:
@@ -38,6 +40,7 @@ class WorkspaceListModel final : public QAbstractListModel {
 
     [[nodiscard]] int count() const;
     [[nodiscard]] QString errorMessage() const;
+    [[nodiscard]] QString statusMessage() const;
     [[nodiscard]] bool showArchived() const;
     void setShowArchived(bool showArchived);
 
@@ -50,21 +53,26 @@ class WorkspaceListModel final : public QAbstractListModel {
     Q_INVOKABLE bool toggleFavorite(const QString& id);
     Q_INVOKABLE bool moveWorkspace(const QString& id, int direction);
     Q_INVOKABLE void setSearchFilter(const QString& text);
+    Q_INVOKABLE bool exportWorkspaceToFile(const QString& id, const QUrl& fileUrl);
+    Q_INVOKABLE bool importWorkspaceFromFile(const QUrl& fileUrl);
     Q_INVOKABLE void clearError();
 
 Q_SIGNALS:
     void countChanged();
     void errorMessageChanged();
+    void statusMessageChanged();
     void showArchivedChanged();
 
   private:
     [[nodiscard]] qsizetype rowOf(const QString& id) const;
     void refresh();
     void setErrorMessage(const QString& message);
+    void setStatusMessage(const QString& message);
 
     WorkspaceRepository* m_repository = nullptr;
     QList<Workspace> m_workspaces;
     QString m_searchFilter;
     bool m_showArchived = false;
     QString m_errorMessage;
+    QString m_statusMessage;
 };

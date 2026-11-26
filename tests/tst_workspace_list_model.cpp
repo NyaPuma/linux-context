@@ -1,6 +1,8 @@
 #include "presentation/workspace_list_model.h"
 
+#include <QFile>
 #include <QTemporaryDir>
+#include <QUrl>
 #include <QtTest>
 
 class WorkspaceListModelTest final : public QObject {
@@ -10,6 +12,7 @@ class WorkspaceListModelTest final : public QObject {
     void exposesExtendedRolesAndEdits();
     void duplicatesArchivesAndFavorites();
     void movesAndSearches();
+    void exportsAndImportsFiles();
 };
 
 namespace {
@@ -129,6 +132,41 @@ void WorkspaceListModelTest::movesAndSearches() {
     model.setSearchFilter(QString());
     QCOMPARE(model.count(), 3);
     QVERIFY(model.errorMessage().isEmpty());
+}
+
+void WorkspaceListModelTest::exportsAndImportsFiles() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+
+    WorkspaceRepository repository(temporaryDirectory.filePath(QStringLiteral("test.sqlite3")));
+    QString error;
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+    const auto created = repository.create(QStringLiteral("Exportável"), QString(), &error);
+    QVERIFY2(created.has_value(), qPrintable(error));
+
+    WorkspaceListModel model(&repository);
+    const QString path = temporaryDirectory.filePath(QStringLiteral("contexto.json"));
+    const QUrl fileUrl = QUrl::fromLocalFile(path);
+    QVERIFY(model.exportWorkspaceToFile(created->id, fileUrl));
+    QVERIFY(!model.statusMessage().isEmpty());
+
+    QFile exported(path);
+    QVERIFY(exported.open(QIODevice::ReadOnly));
+    QVERIFY(!exported.readAll().isEmpty());
+    exported.close();
+
+    QVERIFY(model.removeWorkspace(created->id));
+    QCOMPARE(model.count(), 0);
+    QVERIFY(model.importWorkspaceFromFile(fileUrl));
+    QCOMPARE(namesFrom(model), QStringList({QStringLiteral("Exportável")}));
+
+    QFile invalid(path);
+    QVERIFY(invalid.open(QIODevice::WriteOnly));
+    invalid.write("not json");
+    invalid.close();
+    QVERIFY(!model.importWorkspaceFromFile(QUrl::fromLocalFile(path)));
+    QVERIFY(!model.errorMessage().isEmpty());
+    QCOMPARE(namesFrom(model), QStringList({QStringLiteral("Exportável")}));
 }
 
 QTEST_GUILESS_MAIN(WorkspaceListModelTest)

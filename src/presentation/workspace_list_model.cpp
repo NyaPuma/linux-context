@@ -1,5 +1,12 @@
 #include "workspace_list_model.h"
 
+#include "application/workspace_serializer.h"
+
+#include <QByteArray>
+#include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QSaveFile>
 #include <utility>
 
 WorkspaceListModel::WorkspaceListModel(WorkspaceRepository* repository, QObject* parent)
@@ -221,9 +228,86 @@ void WorkspaceListModel::setSearchFilter(const QString& text) {
     refresh();
 }
 
+QString WorkspaceListModel::statusMessage() const {
+    return m_statusMessage;
+}
+
+bool WorkspaceListModel::exportWorkspaceToFile(const QString& id, const QUrl& fileUrl) {
+    const qsizetype row = rowOf(id);
+    if (row < 0) {
+        setErrorMessage(QStringLiteral("O contexto indicado não foi encontrado."));
+        return false;
+    }
+    const QString path = fileUrl.toLocalFile();
+    if (path.isEmpty()) {
+        setErrorMessage(QStringLiteral("O ficheiro de destino tem de ser local."));
+        return false;
+    }
+
+    QString error;
+    const QList<LaunchEntry> entries = m_repository->launchEntries(id, &error);
+    const std::optional<WindowLayout> layout = m_repository->windowLayout(id, &error);
+    const QList<Automation> automations = m_repository->automations(id, &error);
+    if (!error.isEmpty()) {
+        setErrorMessage(error);
+        return false;
+    }
+
+    const QJsonObject object =
+        WorkspaceSerializer::exportWorkspace(m_workspaces.at(row), entries, layout, automations);
+    const QByteArray data = QJsonDocument(object).toJson(QJsonDocument::Indented);
+
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly)) {
+        setErrorMessage(file.errorString());
+        return false;
+    }
+    if (file.write(data) != data.size() || !file.commit()) {
+        setErrorMessage(file.errorString());
+        return false;
+    }
+
+    setErrorMessage({});
+    setStatusMessage(QStringLiteral("Contexto exportado com sucesso."));
+    return true;
+}
+
+bool WorkspaceListModel::importWorkspaceFromFile(const QUrl& fileUrl) {
+    const QString path = fileUrl.toLocalFile();
+    if (path.isEmpty()) {
+        setErrorMessage(QStringLiteral("O ficheiro de importação tem de ser local."));
+        return false;
+    }
+
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) {
+        setErrorMessage(file.errorString());
+        return false;
+    }
+    if (file.size() > 1'048'576) {
+        setErrorMessage(QStringLiteral("O ficheiro é demasiado grande (máximo 1 MiB)."));
+        return false;
+    }
+    const QByteArray data = file.readAll();
+
+    QString error;
+    const auto imported = WorkspaceSerializer::importWorkspace(data, m_repository, &error);
+    if (!imported.has_value()) {
+        setErrorMessage(error.isEmpty() ? QStringLiteral("Ficheiro de importação inválido.")
+                                        : error);
+        return false;
+    }
+
+    refresh();
+    setErrorMessage({});
+    setStatusMessage(QStringLiteral("Contexto '%1' importado com sucesso.").arg(imported->name));
+    return true;
+}
+
 void WorkspaceListModel::clearError()
 {
     setErrorMessage({});
+    setStatusMessage({});
 }
 
 qsizetype WorkspaceListModel::rowOf(const QString& id) const {
@@ -255,4 +339,15 @@ void WorkspaceListModel::setErrorMessage(const QString& message)
     }
     m_errorMessage = message;
     Q_EMIT errorMessageChanged();
+    if (!message.isEmpty() && !m_statusMessage.isEmpty()) {
+        setStatusMessage({});
+    }
+}
+
+void WorkspaceListModel::setStatusMessage(const QString& message) {
+    if (m_statusMessage == message) {
+        return;
+    }
+    m_statusMessage = message;
+    Q_EMIT statusMessageChanged();
 }

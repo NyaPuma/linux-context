@@ -19,7 +19,9 @@ As fases são marcos de produto, não estimativas de calendário. Só marcar com
 - [x] Editar e duplicar contextos.
 - [x] Ordenação manual, favoritos, etiquetas e pesquisa.
 - [x] Migrações de esquema e testes de migração.
-- [ ] Importação/exportação JSON com validação e versão.
+- [x] Importação/exportação JSON com validação e versão.
+
+O formato `org.linuxcontext.workspace`, esquema 1, inclui o contexto, entradas de lançamento, disposição de janelas e automatizações. A importação valida tipo, versão, tamanho (máximo 1 MiB), caminhos e argumentos antes de escrever, e usa uma transacção: ficheiros inválidos não alteram a base de dados.
 
 **Saída:** organizador de contextos útil mesmo sem controlo de janelas.
 

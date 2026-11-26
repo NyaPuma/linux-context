@@ -2,6 +2,7 @@
 
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QJsonObject>
 #include <QSqlDatabase>
 #include <QSqlError>
 #include <QSqlQuery>
@@ -39,6 +40,66 @@ QStringList tagsFromJson(const QString& json)
         tags.append(array.at(index).toString());
     }
     return tags;
+}
+
+QString objectArrayToJson(const QJsonArray& array) {
+    return QString::fromUtf8(QJsonDocument(array).toJson(QJsonDocument::JsonFormat::Compact));
+}
+
+QString windowsToJson(const QList<WindowRule>& windows) {
+    QJsonArray array;
+    for (const WindowRule& rule : windows) {
+        QJsonObject object;
+        object.insert(QStringLiteral("windowId"), rule.windowId);
+        object.insert(QStringLiteral("x"), rule.x);
+        object.insert(QStringLiteral("y"), rule.y);
+        object.insert(QStringLiteral("width"), rule.width);
+        object.insert(QStringLiteral("height"), rule.height);
+        array.append(object);
+    }
+    return objectArrayToJson(array);
+}
+
+QString actionsToJson(const QList<AutomationAction>& actions) {
+    QJsonArray array;
+    for (const AutomationAction& action : actions) {
+        QJsonObject object;
+        object.insert(QStringLiteral("id"), action.id);
+        object.insert(QStringLiteral("type"), action.type);
+        array.append(object);
+    }
+    return objectArrayToJson(array);
+}
+
+QJsonArray storedArray(const QString& json) {
+    return QJsonDocument::fromJson(json.toUtf8()).array();
+}
+
+QList<WindowRule> windowsFromJson(const QString& json) {
+    QList<WindowRule> windows;
+    for (const QJsonValue& value : storedArray(json)) {
+        const QJsonObject object = value.toObject();
+        WindowRule rule;
+        rule.windowId = object.value(QStringLiteral("windowId")).toString();
+        rule.x = static_cast<int>(object.value(QStringLiteral("x")).toInteger());
+        rule.y = static_cast<int>(object.value(QStringLiteral("y")).toInteger());
+        rule.width = static_cast<int>(object.value(QStringLiteral("width")).toInteger());
+        rule.height = static_cast<int>(object.value(QStringLiteral("height")).toInteger());
+        windows.append(rule);
+    }
+    return windows;
+}
+
+QList<AutomationAction> actionsFromJson(const QString& json) {
+    QList<AutomationAction> actions;
+    for (const QJsonValue& value : storedArray(json)) {
+        const QJsonObject object = value.toObject();
+        AutomationAction action;
+        action.id = object.value(QStringLiteral("id")).toString();
+        action.type = object.value(QStringLiteral("type")).toString();
+        actions.append(action);
+    }
+    return actions;
 }
 
 Workspace workspaceFromQuery(const QSqlQuery& query) {
@@ -387,6 +448,194 @@ bool WorkspaceRepository::remove(const QString& id, QString* error)
     }
 
     return true;
+}
+
+bool WorkspaceRepository::importWorkspaceData(const Workspace& workspace,
+                                              const QList<LaunchEntry>& launchEntries,
+                                              const std::optional<WindowLayout>& windowLayout,
+                                              const QList<Automation>& automations,
+                                              QString* error) {
+    if (!m_initialized) {
+        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        return false;
+    }
+
+    QSqlDatabase database = m_database->database();
+    if (!database.transaction()) {
+        setError(error, database.lastError().text());
+        return false;
+    }
+
+    QString failure;
+    bool success = insertWorkspace(workspace, &failure);
+    for (const LaunchEntry& entry : launchEntries) {
+        if (!success) {
+            break;
+        }
+        success = insertLaunchEntry(entry, workspace.id, &failure);
+    }
+    if (success && windowLayout.has_value()) {
+        success = insertWindowLayout(*windowLayout, workspace.id, &failure);
+    }
+    for (const Automation& automation : automations) {
+        if (!success) {
+            break;
+        }
+        success = insertAutomation(automation, workspace.id, &failure);
+    }
+
+    if (!success) {
+        database.rollback();
+        setError(error, failure);
+        return false;
+    }
+    if (!database.commit()) {
+        setError(error, database.lastError().text());
+        return false;
+    }
+    return true;
+}
+
+bool WorkspaceRepository::insertLaunchEntry(const LaunchEntry& entry, const QString& workspaceId,
+                                            QString* error) const {
+    QSqlQuery query(m_database->database());
+    query.prepare(QStringLiteral(
+        "INSERT INTO launch_entries (id, workspace_id, desktop_id, path, arguments, "
+        "working_directory, type, sort_order) "
+        "VALUES (:id, :workspace_id, :desktop_id, :path, :arguments, :working_directory, :type, "
+        ":sort_order)"));
+    query.bindValue(QStringLiteral(":id"), entry.id);
+    query.bindValue(QStringLiteral(":workspace_id"), workspaceId);
+    query.bindValue(QStringLiteral(":desktop_id"), entry.desktopId);
+    query.bindValue(QStringLiteral(":path"), nonNull(entry.path));
+    query.bindValue(QStringLiteral(":arguments"), tagsToJson(entry.arguments));
+    query.bindValue(QStringLiteral(":working_directory"), nonNull(entry.workingDirectory));
+    query.bindValue(QStringLiteral(":type"), nonNull(entry.type));
+    query.bindValue(QStringLiteral(":sort_order"), entry.sortOrder);
+
+    if (!query.exec()) {
+        setError(error, query.lastError().text());
+        return false;
+    }
+    return true;
+}
+
+bool WorkspaceRepository::insertWindowLayout(const WindowLayout& layout, const QString& workspaceId,
+                                             QString* error) const {
+    QSqlQuery query(m_database->database());
+    query.prepare(QStringLiteral("INSERT INTO window_layouts (id, workspace_id, name, windows) "
+                                 "VALUES (:id, :workspace_id, :name, :windows)"));
+    query.bindValue(QStringLiteral(":id"), layout.id);
+    query.bindValue(QStringLiteral(":workspace_id"), workspaceId);
+    query.bindValue(QStringLiteral(":name"), nonNull(layout.name));
+    query.bindValue(QStringLiteral(":windows"), windowsToJson(layout.windows));
+
+    if (!query.exec()) {
+        setError(error, query.lastError().text());
+        return false;
+    }
+    return true;
+}
+
+bool WorkspaceRepository::insertAutomation(const Automation& automation, const QString& workspaceId,
+                                           QString* error) const {
+    QSqlQuery query(m_database->database());
+    query.prepare(QStringLiteral(
+        "INSERT INTO automations (id, workspace_id, name, trigger, enabled, actions) "
+        "VALUES (:id, :workspace_id, :name, :trigger, :enabled, :actions)"));
+    query.bindValue(QStringLiteral(":id"), automation.id);
+    query.bindValue(QStringLiteral(":workspace_id"), workspaceId);
+    query.bindValue(QStringLiteral(":name"), nonNull(automation.name));
+    query.bindValue(QStringLiteral(":trigger"), nonNull(automation.trigger));
+    query.bindValue(QStringLiteral(":enabled"), automation.enabled ? 1 : 0);
+    query.bindValue(QStringLiteral(":actions"), actionsToJson(automation.actions));
+
+    if (!query.exec()) {
+        setError(error, query.lastError().text());
+        return false;
+    }
+    return true;
+}
+
+QList<LaunchEntry> WorkspaceRepository::launchEntries(const QString& workspaceId,
+                                                      QString* error) const {
+    QList<LaunchEntry> entries;
+    if (!m_initialized) {
+        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        return entries;
+    }
+    QSqlQuery query(m_database->database());
+    query.prepare(QStringLiteral(
+        "SELECT id, desktop_id, path, arguments, working_directory, type, sort_order "
+        "FROM launch_entries WHERE workspace_id = :workspace_id ORDER BY sort_order"));
+    query.bindValue(QStringLiteral(":workspace_id"), workspaceId);
+    if (!query.exec()) {
+        setError(error, query.lastError().text());
+        return entries;
+    }
+    while (query.next()) {
+        LaunchEntry entry;
+        entry.id = query.value(0).toString();
+        entry.desktopId = query.value(1).toString();
+        entry.path = query.value(2).toString();
+        entry.arguments = tagsFromJson(query.value(3).toString());
+        entry.workingDirectory = query.value(4).toString();
+        entry.type = query.value(5).toString();
+        entry.sortOrder = query.value(6).toInt();
+        entries.append(entry);
+    }
+    return entries;
+}
+
+std::optional<WindowLayout> WorkspaceRepository::windowLayout(const QString& workspaceId,
+                                                              QString* error) const {
+    if (!m_initialized) {
+        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        return std::nullopt;
+    }
+    QSqlQuery query(m_database->database());
+    query.prepare(QStringLiteral("SELECT id, name, windows FROM window_layouts "
+                                 "WHERE workspace_id = :workspace_id LIMIT 1"));
+    query.bindValue(QStringLiteral(":workspace_id"), workspaceId);
+    if (!query.exec()) {
+        setError(error, query.lastError().text());
+        return std::nullopt;
+    }
+    if (!query.next()) {
+        return std::nullopt;
+    }
+    WindowLayout layout;
+    layout.id = query.value(0).toString();
+    layout.name = query.value(1).toString();
+    layout.windows = windowsFromJson(query.value(2).toString());
+    return layout;
+}
+
+QList<Automation> WorkspaceRepository::automations(const QString& workspaceId,
+                                                   QString* error) const {
+    QList<Automation> automations;
+    if (!m_initialized) {
+        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        return automations;
+    }
+    QSqlQuery query(m_database->database());
+    query.prepare(QStringLiteral("SELECT id, name, trigger, enabled, actions FROM automations "
+                                 "WHERE workspace_id = :workspace_id ORDER BY id"));
+    query.bindValue(QStringLiteral(":workspace_id"), workspaceId);
+    if (!query.exec()) {
+        setError(error, query.lastError().text());
+        return automations;
+    }
+    while (query.next()) {
+        Automation automation;
+        automation.id = query.value(0).toString();
+        automation.name = query.value(1).toString();
+        automation.trigger = query.value(2).toString();
+        automation.enabled = query.value(3).toInt() != 0;
+        automation.actions = actionsFromJson(query.value(4).toString());
+        automations.append(automation);
+    }
+    return automations;
 }
 
 void WorkspaceRepository::setError(QString* target, const QString& message) const
