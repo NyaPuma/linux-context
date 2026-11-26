@@ -1,12 +1,15 @@
 #include "application/activation_service.h"
 #include "infrastructure/kwin/kwin_window_backend.h"
 #include "infrastructure/process_launcher.h"
+#include "infrastructure/settings.h"
 #include "infrastructure/workspace_repository.h"
+#include "presentation/settings_model.h"
 #include "presentation/workspace_list_model.h"
 
 #include <KIconTheme>
 #include <KLocalizedQmlContext>
 #include <KLocalizedString>
+#include <KSharedConfig>
 #include <QApplication>
 #include <QDir>
 #include <QLoggingCategory>
@@ -47,11 +50,21 @@ int main(int argc, char* argv[])
     ActivationService activationService(&repository, &launcher, &windowBackend);
     activationService.refreshBackendStatus();
 
+    const KSharedConfigPtr preferencesConfig =
+        KSharedConfig::openConfig(QStringLiteral("linuxcontextrc"));
+    Settings settings(preferencesConfig.data());
+    SettingsModel settingsModel(&settings);
+    QApplication::setPalette(settingsModel.applicationPalette());
+    QObject::connect(&settings, &Settings::changed, &app, [&settingsModel]() {
+        QApplication::setPalette(settingsModel.applicationPalette());
+    });
+
     QQmlApplicationEngine engine;
     KLocalization::setupLocalizedContext(&engine);
     engine.rootContext()->setContextProperty(QStringLiteral("workspaceModel"), &workspaceModel);
     engine.rootContext()->setContextProperty(QStringLiteral("activationService"),
                                              &activationService);
+    engine.rootContext()->setContextProperty(QStringLiteral("settingsModel"), &settingsModel);
     engine.loadFromModule(QStringLiteral("org.linuxcontext.app"), QStringLiteral("Main"));
 
     if (engine.rootObjects().isEmpty()) {

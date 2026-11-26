@@ -29,13 +29,18 @@ target_sources(linux-context
         infrastructure/workspace_repository.cpp
         infrastructure/xdg_desktop_entry.h
         infrastructure/xdg_desktop_entry.cpp
+        infrastructure/settings.h
+        infrastructure/settings.cpp
         presentation/workspace_list_model.h
         presentation/workspace_list_model.cpp
+        presentation/settings_model.h
+        presentation/settings_model.cpp
 )
 
 ecm_target_qml_sources(linux-context
     SOURCES
         qml/Main.qml
+        qml/Preferences.qml
 )
 
 set_target_properties(linux-context PROPERTIES AUTORCC ON)
@@ -62,6 +67,9 @@ target_link_libraries(linux-context
         KF6::I18nQml
         KF6::CoreAddons
         KF6::IconThemes
+        KF6::ConfigCore
+        KF6::ConfigGui
+        KF6::ColorScheme
 )
 
 install(TARGETS linux-context ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})

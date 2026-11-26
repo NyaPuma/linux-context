@@ -163,3 +163,28 @@ target_link_libraries(tst_window_protocol
 
 add_test(NAME window-protocol COMMAND tst_window_protocol)
 set_tests_properties(window-protocol PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+add_executable(tst_settings
+    tst_settings.cpp
+    ../src/infrastructure/settings.cpp
+    ../src/infrastructure/settings.h
+    ../src/presentation/settings_model.cpp
+    ../src/presentation/settings_model.h
+)
+
+target_include_directories(tst_settings
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src
+)
+
+target_link_libraries(tst_settings
+    PRIVATE
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Test
+        KF6::ConfigCore
+        KF6::ColorScheme
+)
+
+add_test(NAME settings COMMAND tst_settings)
+set_tests_properties(settings PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

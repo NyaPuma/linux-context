@@ -17,6 +17,20 @@ Prever:
 
 Usar Kirigami/Qt Quick Controls como base. Criar componentes próprios apenas onde a experiência do produto o justificar. Evitar hard-code de cores: usar tokens e cores do tema.
 
+### Estado implementado
+
+A página **Preferências** já permite escolher:
+
+- tema `System`, `Light` ou `Dark` (cores lidas dos esquemas `Breeze Light` / `Breeze Dark` através de `KColorScheme`);
+- densidade `Comfortable` ou `Compact` (espaçamentos e tamanho do título);
+- apresentação dos contextos em `List` ou `Grid`;
+- confirmação antes de activar um contexto;
+- atalho para activar o primeiro contexto.
+
+As preferências são guardadas apenas no ficheiro do utilizador `~/.config/linuxcontextrc`, grupo `[General]`, com as chaves `theme`, `density`, `viewMode`, `confirmBeforeActivate` e `shortcut`. Valores inválidos lidos do ficheiro caem nos valores por omissão (`System`, `Comfortable`, `List`, confirmação activa, sem atalho). Não há escrita global, telemetria ou sincronização.
+
+**Limitações conhecidas:** o atalho configurável é local (actua enquanto a janela tem foco); o registo de atalhos globais com `KF6::GlobalAccel` ainda não foi feito. O estilo `org.kde.desktop` usa a paleta global do Plasma para alguns controlos e os diálogos modais são janelas separadas, pelo que esses elementos não mudam quando o tema da aplicação é alterado; a aplicação aplica a paleta escolhida à paleta do `QApplication` e aos tokens `Kirigami.Theme` das páginas.
+
 ## 2. Personalização dos contextos
 
 Cada contexto deverá poder declarar:
