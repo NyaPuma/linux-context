@@ -7,16 +7,23 @@ ecm_add_qml_module(linux-context
 target_sources(linux-context
     PRIVATE
         main.cpp
+        application/activation_service.h
+        application/activation_service.cpp
         application/workspace_serializer.h
         application/workspace_serializer.cpp
         domain/workspace.h
         domain/launch_entry.h
+        domain/ports/application_launcher.h
         domain/window_layout.h
         domain/automation.h
         infrastructure/database.h
         infrastructure/database.cpp
+        infrastructure/process_launcher.h
+        infrastructure/process_launcher.cpp
         infrastructure/workspace_repository.h
         infrastructure/workspace_repository.cpp
+        infrastructure/xdg_desktop_entry.h
+        infrastructure/xdg_desktop_entry.cpp
         presentation/workspace_list_model.h
         presentation/workspace_list_model.cpp
 )

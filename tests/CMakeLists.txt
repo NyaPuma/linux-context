@@ -102,3 +102,36 @@ target_link_libraries(tst_schema_migrations
 
 add_test(NAME schema-migrations COMMAND tst_schema_migrations)
 set_tests_properties(schema-migrations PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+add_executable(tst_activation_service
+    tst_activation_service.cpp
+    ../src/application/activation_service.cpp
+    ../src/application/activation_service.h
+    ../src/domain/ports/application_launcher.h
+    ../src/infrastructure/process_launcher.cpp
+    ../src/infrastructure/process_launcher.h
+    ../src/infrastructure/xdg_desktop_entry.cpp
+    ../src/infrastructure/xdg_desktop_entry.h
+    ../src/infrastructure/workspace_repository.cpp
+    ../src/infrastructure/workspace_repository.h
+    ../src/infrastructure/database.h
+    ../src/infrastructure/database.cpp
+    ../src/domain/workspace.h
+    ../src/domain/launch_entry.h
+)
+
+target_include_directories(tst_activation_service
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src
+)
+
+target_link_libraries(tst_activation_service
+    PRIVATE
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Sql
+        Qt6::Test
+)
+
+add_test(NAME activation-service COMMAND tst_activation_service)
+set_tests_properties(activation-service PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

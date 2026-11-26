@@ -27,13 +27,15 @@ O formato `org.linuxcontext.workspace`, esquema 1, inclui o contexto, entradas d
 
 ## Fase 2 — aplicações, ficheiros e URLs
 
-- [ ] Modelo `LaunchEntry` com ID `.desktop`, argumentos, pasta de trabalho e ordem.
-- [ ] Descoberta de aplicações através de XDG Desktop Entry.
-- [ ] Abrir ficheiros e pastas através das APIs adequadas.
-- [ ] Abrir URLs no navegador predefinido.
-- [ ] Pré-visualizar a sequência de acções antes de activar.
-- [ ] Mostrar sucesso, falha, aplicação em falta e timeout por item.
-- [ ] Testes com aplicações reais e caminhos com espaços/caracteres especiais.
+- [x] Modelo `LaunchEntry` com ID `.desktop`, argumentos, pasta de trabalho e ordem.
+- [x] Descoberta de aplicações através de XDG Desktop Entry.
+- [x] Abrir ficheiros e pastas através das APIs adequadas.
+- [x] Abrir URLs no navegador predefinido.
+- [x] Pré-visualizar a sequência de acções antes de activar.
+- [x] Mostrar sucesso, falha, aplicação em falta e timeout por item.
+- [x] Testes com aplicações reais e caminhos com espaços/caracteres especiais.
+
+As entradas `.desktop` são analisadas sem shell: `Exec` com metacharacteres, shells explícitos, códigos de campo desconhecidos ou caminhos inválidos é recusado. O lançamento usa `QProcess::start(programa, argumentos)`; o timeout de 30 s e o cancelamento aplicam-se ao arranque de cada acção, não ao tempo de vida da aplicação iniciada.
 
 **Saída:** o contexto consegue preparar aplicações e materiais de trabalho sem mexer em janelas.
 
