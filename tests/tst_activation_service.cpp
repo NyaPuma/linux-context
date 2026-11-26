@@ -104,8 +104,11 @@ class ActivationServiceTest final : public QObject {
 
   private Q_SLOTS:
     void previewListsActionsInOrder();
+    void previewShowsResolvedCommand();
     void missingApplicationAndInvalidExec();
     void fieldCodesPreservePathsAndArguments();
+    void embeddedFieldCodesExpandInToken();
+    void shellWrappersAndCommandArgumentRejected();
     void missingFileFailsBeforeLauncher();
     void relaysTimeoutAndCancel();
     void cancelStopsSequence();
@@ -134,14 +137,57 @@ void ActivationServiceTest::previewListsActionsInOrder() {
     FakeLauncher fake;
     ActivationService service(&repository, &fake);
     const QStringList preview = service.preview(QStringLiteral("ws-1"));
-    QCOMPARE(preview.size(), 3);
+    QCOMPARE(preview.size(), 6);
     QVERIFY2(preview.at(0).contains(QStringLiteral("Aplicação Falsa")), qPrintable(preview.at(0)));
-    QVERIFY2(preview.at(1).contains(QStringLiteral("em falta")), qPrintable(preview.at(1)));
-    QVERIFY2(preview.at(2).contains(QStringLiteral("https://example.org")),
-             qPrintable(preview.at(2)));
+    QVERIFY2(preview.at(1).contains(QStringLiteral("Executável: myapp")),
+             qPrintable(preview.at(1)));
+    QVERIFY2(preview.at(4).contains(QStringLiteral("em falta")), qPrintable(preview.at(4)));
+    QVERIFY2(preview.at(5).contains(QStringLiteral("https://example.org")),
+             qPrintable(preview.at(5)));
 
     service.showPreview(QStringLiteral("ws-1"));
-    QCOMPARE(service.previewList().size(), 3);
+    QCOMPARE(service.previewList().size(), 6);
+}
+
+void ActivationServiceTest::previewShowsResolvedCommand() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+    ScopedXdg xdg(temporaryDirectory);
+    xdg.writeDesktop(QStringLiteral("preview.desktop"),
+                     "[Desktop Entry]\nName=Aplicação Preview\nIcon=utilities-terminal\n"
+                     "Exec=myapp --name=%c --file=%f\n");
+
+    const QString document =
+        QDir(temporaryDirectory.path()).filePath(QStringLiteral("documento.txt"));
+    QFile file(document);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write("conteudo");
+    file.close();
+
+    WorkspaceRepository repository(temporaryDirectory.filePath(QStringLiteral("test.sqlite3")));
+    QString error;
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+    LaunchEntry launch = entry(QStringLiteral("a"), QStringLiteral("preview.desktop"),
+                               QStringLiteral("application"), document);
+    launch.arguments = {QStringLiteral("--extra")};
+    launch.workingDirectory = temporaryDirectory.path();
+    QVERIFY2(seed(repository, {launch}, &error), qPrintable(error));
+
+    FakeLauncher fake;
+    ActivationService service(&repository, &fake);
+    const QStringList lines = service.preview(QStringLiteral("ws-1"));
+    const QString joined = lines.join(u'\n');
+    QVERIFY2(lines.contains(QStringLiteral("Executável: myapp")), qPrintable(joined));
+    QVERIFY2(lines.contains(QStringLiteral("Argumentos: --name=Aplicação Preview --file=") +
+                            document + QStringLiteral(" --extra")),
+             qPrintable(joined));
+    QVERIFY2(lines.contains(QStringLiteral("Directório de trabalho: ") + temporaryDirectory.path()),
+             qPrintable(joined));
+    QCOMPARE(fake.launchCount, 0);
+
+    service.showPreview(QStringLiteral("ws-1"));
+    QCOMPARE(fake.launchCount, 0);
+    QCOMPARE(service.previewList(), lines);
 }
 
 void ActivationServiceTest::missingApplicationAndInvalidExec() {
@@ -221,6 +267,68 @@ void ActivationServiceTest::fieldCodesPreservePathsAndArguments() {
     QVERIFY(doubleApp.has_value());
     QVERIFY(!buildLaunchCommand(*doubleApp, launch, &error).has_value());
     QVERIFY(!error.isEmpty());
+}
+
+void ActivationServiceTest::embeddedFieldCodesExpandInToken() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+    ScopedXdg xdg(temporaryDirectory);
+    const QString location =
+        xdg.writeDesktop(QStringLiteral("embedded.desktop"),
+                         "[Desktop Entry]\nName=Aplicação Teste\nIcon=utilities-terminal\n"
+                         "Exec=myapp --name=%c --icon=%i --where=%k --file=%f\n");
+    QVERIFY(!location.isEmpty());
+
+    const QString document =
+        QDir(temporaryDirectory.path()).filePath(QStringLiteral("documento.txt"));
+    QFile file(document);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write("conteudo");
+    file.close();
+
+    const auto app = XdgDesktopEntry::find(QStringLiteral("embedded.desktop"));
+    QVERIFY2(app.has_value(), "a entrada .desktop devia ser encontrada");
+    QVERIFY2(app->error.isEmpty(), qPrintable(app->error));
+
+    QString error;
+    const auto command =
+        buildLaunchCommand(*app,
+                           entry(QStringLiteral("a"), QStringLiteral("embedded.desktop"),
+                                 QStringLiteral("application"), document),
+                           &error);
+    QVERIFY2(command.has_value(), qPrintable(error));
+    QCOMPARE(command->arguments, QStringList({QStringLiteral("--name=Aplicação Teste"),
+                                              QStringLiteral("--icon=utilities-terminal"),
+                                              QStringLiteral("--where=") + location,
+                                              QStringLiteral("--file=") + document}));
+}
+
+void ActivationServiceTest::shellWrappersAndCommandArgumentRejected() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+    ScopedXdg xdg(temporaryDirectory);
+    xdg.writeDesktop(QStringLiteral("wrapped.desktop"),
+                     "[Desktop Entry]\nName=Wrapped\nExec=env sh -c \"echo ola\"\n");
+    xdg.writeDesktop(QStringLiteral("dashc.desktop"),
+                     "[Desktop Entry]\nName=DashC\nExec=myapp -c \"echo ola\"\n");
+    xdg.writeDesktop(QStringLiteral("pkexec.desktop"),
+                     "[Desktop Entry]\nName=Privileged\nExec=pkexec myapp\n");
+
+    ProcessLauncher launcher;
+    for (const QString& id : {QStringLiteral("wrapped.desktop"), QStringLiteral("dashc.desktop")}) {
+        bool called = false;
+        LaunchStatus status = LaunchStatus::Launched;
+        launcher.launch(entry(QStringLiteral("a"), id), [&called, &status](LaunchResult result) {
+            status = result.status;
+            called = true;
+        });
+        QVERIFY(called);
+        QCOMPARE(status, LaunchStatus::InvalidEntry);
+    }
+
+    const auto privileged = XdgDesktopEntry::find(QStringLiteral("pkexec.desktop"));
+    QVERIFY(privileged.has_value());
+    QVERIFY(!privileged->error.isEmpty());
 }
 
 void ActivationServiceTest::missingFileFailsBeforeLauncher() {

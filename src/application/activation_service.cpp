@@ -84,9 +84,24 @@ QStringList ActivationService::preview(const QString& workspaceId) const {
             } else if (application->tryExecMissing) {
                 lines.append(QStringLiteral("Aplicação indisponível: %1").arg(entry.desktopId));
             } else {
+                QString commandError;
+                const auto command = buildLaunchCommand(*application, entry, &commandError);
+                if (!command.has_value()) {
+                    lines.append(QStringLiteral("Acção inválida: %1").arg(commandError));
+                    break;
+                }
                 const QString name =
                     application->name.isEmpty() ? application->desktopId : application->name;
                 lines.append(QStringLiteral("Aplicação: %1 (%2)").arg(name, entry.desktopId));
+                lines.append(QStringLiteral("Executável: %1").arg(command->program));
+                lines.append(QStringLiteral("Argumentos: %1")
+                                 .arg(command->arguments.isEmpty()
+                                          ? QStringLiteral("(nenhum)")
+                                          : command->arguments.join(u' ')));
+                lines.append(QStringLiteral("Directório de trabalho: %1")
+                                 .arg(command->workingDirectory.isEmpty()
+                                          ? QStringLiteral("(por omissão)")
+                                          : command->workingDirectory));
             }
             break;
         }

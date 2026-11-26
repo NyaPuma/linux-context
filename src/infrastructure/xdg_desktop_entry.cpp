@@ -63,12 +63,26 @@ bool safeArgument(const QString& argument) {
     return true;
 }
 
-bool isShell(const QString& program) {
-    static const QStringList shells{QStringLiteral("sh"),   QStringLiteral("bash"),
-                                    QStringLiteral("dash"), QStringLiteral("zsh"),
-                                    QStringLiteral("ksh"),  QStringLiteral("fish"),
-                                    QStringLiteral("csh"),  QStringLiteral("tcsh")};
-    return shells.contains(QFileInfo(program).fileName().toLower());
+// shortcut: deny-list only; upgrade to a real Exec validator if new wrappers appear.
+bool isShellOrWrapper(const QString& program) {
+    static const QStringList blocked{
+        QStringLiteral("sh"),       QStringLiteral("bash"),        QStringLiteral("dash"),
+        QStringLiteral("zsh"),      QStringLiteral("ksh"),         QStringLiteral("fish"),
+        QStringLiteral("csh"),      QStringLiteral("tcsh"),        QStringLiteral("env"),
+        QStringLiteral("pkexec"),   QStringLiteral("sudo"),        QStringLiteral("xargs"),
+        QStringLiteral("nohup"),    QStringLiteral("setsid"),      QStringLiteral("nice"),
+        QStringLiteral("flatpak"),  QStringLiteral("flatpak-run"), QStringLiteral("toolbox"),
+        QStringLiteral("distrobox")};
+    return blocked.contains(QFileInfo(program).fileName().toLower());
+}
+
+bool hasShellCommandArgument(const QStringList& tokens) {
+    for (const QString& token : tokens) {
+        if (token == QStringLiteral("-c") || token == QStringLiteral("/c")) {
+            return true;
+        }
+    }
+    return false;
 }
 
 bool validFieldCodes(const QString& token) {
@@ -205,8 +219,10 @@ std::optional<XdgDesktopEntry> XdgDesktopEntry::find(const QString& desktopId) {
         if (result.error.isEmpty() && result.execTokens.isEmpty()) {
             result.error = QStringLiteral("A entrada .desktop não tem Exec.");
         }
-        if (result.error.isEmpty() && isShell(result.execTokens.constFirst())) {
-            result.error = QStringLiteral("Exec não pode executar uma shell.");
+        if (result.error.isEmpty() && (isShellOrWrapper(result.execTokens.constFirst()) ||
+                                       hasShellCommandArgument(result.execTokens))) {
+            result.error =
+                QStringLiteral("Exec não pode executar uma shell ou passar-lhe um comando.");
         }
         return result;
     }
@@ -237,8 +253,8 @@ std::optional<LaunchCommand> buildLaunchCommand(const XdgDesktopEntry& applicati
         fail(error, QStringLiteral("O executável não pode conter códigos de campo."));
         return std::nullopt;
     }
-    if (isShell(command.program)) {
-        fail(error, QStringLiteral("Exec não pode executar uma shell."));
+    if (isShellOrWrapper(command.program) || hasShellCommandArgument(application.execTokens)) {
+        fail(error, QStringLiteral("Exec não pode executar uma shell ou passar-lhe um comando."));
         return std::nullopt;
     }
 
@@ -310,6 +326,17 @@ std::optional<LaunchCommand> buildLaunchCommand(const XdgDesktopEntry& applicati
             const QChar code = token.at(++position);
             if (code == u'%') {
                 expanded.append(u'%');
+                continue;
+            }
+            if (code == u'i' || code == u'c' || code == u'k') {
+                if (code == u'i') {
+                    expanded.append(application.icon);
+                } else if (code == u'c') {
+                    expanded.append(application.name.isEmpty() ? application.desktopId
+                                                               : application.name);
+                } else {
+                    expanded.append(application.location);
+                }
                 continue;
             }
             if (code == u'd' || code == u'D' || code == u'n' || code == u'N' || code == u'v' ||
