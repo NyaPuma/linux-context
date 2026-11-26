@@ -40,10 +40,17 @@ public:
                              const QList<Automation>& automations, QString* error = nullptr);
     [[nodiscard]] QList<LaunchEntry> launchEntries(const QString& workspaceId,
                                                    QString* error = nullptr) const;
+    bool addLaunchEntry(const QString& workspaceId, const LaunchEntry& entry,
+                        QString* error = nullptr);
+    bool updateLaunchEntry(const LaunchEntry& entry, QString* error = nullptr);
+    bool removeLaunchEntry(const QString& id, QString* error = nullptr);
     [[nodiscard]] std::optional<WindowLayout> windowLayout(const QString& workspaceId,
                                                            QString* error = nullptr) const;
+    bool saveWindowLayout(const QString& workspaceId, const WindowLayout& layout,
+                          QString* error = nullptr);
     [[nodiscard]] QList<Automation> automations(const QString& workspaceId,
                                                 QString* error = nullptr) const;
+    bool saveAutomation(const Automation& automation, QString* error = nullptr);
 
   private:
     [[nodiscard]] QList<Workspace> readWorkspaces(bool includeArchived, QString* error) const;

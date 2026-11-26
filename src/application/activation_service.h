@@ -23,6 +23,7 @@ class ActivationService final : public QObject {
     Q_PROPERTY(QString backendMessage READ backendMessage NOTIFY backendStatusChanged)
     Q_PROPERTY(
         QVariantList backendCapabilities READ backendCapabilities NOTIFY backendStatusChanged)
+    Q_PROPERTY(QString layoutStatus READ layoutStatus NOTIFY layoutStatusChanged)
 
   public:
     explicit ActivationService(WorkspaceRepository* repository, ApplicationLauncher* launcher,
@@ -40,11 +41,14 @@ class ActivationService final : public QObject {
     [[nodiscard]] QString backendStatus() const;
     [[nodiscard]] QString backendMessage() const;
     [[nodiscard]] QVariantList backendCapabilities() const;
+    [[nodiscard]] QString layoutStatus() const;
 
     Q_INVOKABLE void showPreview(const QString& workspaceId);
     Q_INVOKABLE void activateWorkspace(const QString& workspaceId);
     Q_INVOKABLE void cancelActivation();
     Q_INVOKABLE void refreshBackendStatus();
+    Q_INVOKABLE void captureWorkspaceLayout(const QString& workspaceId);
+    Q_INVOKABLE void restoreWorkspaceLayout(const QString& workspaceId);
     void setCompositor(Compositor compositor);
 
   Q_SIGNALS:
@@ -53,10 +57,14 @@ class ActivationService final : public QObject {
     void resultListChanged();
     void activeChanged();
     void backendStatusChanged();
+    void layoutStatusChanged();
 
   private:
     [[nodiscard]] QStringList previewLines(const QString& workspaceId, bool* error) const;
     [[nodiscard]] LaunchResult openTarget(const LaunchEntry& entry) const;
+    [[nodiscard]] QString layoutBackendError(Capability capability) const;
+    void setLayoutStatus(const QString& status);
+    void restoreLayoutForWorkspace(const QString& workspaceId, bool appendResult);
     void handleResult(int index, LaunchResult result);
     void activateNext();
     void setActive(bool value);
@@ -70,6 +78,8 @@ class ActivationService final : public QObject {
     QStringList m_previewList;
     QStringList m_resultList;
     QString m_previewStatus = QStringLiteral("empty");
+    QString m_layoutStatus;
+    QString m_currentWorkspaceId;
     QString m_backendId;
     Compositor m_compositor = Compositor::Unknown;
     QString m_backendStatus = QStringLiteral("checking");

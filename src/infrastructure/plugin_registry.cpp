@@ -14,6 +14,7 @@ constexpr char kPluginsGroup[] = "Plugins";
 constexpr char kTrustedKey[] = "trusted";
 constexpr char kEnabledKey[] = "enabled";
 constexpr char kPluginDirectory[] = "linuxcontext/plugins";
+constexpr qint64 kMaxManifestBytes = 256 * 1024;
 
 KConfigGroup stateGroup(KConfig* config, const QString& id) {
     KConfigGroup pluginsGroup(config, QLatin1String(kPluginsGroup));
@@ -52,6 +53,10 @@ void PluginRegistry::discover() {
         QFile file(directory.filePath(fileName));
         if (!file.open(QIODevice::ReadOnly)) {
             qWarning().noquote() << "Não foi possível ler o manifesto:" << file.fileName();
+            continue;
+        }
+        if (file.size() > kMaxManifestBytes) {
+            qWarning().noquote() << "Manifesto demasiado grande, ignorado:" << file.fileName();
             continue;
         }
         QString error;

@@ -16,6 +16,7 @@ class AutomationEngine final : public QObject {
     Q_PROPERTY(bool running READ running NOTIFY runningChanged)
     Q_PROPERTY(QVariantList runHistory READ runHistory NOTIFY historyChanged)
     Q_PROPERTY(QStringList currentLog READ currentLog NOTIFY currentLogChanged)
+    Q_PROPERTY(QString saveError READ saveError NOTIFY saveErrorChanged)
 
   public:
     using Callback = std::function<void(const AutomationRun&)>;
@@ -30,13 +31,18 @@ class AutomationEngine final : public QObject {
     [[nodiscard]] bool running() const;
     [[nodiscard]] QStringList currentLog() const;
     [[nodiscard]] QVariantList runHistory() const;
+    [[nodiscard]] QString saveError() const;
     void setConfirmationCallback(std::function<bool(const QString&)> callback);
+    void setSaveError(const QString& message);
 
     Q_INVOKABLE QString runDraft(const QString& workspaceId, const QString& name,
                                  const QString& trigger, const QStringList& encodedActions,
                                  bool consentGiven);
     Q_INVOKABLE QString runSaved(const QString& workspaceId, const QString& automationId,
                                  bool consentGiven);
+    Q_INVOKABLE QString saveAutomation(const QString& workspaceId, const QString& id,
+                                       const QString& name, const QString& trigger,
+                                       const QStringList& encodedActions);
     Q_INVOKABLE QStringList previewDraft(const QStringList& encodedActions,
                                          const QString& trigger, bool consentGiven) const;
     Q_INVOKABLE QVariantList savedAutomations(const QString& workspaceId) const;
@@ -47,6 +53,7 @@ class AutomationEngine final : public QObject {
     void historyChanged();
     void runningChanged();
     void currentLogChanged();
+    void saveErrorChanged();
 
   private:
     struct PendingRun final {
@@ -61,7 +68,6 @@ class AutomationEngine final : public QObject {
     void continueAfter(const QString& runId, int delayMs);
     void recordStep(const QString& runId, const QString& line, bool failed);
     void finish(const QString& runId, const QString& status, const QString& logLine = {});
-    void refuse(const Automation& automation, Callback callback, const QString& reason);
     [[nodiscard]] static bool safeTarget(const QString& target);
     [[nodiscard]] static TriggerKind triggerKindOf(const QString& trigger);
     [[nodiscard]] static bool needsConsent(TriggerKind kind);
@@ -74,5 +80,6 @@ class AutomationEngine final : public QObject {
     QHash<QString, PendingRun> m_pending;
     QList<AutomationRun> m_runs;
     QString m_currentRunId;
+    QString m_saveError;
     std::function<bool(const QString&)> m_confirmation;
 };

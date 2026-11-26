@@ -18,10 +18,10 @@ public:
     [[nodiscard]] QString path() const;
 
 private:
-    [[nodiscard]] bool runMigration(int version);
+  [[nodiscard]] bool runMigration(int version, QString* error);
 
-    QString m_path;
-    QString m_connectionName;
-    QSqlDatabase m_database;
-    bool m_initialized = false;
+  QString m_path;
+  QString m_connectionName;
+  QSqlDatabase m_database;
+  bool m_initialized = false;
 };

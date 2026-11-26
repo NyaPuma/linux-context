@@ -16,6 +16,7 @@ class WorkspaceListModelTest final : public QObject {
     void movesAndSearches();
     void searchesDescriptionAndTags();
     void exportsAndImportsFiles();
+    void managesLaunchEntriesWithValidation();
 };
 
 namespace {
@@ -282,6 +283,53 @@ void WorkspaceListModelTest::exportsAndImportsFiles() {
     QVERIFY(!model.importWorkspaceFromFile(QUrl::fromLocalFile(path)));
     QVERIFY(!model.errorMessage().isEmpty());
     QCOMPARE(namesFrom(model), QStringList({QStringLiteral("Exportável")}));
+}
+
+void WorkspaceListModelTest::managesLaunchEntriesWithValidation() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+    WorkspaceRepository repository(temporaryDirectory.filePath(QStringLiteral("test.sqlite3")));
+    QString error;
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+    const auto created = repository.create(QStringLiteral("Acções"), QString(), &error);
+    QVERIFY2(created.has_value(), qPrintable(error));
+    WorkspaceListModel model(&repository);
+
+    QVERIFY(model.addLaunchEntry(created->id, QStringLiteral("org.kde.kate.desktop"), QString(),
+                                 {QStringLiteral("--new")}, temporaryDirectory.path(),
+                                 QStringLiteral("application"), 0));
+    QVERIFY(model.errorMessage().isEmpty());
+    const QVariantList rows = model.launchEntries(created->id);
+    QCOMPARE(rows.size(), 1);
+    const QVariantMap row = rows.constFirst().toMap();
+    QCOMPARE(row.value(QStringLiteral("desktopId")).toString(),
+             QStringLiteral("org.kde.kate.desktop"));
+    QCOMPARE(row.value(QStringLiteral("arguments")).toStringList(),
+             QStringList({QStringLiteral("--new")}));
+
+    const QString id = row.value(QStringLiteral("id")).toString();
+    QVERIFY2(model.updateLaunchEntry(id, QString(), QStringLiteral("https://example.test"), {}, {},
+                                     QStringLiteral("url"), 1),
+             qPrintable(model.errorMessage()));
+    const QVariantMap updated = model.launchEntries(created->id).constFirst().toMap();
+    QCOMPARE(updated.value(QStringLiteral("type")).toString(), QStringLiteral("url"));
+    QCOMPARE(updated.value(QStringLiteral("sortOrder")).toInt(), 1);
+    QVERIFY(model.removeLaunchEntry(id));
+    QVERIFY(model.launchEntries(created->id).isEmpty());
+
+    QVERIFY(!model.addLaunchEntry(created->id, QStringLiteral("../mal.desktop"), QString(), {}, {},
+                                  QStringLiteral("application"), 0));
+    QVERIFY(!model.errorMessage().isEmpty());
+    QVERIFY(!model.addLaunchEntry(created->id, QString(), QStringLiteral("https://example.test"),
+                                  {QStringLiteral("a;rm -rf")}, {}, QStringLiteral("url"), 0));
+    QVERIFY(!model.errorMessage().isEmpty());
+    QVERIFY(!model.addLaunchEntry(created->id, QString(), QStringLiteral("../fora"), {}, {},
+                                  QStringLiteral("file"), 0));
+    QVERIFY(!model.errorMessage().isEmpty());
+    QVERIFY(!model.addLaunchEntry(created->id, QString(), QString(), {}, {},
+                                  QStringLiteral("desconhecido"), 0));
+    QVERIFY(!model.errorMessage().isEmpty());
+    QVERIFY(model.launchEntries(created->id).isEmpty());
 }
 
 QTEST_GUILESS_MAIN(WorkspaceListModelTest)

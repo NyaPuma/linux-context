@@ -2,7 +2,6 @@
 
 #include <QDesktopServices>
 #include <QFileInfo>
-#include <QJsonArray>
 #include <QLoggingCategory>
 #include <QTimer>
 #include <QUrl>
@@ -12,8 +11,6 @@
 namespace {
 
 Q_LOGGING_CATEGORY(automationEngine, "linuxcontext.automation")
-
-constexpr int kMaxDelayMs = 5 * 60 * 1000;
 
 bool hasShellCharacters(const QString& text) {
     return text.contains(u';') || text.contains(u'|') || text.contains(u'`') ||
@@ -163,6 +160,76 @@ QString AutomationEngine::runSaved(const QString& workspaceId, const QString& au
     return {};
 }
 
+QString AutomationEngine::saveError() const {
+    return m_saveError;
+}
+
+void AutomationEngine::setSaveError(const QString& message) {
+    if (m_saveError == message) {
+        return;
+    }
+    m_saveError = message;
+    Q_EMIT saveErrorChanged();
+}
+
+QString AutomationEngine::saveAutomation(const QString& workspaceId, const QString& id,
+                                         const QString& name, const QString& trigger,
+                                         const QStringList& encodedActions) {
+    if (m_repository == nullptr || workspaceId.trimmed().isEmpty()) {
+        setSaveError(QStringLiteral("Contexto ou serviço de dados indisponível."));
+        return {};
+    }
+    if (name.trimmed().isEmpty()) {
+        setSaveError(QStringLiteral("A automatização precisa de um nome."));
+        return {};
+    }
+    if (triggerKindOf(trigger) == TriggerKind::Manual &&
+        trigger.trimmed() != QStringLiteral("manual")) {
+        setSaveError(QStringLiteral("Gatilho desconhecido."));
+        return {};
+    }
+
+    QStringList errors;
+    const QList<AutomationAction> actions = decodeActions(encodedActions, &errors);
+    if (actions.isEmpty()) {
+        errors.append(QStringLiteral("A automatização precisa de pelo menos uma acção."));
+    }
+    static const QStringList types{QStringLiteral("delay"), QStringLiteral("launch"),
+                                   QStringLiteral("openUrl"), QStringLiteral("setDesktop")};
+    for (const AutomationAction& action : actions) {
+        if (!types.contains(action.type)) {
+            errors.append(QStringLiteral("Tipo de acção desconhecido: %1").arg(action.type));
+        } else if (action.type == QStringLiteral("delay")) {
+            if (action.delayMs < 0 || action.delayMs > kMaxAutomationDelayMs) {
+                errors.append(QStringLiteral("Atraso fora do intervalo permitido."));
+            }
+        } else if (!safeTarget(action.target)) {
+            errors.append(QStringLiteral("Destino de acção inválido."));
+        }
+    }
+    if (!errors.isEmpty()) {
+        setSaveError(errors.join(QStringLiteral("; ")));
+        return {};
+    }
+
+    Automation automation;
+    automation.id = id.isEmpty() ? QUuid::createUuid().toString(QUuid::WithoutBraces) : id;
+    automation.workspaceId = workspaceId;
+    automation.name = name.trimmed();
+    automation.trigger = trigger.trimmed().toLower();
+    automation.enabled = true;
+    automation.actions = actions;
+
+    QString error;
+    if (!m_repository->saveAutomation(automation, &error)) {
+        setSaveError(error.isEmpty() ? QStringLiteral("Não foi possível guardar a automatização.")
+                                     : error);
+        return {};
+    }
+    setSaveError({});
+    return automation.id;
+}
+
 QStringList AutomationEngine::previewDraft(const QStringList& encodedActions,
                                            const QString& trigger, bool consentGiven) const {
     QStringList lines;
@@ -226,7 +293,7 @@ void AutomationEngine::executeNext(const QString& runId) {
     m_pending.insert(runId, pending);
 
     if (action.type == QStringLiteral("delay")) {
-        if (action.delayMs < 0 || action.delayMs > kMaxDelayMs) {
+        if (action.delayMs < 0 || action.delayMs > kMaxAutomationDelayMs) {
             recordStep(runId, QStringLiteral("Falha: atraso fora do intervalo permitido."), true);
             continueAfter(runId, 0);
             return;

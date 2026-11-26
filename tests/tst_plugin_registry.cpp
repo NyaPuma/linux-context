@@ -62,6 +62,7 @@ class PluginRegistryTest final : public QObject {
     void untrustedPluginRemainsDisabled();
     void trustAndEnablePersist();
     void invalidManifestSkippedDuringDiscovery();
+    void oversizedManifestSkippedDuringDiscovery();
 };
 
 void PluginRegistryTest::validManifestParses() {
@@ -171,6 +172,25 @@ void PluginRegistryTest::invalidManifestSkippedDuringDiscovery() {
         QDir(directory.path()).filePath(QStringLiteral("linuxcontext/plugins"));
     writeManifest(pluginDirectory, QStringLiteral("bad.json"),
                   QByteArrayLiteral("{\"id\":\"bad\"}"));
+    writeManifest(pluginDirectory, QStringLiteral("clock.json"), manifestData());
+
+    KConfig config(directory.filePath(QStringLiteral("plugins.rc")), KConfig::SimpleConfig);
+    PluginRegistry registry(&config);
+    registry.discover();
+
+    QCOMPARE(registry.available().size(), 1);
+    QVERIFY(registry.available().contains(QLatin1String(kPluginId)));
+}
+
+void PluginRegistryTest::oversizedManifestSkippedDuringDiscovery() {
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const ScopedDataHome dataHome(directory.path().toUtf8());
+    const QString pluginDirectory =
+        QDir(directory.path()).filePath(QStringLiteral("linuxcontext/plugins"));
+    QByteArray oversized = manifestData();
+    oversized.append(QByteArray(300 * 1024, ' '));
+    writeManifest(pluginDirectory, QStringLiteral("huge.json"), oversized);
     writeManifest(pluginDirectory, QStringLiteral("clock.json"), manifestData());
 
     KConfig config(directory.filePath(QStringLiteral("plugins.rc")), KConfig::SimpleConfig);

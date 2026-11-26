@@ -8,24 +8,69 @@
 #include <QJsonObject>
 #include <QRegularExpression>
 #include <QSaveFile>
+#include <QUuid>
+#include <QVariantMap>
 #include <utility>
 
 namespace {
 
-bool validIconName(const QString& value) {
-    if (value.isEmpty()) {
-        return true;
-    }
-    static const QRegularExpression pattern(QStringLiteral("^[A-Za-z0-9][A-Za-z0-9_.+-]{0,63}$"));
-    return pattern.match(value).hasMatch();
+bool validEntryType(const QString& type) {
+    static const QStringList types{QStringLiteral("application"), QStringLiteral("file"),
+                                   QStringLiteral("url")};
+    return types.contains(type.trimmed().toLower());
 }
 
-bool validAccentColor(const QString& value) {
-    if (value.isEmpty()) {
-        return true;
+bool validDesktopId(const QString& id) {
+    static const QRegularExpression pattern(
+        QStringLiteral("^[A-Za-z0-9][A-Za-z0-9_.+@-]*\\.desktop$"));
+    return !id.contains(QStringLiteral("..")) && pattern.match(id).hasMatch();
+}
+
+bool safeEntryText(const QString& value) {
+    return !value.contains(u';') && !value.contains(u'|') && !value.contains(u'`') &&
+           !value.contains(QStringLiteral("$(")) && !value.contains(u'\n');
+}
+
+bool validLaunchEntryData(const QString& desktopId, const QString& path,
+                          const QStringList& arguments, const QString& workingDirectory,
+                          const QString& type, int sortOrder, QString* error) {
+    const auto reject = [error](const QString& message) {
+        if (error != nullptr) {
+            *error = message;
+        }
+        return false;
+    };
+    const QString cleanType = type.trimmed().toLower();
+    if (!validEntryType(cleanType)) {
+        return reject(QStringLiteral("Tipo de acção inválido (application, file ou url)."));
     }
-    static const QRegularExpression pattern(QStringLiteral("^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"));
-    return pattern.match(value).hasMatch();
+    if (sortOrder < 0) {
+        return reject(QStringLiteral("A ordem da acção não pode ser negativa."));
+    }
+    if (cleanType == QStringLiteral("application") && !validDesktopId(desktopId.trimmed())) {
+        return reject(QStringLiteral("ID .desktop inválido."));
+    }
+    if (cleanType != QStringLiteral("application") &&
+        (path.trimmed().isEmpty() || path.contains(QStringLiteral("..")) || !safeEntryText(path))) {
+        return reject(QStringLiteral("Caminho ou URL inválido."));
+    }
+    if (cleanType == QStringLiteral("url")) {
+        const QUrl url(path, QUrl::TolerantMode);
+        static const QStringList schemes{QStringLiteral("http"), QStringLiteral("https"),
+                                         QStringLiteral("mailto"), QStringLiteral("file")};
+        if (!url.isValid() || !schemes.contains(url.scheme())) {
+            return reject(QStringLiteral("O URL indicado não é suportado."));
+        }
+    }
+    if (workingDirectory.contains(QStringLiteral("..")) || !safeEntryText(workingDirectory)) {
+        return reject(QStringLiteral("Pasta de trabalho inválida."));
+    }
+    for (const QString& argument : arguments) {
+        if (!safeEntryText(argument)) {
+            return reject(QStringLiteral("Um argumento contém um carácter de shell."));
+        }
+    }
+    return true;
 }
 
 } // namespace
@@ -138,7 +183,8 @@ bool WorkspaceListModel::updateWorkspace(const QString& id, const QString& name,
     }
     const QString cleanIcon = iconName.trimmed();
     const QString cleanColor = accentColor.trimmed();
-    if (!validIconName(cleanIcon) || !validAccentColor(cleanColor)) {
+    if (!WorkspaceSerializer::validIconName(cleanIcon) ||
+        !WorkspaceSerializer::validAccentColor(cleanColor)) {
         setErrorMessage(QStringLiteral(
             "Ícone ou cor inválidos. Usa um nome de ícone simples e uma cor como #3daee9."));
         return false;
@@ -250,6 +296,90 @@ bool WorkspaceListModel::moveWorkspace(const QString& id, int direction) {
     }
 
     refresh();
+    setErrorMessage({});
+    return true;
+}
+
+QVariantList WorkspaceListModel::launchEntries(const QString& workspaceId) {
+    QVariantList result;
+    if (m_repository == nullptr) {
+        return result;
+    }
+    QString error;
+    for (const LaunchEntry& entry : m_repository->launchEntries(workspaceId, &error)) {
+        result.append(QVariantMap{{QStringLiteral("id"), entry.id},
+                                  {QStringLiteral("desktopId"), entry.desktopId},
+                                  {QStringLiteral("path"), entry.path},
+                                  {QStringLiteral("arguments"), entry.arguments},
+                                  {QStringLiteral("workingDirectory"), entry.workingDirectory},
+                                  {QStringLiteral("type"), entry.type},
+                                  {QStringLiteral("sortOrder"), entry.sortOrder}});
+    }
+    if (!error.isEmpty()) {
+        setErrorMessage(error);
+    }
+    return result;
+}
+
+bool WorkspaceListModel::addLaunchEntry(const QString& workspaceId, const QString& desktopId,
+                                        const QString& path, const QStringList& arguments,
+                                        const QString& workingDirectory, const QString& type,
+                                        int sortOrder) {
+    QString error;
+    if (!validLaunchEntryData(desktopId, path, arguments, workingDirectory, type, sortOrder,
+                              &error)) {
+        setErrorMessage(error);
+        return false;
+    }
+    LaunchEntry entry;
+    entry.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    entry.workspaceId = workspaceId;
+    entry.desktopId = desktopId.trimmed();
+    entry.path = path.trimmed();
+    entry.arguments = arguments;
+    entry.workingDirectory = workingDirectory.trimmed();
+    entry.type = type.trimmed().toLower();
+    entry.sortOrder = sortOrder;
+    if (!m_repository->addLaunchEntry(workspaceId, entry, &error)) {
+        setErrorMessage(error);
+        return false;
+    }
+    setErrorMessage({});
+    return true;
+}
+
+bool WorkspaceListModel::updateLaunchEntry(const QString& id, const QString& desktopId,
+                                           const QString& path, const QStringList& arguments,
+                                           const QString& workingDirectory, const QString& type,
+                                           int sortOrder) {
+    QString error;
+    if (!validLaunchEntryData(desktopId, path, arguments, workingDirectory, type, sortOrder,
+                              &error)) {
+        setErrorMessage(error);
+        return false;
+    }
+    LaunchEntry entry;
+    entry.id = id;
+    entry.desktopId = desktopId.trimmed();
+    entry.path = path.trimmed();
+    entry.arguments = arguments;
+    entry.workingDirectory = workingDirectory.trimmed();
+    entry.type = type.trimmed().toLower();
+    entry.sortOrder = sortOrder;
+    if (!m_repository->updateLaunchEntry(entry, &error)) {
+        setErrorMessage(error);
+        return false;
+    }
+    setErrorMessage({});
+    return true;
+}
+
+bool WorkspaceListModel::removeLaunchEntry(const QString& id) {
+    QString error;
+    if (!m_repository->removeLaunchEntry(id, &error)) {
+        setErrorMessage(error);
+        return false;
+    }
     setErrorMessage({});
     return true;
 }

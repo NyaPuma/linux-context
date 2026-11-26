@@ -7,6 +7,8 @@
 
 enum class TriggerKind { Manual, SessionStart, FileAppeared, Timer };
 
+inline constexpr int kMaxAutomationDelayMs = 5 * 60 * 1000;
+
 struct AutomationAction final {
     QString id;
     QString type;
