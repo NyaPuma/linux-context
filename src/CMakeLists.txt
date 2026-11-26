@@ -15,7 +15,12 @@ target_sources(linux-context
         domain/launch_entry.h
         domain/ports/application_launcher.h
         domain/window_layout.h
+        domain/ports/window_manager_backend.h
         domain/automation.h
+        infrastructure/window_protocol.h
+        infrastructure/window_protocol.cpp
+        infrastructure/kwin/kwin_window_backend.h
+        infrastructure/kwin/kwin_window_backend.cpp
         infrastructure/database.h
         infrastructure/database.cpp
         infrastructure/process_launcher.h
@@ -33,6 +38,9 @@ ecm_target_qml_sources(linux-context
         qml/Main.qml
 )
 
+set_target_properties(linux-context PROPERTIES AUTORCC ON)
+target_sources(linux-context PRIVATE infrastructure/kwin/kwin_script.qrc)
+
 target_include_directories(linux-context
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
@@ -41,6 +49,7 @@ target_include_directories(linux-context
 target_link_libraries(linux-context
     PRIVATE
         Qt6::Core
+        Qt6::DBus
         Qt6::Gui
         Qt6::Qml
         Qt6::Quick

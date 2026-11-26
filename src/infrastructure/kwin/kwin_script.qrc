@@ -1,0 +1,6 @@
+<RCC>
+    <qresource prefix="/org/linuxcontext/kwin">
+        <file alias="metadata.json">script/metadata.json</file>
+        <file alias="main.js">script/contents/code/main.js</file>
+    </qresource>
+</RCC>

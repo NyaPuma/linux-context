@@ -1,0 +1,59 @@
+# Matriz de capacidades — KDE Plasma 6 / Wayland
+
+Estado verificado em 2026-11-26 numa sessão real: KWin 6.8.3, Qt 6.12.1, Plasma Wayland,
+1 ecrã (`eDP-1`, 1920x1080, escala 1), 1 área de trabalho virtual.
+
+## Protocolo
+
+- Nome/versão: `org.linuxcontext.kwin.v1`, versão `1`. Qualquer outra versão é recusada.
+- Transporte: barramento D-Bus de sessão (sempre local). A aplicação expõe
+  `org.linuxcontext.Agent`, objecto `/linuxcontext`, interface `org.linuxcontext.Agent1`:
+  - `NextCommand() -> s`: devolve o próximo comando JSON (ou `""`).
+  - `PushResult(id, json)` e `PushState(id, json)` (ambos `ss`): recebem resultados do script.
+- Comandos: `list`, `capture`, `restore`, `move`, `switchDesktop`, com `id`, `protocol`,
+  `version` e `payload` validados nos dois lados.
+- Resultados: `ok`, `unsupported`, `unavailable`, `permission-required`, `failed`, `timeout`.
+  `timeout` é exposto à aplicação como `Failed`, nunca como sucesso.
+- Timeout de pedido: 3 s. Janelas desaparecidas ou não movíveis produzem `Failed` com os IDs
+  explicitos na mensagem; nunca se reporta sucesso parcial como sucesso completo.
+- O script é instalado por utilizador em `$XDG_DATA_HOME/kwin/scripts/linux-context/`
+  (`metadata.json` + `contents/code/main.js`), sem root. Não executa comandos externos:
+  usa apenas `callDBus`, `workspace.stackingOrder`, `window.internalId`, `frameGeometry`,
+  `output.name` (via índice de `workspace.screens`), `desktops`, `moveable`, `resizeable`,
+  `sendClientToScreen` e `setCurrentDesktopForScreen`.
+
+## Capacidades
+
+| Capacidade | Estado | Evidência | Limites reais |
+|---|---|---|---|
+| `EnumerateWindows` | `Supported` | Sessão real devolveu 2 janelas com `internalId`, `appId`, título, geometria, desktop e ecrã | Exclui janelas apagadas, `outline`, fundo de ecrã e painéis (`dock`); IDs são `{uuid}` válidos apenas durante a sessão |
+| `MoveResizeWindows` | `Supported` por janela | `move` com a geometria actual de uma janela Dolphin devolveu `ok` | `moveable === false` ou `resizeable === false` (ex.: painéis Plasmashell) devolve `Failed` com `immutableWindows`; não é ignorado |
+| `SwitchVirtualDesktop` | `Supported` | `switchDesktop(0, ecrã actual)` devolveu `ok` | Sessão de teste tem apenas 1 desktop; troca entre vários desktops não foi exercitada |
+| `MoveWindowBetweenDesktops` | `Supported` por API; não verificado em sessão múltipla | Script usa `window.desktops = [workspace.desktops[i]]` | Índice de desktop é posicional e pode mudar se a topologia virtual mudar; sessão de teste tem 1 desktop |
+| `IdentifyDisplays` | `Supported` | Janelas reportaram `screen = 0`, correspondente a `eDP-1` | É devolvido apenas o índice; nomes e mapeamento multi-monitor não são persistidos |
+
+## Estados explícitos
+
+- `Unsupported`: sessão não Plasma Wayland, KWin < 6, versão de protocolo diferente ou capacidade
+  ausente do conjunto anunciado pelo backend.
+- `Unavailable`: sessão/compositor não detectado, KWin sem resposta D-Bus, script não instalado
+  ou não carregado, serviço de agente não registado.
+- `PermissionRequired`: reservado para futuras capacidades que exijam consentimento; o KWin
+  não exige uma autorização adicional para as operações acima.
+- `Failed`: timeout, payload inválido, janela desaparecida, janela não movível ou erro do compositor.
+
+## Limitações documentadas
+
+- A aplicação não controla janelas arbitrárias fora do script KWin; Wayland não oferece uma API
+  universal para isso.
+- A captura guarda geometria da moldura (`frameGeometry`), não o estado completo (minimizada,
+  ecrã inteiro, maximização, actividades ou estado de tiling).
+- Alterações de escala/topologia entre captura e restauro não são reconciliadas: os índices de
+  ecrã/desktop são reinterpretados no momento do restauro e podem não corresponder ao layout original.
+- Janelas XWayland, diálogos transitórios, GTK e aplicações Qt não foram todas exercitadas; a matriz
+  acima não afirma compatibilidade para esses casos.
+- O script pode permanecer carregado no KWin se o agente terminar abruptamente; nesse caso faz
+  polling de `NextCommand` sem efeito. Pode ser descarregado com
+  `org.kde.kwin.Scripting.unloadScript`.
+- `org.kde.kwin.Scripting.start()` inicia todos os scripts carregados, não apenas este.
+- Não há telemetria, sincronização remota, root ou comandos de shell no protocolo.

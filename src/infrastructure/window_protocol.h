@@ -1,0 +1,87 @@
+#pragma once
+
+#include "domain/ports/window_manager_backend.h"
+
+#include <QHash>
+#include <QJsonObject>
+#include <QLatin1String>
+#include <QObject>
+#include <QString>
+#include <QStringList>
+#include <functional>
+#include <optional>
+
+class QTimer;
+
+namespace WindowProtocol {
+
+inline constexpr int kVersion = 1;
+inline constexpr QLatin1String kName{"org.linuxcontext.kwin.v1"};
+
+enum class CommandKind { List, Capture, Restore, Move, SwitchDesktop };
+
+struct WindowTarget final {
+    QString windowId;
+    QRect geometry;
+    int desktop = -1;
+    int screen = -1;
+};
+
+struct Command final {
+    QString id;
+    CommandKind kind = CommandKind::List;
+    QList<WindowTarget> targets;
+    int desktop = -1;
+    int screen = -1;
+};
+
+struct Result final {
+    QString id;
+    CapabilityStatus status = CapabilityStatus::Failed;
+    QString message;
+    QList<WindowInfo> windows;
+    QStringList missingWindows;
+    QStringList immutableWindows;
+};
+
+[[nodiscard]] QString commandName(CommandKind kind);
+[[nodiscard]] std::optional<CommandKind> commandKindFromString(const QString& value);
+[[nodiscard]] QString statusName(CapabilityStatus status);
+[[nodiscard]] CapabilityStatus statusFromName(const QString& value);
+
+[[nodiscard]] QJsonObject toJson(const Command& command);
+[[nodiscard]] std::optional<Command> commandFromJson(const QJsonObject& json,
+                                                     QString* error = nullptr);
+[[nodiscard]] QJsonObject toJson(const Result& result);
+[[nodiscard]] std::optional<Result> resultFromJson(const QJsonObject& json,
+                                                   QString* error = nullptr);
+[[nodiscard]] BackendResult toBackendResult(const Result& result);
+
+} // namespace WindowProtocol
+
+class WindowProtocolSession final : public QObject {
+    Q_OBJECT
+
+  public:
+    struct PendingRequest final {
+        std::function<void(BackendResult)> callback;
+        QTimer* timer = nullptr;
+    };
+
+    explicit WindowProtocolSession(int timeoutMs = 3000, QObject* parent = nullptr);
+    ~WindowProtocolSession() override;
+
+    void execute(const WindowProtocol::Command& command,
+                 std::function<void(BackendResult)> callback);
+    void handleMessage(const QJsonObject& message);
+    [[nodiscard]] QString nextCommand();
+    [[nodiscard]] int pendingCount() const;
+    void cancelPending(const QString& message);
+
+  private:
+    void complete(const QString& id, BackendResult result);
+
+    QStringList m_outbox;
+    QHash<QString, PendingRequest> m_pending;
+    int m_timeoutMs = 3000;
+};

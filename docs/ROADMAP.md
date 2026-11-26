@@ -41,16 +41,16 @@ As entradas `.desktop` são analisadas sem shell: `Exec` com metacharacteres, sh
 
 ## Fase 3 — KDE Plasma 6 / Wayland
 
-- [ ] Definir protocolo entre o serviço principal e o KWin Script.
-- [ ] Instalar/actualizar o script por utilizador sem privilégios de root.
-- [ ] Enumerar janelas com IDs estáveis durante a sessão.
-- [ ] Capturar geometria, ecrã, estado e desktop quando disponíveis.
-- [ ] Repor posições com tolerância a janelas que abrem mais tarde.
-- [ ] Detectar janelas que não podem ser movidas/redimensionadas.
+- [x] Definir protocolo entre o serviço principal e o KWin Script (`org.linuxcontext.kwin.v1`, ADR-0004).
+- [x] Instalar/actualizar o script por utilizador sem privilégios de root.
+- [x] Enumerar janelas com IDs estáveis durante a sessão (`window.internalId`).
+- [x] Capturar geometria da moldura, ecrã, desktop e permissões de movimento/redimensionamento.
+- [x] Repor posições com tolerância a janelas que abrem mais tarde (janelas ausentes são reportadas, não simuladas).
+- [x] Detectar janelas que não podem ser movidas/redimensionadas e devolver `Failed` explícito.
 - [ ] Testar com aplicações Qt, GTK, XWayland e janelas transitórias.
 - [ ] Tratar alterações na topologia de monitores e no escalonamento.
 
-**Saída:** captura/restauro previsível no Plasma Wayland, com limitações visíveis.
+**Estado:** backend, protocolo, instalador, matriz de capacidades e prova em sessão real concluídos (KWin 6.8.3); os dois últimos pontos permanecem em aberto e estão documentados como limitações em `docs/capability-matrix.md`.
 
 ## Fase 4 — layouts e regras
 
