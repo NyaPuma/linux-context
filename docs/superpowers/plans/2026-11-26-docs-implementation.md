@@ -223,3 +223,12 @@
 - [ ] **Step 1:** Clearly state that `clang-tidy`/`clazy-standalone` analysed `src/*.cpp` only (17 files, same scope as CI), not `tests/*.cpp`; replace "nenhum aviso novo veio das linhas alteradas" with a scope-qualified claim.
 - [ ] **Step 2:** Document that `activationService.layoutStatus` persists until the next capture/restore (accepted UX behaviour; stale *results* dialog was removed in Task 13).
 - [ ] **Step 3:** Verify `ctest --preset dev`, `ctest --preset release`, `git clang-format --diff HEAD`, commit `docs: clarify static-analysis scope and layout status`.
+
+---
+
+### Task 15: Traduzir nota de layoutStatus
+
+**Files:** Modify `docs/TESTING.md`.
+
+- [ ] **Step 1:** Traduzir para português europeu a frase em `docs/TESTING.md:131`, mantendo o identificador `activationService.layoutStatus` e a referência "Task 13".
+- [ ] **Step 2:** Confirmar `ctest --preset dev` e `ctest --preset release` (11/11) e `git clang-format --diff HEAD`; commit `docs: translate layout status note`.
