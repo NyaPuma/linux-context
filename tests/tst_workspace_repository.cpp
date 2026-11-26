@@ -8,6 +8,7 @@ class WorkspaceRepositoryTest final : public QObject {
 
 private Q_SLOTS:
     void createsAndListsWorkspace();
+    void createsWorkspaceWithoutDescription();
     void rejectsBlankName();
     void removesWorkspace();
 };
@@ -34,6 +35,24 @@ void WorkspaceRepositoryTest::createsAndListsWorkspace()
     QCOMPARE(workspaces.constFirst().id, created->id);
     QCOMPARE(workspaces.constFirst().name, QStringLiteral("Desenvolvimento"));
     QCOMPARE(workspaces.constFirst().description, QStringLiteral("Código, terminal e documentação"));
+}
+
+void WorkspaceRepositoryTest::createsWorkspaceWithoutDescription()
+{
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+
+    WorkspaceRepository repository(temporaryDirectory.filePath(QStringLiteral("test.sqlite3")));
+    QString error;
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+
+    const auto created = repository.create(QStringLiteral("Sem descrição"), QString(), &error);
+    QVERIFY2(created.has_value(), qPrintable(error));
+
+    const QList<Workspace> workspaces = repository.listAll(&error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(workspaces.size(), 1);
+    QCOMPARE(workspaces.constFirst().description, QStringLiteral(""));
 }
 
 void WorkspaceRepositoryTest::rejectsBlankName()

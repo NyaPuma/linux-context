@@ -123,7 +123,8 @@ std::optional<Workspace> WorkspaceRepository::create(
     Workspace workspace;
     workspace.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
     workspace.name = cleanName;
-    workspace.description = description.trimmed();
+    workspace.description =
+        description.trimmed().isNull() ? QStringLiteral("") : description.trimmed();
     workspace.createdAt = QDateTime::currentDateTimeUtc();
 
     QSqlQuery query(m_database);
