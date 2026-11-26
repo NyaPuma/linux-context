@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  push:
+    branches: [feature/docs-implementation, main]
+  pull_request:
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:base
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # git clang-format needs the base commit available locally.
+          fetch-depth: 0
+
+      - name: Install Arch/KF6 build dependencies
+        run: |
+          pacman -Sy --noconfirm archlinux-keyring
+          pacman -Syu --noconfirm --needed \
+            base-devel cmake ninja extra-cmake-modules \
+            qt6-base qt6-declarative qt6-tools \
+            kirigami ki18n kcoreaddons kiconthemes kconfig kcolorscheme \
+            qqc2-desktop-style breeze \
+            clang appstream desktop-file-utils gettext python-yaml git
+
+      - name: Configure (dev preset)
+        run: cmake --preset dev
+
+      - name: Build (dev preset)
+        run: cmake --build --preset dev
+
+      - name: Test (dev preset)
+        run: ctest --preset dev --output-on-failure
+
+      - name: Format check (changed lines only)
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASE="${{ github.event.pull_request.base.sha }}"
+          else
+            BASE="${{ github.event.before }}"
+          fi
+          if [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            echo "No usable base commit; skipping diff-based format check."
+            exit 0
+          fi
+          git clang-format --diff "$BASE" > /tmp/format.diff
+          if grep -q '^diff --git' /tmp/format.diff; then
+            cat /tmp/format.diff
+            echo "Formatting changes are required in the diff." >&2
+            exit 1
+          fi
+
+      - name: Static analysis (clang-tidy, warnings recorded)
+        run: |
+          # GCC adds a flag clang cannot parse; filter the compile database first.
+          mkdir -p /tmp/compile-db
+          python3 - <<'PY'
+          import json, shlex
+          entries = json.load(open("build/dev/compile_commands.json"))
+          for entry in entries:
+              args = shlex.split(entry["command"])
+              entry["command"] = shlex.join(a for a in args if a != "-mno-direct-extern-access")
+          json.dump(entries, open("/tmp/compile-db/compile_commands.json", "w"))
+          PY
+          find src -name '*.cpp' -print0 | xargs -0 clang-tidy -p /tmp/compile-db --quiet --warnings-as-errors=
+
+      - name: Packaging metadata validation
+        run: |
+          appstreamcli validate --no-net org.linuxcontext.LinuxContext.metainfo.xml
+          desktop-file-validate org.linuxcontext.LinuxContext.desktop
+          msgfmt --check --check-header -o /dev/null po/linux-context.pot
+          python3 -c 'import json,sys; json.load(open(sys.argv[1]))' CMakePresets.json
+          python3 -c 'import yaml,sys; yaml.safe_load(open(sys.argv[1]))' flatpak/org.linuxcontext.LinuxContext.yaml
+          python3 -c 'import yaml,sys; yaml.safe_load(open(sys.argv[1]))' .github/workflows/ci.yml

@@ -57,4 +57,14 @@ install(
     DESTINATION ${KDE_INSTALL_APPDIR}
 )
 
+install(
+    FILES org.linuxcontext.LinuxContext.metainfo.xml
+    DESTINATION ${KDE_INSTALL_METAINFODIR}
+)
+
+install(
+    FILES icons/hicolor/scalable/apps/org.linuxcontext.LinuxContext.svg
+    DESTINATION ${KDE_INSTALL_ICONDIR}/hicolor/scalable/apps
+)
+
 feature_summary(WHAT ALL INCLUDE_QUIET_PACKAGES FATAL_ON_MISSING_REQUIRED_PACKAGES)

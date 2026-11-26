@@ -1,11 +1,11 @@
 # Linux Context
 
 **Gestor de contextos e produtividade para Linux**  
-Estado: protótipo técnico inicial — versão `0.1.0`
+Estado: protótipo técnico — versão `0.1.0`
 
-Linux Context pretende permitir que uma pessoa prepare, guarde e recupere ambientes de trabalho completos: aplicações, projectos, ficheiros, janelas, monitores e automatizações associadas a cada actividade.
+Linux Context permite preparar, guardar e recuperar contextos de trabalho locais: aplicações, projectos, ficheiros, disposições de janelas e automatizações associadas a cada actividade.
 
-> Este repositório é uma base de arranque, não uma aplicação final. A versão incluída já tem uma janela Kirigami, criação/listagem/remoção de contextos e persistência SQLite. Ainda não inicia aplicações nem captura/restaura janelas.
+> Esta é uma versão de protótipo, não uma aplicação final. Inclui gestão de contextos em SQLite, lançamento seguro com pré-visualização e confirmação, importação/exportação JSON versionada, backend de janelas validado em Plasma Wayland, personalização, motor de automatizações e uma API de plugins declarativa. Não há suporte validado para outros compositores, carregamento de código nativo de plugins, sincronização remota nem telemetria. Ver `docs/ROADMAP.md` e `docs/capability-matrix.md`.
 
 ## Objectivos do produto
 
@@ -35,19 +35,24 @@ A escolha é explicada em `docs/TOOLING_AND_MCP.md` e nas decisões em `docs/dec
 
 ## Estado do protótipo
 
-- [x] Estrutura CMake/ECM/KF6.
-- [x] Interface Kirigami inicial.
+- [x] Estrutura CMake/ECM/KF6 e 11 alvos CTest aprovados.
+- [x] Interface Kirigami completa (gestão, preferências, automatizações, plugins).
 - [x] Modelo de lista ligado a QML.
-- [x] Repositório SQLite.
-- [x] Criar, listar e remover contextos.
-- [x] Testes unitários da persistência escritos (ainda sem execução validada neste ambiente).
-- [ ] Captura de aplicações abertas.
-- [ ] Lançamento seguro de aplicações e ficheiros.
-- [ ] Captura/restauro de janelas no Plasma Wayland.
-- [ ] Disposições por monitor e área de trabalho virtual.
-- [ ] Editor de automatizações.
-- [ ] Sistema de extensões.
-- [x] Importação/exportação de contextos.
+- [x] Repositório SQLite com migrações transaccionais.
+- [x] Criar, listar, editar, duplicar, ordenar, pesquisar, favoritar e remover contextos.
+- [x] Importação/exportação JSON com esquema versionado e validação.
+- [x] Lançamento seguro de aplicações `.desktop`, ficheiros e URLs, com pré-visualização e confirmação.
+- [x] Captura/restauro limitado de janelas no Plasma Wayland (KWin 6.8.3, sessão real).
+- [x] Detecção local do compositor com matriz de capacidades explícita.
+- [x] Personalização (tema, densidade, vista, confirmação, atalho app-local) guardada em KConfig.
+- [x] Editor e motor de automatizações com histórico auditável.
+- [x] API de plugins declarativa com confiança explícita (nenhum código nativo é carregado).
+- [x] Metadados AppStream, ícone, template de tradução, manifesto Flatpak (esqueleto) e CI.
+- [ ] Disposições por monitor e área de trabalho virtual (vetor de janelas existe; perfis/regras não).
+- [ ] Backends GNOME, wlroots/Hyprland e Sway.
+- [ ] Atalhos globais via `GlobalAccel` (o atalho é apenas app-local).
+- [ ] Carregamento/execução de plugins nativos e ferramentas para autores.
+- [ ] Artefactos assinados e pacotes nativos publicados.
 
 ## Compilar no Arch Linux / CachyOS
 
@@ -82,11 +87,18 @@ Executa:
 ./build/dev/src/linux-context
 ```
 
-Instala localmente (opcional):
+Instala localmente (opcional): instala o executável, o ficheiro `.desktop`, os metadados
+AppStream e o ícone SVG escalável.
 
 ```bash
 cmake --install build/dev --prefix "$HOME/.local"
 ```
+
+O manifesto Flatpak em `flatpak/` é um esqueleto para builds de teste: ainda não foi compilado
+nem publicado, e o controlo de janelas não está disponível dentro da sandbox (ver
+`docs/SECURITY_AUDIT.md`). O workflow em `.github/workflows/ci.yml` executa configure/build/test,
+verificação de formatação das linhas alteradas, `clang-tidy` e validação de metadados num
+contentor Arch/KF6; a execução do GitHub Actions não foi reproduzida localmente.
 
 Se `pacman` devolver `404 Not Found`, a base de dados local e os mirrors podem estar dessincronizados. Actualiza primeiro a lista de mirrors e o sistema, seguindo a [FAQ oficial do CachyOS](https://wiki.cachyos.org/cachyos_basic/faq/):
 
@@ -101,18 +113,24 @@ Depois repete a instalação. Evita misturar uma actualização parcial do Arch/
 
 ```text
 .
-├── docs/                       # Especificação, arquitectura, plano e decisões
+├── .github/workflows/ci.yml    # CI em Arch/KF6: configure, build, test, format, lint
+├── docs/                       # Especificação, arquitectura, decisões e auditoria
+├── flatpak/                    # Manifesto Flatpak (esqueleto, não executado)
+├── icons/hicolor/scalable/apps/  # Ícone SVG da aplicação
+├── po/                         # Template de tradução (POT)
 ├── src/
 │   ├── domain/                 # Entidades independentes da interface
 │   ├── infrastructure/         # Persistência e integrações externas
 │   ├── presentation/           # Modelos Qt expostos a QML
 │   ├── qml/                    # Interface Kirigami
 │   └── main.cpp
-├── tests/                      # Testes C++ e, futuramente, QML
+├── tests/                      # Testes C++ (11 alvos CTest)
+├── org.linuxcontext.LinuxContext.desktop
+├── org.linuxcontext.LinuxContext.metainfo.xml
 ├── AGENTS.md                   # Regras para agentes de programação
 ├── CMakeLists.txt
 ├── CMakePresets.json
-├── opencode.jsonc             # MCP oficial da documentação Qt
+├── opencode.jsonc              # MCP oficial da documentação Qt
 └── LICENSE
 ```
 
@@ -126,16 +144,25 @@ Depois repete a instalação. Evita misturar uma actualização parcial do Arch/
 - `docs/BUILD_FIXES.md` — correcções aos erros identificados no primeiro build.
 - `docs/TESTING.md` — testes, depuração e validação visual.
 - `docs/CUSTOMIZATION.md` — sistema de personalização e extensões.
-- `docs/SECURITY.md` — execução de aplicações, permissões e dados locais.
-- `docs/PLATFORM_SUPPORT.md` — Wayland, Plasma e futuras integrações.
+- `docs/SECURITY.md` — princípios de execução de aplicações, permissões e dados locais.
+- `docs/SECURITY_AUDIT.md` — auditoria concreta de subprocessos, importação, D-Bus/KWin, plugins e dados, com riscos residuais.
+- `docs/PLATFORM_SUPPORT.md` e `docs/capability-matrix.md` — Wayland, Plasma e capacidades verificadas.
+- `docs/RELEASE_CHECKLIST.md` — condições ainda pendentes para uma versão pública.
 - `docs/OPENCODE_START_PROMPT.md` — prompt `/goal` para arrancar a investigação e desenvolvimento com OpenCode.
 - `docs/decisions/` — decisões técnicas registadas (ADRs).
 
 ## Validação desta entrega
 
-Os ficheiros e configurações foram revistos estaticamente e os ficheiros JSON foram validados. Não foi possível compilar nem executar os testes neste ambiente de criação do ZIP: falta o pacote ECM/KDE e o conjunto de desenvolvimento Qt. A primeira verificação a fazer após instalar as dependências é `cmake --preset dev`.
+Verificação executada em 2026-11-26 (CachyOS, Qt 6.12.1, KDE Frameworks 6.32, Plasma Wayland):
+`cmake --preset dev`, `cmake --build --preset dev`, `ctest --preset dev --output-on-failure`
+(11/11 aprovados), `git clang-format --diff HEAD` (sem alterações), `appstreamcli validate --no-net`
+no metainfo (sem erros nem avisos), `desktop-file-validate` e `msgfmt --check --check-header`.
+A auditoria de segurança e os comandos completos estão em `docs/SECURITY_AUDIT.md` e no
+relatório da fase de lançamento. **Não** foram executados localmente um build Flatpak nem o
+workflow do GitHub Actions.
 
-A revisão 0.1.0 corrigiu a utilização de `signals`/`slots`/`emit` incompatível com `QT_NO_KEYWORDS` (usar `Q_SIGNALS`, `Q_SLOTS` e `Q_EMIT`) e a inclusão explícita de `QQmlContext`. Ver `docs/BUILD_FIXES.md`.
+A revisão 0.1.0 corrigiu a utilização de `signals`/`slots`/`emit` incompatível com `QT_NO_KEYWORDS`
+(usar `Q_SIGNALS`, `Q_SLOTS` e `Q_EMIT`) e a inclusão explícita de `QQmlContext`. Ver `docs/BUILD_FIXES.md`.
 
 ## Princípio de desenvolvimento
 

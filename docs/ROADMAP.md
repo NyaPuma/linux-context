@@ -109,9 +109,16 @@ Sway ou Hyprland foi implementado ou reivindicado.
 
 ## Fase 8 — lançamento
 
-- [ ] Auditoria de segurança, privacidade e dependências.
-- [ ] Testes de upgrade de base de dados e recuperação.
-- [ ] AppStream metainfo, ícones, traduções e documentação de utilizador.
-- [ ] Flatpak e pacotes nativos para distribuições prioritárias.
-- [ ] CI, artefactos assinados e processo de release.
-- [ ] Política de suporte e recolha de bugs sem telemetria obrigatória.
+- [x] Auditoria de segurança e privacidade (`docs/SECURITY_AUDIT.md`); revisão formal de dependências por fazer.
+- [ ] Testes de upgrade de base de dados e recuperação. As migrações são testadas isoladamente; não existe upgrade a partir de uma versão publicada.
+- [x] AppStream metainfo, ícone SVG e template de tradução instalados e validados; guia de utilizador dedicado por fazer.
+- [ ] Flatpak e pacotes nativos para distribuições prioritárias. Existe apenas o esqueleto `flatpak/org.linuxcontext.LinuxContext.yaml`, sem build executado.
+- [ ] CI, artefactos assinados e processo de release. O workflow `.github/workflows/ci.yml` foi criado, mas não foi executado localmente; não há artefactos assinados.
+- [ ] Política de suporte e recolha de bugs sem telemetria obrigatória. `docs/PLATFORM_SUPPORT.md` descreve o suporte actual; falta definir o canal de bugs.
+
+**Estado parcial (Task 12):** metainfo validado com `appstreamcli validate --no-net` (sem erros
+nem avisos), ícone instalado via CMake e `.desktop` actualizado, POT gerado a partir das chamadas
+`i18n()` do QML, manifesto Flatpak esqueleto, workflow de CI em Arch/KF6 e auditoria de
+segurança com riscos residuais explícitos. `cmake --preset dev`, build e `ctest` (11/11) passaram;
+`git clang-format --diff HEAD` está limpo. Não foram executados build Flatpak nem GitHub Actions.
+Ver `docs/RELEASE_CHECKLIST.md` para os itens ainda em aberto.
