@@ -222,3 +222,25 @@ target_link_libraries(tst_automation_engine
 
 add_test(NAME automation-engine COMMAND tst_automation_engine)
 set_tests_properties(automation-engine PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+add_executable(tst_plugin_registry
+    tst_plugin_registry.cpp
+    ../src/domain/plugin_manifest.h
+    ../src/infrastructure/plugin_registry.cpp
+    ../src/infrastructure/plugin_registry.h
+)
+
+target_include_directories(tst_plugin_registry
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src
+)
+
+target_link_libraries(tst_plugin_registry
+    PRIVATE
+        Qt6::Core
+        Qt6::Test
+        KF6::ConfigCore
+)
+
+add_test(NAME plugin-registry COMMAND tst_plugin_registry)
+set_tests_properties(plugin-registry PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

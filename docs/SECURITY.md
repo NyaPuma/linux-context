@@ -19,7 +19,11 @@
 
 ## Plugins
 
-Um plugin nativo não fica isolado apenas por estar numa pasta de plugins. Executa com os privilégios da conta. A instalação e activação devem exigir consentimento e apresentar origem e capacidades.
+**Nesta fase não é carregado nem executado qualquer código de plugin.** A API é declarativa: só são lidos manifestos JSON de `$XDG_DATA_HOME/linuxcontext/plugins/`. A descoberta rejeita JSON inválido, ID que não seja reverse-DNS válido (mínimo dois rótulos), `apiVersion` diferente de `1` e capacidades fora da lista reconhecida; ficheiros rejeitados são ignorados com aviso nos registos, sem alterar config.
+
+Um plugin descoberto começa **não confiável e desactivado**. `setEnabled` recusa plugins não confiáveis; confiar não activa automaticamente; retirar a confiança desactiva. Confiar só acontece depois de um diálogo que mostra as capacidades declaradas e o aviso de que nenhum código nativo é carregado. Estado de confiança/activação é gravado apenas em `$XDG_CONFIG_HOME/linuxcontext-pluginsrc`, sem privilégios de root e sem envio para fora do dispositivo.
+
+Um plugin nativo futuro não fica isolado apenas por estar numa pasta de plugins: executaria com os privilégios da conta. A instalação e activação devem continuar a exigir consentimento e a apresentar origem, autor e capacidades; o carregamento exigirá uma decisão de segurança explícita e uma revisão desta secção.
 
 ## Importação
 

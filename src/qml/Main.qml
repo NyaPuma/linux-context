@@ -115,6 +115,11 @@ Kirigami.ApplicationWindow {
                     onToggled: workspaceModel.showArchived = checked
                     Accessible.name: text
                 }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Kirigami.Units.largeSpacing * root.densityScale
 
                 Controls.Button {
                     text: i18n("Novo contexto")
@@ -143,6 +148,15 @@ Kirigami.ApplicationWindow {
                     onClicked: pageStack.push(Qt.resolvedUrl("AutomationEditor.qml"))
                     Accessible.name: text
                 }
+
+                Controls.Button {
+                    text: i18n("Plugins")
+                    icon.name: "plugin"
+                    onClicked: pageStack.push(Qt.resolvedUrl("Plugins.qml"))
+                    Accessible.name: text
+                }
+
+                Item { Layout.fillWidth: true }
             }
 
             Controls.Label {
