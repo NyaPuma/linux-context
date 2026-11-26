@@ -7,6 +7,7 @@
 #include <QFileInfo>
 #include <QTimer>
 #include <QUrl>
+#include <QUuid>
 #include <QVariantMap>
 
 namespace {
@@ -217,9 +218,11 @@ void ActivationService::activate(const QString& workspaceId,
             failed({LaunchStatus::Failed, error}, -1);
         }
         m_entries.clear();
+        m_currentWorkspaceId.clear();
         return;
     }
 
+    m_currentWorkspaceId = workspaceId;
     m_index = 0;
     m_cancelled = false;
     m_resultList.clear();
@@ -289,6 +292,148 @@ QVariantList ActivationService::backendCapabilities() const {
     return m_backendCapabilities;
 }
 
+QString ActivationService::layoutStatus() const {
+    return m_layoutStatus;
+}
+
+void ActivationService::setLayoutStatus(const QString& status) {
+    if (m_layoutStatus == status) {
+        return;
+    }
+    m_layoutStatus = status;
+    Q_EMIT layoutStatusChanged();
+}
+
+QString ActivationService::layoutBackendError(Capability capability) const {
+    if (m_backend == nullptr) {
+        return QStringLiteral("backend de janelas indisponível");
+    }
+    if (m_backendStatus != QStringLiteral("supported")) {
+        return QStringLiteral("backend em estado '%1'%2")
+            .arg(m_backendStatus, m_backendMessage.isEmpty()
+                                      ? QString()
+                                      : QStringLiteral(": %1").arg(m_backendMessage));
+    }
+    if (!CompositorBackends::capabilities(m_compositor).contains(capability)) {
+        return QStringLiteral("capacidade não validada para %1").arg(compositorName(m_compositor));
+    }
+    return {};
+}
+
+void ActivationService::captureWorkspaceLayout(const QString& workspaceId) {
+    const QString unavailable = layoutBackendError(Capability::EnumerateWindows);
+    if (!unavailable.isEmpty()) {
+        setLayoutStatus(QStringLiteral("Falha ao capturar janelas: %1").arg(unavailable));
+        return;
+    }
+    if (m_repository == nullptr) {
+        setLayoutStatus(
+            QStringLiteral("Falha ao capturar janelas: serviço de dados indisponível."));
+        return;
+    }
+
+    QPointer<ActivationService> guard(this);
+    m_backend->captureLayout([guard, this, workspaceId](BackendResult result) {
+        if (!guard) {
+            return;
+        }
+        const QString status = backendStatusName(result.status);
+        if (result.status != CapabilityStatus::Supported) {
+            setLayoutStatus(QStringLiteral("Falha ao capturar janelas [backend: %1]: %2")
+                                .arg(status, result.message.isEmpty()
+                                                 ? QStringLiteral("sem detalhe do backend")
+                                                 : result.message));
+            return;
+        }
+        if (result.windows.isEmpty()) {
+            setLayoutStatus(QStringLiteral("Falha ao capturar janelas [backend: %1]: "
+                                           "nenhuma janela observada")
+                                .arg(status));
+            return;
+        }
+
+        WindowLayout layout;
+        layout.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        layout.workspaceId = workspaceId;
+        layout.name = QStringLiteral("Disposição capturada");
+        for (const WindowInfo& info : result.windows) {
+            WindowRule rule;
+            rule.windowId = info.id;
+            rule.x = info.geometry.x();
+            rule.y = info.geometry.y();
+            rule.width = info.geometry.width();
+            rule.height = info.geometry.height();
+            rule.desktop = info.desktop;
+            rule.screen = info.screen;
+            layout.windows.append(rule);
+        }
+
+        QString error;
+        if (!m_repository->saveWindowLayout(workspaceId, layout, &error)) {
+            setLayoutStatus(
+                QStringLiteral("Falha ao guardar a disposição [backend: %1]: %2")
+                    .arg(status, error.isEmpty() ? QStringLiteral("erro desconhecido") : error));
+            return;
+        }
+        setLayoutStatus(QStringLiteral("Disposição guardada: %1 janela(s) [backend: %2]")
+                            .arg(layout.windows.size())
+                            .arg(status));
+    });
+}
+
+void ActivationService::restoreWorkspaceLayout(const QString& workspaceId) {
+    restoreLayoutForWorkspace(workspaceId, false);
+}
+
+void ActivationService::restoreLayoutForWorkspace(const QString& workspaceId, bool appendResult) {
+    const auto report = [this, appendResult](const QString& message) {
+        setLayoutStatus(message);
+        if (appendResult) {
+            m_resultList.append(message);
+            Q_EMIT resultListChanged();
+        }
+    };
+
+    const QString unavailable = layoutBackendError(Capability::MoveResizeWindows);
+    if (!unavailable.isEmpty()) {
+        report(QStringLiteral("Falha ao repor janelas: %1").arg(unavailable));
+        return;
+    }
+    if (m_repository == nullptr) {
+        report(QStringLiteral("Falha ao repor janelas: serviço de dados indisponível."));
+        return;
+    }
+
+    QString error;
+    const std::optional<WindowLayout> layout = m_repository->windowLayout(workspaceId, &error);
+    if (!error.isEmpty()) {
+        report(QStringLiteral("Falha ao repor janelas: %1").arg(error));
+        return;
+    }
+    if (!layout.has_value()) {
+        report(QStringLiteral("Falha ao repor janelas: não existe disposição guardada."));
+        return;
+    }
+
+    QPointer<ActivationService> guard(this);
+    m_backend->restoreLayout(*layout, [guard, this, report, layout](BackendResult result) {
+        if (!guard) {
+            return;
+        }
+        const QString status = backendStatusName(result.status);
+        if (result.status != CapabilityStatus::Supported) {
+            report(QStringLiteral("Falha ao repor janelas [backend: %1]: %2")
+                       .arg(status, result.message.isEmpty()
+                                        ? QStringLiteral("sem detalhe do backend")
+                                        : result.message));
+            return;
+        }
+        report(QStringLiteral("Disposição reposta: %1 janela(s) [backend: %2]")
+                   .arg(layout->windows.size())
+                   .arg(status));
+    });
+}
+
 void ActivationService::refreshBackendStatus() {
     const QSet<Capability> validated = CompositorBackends::capabilities(m_compositor);
     m_backendId = validated.isEmpty() ? compositorName(m_compositor)
@@ -356,6 +501,7 @@ void ActivationService::cancelActivation() {
     }
     setActive(false);
     m_entries.clear();
+    m_currentWorkspaceId.clear();
     m_callback = {};
 }
 
@@ -393,9 +539,14 @@ LaunchResult ActivationService::openTarget(const LaunchEntry& entry) const {
 
 void ActivationService::activateNext() {
     if (!m_active || m_cancelled || m_index >= m_entries.size()) {
+        const QString workspaceId = m_currentWorkspaceId;
+        m_currentWorkspaceId.clear();
         setActive(false);
         m_entries.clear();
         m_callback = {};
+        if (!m_cancelled && !workspaceId.isEmpty()) {
+            restoreLayoutForWorkspace(workspaceId, true);
+        }
         return;
     }
 

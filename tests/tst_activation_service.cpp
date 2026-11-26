@@ -61,8 +61,27 @@ class FakeWindowBackend final : public WindowManagerBackend {
     }
 
     void listWindows(std::function<void(BackendResult)>) override {}
-    void captureLayout(std::function<void(BackendResult)>) override {}
-    void restoreLayout(const WindowLayout&, std::function<void(BackendResult)>) override {}
+    void captureLayout(std::function<void(BackendResult)> callback) override {
+        ++captureCount;
+        captureCallback = std::move(callback);
+    }
+    void restoreLayout(const WindowLayout& value,
+                       std::function<void(BackendResult)> callback) override {
+        ++restoreCount;
+        restoredLayout = value;
+        restoreCallback = std::move(callback);
+    }
+
+    void completeCapture(BackendResult result) {
+        if (captureCallback) {
+            captureCallback(result);
+        }
+    }
+    void completeRestore(BackendResult result) {
+        if (restoreCallback) {
+            restoreCallback(result);
+        }
+    }
 
     [[nodiscard]] QString lastError() const override {
         return QStringLiteral("motivo de teste");
@@ -76,7 +95,12 @@ class FakeWindowBackend final : public WindowManagerBackend {
 
     QSet<Capability> m_capabilities;
     std::function<void(CapabilityStatus)> m_callback;
+    std::function<void(BackendResult)> captureCallback;
+    std::function<void(BackendResult)> restoreCallback;
+    WindowLayout restoredLayout;
     int initializeCount = 0;
+    int captureCount = 0;
+    int restoreCount = 0;
 };
 
 // Isola a pesquisa de ficheiros .desktop da máquina do utilizador.
@@ -151,6 +175,10 @@ class ActivationServiceTest final : public QObject {
     void relaysTimeoutAndCancel();
     void cancelStopsSequence();
     void repositoryErrorIsReportedWithoutCrashing();
+    void capturesAndRestoresLayoutThroughValidatedBackend();
+    void layoutBackendUnavailableIsNeverReportedAsSuccess();
+    void activationRestoresLayoutWithExplicitBackendStatus();
+    void flatpakRunAppIdAllowedButWrappersRejected();
     void processLauncherReportsFailedForMissingProgram();
 };
 
@@ -569,6 +597,159 @@ void ActivationServiceTest::repositoryErrorIsReportedWithoutCrashing() {
 
     service.activateWorkspace(QStringLiteral("ws-1")); // Sem callback: não deve rebentar.
     QVERIFY(!service.active());
+}
+
+void ActivationServiceTest::capturesAndRestoresLayoutThroughValidatedBackend() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+    WorkspaceRepository repository(temporaryDirectory.filePath(QStringLiteral("test.sqlite3")));
+    QString error;
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+    const auto created = repository.create(QStringLiteral("Janelas"), QString(), &error);
+    QVERIFY2(created.has_value(), qPrintable(error));
+
+    FakeLauncher fake;
+    FakeWindowBackend backend;
+    backend.m_capabilities = {Capability::EnumerateWindows, Capability::MoveResizeWindows};
+    ActivationService service(&repository, &fake, &backend);
+    service.setCompositor(Compositor::PlasmaWayland);
+    service.refreshBackendStatus();
+    backend.complete(CapabilityStatus::Supported);
+    QCOMPARE(service.backendStatus(), QStringLiteral("supported"));
+
+    QSignalSpy layoutSpy(&service, &ActivationService::layoutStatusChanged);
+    service.captureWorkspaceLayout(created->id);
+    QCOMPARE(backend.captureCount, 1);
+
+    WindowInfo info;
+    info.id = QStringLiteral("janela-1");
+    info.geometry = QRect(10, 20, 800, 600);
+    info.desktop = 1;
+    info.screen = 0;
+    backend.completeCapture({CapabilityStatus::Supported, {}, {info}});
+    QVERIFY2(service.layoutStatus().startsWith(QStringLiteral("Disposição guardada")),
+             qPrintable(service.layoutStatus()));
+    QVERIFY(service.layoutStatus().contains(QStringLiteral("backend: supported")));
+    QVERIFY(layoutSpy.count() >= 1);
+
+    const auto stored = repository.windowLayout(created->id, &error);
+    QVERIFY2(stored.has_value(), qPrintable(error));
+    QCOMPARE(stored->windows.size(), 1);
+    QCOMPARE(stored->windows.first().x, 10);
+    QCOMPARE(stored->windows.first().desktop, 1);
+
+    service.restoreWorkspaceLayout(created->id);
+    QCOMPARE(backend.restoreCount, 1);
+    QCOMPARE(backend.restoredLayout.id, stored->id);
+    backend.completeRestore({CapabilityStatus::Supported, {}, {}});
+    QVERIFY2(service.layoutStatus().startsWith(QStringLiteral("Disposição reposta")),
+             qPrintable(service.layoutStatus()));
+    QVERIFY(service.layoutStatus().contains(QStringLiteral("backend: supported")));
+}
+
+void ActivationServiceTest::layoutBackendUnavailableIsNeverReportedAsSuccess() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+    WorkspaceRepository repository(temporaryDirectory.filePath(QStringLiteral("test.sqlite3")));
+    QString error;
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+    const auto created = repository.create(QStringLiteral("Sem backend"), QString(), &error);
+    QVERIFY2(created.has_value(), qPrintable(error));
+
+    FakeLauncher fake;
+    ActivationService service(&repository, &fake);
+    service.captureWorkspaceLayout(created->id);
+    QVERIFY(service.layoutStatus().startsWith(QStringLiteral("Falha ao capturar")));
+    QVERIFY(service.layoutStatus().contains(QStringLiteral("backend de janelas indisponível")));
+
+    FakeWindowBackend unvalidated;
+    ActivationService other(&repository, &fake, &unvalidated);
+    other.setCompositor(Compositor::GnomeWayland);
+    other.refreshBackendStatus();
+    other.captureWorkspaceLayout(created->id);
+    QVERIFY(other.layoutStatus().contains(QStringLiteral("backend em estado 'unsupported'")));
+    QCOMPARE(unvalidated.captureCount, 0);
+    other.restoreWorkspaceLayout(created->id);
+    QVERIFY(other.layoutStatus().contains(QStringLiteral("Falha ao repor janelas")));
+    QCOMPARE(unvalidated.restoreCount, 0);
+    QVERIFY(!repository.windowLayout(created->id, &error).has_value());
+}
+
+void ActivationServiceTest::activationRestoresLayoutWithExplicitBackendStatus() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+
+    WorkspaceRepository repository(temporaryDirectory.filePath(QStringLiteral("test.sqlite3")));
+    QString error;
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+    WindowRule rule;
+    rule.windowId = QStringLiteral("janela-tardia");
+    rule.x = 10;
+    WindowLayout layout;
+    layout.id = QStringLiteral("layout-1");
+    layout.windows = {rule};
+    Workspace workspace;
+    workspace.id = QStringLiteral("ws-1");
+    workspace.name = QStringLiteral("Contexto de teste");
+    workspace.createdAt = QDateTime::currentDateTimeUtc();
+    workspace.updatedAt = workspace.createdAt;
+    QVERIFY2(
+        repository.importWorkspaceData(workspace,
+                                       {entry(QStringLiteral("a"), QStringLiteral("one.desktop"),
+                                              QStringLiteral("application"))},
+                                       layout, {}, &error),
+        qPrintable(error));
+
+    FakeLauncher fake;
+    fake.scripted = {{LaunchStatus::Launched, QStringLiteral("iniciado")}};
+    FakeWindowBackend backend;
+    backend.m_capabilities = {Capability::EnumerateWindows, Capability::MoveResizeWindows};
+    ActivationService service(&repository, &fake, &backend);
+    service.setCompositor(Compositor::PlasmaWayland);
+    service.refreshBackendStatus();
+    backend.complete(CapabilityStatus::Supported);
+
+    service.activateWorkspace(QStringLiteral("ws-1"));
+    QCOMPARE(fake.launchCount, 1);
+    QTRY_COMPARE(backend.restoreCount, 1);
+    QCOMPARE(backend.restoredLayout.id, layout.id);
+    backend.completeRestore({CapabilityStatus::Failed, QStringLiteral("janela não movedora"), {}});
+    QTRY_VERIFY2(service.resultList().join(u'\n').contains(
+                     QStringLiteral("Falha ao repor janelas [backend: failed]")),
+                 qPrintable(service.resultList().join(u'\n')));
+    QVERIFY(service.layoutStatus().contains(QStringLiteral("janela não movedora")));
+}
+
+void ActivationServiceTest::flatpakRunAppIdAllowedButWrappersRejected() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+    ScopedXdg xdg(temporaryDirectory);
+    xdg.writeDesktop(QStringLiteral("flatpak-ok.desktop"),
+                     "[Desktop Entry]\nName=Flatpak App\nExec=flatpak run org.kde.kate\n");
+    xdg.writeDesktop(QStringLiteral("flatpak-bad-id.desktop"),
+                     "[Desktop Entry]\nName=Flatpak Bad\nExec=flatpak run ../evil\n");
+    xdg.writeDesktop(QStringLiteral("flatpak-no-run.desktop"),
+                     "[Desktop Entry]\nName=Flatpak No Run\nExec=flatpak --user install foo\n");
+    xdg.writeDesktop(QStringLiteral("flatpak-shell.desktop"),
+                     "[Desktop Entry]\nName=Flatpak Shell\nExec=flatpak run org.kde.kate -c id\n");
+
+    const auto valid = XdgDesktopEntry::find(QStringLiteral("flatpak-ok.desktop"));
+    QVERIFY2(valid.has_value(), "a entrada flatpak devia ser encontrada");
+    QVERIFY2(valid->error.isEmpty(), qPrintable(valid->error));
+    QString error;
+    const auto command = buildLaunchCommand(
+        *valid, entry(QStringLiteral("a"), QStringLiteral("flatpak-ok.desktop")), &error);
+    QVERIFY2(command.has_value(), qPrintable(error));
+    QCOMPARE(command->program, QStringLiteral("flatpak"));
+    QVERIFY(command->arguments.contains(QStringLiteral("org.kde.kate")));
+
+    for (const QString& id :
+         {QStringLiteral("flatpak-bad-id.desktop"), QStringLiteral("flatpak-no-run.desktop"),
+          QStringLiteral("flatpak-shell.desktop")}) {
+        const auto invalid = XdgDesktopEntry::find(id);
+        QVERIFY(invalid.has_value());
+        QVERIFY2(!invalid->error.isEmpty(), qPrintable(id));
+    }
 }
 
 void ActivationServiceTest::processLauncherReportsFailedForMissingProgram() {

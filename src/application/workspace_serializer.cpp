@@ -1,13 +1,31 @@
 #include "workspace_serializer.h"
 
+#include "domain/automation_action.h"
 #include "infrastructure/workspace_repository.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonParseError>
 #include <QJsonValue>
+#include <QRegularExpression>
 #include <cmath>
 #include <limits>
+
+bool WorkspaceSerializer::validIconName(const QString& value) {
+    if (value.isEmpty()) {
+        return true;
+    }
+    static const QRegularExpression pattern(QStringLiteral("^[A-Za-z0-9][A-Za-z0-9_.+-]{0,63}$"));
+    return pattern.match(value).hasMatch();
+}
+
+bool WorkspaceSerializer::validAccentColor(const QString& value) {
+    if (value.isEmpty()) {
+        return true;
+    }
+    static const QRegularExpression pattern(QStringLiteral("^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"));
+    return pattern.match(value).hasMatch();
+}
 
 namespace {
 
@@ -221,6 +239,18 @@ bool validateLayout(const QJsonValue& value, QString* error) {
     return true;
 }
 
+bool safeAutomationTarget(const QString& target) {
+    return !target.trimmed().isEmpty() && !target.contains(QStringLiteral("..")) &&
+           !target.contains(u';') && !target.contains(u'|') && !target.contains(u'`') &&
+           !target.contains(QStringLiteral("$(")) && !target.contains(u'\n');
+}
+
+bool validAutomationType(const QString& type) {
+    static const QStringList types{QStringLiteral("delay"), QStringLiteral("launch"),
+                                   QStringLiteral("openUrl"), QStringLiteral("setDesktop")};
+    return types.contains(type);
+}
+
 bool validateAutomation(const QJsonValue& value, QString* error) {
     const QString where = QStringLiteral("automations");
     if (!value.isObject()) {
@@ -247,10 +277,36 @@ bool validateAutomation(const QJsonValue& value, QString* error) {
     for (const QJsonValue& action : automation.value(QStringLiteral("actions")).toArray()) {
         const QJsonObject object = action.toObject();
         if (!action.isObject() ||
-            !exactKeys(object, {QStringLiteral("id"), QStringLiteral("type")}, where, error) ||
+            !knownKeysOnly(object,
+                           {QStringLiteral("id"), QStringLiteral("type"), QStringLiteral("target"),
+                            QStringLiteral("delayMs")},
+                           where, error) ||
+            !hasKeys(object, {QStringLiteral("id"), QStringLiteral("type")}, where, error) ||
             !isString(object, QStringLiteral("id"), where, error) ||
-            !isString(object, QStringLiteral("type"), where, error)) {
+            !isString(object, QStringLiteral("type"), where, error) ||
+            !validAutomationType(object.value(QStringLiteral("type")).toString())) {
             return false;
+        }
+        // Esquema 1 aceita acções antigas sem target/delayMs; exportações novas escrevem ambos.
+        const bool extended =
+            object.contains(QStringLiteral("target")) || object.contains(QStringLiteral("delayMs"));
+        if (extended && (!exactKeys(object,
+                                    {QStringLiteral("id"), QStringLiteral("type"),
+                                     QStringLiteral("target"), QStringLiteral("delayMs")},
+                                    where, error) ||
+                         !isString(object, QStringLiteral("target"), where, error) ||
+                         !isInteger(object, QStringLiteral("delayMs"), where, error))) {
+            return false;
+        }
+        if (extended) {
+            const int delay = object.value(QStringLiteral("delayMs")).toInt();
+            const QString target = object.value(QStringLiteral("target")).toString();
+            const bool typeIsDelay =
+                object.value(QStringLiteral("type")).toString() == QStringLiteral("delay");
+            if (delay < 0 || delay > kMaxAutomationDelayMs ||
+                (typeIsDelay ? !target.isEmpty() : !safeAutomationTarget(target))) {
+                return invalid(error, fieldError(where, QStringLiteral("acção inválida")));
+            }
         }
     }
     return true;
@@ -294,6 +350,8 @@ QJsonObject exportAutomation(const Automation& automation) {
         QJsonObject object;
         object.insert(QStringLiteral("id"), action.id);
         object.insert(QStringLiteral("type"), action.type);
+        object.insert(QStringLiteral("target"), action.target);
+        object.insert(QStringLiteral("delayMs"), action.delayMs);
         actions.append(object);
     }
     QJsonObject object;
@@ -347,6 +405,8 @@ Automation readAutomation(const QJsonObject& object) {
         AutomationAction item;
         item.id = action.value(QStringLiteral("id")).toString();
         item.type = action.value(QStringLiteral("type")).toString();
+        item.target = action.value(QStringLiteral("target")).toString();
+        item.delayMs = static_cast<int>(action.value(QStringLiteral("delayMs")).toInteger());
         automation.actions.append(item);
     }
     return automation;
@@ -444,6 +504,13 @@ bool WorkspaceSerializer::validate(const QByteArray& data, QString* error) {
     if (workspace.value(QStringLiteral("id")).toString().isEmpty() ||
         workspace.value(QStringLiteral("name")).toString().trimmed().isEmpty()) {
         return invalid(error, QStringLiteral("O contexto tem de ter identificador e nome."));
+    }
+    if (!WorkspaceSerializer::validIconName(
+            workspace.value(QStringLiteral("iconName")).toString()) ||
+        !WorkspaceSerializer::validAccentColor(
+            workspace.value(QStringLiteral("accentColor")).toString())) {
+        return invalid(error,
+                       QStringLiteral("Ícone ou cor de destaque inválidos no contexto importado."));
     }
     if (!isValidTimestamp(workspace, QStringLiteral("createdAt"), QStringLiteral("workspace"),
                           error) ||

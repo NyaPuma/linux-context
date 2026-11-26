@@ -3,6 +3,7 @@
 #include "domain/ports/application_launcher.h"
 #include "infrastructure/automation_repository.h"
 #include "infrastructure/database.h"
+#include "infrastructure/workspace_repository.h"
 
 #include <QSignalSpy>
 #include <QStringList>
@@ -226,6 +227,52 @@ class AutomationEngineTest final : public QObject {
         QVERIFY(std::none_of(stored.cbegin(), stored.cend(), [&firstId](const AutomationRun& run) {
             return run.id == firstId;
         }));
+    }
+
+    void savesAndRunsSavedAutomation() {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        Database database(directory.filePath(QStringLiteral("engine.sqlite3")));
+        QString error;
+        QVERIFY2(database.initialize(&error), qPrintable(error));
+        AutomationRepository history(&database);
+        QVERIFY2(history.initialize(&error), qPrintable(error));
+        WorkspaceRepository repository(&database);
+        QVERIFY2(repository.initialize(&error), qPrintable(error));
+        const auto workspace = repository.create(QStringLiteral("Sequências"), QString(), &error);
+        QVERIFY2(workspace.has_value(), qPrintable(error));
+
+        FakeLauncher launcher;
+        AutomationEngine engine(&repository, &launcher, &history);
+        QSignalSpy finished(&engine, &AutomationEngine::runFinished);
+        const QString id = engine.saveAutomation(
+            workspace->id, {}, QStringLiteral("Arranque"), QStringLiteral("manual"),
+            {QStringLiteral("launch|app-9|0"), QStringLiteral("delay||250")});
+        QVERIFY2(!id.isEmpty(), qPrintable(engine.saveError()));
+        QVERIFY(engine.saveError().isEmpty());
+
+        const QVariantList saved = engine.savedAutomations(workspace->id);
+        QCOMPARE(saved.size(), 1);
+        QCOMPARE(saved.constFirst().toMap().value(QStringLiteral("name")).toString(),
+                 QStringLiteral("Arranque"));
+        const QList<Automation> stored = repository.automations(workspace->id, &error);
+        QVERIFY2(error.isEmpty(), qPrintable(error));
+        QCOMPARE(stored.size(), 1);
+        QCOMPARE(stored.first().actions.size(), 2);
+        QCOMPARE(stored.first().actions.at(0).target, QStringLiteral("app-9"));
+        QCOMPARE(stored.first().actions.at(1).delayMs, 250);
+
+        QVERIFY(!engine.runSaved(workspace->id, id, false).isEmpty());
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 3000);
+        QCOMPARE(finished.at(0).at(0).value<AutomationRun>().status, QStringLiteral("Completed"));
+        QCOMPARE(launcher.targets, QStringList({QStringLiteral("app-9")}));
+
+        QVERIFY(engine
+                    .saveAutomation(workspace->id, id, QStringLiteral("Inválida"),
+                                    QStringLiteral("manual"), {QStringLiteral("launch|../evil|0")})
+                    .isEmpty());
+        QVERIFY(!engine.saveError().isEmpty());
+        QCOMPARE(repository.automations(workspace->id, &error).size(), 1);
     }
 };
 

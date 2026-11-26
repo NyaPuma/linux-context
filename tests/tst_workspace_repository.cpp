@@ -17,6 +17,11 @@ private Q_SLOTS:
     void hidesArchivedWorkspacesByDefault();
     void togglesFavorite();
     void reordersWorkspaces();
+    void crudLaunchEntries();
+    void savesSingleWindowLayout();
+    void savesAutomationForRoundTrip();
+    void rejectsDuplicateSortOrders();
+    void leavesDatabaseUsableAfterFailure();
     void searchesNameDescriptionAndTagsCaseInsensitive();
 };
 
@@ -264,6 +269,145 @@ void WorkspaceRepositoryTest::reordersWorkspaces() {
         names.append(workspace.name);
     }
     QCOMPARE(names.constFirst(), QStringLiteral("Terceiro"));
+}
+
+void WorkspaceRepositoryTest::crudLaunchEntries() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+    WorkspaceRepository repository(temporaryDirectory.filePath(QStringLiteral("test.sqlite3")));
+    QString error;
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+    const auto created = repository.create(QStringLiteral("Acções"), QString(), &error);
+    QVERIFY2(created.has_value(), qPrintable(error));
+
+    LaunchEntry entry;
+    entry.id = QStringLiteral("entry-1");
+    entry.desktopId = QStringLiteral("org.kde.kate.desktop");
+    entry.arguments = {QStringLiteral("--new")};
+    entry.sortOrder = 2;
+    QVERIFY2(repository.addLaunchEntry(created->id, entry, &error), qPrintable(error));
+
+    QList<LaunchEntry> stored = repository.launchEntries(created->id, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(stored.size(), 1);
+    QCOMPARE(stored.first().arguments, QStringList({QStringLiteral("--new")}));
+
+    stored.first().desktopId = QStringLiteral("org.kde.konqueror.desktop");
+    stored.first().arguments = {QStringLiteral("--url")};
+    QVERIFY2(repository.updateLaunchEntry(stored.first(), &error), qPrintable(error));
+    stored = repository.launchEntries(created->id, &error);
+    QCOMPARE(stored.size(), 1);
+    QCOMPARE(stored.first().desktopId, QStringLiteral("org.kde.konqueror.desktop"));
+    QCOMPARE(stored.first().arguments, QStringList({QStringLiteral("--url")}));
+
+    QVERIFY2(repository.removeLaunchEntry(entry.id, &error), qPrintable(error));
+    QVERIFY(repository.launchEntries(created->id, &error).isEmpty());
+    QVERIFY(!repository.removeLaunchEntry(entry.id, &error));
+}
+
+void WorkspaceRepositoryTest::savesSingleWindowLayout() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+    WorkspaceRepository repository(temporaryDirectory.filePath(QStringLiteral("test.sqlite3")));
+    QString error;
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+    const auto created = repository.create(QStringLiteral("Janelas"), QString(), &error);
+    QVERIFY2(created.has_value(), qPrintable(error));
+
+    WindowRule rule;
+    rule.windowId = QStringLiteral("janela-1");
+    rule.x = 10;
+    rule.y = 20;
+    rule.width = 800;
+    rule.height = 600;
+    rule.desktop = 1;
+    WindowLayout first;
+    first.id = QStringLiteral("layout-1");
+    first.windows = {rule};
+    QVERIFY2(repository.saveWindowLayout(created->id, first, &error), qPrintable(error));
+
+    WindowLayout replacement;
+    replacement.id = QStringLiteral("layout-2");
+    rule.x = 30;
+    replacement.windows = {rule, rule};
+    QVERIFY2(repository.saveWindowLayout(created->id, replacement, &error), qPrintable(error));
+
+    const auto stored = repository.windowLayout(created->id, &error);
+    QVERIFY2(stored.has_value(), qPrintable(error));
+    QCOMPARE(stored->id, QStringLiteral("layout-2"));
+    QCOMPARE(stored->windows.size(), 2);
+    QCOMPARE(stored->windows.first().x, 30);
+    QCOMPARE(stored->windows.first().desktop, 1);
+}
+
+void WorkspaceRepositoryTest::savesAutomationForRoundTrip() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+    WorkspaceRepository repository(temporaryDirectory.filePath(QStringLiteral("test.sqlite3")));
+    QString error;
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+    const auto created = repository.create(QStringLiteral("Automatizações"), QString(), &error);
+    QVERIFY2(created.has_value(), qPrintable(error));
+
+    AutomationAction action;
+    action.id = QStringLiteral("action-1");
+    action.type = QStringLiteral("openUrl");
+    action.target = QStringLiteral("https://example.test");
+    action.delayMs = 250;
+    Automation automation;
+    automation.id = QStringLiteral("auto-1");
+    automation.workspaceId = created->id;
+    automation.name = QStringLiteral("Arranque");
+    automation.trigger = QStringLiteral("manual");
+    automation.actions = {action};
+    QVERIFY2(repository.saveAutomation(automation, &error), qPrintable(error));
+
+    const QList<Automation> stored = repository.automations(created->id, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(stored.size(), 1);
+    QCOMPARE(stored.first().actions.first().target, QStringLiteral("https://example.test"));
+    QCOMPARE(stored.first().actions.first().delayMs, 250);
+
+    action.target = QStringLiteral("https://outro.test");
+    automation.actions = {action};
+    QVERIFY2(repository.saveAutomation(automation, &error), qPrintable(error));
+    QCOMPARE(repository.automations(created->id, &error).size(), 1);
+    QCOMPARE(repository.automations(created->id, &error).first().actions.first().target,
+             QStringLiteral("https://outro.test"));
+}
+
+void WorkspaceRepositoryTest::rejectsDuplicateSortOrders() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+    WorkspaceRepository repository(temporaryDirectory.filePath(QStringLiteral("test.sqlite3")));
+    QString error;
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+    const auto created = repository.create(QStringLiteral("Único"), QString(), &error);
+    QVERIFY2(created.has_value(), qPrintable(error));
+    QVERIFY(!repository.reorder({created->id, created->id}, &error));
+    QVERIFY(!error.isEmpty());
+    QVERIFY(!repository.reorder({}, &error));
+    QVERIFY2(repository.reorder({created->id}, &error), qPrintable(error));
+}
+
+void WorkspaceRepositoryTest::leavesDatabaseUsableAfterFailure() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+    WorkspaceRepository repository(temporaryDirectory.filePath(QStringLiteral("test.sqlite3")));
+    QString error;
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+    const auto created = repository.create(QStringLiteral("Transacções"), QString(), &error);
+    QVERIFY2(created.has_value(), qPrintable(error));
+
+    QVERIFY(!repository.duplicate(QStringLiteral("inexistente"), &error));
+    QVERIFY(!error.isEmpty());
+    QVERIFY(!repository.reorder({QStringLiteral("inexistente")}, &error));
+    QVERIFY(!error.isEmpty());
+
+    const auto copy = repository.duplicate(created->id, &error);
+    QVERIFY2(copy.has_value(), qPrintable(error));
+    QVERIFY2(repository.reorder({copy->id, created->id}, &error), qPrintable(error));
+    QCOMPARE(repository.listAll(&error).size(), 2);
 }
 
 void WorkspaceRepositoryTest::searchesNameDescriptionAndTagsCaseInsensitive() {

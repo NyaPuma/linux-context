@@ -3,6 +3,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QSet>
 #include <QSqlDatabase>
 #include <QSqlError>
 #include <QSqlQuery>
@@ -355,7 +356,9 @@ std::optional<Workspace> WorkspaceRepository::duplicate(const QString& id, QStri
         return std::nullopt;
     }
     if (!database.commit()) {
-        setError(error, database.lastError().text());
+        const QString message = database.lastError().text();
+        database.rollback();
+        setError(error, message);
         return std::nullopt;
     }
     return copy;
@@ -402,6 +405,12 @@ bool WorkspaceRepository::reorder(const QStringList& ids, QString* error) {
         return false;
     }
 
+    if (ids.isEmpty() || QSet<QString>(ids.cbegin(), ids.cend()).size() != ids.size()) {
+        setError(error,
+                 QStringLiteral("A ordem indicada tem identificadores repetidos ou vazios."));
+        return false;
+    }
+
     QSqlDatabase database = m_database->database();
     if (!database.transaction()) {
         setError(error, database.lastError().text());
@@ -427,7 +436,9 @@ bool WorkspaceRepository::reorder(const QStringList& ids, QString* error) {
     }
 
     if (!database.commit()) {
-        setError(error, database.lastError().text());
+        const QString message = database.lastError().text();
+        database.rollback();
+        setError(error, message);
         return false;
     }
     return true;
@@ -596,6 +607,62 @@ QList<LaunchEntry> WorkspaceRepository::launchEntries(const QString& workspaceId
     return entries;
 }
 
+bool WorkspaceRepository::addLaunchEntry(const QString& workspaceId, const LaunchEntry& entry,
+                                         QString* error) {
+    if (!m_initialized) {
+        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        return false;
+    }
+    return insertLaunchEntry(entry, workspaceId, error);
+}
+
+bool WorkspaceRepository::updateLaunchEntry(const LaunchEntry& entry, QString* error) {
+    if (!m_initialized) {
+        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        return false;
+    }
+    QSqlQuery query(m_database->database());
+    query.prepare(QStringLiteral(
+        "UPDATE launch_entries SET desktop_id = :desktop_id, path = :path, arguments = :arguments, "
+        "working_directory = :working_directory, type = :type, sort_order = :sort_order "
+        "WHERE id = :id"));
+    query.bindValue(QStringLiteral(":desktop_id"), nonNull(entry.desktopId));
+    query.bindValue(QStringLiteral(":path"), nonNull(entry.path));
+    query.bindValue(QStringLiteral(":arguments"), tagsToJson(entry.arguments));
+    query.bindValue(QStringLiteral(":working_directory"), nonNull(entry.workingDirectory));
+    query.bindValue(QStringLiteral(":type"), nonNull(entry.type));
+    query.bindValue(QStringLiteral(":sort_order"), entry.sortOrder);
+    query.bindValue(QStringLiteral(":id"), entry.id);
+    if (!query.exec()) {
+        setError(error, query.lastError().text());
+        return false;
+    }
+    if (query.numRowsAffected() == 0) {
+        setError(error, QStringLiteral("A acção indicada já não existe."));
+        return false;
+    }
+    return true;
+}
+
+bool WorkspaceRepository::removeLaunchEntry(const QString& id, QString* error) {
+    if (!m_initialized) {
+        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        return false;
+    }
+    QSqlQuery query(m_database->database());
+    query.prepare(QStringLiteral("DELETE FROM launch_entries WHERE id = :id"));
+    query.bindValue(QStringLiteral(":id"), id);
+    if (!query.exec()) {
+        setError(error, query.lastError().text());
+        return false;
+    }
+    if (query.numRowsAffected() == 0) {
+        setError(error, QStringLiteral("A acção indicada já não existe."));
+        return false;
+    }
+    return true;
+}
+
 std::optional<WindowLayout> WorkspaceRepository::windowLayout(const QString& workspaceId,
                                                               QString* error) const {
     if (!m_initialized) {
@@ -618,6 +685,41 @@ std::optional<WindowLayout> WorkspaceRepository::windowLayout(const QString& wor
     layout.name = query.value(1).toString();
     layout.windows = windowsFromJson(query.value(2).toString());
     return layout;
+}
+
+bool WorkspaceRepository::saveWindowLayout(const QString& workspaceId, const WindowLayout& layout,
+                                           QString* error) {
+    if (!m_initialized) {
+        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        return false;
+    }
+    QSqlDatabase database = m_database->database();
+    if (!database.transaction()) {
+        setError(error, database.lastError().text());
+        return false;
+    }
+    QSqlQuery query(database);
+    query.prepare(QStringLiteral("DELETE FROM window_layouts WHERE workspace_id = :workspace_id"));
+    query.bindValue(QStringLiteral(":workspace_id"), workspaceId);
+    if (!query.exec()) {
+        const QString message = query.lastError().text();
+        database.rollback();
+        setError(error, message);
+        return false;
+    }
+    QString failure;
+    if (!insertWindowLayout(layout, workspaceId, &failure)) {
+        database.rollback();
+        setError(error, failure);
+        return false;
+    }
+    if (!database.commit()) {
+        const QString message = database.lastError().text();
+        database.rollback();
+        setError(error, message);
+        return false;
+    }
+    return true;
 }
 
 QList<Automation> WorkspaceRepository::automations(const QString& workspaceId,
@@ -645,6 +747,40 @@ QList<Automation> WorkspaceRepository::automations(const QString& workspaceId,
         automations.append(automation);
     }
     return automations;
+}
+
+bool WorkspaceRepository::saveAutomation(const Automation& automation, QString* error) {
+    if (!m_initialized) {
+        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        return false;
+    }
+    QSqlDatabase database = m_database->database();
+    if (!database.transaction()) {
+        setError(error, database.lastError().text());
+        return false;
+    }
+    QSqlQuery query(database);
+    query.prepare(QStringLiteral("DELETE FROM automations WHERE id = :id"));
+    query.bindValue(QStringLiteral(":id"), automation.id);
+    if (!query.exec()) {
+        const QString message = query.lastError().text();
+        database.rollback();
+        setError(error, message);
+        return false;
+    }
+    QString failure;
+    if (!insertAutomation(automation, automation.workspaceId, &failure)) {
+        database.rollback();
+        setError(error, failure);
+        return false;
+    }
+    if (!database.commit()) {
+        const QString message = database.lastError().text();
+        database.rollback();
+        setError(error, message);
+        return false;
+    }
+    return true;
 }
 
 void WorkspaceRepository::setError(QString* target, const QString& message) const

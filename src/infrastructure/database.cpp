@@ -132,19 +132,20 @@ bool Database::applyMigrations(QString* error)
             != appliedVersions.cend()) {
             continue;
         }
-        if (!runMigration(version)) {
+        if (!runMigration(version, error)) {
             success = false;
             break;
         }
     }
 
-    if (success) {
-        database.commit();
-    } else {
-        const QString failureMessage = database.lastError().text();
+    if (!success) {
+        database.rollback();
+        return false;
+    }
+    if (!database.commit()) {
         database.rollback();
         if (error != nullptr) {
-            *error = failureMessage;
+            *error = database.lastError().text();
         }
         return false;
     }
@@ -152,116 +153,87 @@ bool Database::applyMigrations(QString* error)
     return true;
 }
 
-bool Database::runMigration(int version)
-{
+bool Database::runMigration(int version, QString* error) {
     QSqlQuery query(m_database);
-    bool success = false;
+    const auto fail = [&query, error, version]() {
+        if (error != nullptr) {
+            const QString message = query.lastError().text();
+            *error = message.isEmpty()
+                         ? QStringLiteral("Falha na migração %1 sem motivo reportado.").arg(version)
+                         : message;
+        }
+        return false;
+    };
+    const auto run = [&query, fail](const QString& sql) { return query.exec(sql) ? true : fail(); };
+    const auto record = [&query, fail, version]() {
+        query.prepare(QStringLiteral("INSERT INTO schema_migrations (version, applied_at) "
+                                     "VALUES (:version, :applied_at)"));
+        query.bindValue(QStringLiteral(":version"), version);
+        query.bindValue(QStringLiteral(":applied_at"), utcTimestamp());
+        return query.exec() ? true : fail();
+    };
 
     if (version == 1) {
-        success = query.exec(QStringLiteral(
-            "CREATE TABLE IF NOT EXISTS workspaces ("
-            "id TEXT PRIMARY KEY NOT NULL,"
-            "name TEXT NOT NULL,"
-            "description TEXT NOT NULL DEFAULT '',"
-            "created_at TEXT NOT NULL)"
-        ));
-        if (success) {
-            query.prepare(QStringLiteral(
-                "INSERT INTO schema_migrations (version, applied_at) "
-                "VALUES (:version, :applied_at)"));
-            query.bindValue(QStringLiteral(":version"), 1);
-            query.bindValue(QStringLiteral(":applied_at"), utcTimestamp());
-            success = query.exec();
-        }
-        return success;
+        return run(QStringLiteral("CREATE TABLE IF NOT EXISTS workspaces ("
+                                  "id TEXT PRIMARY KEY NOT NULL,"
+                                  "name TEXT NOT NULL,"
+                                  "description TEXT NOT NULL DEFAULT '',"
+                                  "created_at TEXT NOT NULL)")) &&
+               record();
     }
 
     if (version == 3) {
-        success = query.exec(QStringLiteral("CREATE TABLE IF NOT EXISTS automation_history ("
-                                            "id TEXT PRIMARY KEY NOT NULL,"
-                                            "started_at TEXT NOT NULL,"
-                                            "finished_at TEXT NOT NULL,"
-                                            "status TEXT NOT NULL,"
-                                            "log TEXT NOT NULL DEFAULT '[]')"));
-        if (success) {
-            query.prepare(QStringLiteral("INSERT INTO schema_migrations (version, applied_at) "
-                                         "VALUES (:version, :applied_at)"));
-            query.bindValue(QStringLiteral(":version"), 3);
-            query.bindValue(QStringLiteral(":applied_at"), utcTimestamp());
-            success = query.exec();
-        }
-        return success;
+        return run(QStringLiteral("CREATE TABLE IF NOT EXISTS automation_history ("
+                                  "id TEXT PRIMARY KEY NOT NULL,"
+                                  "started_at TEXT NOT NULL,"
+                                  "finished_at TEXT NOT NULL,"
+                                  "status TEXT NOT NULL,"
+                                  "log TEXT NOT NULL DEFAULT '[]')")) &&
+               record();
     }
 
-    success = query.exec(QStringLiteral(
-        "ALTER TABLE workspaces ADD COLUMN icon_name TEXT NOT NULL DEFAULT ''"));
-    if (success) {
-        success = query.exec(QStringLiteral(
-            "ALTER TABLE workspaces ADD COLUMN accent_color TEXT NOT NULL DEFAULT ''"));
-    }
-    if (success) {
-        success = query.exec(QStringLiteral(
-            "ALTER TABLE workspaces ADD COLUMN tags TEXT NOT NULL DEFAULT '[]'"));
-    }
-    if (success) {
-        success = query.exec(QStringLiteral(
-            "ALTER TABLE workspaces ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0"));
-    }
-    if (success) {
-        success = query.exec(QStringLiteral(
-            "ALTER TABLE workspaces ADD COLUMN archived INTEGER NOT NULL DEFAULT 0"));
-    }
-    if (success) {
-        success = query.exec(QStringLiteral(
-            "ALTER TABLE workspaces ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0"));
-    }
-    if (success) {
-        success = query.exec(QStringLiteral(
-            "ALTER TABLE workspaces ADD COLUMN updated_at TEXT NOT NULL DEFAULT ''"));
-    }
-    if (success) {
-        success = query.exec(QStringLiteral(
-            "CREATE TABLE IF NOT EXISTS launch_entries ("
-            "id TEXT PRIMARY KEY NOT NULL,"
-            "workspace_id TEXT NOT NULL,"
-            "desktop_id TEXT NOT NULL,"
-            "path TEXT NOT NULL DEFAULT '',"
-            "arguments TEXT NOT NULL DEFAULT '[]',"
-            "working_directory TEXT NOT NULL DEFAULT '',"
-            "type TEXT NOT NULL DEFAULT '',"
-            "sort_order INTEGER NOT NULL DEFAULT 0,"
-            "FOREIGN KEY (workspace_id) REFERENCES workspaces (id) ON DELETE CASCADE)"));
-    }
-    if (success) {
-        success = query.exec(QStringLiteral(
-            "CREATE TABLE IF NOT EXISTS window_layouts ("
-            "id TEXT PRIMARY KEY NOT NULL,"
-            "workspace_id TEXT NOT NULL,"
-            "name TEXT NOT NULL DEFAULT '',"
-            "windows TEXT NOT NULL DEFAULT '[]',"
-            "FOREIGN KEY (workspace_id) REFERENCES workspaces (id) ON DELETE CASCADE)"));
-    }
-    if (success) {
-        success = query.exec(QStringLiteral(
-            "CREATE TABLE IF NOT EXISTS automations ("
-            "id TEXT PRIMARY KEY NOT NULL,"
-            "workspace_id TEXT NOT NULL,"
-            "name TEXT NOT NULL DEFAULT '',"
-            "trigger TEXT NOT NULL DEFAULT '',"
-            "enabled INTEGER NOT NULL DEFAULT 1,"
-            "actions TEXT NOT NULL DEFAULT '[]',"
-            "FOREIGN KEY (workspace_id) REFERENCES workspaces (id) ON DELETE CASCADE)"));
-    }
-    if (success) {
-        query.prepare(QStringLiteral(
-            "INSERT INTO schema_migrations (version, applied_at) "
-            "VALUES (:version, :applied_at)"));
-        query.bindValue(QStringLiteral(":version"), 2);
-        query.bindValue(QStringLiteral(":applied_at"), utcTimestamp());
-        success = query.exec();
-    }
-
-    return success;
+    return run(QStringLiteral(
+               "ALTER TABLE workspaces ADD COLUMN icon_name TEXT NOT NULL DEFAULT ''")) &&
+           run(QStringLiteral(
+               "ALTER TABLE workspaces ADD COLUMN accent_color TEXT NOT NULL DEFAULT ''")) &&
+           run(QStringLiteral(
+               "ALTER TABLE workspaces ADD COLUMN tags TEXT NOT NULL DEFAULT '[]'")) &&
+           run(QStringLiteral(
+               "ALTER TABLE workspaces ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0")) &&
+           run(QStringLiteral(
+               "ALTER TABLE workspaces ADD COLUMN archived INTEGER NOT NULL DEFAULT 0")) &&
+           run(QStringLiteral(
+               "ALTER TABLE workspaces ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0")) &&
+           run(QStringLiteral(
+               "ALTER TABLE workspaces ADD COLUMN updated_at TEXT NOT NULL DEFAULT ''")) &&
+           run(QStringLiteral(
+               "CREATE TABLE IF NOT EXISTS launch_entries ("
+               "id TEXT PRIMARY KEY NOT NULL,"
+               "workspace_id TEXT NOT NULL,"
+               "desktop_id TEXT NOT NULL,"
+               "path TEXT NOT NULL DEFAULT '',"
+               "arguments TEXT NOT NULL DEFAULT '[]',"
+               "working_directory TEXT NOT NULL DEFAULT '',"
+               "type TEXT NOT NULL DEFAULT '',"
+               "sort_order INTEGER NOT NULL DEFAULT 0,"
+               "FOREIGN KEY (workspace_id) REFERENCES workspaces (id) ON DELETE CASCADE)")) &&
+           run(QStringLiteral(
+               "CREATE TABLE IF NOT EXISTS window_layouts ("
+               "id TEXT PRIMARY KEY NOT NULL,"
+               "workspace_id TEXT NOT NULL,"
+               "name TEXT NOT NULL DEFAULT '',"
+               "windows TEXT NOT NULL DEFAULT '[]',"
+               "FOREIGN KEY (workspace_id) REFERENCES workspaces (id) ON DELETE CASCADE)")) &&
+           run(QStringLiteral(
+               "CREATE TABLE IF NOT EXISTS automations ("
+               "id TEXT PRIMARY KEY NOT NULL,"
+               "workspace_id TEXT NOT NULL,"
+               "name TEXT NOT NULL DEFAULT '',"
+               "trigger TEXT NOT NULL DEFAULT '',"
+               "enabled INTEGER NOT NULL DEFAULT 1,"
+               "actions TEXT NOT NULL DEFAULT '[]',"
+               "FOREIGN KEY (workspace_id) REFERENCES workspaces (id) ON DELETE CASCADE)")) &&
+           record();
 }
 
 QSqlDatabase Database::database() const

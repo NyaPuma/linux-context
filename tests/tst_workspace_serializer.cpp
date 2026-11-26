@@ -66,7 +66,9 @@ std::optional<WindowLayout> sampleLayout() {
 QList<Automation> sampleAutomations() {
     AutomationAction action;
     action.id = QStringLiteral("action-1");
-    action.type = QStringLiteral("open");
+    action.type = QStringLiteral("openUrl");
+    action.target = QStringLiteral("https://example.test");
+    action.delayMs = 250;
 
     Automation automation;
     automation.id = QStringLiteral("automation-1");
@@ -103,6 +105,44 @@ QJsonObject withEntryField(const QJsonObject& root, const QString& field, const 
     return result;
 }
 
+QJsonObject withAutomationField(const QJsonObject& root, const QString& field,
+                                const QJsonValue& value) {
+    QJsonObject result = root;
+    QJsonObject workspace = result.value(QStringLiteral("workspace")).toObject();
+    QJsonArray automations = workspace.value(QStringLiteral("automations")).toArray();
+    QJsonObject automation = automations.isEmpty() ? QJsonObject() : automations.at(0).toObject();
+    QJsonArray actions = automation.value(QStringLiteral("actions")).toArray();
+    QJsonObject action = actions.isEmpty() ? QJsonObject() : actions.at(0).toObject();
+    if (value.isNull()) {
+        action.remove(field);
+    } else {
+        action.insert(field, value);
+    }
+    if (actions.isEmpty()) {
+        actions.append(action);
+    } else {
+        actions.replace(0, action);
+    }
+    automation.insert(QStringLiteral("actions"), actions);
+    if (automations.isEmpty()) {
+        automations.append(automation);
+    } else {
+        automations.replace(0, automation);
+    }
+    workspace.insert(QStringLiteral("automations"), automations);
+    result.insert(QStringLiteral("workspace"), workspace);
+    return result;
+}
+
+QJsonObject withWorkspaceField(const QJsonObject& root, const QString& field,
+                               const QJsonValue& value) {
+    QJsonObject result = root;
+    QJsonObject workspace = result.value(QStringLiteral("workspace")).toObject();
+    workspace.insert(field, value);
+    result.insert(QStringLiteral("workspace"), workspace);
+    return result;
+}
+
 int tableRowCount(const Database& database, const QString& statement) {
     QSqlQuery query(statement, database.database());
     return query.next() ? query.value(0).toInt() : -1;
@@ -123,6 +163,9 @@ class WorkspaceSerializerTest final : public QObject {
     void rejectsShellMetacharacters();
     void rejectsMalformedAndWrongTypes();
     void leavesDatabaseUnchangedOnFailure();
+    void automationActionsRoundTripWithTargetAndDelay();
+    void acceptsLegacyAutomationActions();
+    void rejectsInvalidAutomationActionsAndAppearance();
 };
 
 void WorkspaceSerializerTest::roundTripExportValidateImport() {
@@ -350,6 +393,92 @@ void WorkspaceSerializerTest::leavesDatabaseUnchangedOnFailure() {
     QCOMPARE(tableRowCount(database, QStringLiteral("SELECT COUNT(*) FROM launch_entries")), 0);
     QCOMPARE(tableRowCount(database, QStringLiteral("SELECT COUNT(*) FROM window_layouts")), 0);
     QCOMPARE(tableRowCount(database, QStringLiteral("SELECT COUNT(*) FROM automations")), 0);
+}
+
+void WorkspaceSerializerTest::automationActionsRoundTripWithTargetAndDelay() {
+    const QByteArray data = sampleExport();
+    QString error;
+    QVERIFY2(WorkspaceSerializer::validate(data, &error), qPrintable(error));
+
+    const QJsonObject action = rootObject(data)
+                                   .value(QStringLiteral("workspace"))
+                                   .toObject()
+                                   .value(QStringLiteral("automations"))
+                                   .toArray()
+                                   .at(0)
+                                   .toObject()
+                                   .value(QStringLiteral("actions"))
+                                   .toArray()
+                                   .at(0)
+                                   .toObject();
+    QCOMPARE(action.value(QStringLiteral("target")).toString(),
+             QStringLiteral("https://example.test"));
+    QCOMPARE(action.value(QStringLiteral("delayMs")).toInt(), 250);
+
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    Database database(directory.filePath(QStringLiteral("test.sqlite3")));
+    WorkspaceRepository repository(&database);
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+    QVERIFY2(WorkspaceSerializer::importWorkspace(data, &repository, &error).has_value(),
+             qPrintable(error));
+    const QList<Automation> automations = repository.automations(sampleWorkspace().id, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(automations.size(), 1);
+    QCOMPARE(automations.first().actions.first().type, QStringLiteral("openUrl"));
+    QCOMPARE(automations.first().actions.first().target, QStringLiteral("https://example.test"));
+    QCOMPARE(automations.first().actions.first().delayMs, 250);
+}
+
+void WorkspaceSerializerTest::acceptsLegacyAutomationActions() {
+    QJsonObject object = rootObject(sampleExport());
+    object = withAutomationField(object, QStringLiteral("target"), QJsonValue(QJsonValue::Null));
+    object = withAutomationField(object, QStringLiteral("delayMs"), QJsonValue(QJsonValue::Null));
+    const QByteArray data = QJsonDocument(object).toJson(QJsonDocument::Compact);
+    QString error;
+    QVERIFY2(WorkspaceSerializer::validate(data, &error), qPrintable(error));
+
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    Database database(directory.filePath(QStringLiteral("test.sqlite3")));
+    WorkspaceRepository repository(&database);
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+    QVERIFY2(WorkspaceSerializer::importWorkspace(data, &repository, &error).has_value(),
+             qPrintable(error));
+    const Automation action = repository.automations(sampleWorkspace().id, &error).constFirst();
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(action.actions.first().target, QString());
+    QCOMPARE(action.actions.first().delayMs, 0);
+}
+
+void WorkspaceSerializerTest::rejectsInvalidAutomationActionsAndAppearance() {
+    QString error;
+    QVERIFY(!WorkspaceSerializer::validate(
+        QJsonDocument(
+            withAutomationField(rootObject(sampleExport()), QStringLiteral("delayMs"), 300001))
+            .toJson(),
+        &error));
+    QVERIFY(!error.isEmpty());
+    QVERIFY(!WorkspaceSerializer::validate(
+        QJsonDocument(withAutomationField(rootObject(sampleExport()), QStringLiteral("type"),
+                                          QStringLiteral("rm")))
+            .toJson(),
+        &error));
+    QVERIFY(!WorkspaceSerializer::validate(
+        QJsonDocument(withAutomationField(rootObject(sampleExport()), QStringLiteral("target"),
+                                          QStringLiteral("https://a;rm -rf /")))
+            .toJson(),
+        &error));
+    QVERIFY(!WorkspaceSerializer::validate(
+        QJsonDocument(withWorkspaceField(rootObject(sampleExport()), QStringLiteral("iconName"),
+                                         QStringLiteral("../fora")))
+            .toJson(),
+        &error));
+    QVERIFY(!WorkspaceSerializer::validate(
+        QJsonDocument(withWorkspaceField(rootObject(sampleExport()), QStringLiteral("accentColor"),
+                                         QStringLiteral("vermelho")))
+            .toJson(),
+        &error));
 }
 
 QTEST_GUILESS_MAIN(WorkspaceSerializerTest)

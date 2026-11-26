@@ -9,6 +9,7 @@
 #include <QString>
 #include <QStringList>
 #include <QUrl>
+#include <QVariantList>
 
 class WorkspaceListModel final : public QAbstractListModel {
     Q_OBJECT
@@ -53,6 +54,16 @@ class WorkspaceListModel final : public QAbstractListModel {
     Q_INVOKABLE bool archiveWorkspace(const QString& id, bool archived);
     Q_INVOKABLE bool toggleFavorite(const QString& id);
     Q_INVOKABLE bool moveWorkspace(const QString& id, int direction);
+    Q_INVOKABLE QVariantList launchEntries(const QString& workspaceId);
+    Q_INVOKABLE bool addLaunchEntry(const QString& workspaceId, const QString& desktopId,
+                                    const QString& path, const QStringList& arguments,
+                                    const QString& workingDirectory, const QString& type,
+                                    int sortOrder);
+    Q_INVOKABLE bool updateLaunchEntry(const QString& id, const QString& desktopId,
+                                       const QString& path, const QStringList& arguments,
+                                       const QString& workingDirectory, const QString& type,
+                                       int sortOrder);
+    Q_INVOKABLE bool removeLaunchEntry(const QString& id);
     Q_INVOKABLE void setSearchFilter(const QString& text);
     Q_INVOKABLE bool exportWorkspaceToFile(const QString& id, const QUrl& fileUrl);
     Q_INVOKABLE bool importWorkspaceFromFile(const QUrl& fileUrl);

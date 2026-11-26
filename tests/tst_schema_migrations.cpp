@@ -68,6 +68,27 @@ void createHandMadeV1Database(const QString& databasePath) {
     QSqlDatabase::removeDatabase(kLegacyConnection);
 }
 
+void createBlockedMigrationDatabase(const QString& databasePath) {
+    const QString connection = QStringLiteral("test-blocked-migration");
+    {
+        QSqlDatabase database = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connection);
+        database.setDatabaseName(databasePath);
+        if (!database.open()) {
+            QFAIL(qPrintable(database.lastError().text()));
+        }
+        QSqlQuery query(database);
+        if (!query.exec(QStringLiteral("CREATE TABLE schema_migrations ("
+                                       "version INTEGER PRIMARY KEY, applied_at TEXT)")) ||
+            !query.exec(
+                QStringLiteral("CREATE TRIGGER block_migration BEFORE INSERT ON schema_migrations "
+                               "BEGIN SELECT RAISE(ABORT, 'migração bloqueada'); END"))) {
+            QFAIL(qPrintable(query.lastError().text()));
+        }
+        database.close();
+    }
+    QSqlDatabase::removeDatabase(connection);
+}
+
 } // namespace
 
 class SchemaMigrationsTest final : public QObject {
@@ -82,6 +103,7 @@ class SchemaMigrationsTest final : public QObject {
     void addsWorkspaceColumnsWithDefaults();
     void opensNamedConnectionWithPragmasAndPath();
     void workspaceRepositoryUsesExtendedModelOnDatabase();
+    void migrationFailureReportsRealCause();
 };
 
 void SchemaMigrationsTest::migratesHandMadeV1DatabaseToV2WithoutDataLoss() {
@@ -313,6 +335,19 @@ void SchemaMigrationsTest::workspaceRepositoryUsesExtendedModelOnDatabase() {
     QCOMPARE(workspaces.constFirst().sortOrder, 0);
     QVERIFY(workspaces.constFirst().updatedAt.isValid());
     QCOMPARE(workspaces.constFirst().updatedAt, created->updatedAt);
+}
+
+void SchemaMigrationsTest::migrationFailureReportsRealCause() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+    const QString databasePath = temporaryDirectory.filePath(QStringLiteral("bloqueada.sqlite3"));
+    createBlockedMigrationDatabase(databasePath);
+
+    Database database(databasePath);
+    QString error;
+    QVERIFY(!database.initialize(&error));
+    QVERIFY2(!error.isEmpty(), "a migração falhada tem de indicar o motivo");
+    QVERIFY2(error.contains(QStringLiteral("migração bloqueada")), qPrintable(error));
 }
 
 QTEST_GUILESS_MAIN(SchemaMigrationsTest)

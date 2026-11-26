@@ -3,6 +3,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QRegularExpression>
 #include <QStandardPaths>
 #include <QUrl>
 
@@ -63,17 +64,20 @@ bool safeArgument(const QString& argument) {
     return true;
 }
 
-// shortcut: deny-list only; upgrade to a real Exec validator if new wrappers appear.
-bool isShellOrWrapper(const QString& program) {
-    static const QStringList blocked{
-        QStringLiteral("sh"),       QStringLiteral("bash"),        QStringLiteral("dash"),
-        QStringLiteral("zsh"),      QStringLiteral("ksh"),         QStringLiteral("fish"),
-        QStringLiteral("csh"),      QStringLiteral("tcsh"),        QStringLiteral("env"),
-        QStringLiteral("pkexec"),   QStringLiteral("sudo"),        QStringLiteral("xargs"),
-        QStringLiteral("nohup"),    QStringLiteral("setsid"),      QStringLiteral("nice"),
-        QStringLiteral("flatpak"),  QStringLiteral("flatpak-run"), QStringLiteral("toolbox"),
-        QStringLiteral("distrobox")};
-    return blocked.contains(QFileInfo(program).fileName().toLower());
+// shortcut: deny-list only, except for the narrow "flatpak run <app-id>" form;
+// upgrade to a real Exec validator if new wrappers appear.
+bool validFlatpakAppId(const QString& id) {
+    static const QRegularExpression segment(QStringLiteral("^[A-Za-z0-9][A-Za-z0-9_-]*$"));
+    const QStringList parts = id.split(u'.', Qt::KeepEmptyParts);
+    if (parts.size() < 3) {
+        return false;
+    }
+    for (const QString& part : parts) {
+        if (!segment.match(part).hasMatch()) {
+            return false;
+        }
+    }
+    return true;
 }
 
 bool hasShellCommandArgument(const QStringList& tokens) {
@@ -83,6 +87,28 @@ bool hasShellCommandArgument(const QStringList& tokens) {
         }
     }
     return false;
+}
+
+bool safeExec(const QStringList& tokens) {
+    if (tokens.isEmpty() || hasShellCommandArgument(tokens)) {
+        return false;
+    }
+    static const QStringList blocked{
+        QStringLiteral("sh"),          QStringLiteral("bash"),    QStringLiteral("dash"),
+        QStringLiteral("zsh"),         QStringLiteral("ksh"),     QStringLiteral("fish"),
+        QStringLiteral("csh"),         QStringLiteral("tcsh"),    QStringLiteral("env"),
+        QStringLiteral("pkexec"),      QStringLiteral("sudo"),    QStringLiteral("xargs"),
+        QStringLiteral("nohup"),       QStringLiteral("setsid"),  QStringLiteral("nice"),
+        QStringLiteral("flatpak-run"), QStringLiteral("toolbox"), QStringLiteral("distrobox")};
+    const QString program = QFileInfo(tokens.constFirst()).fileName().toLower();
+    if (blocked.contains(program)) {
+        return false;
+    }
+    if (program == QStringLiteral("flatpak")) {
+        return tokens.size() >= 3 && tokens.at(1) == QStringLiteral("run") &&
+               validFlatpakAppId(tokens.at(2));
+    }
+    return true;
 }
 
 bool validFieldCodes(const QString& token) {
@@ -219,8 +245,7 @@ std::optional<XdgDesktopEntry> XdgDesktopEntry::find(const QString& desktopId) {
         if (result.error.isEmpty() && result.execTokens.isEmpty()) {
             result.error = QStringLiteral("A entrada .desktop não tem Exec.");
         }
-        if (result.error.isEmpty() && (isShellOrWrapper(result.execTokens.constFirst()) ||
-                                       hasShellCommandArgument(result.execTokens))) {
+        if (result.error.isEmpty() && !safeExec(result.execTokens)) {
             result.error =
                 QStringLiteral("Exec não pode executar uma shell ou passar-lhe um comando.");
         }
@@ -253,7 +278,7 @@ std::optional<LaunchCommand> buildLaunchCommand(const XdgDesktopEntry& applicati
         fail(error, QStringLiteral("O executável não pode conter códigos de campo."));
         return std::nullopt;
     }
-    if (isShellOrWrapper(command.program) || hasShellCommandArgument(application.execTokens)) {
+    if (!safeExec(application.execTokens)) {
         fail(error, QStringLiteral("Exec não pode executar uma shell ou passar-lhe um comando."));
         return std::nullopt;
     }
