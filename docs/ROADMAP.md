@@ -65,8 +65,8 @@ As entradas `.desktop` são analisadas sem shell: `Exec` com metacharacteres, sh
 
 ## Fase 5 — automatização
 
-- [ ] Modelo de acções tipadas.
-- [ ] Editor visual de sequências.
+- [x] Modelo de acções tipadas (`launch`, `delay`, `setDesktop`, `openUrl`).
+- [x] Editor visual de sequências com pré-visualização, execução e cancelamento.
 - [ ] Variáveis, condições e atrasos.
 - [ ] Triggers manuais e de sessão.
 - [ ] Triggers de ficheiro e temporizador, sempre com consentimento configurável.
@@ -74,6 +74,8 @@ As entradas `.desktop` são analisadas sem shell: `Exec` com metacharacteres, sh
 - [ ] Permissões por acção e confirmação de operações destrutivas.
 
 **Saída:** motor de automatização útil, auditável e previsível.
+
+**Estado parcial (Task 9):** o motor executa acções por ordem sem bloquear a interface (`QTimer`), regista cada passo e persiste o histórico na migração 3 (máximo 50 execuções, com cancelamento e logs). O editor permite montar e executar sequências, escolher o gatilho e dar consentimento; gatilhos `fileAppeared`/`timer` sem consentimento são recusados. `setDesktop` exige a confirmação já configurada em Preferências e falha explicitamente enquanto não existir backend de áreas de trabalho. Atrasos funcionam; variáveis, condições, disparo automático de ficheiro/temporizador, repetição segura e permissões por acção permanecem por implementar. O formato de exportação continua no esquema 1 (só `id` e `type` por acção); `target` e `delayMs` são parâmetros locais e não são exportados.
 
 ## Fase 6 — personalização e plugins
 

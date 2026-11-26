@@ -39,6 +39,15 @@ Um plugin nativo não fica isolado apenas por estar numa pasta de plugins. Execu
 - Não contornar prompts de autorização de portais.
 - Manter o processo principal sem privilégios elevados.
 
+## Automatizações
+
+- Só são aceites acções tipadas: `launch`, `delay`, `setDesktop` e `openUrl`. Qualquer outro tipo é registado como falha e não é executado.
+- Destinos são validados antes da execução: não podem conter `..`, caracteres de shell (`;`, `|`, `` ` ``, `$(`) ou nova linha. URLs só aceitam `http`, `https`, `mailto` e `file` com caminho existente. Nunca se constrói uma linha de comando a partir de dados do utilizador.
+- Lançamentos usam o porto `ApplicationLauncher` com programa e argumentos separados; a troca de área de trabalho exige a confirmação configurada e falha explicitamente quando não há backend, em vez de simular sucesso.
+- Gatilhos `fileAppeared` e `timer` só executam com consentimento explícito; sem ele a execução é recusada e auditada.
+- Cada passo, falha, cancelamento e resultado final fica no histórico SQLite, gravado com declarações preparadas e limitado a 50 execuções. O histórico sobrevive à remoção do contexto porque não usa chave estrangeira para `workspaces`.
+- A exportação mantém o esquema 1: parâmetros locais das acções não são incluídos nem interpretados na importação.
+
 ## Dados
 
 Guardar a base de dados na localização de dados da aplicação do utilizador. Não guardar tokens, palavras-passe ou segredos em SQLite simples. Se futuramente existir integração com credenciais, avaliar KWallet ou Secret Service.

@@ -136,6 +136,13 @@ Kirigami.ApplicationWindow {
                     onClicked: pageStack.push(Qt.resolvedUrl("Preferences.qml"))
                     Accessible.name: text
                 }
+
+                Controls.Button {
+                    text: i18n("Automatizações")
+                    icon.name: "system-run"
+                    onClicked: pageStack.push(Qt.resolvedUrl("AutomationEditor.qml"))
+                    Accessible.name: text
+                }
             }
 
             Controls.Label {

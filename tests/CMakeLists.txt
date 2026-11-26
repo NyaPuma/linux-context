@@ -188,3 +188,37 @@ target_link_libraries(tst_settings
 
 add_test(NAME settings COMMAND tst_settings)
 set_tests_properties(settings PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+add_executable(tst_automation_engine
+    tst_automation_engine.cpp
+    ../src/application/automation_engine.cpp
+    ../src/application/automation_engine.h
+    ../src/infrastructure/automation_repository.cpp
+    ../src/infrastructure/automation_repository.h
+    ../src/infrastructure/database.h
+    ../src/infrastructure/database.cpp
+    ../src/infrastructure/workspace_repository.h
+    ../src/infrastructure/workspace_repository.cpp
+    ../src/domain/ports/application_launcher.h
+    ../src/domain/automation.h
+    ../src/domain/automation_action.h
+    ../src/domain/launch_entry.h
+    ../src/domain/window_layout.h
+    ../src/domain/workspace.h
+)
+
+target_include_directories(tst_automation_engine
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src
+)
+
+target_link_libraries(tst_automation_engine
+    PRIVATE
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Sql
+        Qt6::Test
+)
+
+add_test(NAME automation-engine COMMAND tst_automation_engine)
+set_tests_properties(automation-engine PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

@@ -68,6 +68,8 @@ QString actionsToJson(const QList<AutomationAction>& actions) {
         QJsonObject object;
         object.insert(QStringLiteral("id"), action.id);
         object.insert(QStringLiteral("type"), action.type);
+        object.insert(QStringLiteral("target"), action.target);
+        object.insert(QStringLiteral("delayMs"), action.delayMs);
         array.append(object);
     }
     return objectArrayToJson(array);
@@ -101,6 +103,8 @@ QList<AutomationAction> actionsFromJson(const QString& json) {
         AutomationAction action;
         action.id = object.value(QStringLiteral("id")).toString();
         action.type = object.value(QStringLiteral("type")).toString();
+        action.target = object.value(QStringLiteral("target")).toString();
+        action.delayMs = static_cast<int>(object.value(QStringLiteral("delayMs")).toInteger());
         actions.append(action);
     }
     return actions;
