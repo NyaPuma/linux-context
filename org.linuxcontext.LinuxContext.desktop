@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Linux Context
+GenericName=Gestor de contextos de trabalho
+Comment=Organiza contextos e ambientes de produtividade
+Exec=linux-context
+Icon=preferences-desktop-workspaces
+Terminal=false
+Categories=Utility;Qt;KDE;
+StartupNotify=true

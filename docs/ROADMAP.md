@@ -1,0 +1,100 @@
+# Roadmap proposto
+
+As fases são marcos de produto, não estimativas de calendário. Só marcar como concluído depois de código, testes e documentação existirem.
+
+## Fase 0 — validação técnica e de produto
+
+- [ ] Recolher casos de utilização de utilizadores KDE, GNOME e wlroots.
+- [ ] Fazer inventário de soluções existentes e definir a diferenciação.
+- [ ] Criar um pequeno KWin Script de prova de conceito para enumerar e mover uma janela.
+- [ ] Documentar comportamento com um monitor, dois monitores, escalonamento e várias áreas de trabalho.
+- [ ] Definir política para sessões Wayland sem backend compatível.
+
+**Saída:** relatório de capacidades realistas e decisão sobre o contrato `WindowManagerBackend`.
+
+## Fase 1 — gestão de contextos (base incluída, falta completar)
+
+- [x] Persistência SQLite inicial.
+- [x] Criar, listar e remover contextos.
+- [ ] Editar e duplicar contextos.
+- [ ] Ordenação manual, favoritos, etiquetas e pesquisa.
+- [ ] Migrações de esquema e testes de migração.
+- [ ] Importação/exportação JSON com validação e versão.
+
+**Saída:** organizador de contextos útil mesmo sem controlo de janelas.
+
+## Fase 2 — aplicações, ficheiros e URLs
+
+- [ ] Modelo `LaunchEntry` com ID `.desktop`, argumentos, pasta de trabalho e ordem.
+- [ ] Descoberta de aplicações através de XDG Desktop Entry.
+- [ ] Abrir ficheiros e pastas através das APIs adequadas.
+- [ ] Abrir URLs no navegador predefinido.
+- [ ] Pré-visualizar a sequência de acções antes de activar.
+- [ ] Mostrar sucesso, falha, aplicação em falta e timeout por item.
+- [ ] Testes com aplicações reais e caminhos com espaços/caracteres especiais.
+
+**Saída:** o contexto consegue preparar aplicações e materiais de trabalho sem mexer em janelas.
+
+## Fase 3 — KDE Plasma 6 / Wayland
+
+- [ ] Definir protocolo entre o serviço principal e o KWin Script.
+- [ ] Instalar/actualizar o script por utilizador sem privilégios de root.
+- [ ] Enumerar janelas com IDs estáveis durante a sessão.
+- [ ] Capturar geometria, ecrã, estado e desktop quando disponíveis.
+- [ ] Repor posições com tolerância a janelas que abrem mais tarde.
+- [ ] Detectar janelas que não podem ser movidas/redimensionadas.
+- [ ] Testar com aplicações Qt, GTK, XWayland e janelas transitórias.
+- [ ] Tratar alterações na topologia de monitores e no escalonamento.
+
+**Saída:** captura/restauro previsível no Plasma Wayland, com limitações visíveis.
+
+## Fase 4 — layouts e regras
+
+- [ ] Editor visual de layouts.
+- [ ] Perfis por monitor e resolução.
+- [ ] Regras por classe/app ID e título, com critérios explícitos.
+- [ ] Mapeamento de janelas para áreas de trabalho virtuais.
+- [ ] Detecção de layouts incompatíveis e modo de recuperação.
+
+**Saída:** layouts reutilizáveis e configuráveis.
+
+## Fase 5 — automatização
+
+- [ ] Modelo de acções tipadas.
+- [ ] Editor visual de sequências.
+- [ ] Variáveis, condições e atrasos.
+- [ ] Triggers manuais e de sessão.
+- [ ] Triggers de ficheiro e temporizador, sempre com consentimento configurável.
+- [ ] Histórico, logs, cancelamento e repetição segura.
+- [ ] Permissões por acção e confirmação de operações destrutivas.
+
+**Saída:** motor de automatização útil, auditável e previsível.
+
+## Fase 6 — personalização e plugins
+
+- [ ] Temas e variantes visuais.
+- [ ] Atalhos globais configuráveis.
+- [ ] Acções rápidas e menus contextuais.
+- [ ] API de plugins com versão e capacidades declaradas.
+- [ ] Ferramentas de desenvolvimento e exemplos de plugins.
+- [ ] Gestão de confiança e desactivação de extensões.
+
+**Saída:** ecossistema extensível sem acoplar o core aos plugins.
+
+## Fase 7 — outros ambientes Linux
+
+- [ ] Backend GNOME, se as APIs suportarem os casos de uso.
+- [ ] Backend wlroots/Hyprland/Sway, de forma individual e documentada.
+- [ ] Matriz de compatibilidade por compositor/versão/capacidade.
+- [ ] Testes automatizados em máquinas virtuais e sessões reais.
+
+**Saída:** cobertura Linux mais ampla sem comprometer a integração KDE.
+
+## Fase 8 — lançamento
+
+- [ ] Auditoria de segurança, privacidade e dependências.
+- [ ] Testes de upgrade de base de dados e recuperação.
+- [ ] AppStream metainfo, ícones, traduções e documentação de utilizador.
+- [ ] Flatpak e pacotes nativos para distribuições prioritárias.
+- [ ] CI, artefactos assinados e processo de release.
+- [ ] Política de suporte e recolha de bugs sem telemetria obrigatória.
