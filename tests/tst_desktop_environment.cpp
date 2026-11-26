@@ -28,7 +28,9 @@ class DesktopEnvironmentTest final : public QObject {
 
     void detectsPlasmaWayland();
     void detectsPlasmaX11();
+    void plasmaX11IgnoresStrayWaylandDisplay();
     void detectsGnomeWayland();
+    void gnomeX11WithStrayWaylandDisplayIsNotValidated();
     void detectsSwayFromSocket();
     void detectsSwayFromDesktopName();
     void detectsHyprlandFromSignature();
@@ -79,11 +81,29 @@ void DesktopEnvironmentTest::detectsPlasmaX11() {
     QCOMPARE(int(DesktopEnvironment::detect()), int(Compositor::PlasmaX11));
 }
 
+void DesktopEnvironmentTest::plasmaX11IgnoresStrayWaylandDisplay() {
+    setVariable("XDG_CURRENT_DESKTOP", QStringLiteral("ubuntu:KDE"));
+    setVariable("XDG_SESSION_TYPE", QStringLiteral("x11"));
+    setVariable("WAYLAND_DISPLAY", QStringLiteral("wayland-0"));
+    const Compositor compositor = DesktopEnvironment::detect();
+    QCOMPARE(int(compositor), int(Compositor::PlasmaX11));
+    QVERIFY(CompositorBackends::capabilities(compositor).isEmpty());
+}
+
 void DesktopEnvironmentTest::detectsGnomeWayland() {
     setVariable("XDG_CURRENT_DESKTOP", QStringLiteral("ubuntu:GNOME"));
     setVariable("XDG_SESSION_TYPE", QStringLiteral("wayland"));
     setVariable("WAYLAND_DISPLAY", QStringLiteral("wayland-0"));
     QCOMPARE(int(DesktopEnvironment::detect()), int(Compositor::GnomeWayland));
+}
+
+void DesktopEnvironmentTest::gnomeX11WithStrayWaylandDisplayIsNotValidated() {
+    setVariable("XDG_CURRENT_DESKTOP", QStringLiteral("GNOME"));
+    setVariable("XDG_SESSION_TYPE", QStringLiteral("x11"));
+    setVariable("WAYLAND_DISPLAY", QStringLiteral("wayland-0"));
+    const Compositor compositor = DesktopEnvironment::detect();
+    QCOMPARE(int(compositor), int(Compositor::Unknown));
+    QVERIFY(CompositorBackends::capabilities(compositor).isEmpty());
 }
 
 void DesktopEnvironmentTest::detectsSwayFromSocket() {
