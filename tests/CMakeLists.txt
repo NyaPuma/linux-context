@@ -2,6 +2,8 @@ add_executable(tst_workspace_repository
     tst_workspace_repository.cpp
     ../src/infrastructure/workspace_repository.cpp
     ../src/infrastructure/workspace_repository.h
+    ../src/infrastructure/database.h
+    ../src/infrastructure/database.cpp
     ../src/domain/workspace.h
 )
 
@@ -19,3 +21,253 @@ target_link_libraries(tst_workspace_repository
 
 add_test(NAME workspace-repository COMMAND tst_workspace_repository)
 set_tests_properties(workspace-repository PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+add_executable(tst_workspace_list_model
+    tst_workspace_list_model.cpp
+    ../src/application/workspace_serializer.cpp
+    ../src/application/workspace_serializer.h
+    ../src/presentation/workspace_list_model.cpp
+    ../src/presentation/workspace_list_model.h
+    ../src/infrastructure/workspace_repository.cpp
+    ../src/infrastructure/workspace_repository.h
+    ../src/infrastructure/database.h
+    ../src/infrastructure/database.cpp
+    ../src/domain/workspace.h
+)
+
+target_include_directories(tst_workspace_list_model
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src
+)
+
+target_link_libraries(tst_workspace_list_model
+    PRIVATE
+        Qt6::Core
+        Qt6::Sql
+        Qt6::Test
+)
+
+add_test(NAME workspace-list-model COMMAND tst_workspace_list_model)
+set_tests_properties(workspace-list-model PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+add_executable(tst_workspace_serializer
+    tst_workspace_serializer.cpp
+    ../src/application/workspace_serializer.cpp
+    ../src/application/workspace_serializer.h
+    ../src/infrastructure/workspace_repository.cpp
+    ../src/infrastructure/workspace_repository.h
+    ../src/infrastructure/database.h
+    ../src/infrastructure/database.cpp
+    ../src/domain/workspace.h
+    ../src/domain/launch_entry.h
+    ../src/domain/window_layout.h
+    ../src/domain/automation.h
+)
+
+target_include_directories(tst_workspace_serializer
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src
+)
+
+target_link_libraries(tst_workspace_serializer
+    PRIVATE
+        Qt6::Core
+        Qt6::Sql
+        Qt6::Test
+)
+
+add_test(NAME workspace-serializer COMMAND tst_workspace_serializer)
+set_tests_properties(workspace-serializer PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+add_executable(tst_schema_migrations
+    tst_schema_migrations.cpp
+    ../src/infrastructure/workspace_repository.cpp
+    ../src/infrastructure/workspace_repository.h
+    ../src/infrastructure/database.h
+    ../src/infrastructure/database.cpp
+    ../src/domain/workspace.h
+)
+
+target_include_directories(tst_schema_migrations
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src
+)
+
+target_link_libraries(tst_schema_migrations
+    PRIVATE
+        Qt6::Core
+        Qt6::Sql
+        Qt6::Test
+)
+
+add_test(NAME schema-migrations COMMAND tst_schema_migrations)
+set_tests_properties(schema-migrations PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+add_executable(tst_activation_service
+    tst_activation_service.cpp
+    ../src/application/activation_service.cpp
+    ../src/application/activation_service.h
+    ../src/infrastructure/compositor_backends.cpp
+    ../src/infrastructure/compositor_backends.h
+    ../src/infrastructure/desktop_environment.h
+    ../src/domain/ports/application_launcher.h
+    ../src/infrastructure/process_launcher.cpp
+    ../src/infrastructure/process_launcher.h
+    ../src/infrastructure/xdg_desktop_entry.cpp
+    ../src/infrastructure/xdg_desktop_entry.h
+    ../src/infrastructure/workspace_repository.cpp
+    ../src/infrastructure/workspace_repository.h
+    ../src/infrastructure/database.h
+    ../src/infrastructure/database.cpp
+    ../src/domain/workspace.h
+    ../src/domain/launch_entry.h
+)
+
+target_include_directories(tst_activation_service
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src
+)
+
+target_link_libraries(tst_activation_service
+    PRIVATE
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Sql
+        Qt6::Test
+)
+
+add_test(NAME activation-service COMMAND tst_activation_service)
+set_tests_properties(activation-service PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+add_executable(tst_window_protocol
+    tst_window_protocol.cpp
+    ../src/infrastructure/window_protocol.cpp
+    ../src/infrastructure/window_protocol.h
+    ../src/infrastructure/kwin/kwin_window_backend.cpp
+    ../src/infrastructure/kwin/kwin_window_backend.h
+    ../src/domain/ports/window_manager_backend.h
+    ../src/domain/window_layout.h
+)
+
+set_target_properties(tst_window_protocol PROPERTIES AUTORCC ON)
+target_sources(tst_window_protocol PRIVATE ../src/infrastructure/kwin/kwin_script.qrc)
+
+target_include_directories(tst_window_protocol
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src
+)
+
+target_link_libraries(tst_window_protocol
+    PRIVATE
+        Qt6::Core
+        Qt6::DBus
+        Qt6::Test
+)
+
+add_test(NAME window-protocol COMMAND tst_window_protocol)
+set_tests_properties(window-protocol PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+add_executable(tst_settings
+    tst_settings.cpp
+    ../src/infrastructure/settings.cpp
+    ../src/infrastructure/settings.h
+    ../src/presentation/settings_model.cpp
+    ../src/presentation/settings_model.h
+)
+
+target_include_directories(tst_settings
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src
+)
+
+target_link_libraries(tst_settings
+    PRIVATE
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Test
+        KF6::ConfigCore
+        KF6::ColorScheme
+)
+
+add_test(NAME settings COMMAND tst_settings)
+set_tests_properties(settings PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+add_executable(tst_automation_engine
+    tst_automation_engine.cpp
+    ../src/application/automation_engine.cpp
+    ../src/application/automation_engine.h
+    ../src/infrastructure/automation_repository.cpp
+    ../src/infrastructure/automation_repository.h
+    ../src/infrastructure/database.h
+    ../src/infrastructure/database.cpp
+    ../src/infrastructure/workspace_repository.h
+    ../src/infrastructure/workspace_repository.cpp
+    ../src/domain/ports/application_launcher.h
+    ../src/domain/automation.h
+    ../src/domain/automation_action.h
+    ../src/domain/launch_entry.h
+    ../src/domain/window_layout.h
+    ../src/domain/workspace.h
+)
+
+target_include_directories(tst_automation_engine
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src
+)
+
+target_link_libraries(tst_automation_engine
+    PRIVATE
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Sql
+        Qt6::Test
+)
+
+add_test(NAME automation-engine COMMAND tst_automation_engine)
+set_tests_properties(automation-engine PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+add_executable(tst_plugin_registry
+    tst_plugin_registry.cpp
+    ../src/domain/plugin_manifest.h
+    ../src/infrastructure/plugin_registry.cpp
+    ../src/infrastructure/plugin_registry.h
+)
+
+target_include_directories(tst_plugin_registry
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src
+)
+
+target_link_libraries(tst_plugin_registry
+    PRIVATE
+        Qt6::Core
+        Qt6::Test
+        KF6::ConfigCore
+)
+
+add_test(NAME plugin-registry COMMAND tst_plugin_registry)
+set_tests_properties(plugin-registry PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+add_executable(tst_desktop_environment
+    tst_desktop_environment.cpp
+    ../src/infrastructure/desktop_environment.cpp
+    ../src/infrastructure/desktop_environment.h
+    ../src/infrastructure/compositor_backends.cpp
+    ../src/infrastructure/compositor_backends.h
+    ../src/domain/ports/window_manager_backend.h
+    ../src/domain/window_layout.h
+)
+
+target_include_directories(tst_desktop_environment
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src
+)
+
+target_link_libraries(tst_desktop_environment
+    PRIVATE
+        Qt6::Core
+        Qt6::Test
+)
+
+add_test(NAME desktop-environment COMMAND tst_desktop_environment)
+set_tests_properties(desktop-environment PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

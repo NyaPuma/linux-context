@@ -1,0 +1,10 @@
+{
+    "KPackageStructure": "KWin/Script",
+    "X-Plasma-API": "javascript",
+    "KPlugin": {
+        "Id": "linux-context",
+        "Name": "Linux Context window bridge",
+        "Description": "Versioned local D-Bus bridge for Linux Context layouts. No external commands.",
+        "Version": "1.0.0"
+    }
+}

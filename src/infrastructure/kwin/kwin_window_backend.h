@@ -1,0 +1,67 @@
+#pragma once
+
+#include "domain/ports/window_manager_backend.h"
+#include "infrastructure/window_protocol.h"
+
+#include <QDBusAbstractAdaptor>
+#include <QObject>
+#include <QSet>
+#include <QString>
+#include <functional>
+#include <memory>
+
+class WindowProtocolSession;
+
+class KWinAgentAdaptor final : public QDBusAbstractAdaptor {
+    Q_OBJECT
+    Q_CLASSINFO("D-Bus Interface", "org.linuxcontext.Agent1")
+
+  public:
+    explicit KWinAgentAdaptor(WindowProtocolSession* protocol, QObject* parent);
+
+  public Q_SLOTS:
+    void PushState(const QString& requestId, const QString& payloadJson);
+    void PushResult(const QString& requestId, const QString& payloadJson);
+    QString NextCommand() const;
+
+  private:
+    void push(const QString& requestId, const QString& payloadJson);
+
+    WindowProtocolSession* m_protocol = nullptr;
+};
+
+class KWinWindowBackend final : public QObject, public WindowManagerBackend {
+  public:
+    explicit KWinWindowBackend(QObject* parent = nullptr);
+    ~KWinWindowBackend() override;
+
+    void initialize(std::function<void(CapabilityStatus)> callback) override;
+
+    [[nodiscard]] QString backendId() const override;
+    [[nodiscard]] QSet<Capability> capabilities() const override;
+
+    void listWindows(std::function<void(BackendResult)> callback) override;
+    void captureLayout(std::function<void(BackendResult)> callback) override;
+    void restoreLayout(const WindowLayout& layout,
+                       std::function<void(BackendResult)> callback) override;
+
+    void moveWindow(const WindowProtocol::WindowTarget& target, int desktop, int screen,
+                    std::function<void(BackendResult)> callback);
+    void switchDesktop(int desktop, int screen, std::function<void(BackendResult)> callback);
+
+    [[nodiscard]] bool installScript(QString* error) const;
+    [[nodiscard]] QString scriptDirectory() const;
+    [[nodiscard]] QString lastError() const override;
+    void shutdown();
+
+  private:
+    void run(Capability capability, WindowProtocol::CommandKind kind,
+             const QList<WindowProtocol::WindowTarget>& targets, int desktop, int screen,
+             std::function<void(BackendResult)> callback);
+    void finishInitialize(CapabilityStatus status, const QString& message,
+                          const std::function<void(CapabilityStatus)>& callback);
+
+    QString m_lastError;
+    QSet<Capability> m_capabilities;
+    std::unique_ptr<WindowProtocolSession> m_protocol;
+};

@@ -104,4 +104,4 @@ O sistema de plugins deve ser acrescentado apenas depois de estabilizar os contr
 
 ## 8. Estado do código incluído
 
-A base fornecida contém Domain mínimo (`Workspace`), repositório SQLite e modelo de apresentação. A camada Application e os backends de desktop ainda não foram implementados. Mantém essa separação quando os acrescentares; não coloques a lógica futura de activação dentro do modelo QML.
+A base fornecida contém Domain mínimo (`Workspace`), `Database` com migrações versionadas (SQLite) e modelo de apresentação. O `Database` aplica migrações pendentes em transacção (`schema_migrations`) e o `Workspace` mantém-se alargado com `iconName`, `accentColor`, `tags`, `favorite`, `archived`, `sortOrder` e `updatedAt`. A camada Application e os backends de desktop ainda não foram implementados. Mantém essa separação quando os acrescentares; não coloques a lógica futura de activação dentro do modelo QML.

@@ -1,0 +1,209 @@
+# Auditoria de segurança — Linux Context 0.1.0
+
+- Data: 2026-11-26
+- Âmbito: todo o código C++/QML do branch `feature/docs-implementation`, incluindo a embalagem e a
+  ronda de correcções finais (achados da revisão de `666e6aa..3f47e6d`).
+- Método: revisão estática dirigida ao código, com verificação do comportamento em tempo de
+  execução já registada nas fases anteriores (sessão Plasma Wayland real com KWin 6.8.3) e nos
+  testes automáticos. **Não** foi feito fuzzing, teste de intrusão, revisão por terceiros nem
+  execução de Flatpak/CI nesta máquina. As afirmações abaixo distinguem "verificado" de "por
+  fazer".
+
+## Resumo
+
+| Área | Veredito | Risco residual principal |
+|---|---|---|
+| Execução de processos | Sem shell; argumentos separados; `flatpak run <id>` validado | Lista negra de wrappers (excepto o caso estreito do Flatpak); timeout cobre só o arranque |
+| Importação JSON | Validação estrita antes de gravar, incluindo ícone/cor e acções completas | Regras de argumento mais fracas na importação do que no lançamento |
+| D-Bus / KWin script | Apenas barramento de sessão; protocolo validado | Qualquer processo do mesmo utilizador pode chamar o agente (limitação MVP) |
+| Plugins | Apenas metadados declarativos; confiança explícita; manifestos até 256 KiB | Confiança ligada ao ID, não ao conteúdo |
+| Dados locais | SQLite/KConfig do utilizador; sem rede | Permissões do ficheiro dependem do `umask` |
+
+Não há código de plugin nativo, telemetria, sincronização remota, conta, `sudo` ou serviço root.
+
+## 1. Execução de subprocessos
+
+**Verificado.** `ProcessLauncher::launch()` chama `QProcess::start(programa, argumentos)` com
+programa e argumentos em campos distintos (`src/infrastructure/process_launcher.cpp:70`); não
+existe `sh -c`, `bash -c` ou construção de linha de comando a partir de texto do utilizador.
+
+A cadeia de entrada é validada em vários pontos:
+
+- `XdgDesktopEntry::find()` exige um ID `.desktop` sem `..` e com carácter restrito
+  (`xdg_desktop_entry.cpp:19-31`), limita o ficheiro a 1 MiB (`:11`, `:175`) e lê apenas o grupo
+  `[Desktop Entry]`.
+- `tokenizeExec()` rejeita `;`, `|`, `` ` ``, `$`, `>`, `<`, `&`, quebras de linha, aspas por
+  fechar e códigos de campo desconhecidos (`xdg_desktop_entry.cpp:50-64`, `:88-149`).
+- shells e wrappers conhecidos (`sh`, `bash`, `env`, `sudo`, `pkexec`, `xargs`, …) são recusados,
+  tal como `-c`/`/c` nos tokens do `Exec` (`xdg_desktop_entry.cpp:66-100`). A única excepção é
+  `flatpak run <id>`, aceite quando o identificador tem pelo menos três segmentos alfanuméricos
+  válidos; `flatpak` sem `run`, com ID inválido ou com `-c` continua recusado.
+- `buildLaunchCommand()` valida os argumentos da entrada (`xdg_desktop_entry.cpp:243-248`), exige
+  caminhos existentes sem `..` para `%f/%F/%u/%U` (`:261-297`) e uma pasta de trabalho existente
+  (`:379-386`).
+- `ActivationService::openTarget()` só aceita `http`, `https`, `mailto` e `file` e confirma a
+  existência de ficheiros locais (`src/application/activation_service.cpp:56-58`, `:375-389`).
+- O motor de automatizações só executa acções tipadas; `safeTarget()` recusa `..`, caracteres de
+  shell e nova linha (`src/application/automation_engine.cpp:18-21`, `:374-377`), atrasos são
+  limitados a 5 minutos (`:16`, `:229`) e `setDesktop` falha explicitamente enquanto não há
+  backend (`:283-295`).
+
+O timeout de 30 s e o cancelamento aplicam-se ao **arranque**, não ao tempo de vida da aplicação
+iniciada — limitação conhecida e aceite para o MVP.
+
+**Riscos residuosos (deixados em aberto, não corrigidos nesta fase):**
+
+- A protecção contra wrappers continua a ser uma lista negra; variantes não listadas não são
+  detectadas. A excepção Flatpak cobre apenas `flatpak run <id>` com ID validado.
+- `-c`/`/c` são recusados apenas nos tokens do `.desktop`; argumentos fornecidos pelo utilizador
+  são passados como valores separados (sem shell), mas podem ser interpretados pela aplicação
+  de destino. Isto pode bloquear entradas legítimas e não foi testado por clique automatizado.
+- O teste de timeout real de 30 s não foi executado; apenas os caminhos de timeout/cancelamento
+  simulados.
+- O índice por item não é apresentado na UI e a conclusão da activação não distingue
+  visualmente sucesso de erro (achados de UI das Tasks 5/7, deferidos).
+
+## 2. Validação de importação
+
+**Verificado.** `WorkspaceSerializer::validate()` (`src/application/workspace_serializer.cpp:396-472`)
+limita a entrada a 1 MiB, exige JSON com objecto raiz, chaves exactas (sem desconhecidas),
+`format == org.linuxcontext.workspace`, `schemaVersion == 1`, tipos correctos, datas ISO 8601,
+identificador e nome não vazios, e valida cada entrada, layout e automatização. Caminhos com `..`
+e argumentos com `;`, `|`, `` ` `` ou `$(` são recusados (`:127-134`).
+
+`importWorkspace()` valida antes de tocar na base de dados e
+`WorkspaceRepository::importWorkspaceData()` faz toda a escrita numa transacção com rollback em
+qualquer falha, incluindo falha de `commit()` (`src/infrastructure/workspace_repository.cpp:461-505`).
+IDs repetidos falham pela chave primária e anulam a transacção. Todas as escritas usam
+declarações preparadas. Nenhum valor importado é executado como código.
+
+**Riscos residuosos:**
+
+- `safeArgument()` do serializador (`:131-134`) é mais fraco do que o validador de lançamento
+  (`xdg_desktop_entry.cpp:57-64`): aceita `>`, `<`, `&` e `$` simples. Esses valores não se
+  tornam execução — são revalidados no lançamento — mas uma importação pode aceitar uma entrada
+  que depois falha ao activar. Não há fuzzing do validador.
+- O teste `importWorkspace(data, nullptr, &error)` não prova a rejeição por si só (retorno
+  antecipado); a cobertura real vem do teste de `validate()` (Task 4, deferido).
+- Os ramos de `commit()` em `duplicate()` e `reorder()` passaram a fazer rollback antes de
+  reportar o erro, por simetria com a importação; a falha de `commit()` em SQLite não é
+  reproduzível de forma determinística nos testes (cobertura apenas dos caminhos de erro
+  normais).
+- `reorder()` rejeita agora listas vazias e IDs repetidos antes de abrir a transacção. A validação
+  da lista completa não é aplicada porque as vistas arquivadas submetem legitimamente um subconjunto.
+
+## 3. D-Bus e script KWin
+
+**Verificado.** O agente é registado apenas no barramento de sessão, como
+`org.linuxcontext.Agent`, objecto `/linuxcontext`, com `NextCommand()`, `PushResult()` e
+`PushState()` (`src/infrastructure/kwin/kwin_window_backend.cpp:218-233`, `:94-120`). Não há
+serviço TCP, socket de rede nem `--system` D-Bus. O adaptador exige que o `id` do payload seja
+igual ao `requestId` recebido e rejeita JSON inválido (`:94-108`).
+
+O protocolo `org.linuxcontext.kwin.v1` valida envelope, nome/versão, comandos permitidos, alvos,
+geometria (máx. 100000 por coordenada), até 256 itens, IDs até 256 caracteres e mensagens até
+1024 caracteres nos dois sentidos (`src/infrastructure/window_protocol.cpp:12-13`, `:22-30`,
+`:112-143`, `:235-283`, `:311-361`). Comandos inválidos não chegam ao script. Nenhum payload
+pode pedir execução de programa.
+
+O arranque só instala o script quando `XDG_SESSION_TYPE=wayland`, `XDG_CURRENT_DESKTOP` contém
+KDE, `WAYLAND_DISPLAY` existe, `org.kde.KWin` está registado e a versão é ≥ 6
+(`kwin_window_backend.cpp:178-218`). O script é escrito por utilizador em
+`$XDG_DATA_HOME/kwin/scripts/linux-context/`, sem root, recusa alvos symlink e limita o recurso
+incorporado a 64 KiB (`:20`, `:49-87`). Segundo `docs/capability-matrix.md:45-49`, o script usa
+apenas APIs de scripting do KWin e não executa comandos externos. A matriz de capacidades
+(`src/infrastructure/compositor_backends.cpp:3-19`) anuncia operações de janela apenas para
+Plasma Wayland; GNOME, Sway, Hyprland e X11 recebem conjunto vazio e a interface diz
+«sem backend validado — capacidades por validar».
+
+**Riscos residuosos:**
+
+- **Qualquer processo do mesmo utilizador com acesso ao barramento de sessão pode chamar
+  `NextCommand()` e `PushResult()`/`PushState()`.** Não há verificação de peer, polkit nem
+  segredo partilhado. O impacto é limitado: é possível espiar comandos (IDs de janela e
+  geometria, sem segredos), falsificar estados/resultados na interface ou provocar timeouts ao
+  consumir a fila. Não permite executar código nem afectar outros utilizadores. Aceite como
+  limite do MVP; uma futura autenticação de peer deve ser avaliada antes de expor dados sensíveis.
+- Não há limite explícito em bytes para a string JSON recebida pelo D-Bus; existem apenas limites
+  estruturais após a conversão (ver acima).
+- `org.kde.kwin.Scripting.start()` inicia todos os scripts carregados, não apenas este; se o
+  agente terminar abruptamente, o script pode ficar carregado a fazer polling sem efeito
+  (`docs/capability-matrix.md:84-87`).
+- Capacidades declaradas individualmente não foram verificadas uma a uma; a sonda ao vivo não
+  foi repetida na ronda de correcções da Task 6 (mas a Task 7 voltou a validar a interface em
+  sessão Wayland real).
+- Em Flatpak, `$XDG_DATA_HOME` é privado da aplicação, pelo que o host KWin não vê o script
+  instalado: o controlo de janelas fica indisponível e é reportado como tal. Não foi concedido
+  acesso de escrita a `xdg-data/kwin` — isso permitiria a código sandboxed influenciar o
+  compositor. O manifesto Flatpak **não foi compilado nem executado** nesta máquina.
+
+## 4. Confiança em plugins
+
+**Verificado.** Nesta versão **nenhum código de plugin é carregado ou executado**: os manifestos
+são apenas metadados (`src/domain/plugin_manifest.h:14-15`, `src/main.cpp:68-72`). O analisador
+exige JSON objecto, campos obrigatórios, ID reverse-DNS com pelo menos dois rótulos (≤ 255
+caracteres), `apiVersion` exactamente 1 e capacidades de uma lista fechada
+(`plugin_manifest.h:35-105`). A descoberta lê só `$XDG_DATA_HOME/linuxcontext/plugins/*.json`,
+ignora ficheiros inválidos com aviso e ignora IDs duplicados
+(`src/infrastructure/plugin_registry.cpp:41-73`).
+
+Um plugin começa não confiável e desactivado: `setEnabled()` recusa plugins não confiáveis,
+`trust()` nunca activa automaticamente e `untrust()` desactiva (`:113-159`). O estado fica apenas
+em `$XDG_CONFIG_HOME/linuxcontext-pluginsrc`, sem root e sem envio para fora do dispositivo.
+
+**Riscos residuosos:**
+
+- `discover()` ignora manifestos com mais de 256 KiB antes de os ler; ficheiros entre o limite e
+  1 MiB continuam a ser analisados. Não há exemplos nem ferramentas de desenvolvimento (Task 10).
+- A confiança está ligada apenas à *string* do ID: substituir o ficheiro por outro com o mesmo ID
+  mantém a confiança, mesmo que as capacidades declaradas mudem. Hoje o impacto é apenas
+  informação errada na interface; tornar-se-ia grave quando existisse carregamento nativo — o que
+  exigirá uma nova decisão de segurança e revisão desta secção.
+- O diálogo de confiança mostra capacidades e origem, mas a "confirmação por clique automatizado"
+  não foi exercitada (achado deferido da Task 5, aplicável ao padrão de diálogos).
+
+## 5. Armazenamento de dados e privacidade
+
+**Verificado.** A base de dados fica em
+`QStandardPaths::AppDataLocation/linux-context.sqlite3` (`src/main.cpp:42-43`), dentro da pasta
+de dados do utilizador; não é exigido root. `Database::open()` activa `PRAGMA foreign_keys = ON`
+e `journal_mode = WAL` (`src/infrastructure/database.cpp:60-73`); as migrações correm dentro de
+uma transacção (`:93-153`). Preferências e confiança de plugins usam KConfig (`main.cpp:59-72`).
+Não foram encontradas chamadas de rede (`QNetwork*`, sockets, HTTP) no código; não há tokens,
+palavras-passe ou segredos em SQLite.
+
+**Riscos residuosos:**
+
+- As permissões do ficheiro SQLite dependem do `umask` do sistema — o código não aplica
+  explicitamente `0600`. Em casa com permissões normais (0700) isso é suficiente, mas não é
+  garantido em pastas de dados partilhadas.
+- A segunda ligação SQLite usada para o histórico de automatizações não tem teste de concorrência
+  (Task 9, deferido).
+- `Database::open()/initialize()/applyMigrations()` aceitam `error == nullptr` (alargamento
+  inofensivo da interface). As falhas de migração propagam agora o erro da consulta que falhou,
+  com teste dedicado que bloqueia a inserção em `schema_migrations`.
+- As migrações são testadas isoladamente (`schema-migrations`); não existe ainda actualização a
+  partir de uma versão publicada, porque 0.1.0 ainda não foi lançada.
+
+## 6. Qualidade do processo (achados deferidos relevantes para release)
+
+- Existe deriva de formatação pré-existente: cerca de 88 violações de
+  `clang-format --dry-run -Werror` entre o estilo configurado (LLVM/Attach) e o estilo Allman
+  já cometido (Task 1, deferido). `git clang-format --diff HEAD` está limpo e o CI verifica
+  apenas linhas alteradas; o alinhamento global não foi feito nesta fase para evitar uma
+  reformatação ampla e não relacionada.
+- Manifestos descobertos têm limite de tamanho, mas continuam sem assinatura (ver §4). A remoção
+  de contextos pede confirmação; os restantes diálogos não foram exercitados por clique
+  automatizado.
+- O relatório da Task 5 falava em "12 casos" quando existem 11 slots em
+  `tst_activation_service.cpp` (deferido); nenhum documento versionado repete essa contagem.
+
+## Conclusão
+
+Para o âmbito 0.1.0 (protótipo local, sem plugins nativos, sem rede), as barreiras principais
+estão implementadas e testadas: ausência de shell, validação de fronteira, transacções, protocolo
+de janela fechado e confiança explícita de plugins. Os riscos acima são conhecidos, aceites para
+o MVP e listados aqui para não serem confundidos com protecções existentes. Antes de uma
+publicação ampla devem ser priorizados: limite/autenticação no agente D-Bus (limitação MVP
+documentada, não implementada), permissões explícitas da base de dados, vinculação de confiança
+ao conteúdo dos manifestos e o teste real de timeout/cancelamento.

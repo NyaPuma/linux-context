@@ -1,0 +1,726 @@
+# Linux Context translation template.
+# Copyright (C) 2026 Linux Context contributors
+# This file is distributed under the same license as the Linux Context package.
+# Generated from the i18n() calls in src/qml/*.qml with xgettext --keyword=i18n.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: linux-context 0.1.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-11-26 21:16+0000\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: src/qml/Main.qml:14
+msgid "Linux Context"
+msgstr ""
+
+#: src/qml/Main.qml:49
+msgid "Os teus contextos"
+msgstr ""
+
+#: src/qml/Main.qml:63
+msgid "A verificar capacidades..."
+msgstr ""
+
+#: src/qml/Main.qml:65
+msgid "Backend %1 pronto"
+msgstr ""
+
+#: src/qml/Main.qml:67
+msgid "Backend indisponível"
+msgstr ""
+
+#: src/qml/Main.qml:69
+msgid "Backend não suportado"
+msgstr ""
+
+#: src/qml/Main.qml:71
+msgid "Permissão necessária"
+msgstr ""
+
+#: src/qml/Main.qml:73
+msgid "Falha no backend"
+msgstr ""
+
+#: src/qml/Main.qml:90
+msgid "Organiza o teu ambiente de trabalho"
+msgstr ""
+
+#: src/qml/Main.qml:97
+msgid "Cria contextos para actividades, projectos e rotinas diferentes."
+msgstr ""
+
+#: src/qml/Main.qml:106
+msgid "Pesquisar contextos..."
+msgstr ""
+
+#: src/qml/Main.qml:108
+msgid "Pesquisar contextos"
+msgstr ""
+
+#: src/qml/Main.qml:109
+msgid "Filtra por nome, descrição ou etiquetas"
+msgstr ""
+
+#: src/qml/Main.qml:113
+msgid "Arquivados"
+msgstr ""
+
+#: src/qml/Main.qml:125
+msgid "Novo contexto"
+msgstr ""
+
+#: src/qml/Main.qml:132
+msgid "Importar"
+msgstr ""
+
+#: src/qml/Main.qml:139 src/qml/Preferences.qml:8
+msgid "Preferências"
+msgstr ""
+
+#: src/qml/Main.qml:146 src/qml/Main.qml:906 src/qml/LaunchEditor.qml:8
+msgid "Acções do contexto"
+msgstr ""
+
+#: src/qml/Main.qml:153 src/qml/AutomationEditor.qml:8
+msgid "Automatizações"
+msgstr ""
+
+#: src/qml/Main.qml:160 src/qml/Plugins.qml:8
+msgid "Plugins"
+msgstr ""
+
+#: src/qml/Main.qml:191
+msgid "Capacidades do compositor: %1"
+msgstr ""
+
+#: src/qml/Main.qml:195
+msgid "Mostra o estado real do backend de janelas"
+msgstr ""
+
+#: src/qml/Main.qml:202
+msgid "Falha"
+msgstr ""
+
+#: src/qml/Main.qml:224
+msgid "A verificar capacidades"
+msgstr ""
+
+#: src/qml/Main.qml:230
+msgid "A verificar capacidades do compositor..."
+msgstr ""
+
+#: src/qml/Main.qml:238
+msgid "Backend: %1 — %2"
+msgstr ""
+
+#: src/qml/Main.qml:248
+msgid "Actualizar"
+msgstr ""
+
+#: src/qml/Main.qml:258
+msgid "Compositor detectado: %1"
+msgstr ""
+
+#: src/qml/Main.qml:291
+msgid "Suportada"
+msgstr ""
+
+#: src/qml/Main.qml:291
+msgid "Não suportada"
+msgstr ""
+
+#: src/qml/Main.qml:305
+msgid "Nenhum contexto corresponde à pesquisa."
+msgstr ""
+
+#: src/qml/Main.qml:306
+msgid ""
+"Ainda não existem contextos. Cria o primeiro para começares a organizar o "
+"teu trabalho."
+msgstr ""
+
+#: src/qml/Main.qml:331
+msgid "Contexto %1"
+msgstr ""
+
+#: src/qml/Main.qml:359 src/qml/Main.qml:718
+msgid "Ícone do contexto"
+msgstr ""
+
+#: src/qml/Main.qml:378
+msgid "Sem descrição"
+msgstr ""
+
+#: src/qml/Main.qml:394
+msgid "Subir"
+msgstr ""
+
+#: src/qml/Main.qml:402
+msgid "Mover para cima"
+msgstr ""
+
+#: src/qml/Main.qml:406
+msgid "Descer"
+msgstr ""
+
+#: src/qml/Main.qml:414
+msgid "Mover para baixo"
+msgstr ""
+
+#: src/qml/Main.qml:418
+msgid "Favorito"
+msgstr ""
+
+#: src/qml/Main.qml:425
+msgid "Alternar favorito"
+msgstr ""
+
+#: src/qml/Main.qml:429
+msgid "Editar"
+msgstr ""
+
+#: src/qml/Main.qml:441 src/qml/Main.qml:675
+msgid "Editar contexto"
+msgstr ""
+
+#: src/qml/Main.qml:445
+msgid "Duplicar"
+msgstr ""
+
+#: src/qml/Main.qml:452
+msgid "Duplicar contexto"
+msgstr ""
+
+#: src/qml/Main.qml:456
+msgid "Exportar"
+msgstr ""
+
+#: src/qml/Main.qml:466 src/qml/Main.qml:809
+msgid "Exportar contexto"
+msgstr ""
+
+#: src/qml/Main.qml:470
+msgid "Pré-visualizar acções"
+msgstr ""
+
+#: src/qml/Main.qml:486
+msgid "Activar contexto"
+msgstr ""
+
+#: src/qml/Main.qml:497
+msgid "Capturar janelas"
+msgstr ""
+
+#: src/qml/Main.qml:507
+msgid "Guarda a disposição actual das janelas"
+msgstr ""
+
+#: src/qml/Main.qml:511
+msgid "Repor janelas"
+msgstr ""
+
+#: src/qml/Main.qml:521
+msgid "Repõe a disposição guardada, se existir"
+msgstr ""
+
+#: src/qml/Main.qml:525
+msgid "Restaurar"
+msgstr ""
+
+#: src/qml/Main.qml:525
+msgid "Arquivar"
+msgstr ""
+
+#: src/qml/Main.qml:537 src/qml/Main.qml:849 src/qml/AutomationEditor.qml:188
+msgid "Remover"
+msgstr ""
+
+#: src/qml/Main.qml:548 src/qml/Main.qml:818
+msgid "Remover contexto"
+msgstr ""
+
+#: src/qml/Main.qml:565
+msgid "Lista de contextos"
+msgstr ""
+
+#: src/qml/Main.qml:580
+msgid "Grelha de contextos"
+msgstr ""
+
+#: src/qml/Main.qml:585
+msgid ""
+"Os contextos podem ser editados, duplicados, ordenados, marcados como "
+"favoritos, arquivados, pesquisados, importados, exportados e activados. A "
+"captura e reposição de janelas funcionam em Plasma Wayland com KWin 6 e "
+"backend validado; noutros ambientes são recusadas com estado explícito."
+msgstr ""
+
+#: src/qml/Main.qml:596
+msgid "Criar contexto"
+msgstr ""
+
+#: src/qml/Main.qml:606 src/qml/Main.qml:687
+msgid "Nome"
+msgstr ""
+
+#: src/qml/Main.qml:612
+msgid "Ex.: Desenvolvimento"
+msgstr ""
+
+#: src/qml/Main.qml:614 src/qml/Main.qml:694
+msgid "Nome do contexto"
+msgstr ""
+
+#: src/qml/Main.qml:618 src/qml/Main.qml:698
+msgid "Descrição (opcional)"
+msgstr ""
+
+#: src/qml/Main.qml:625
+msgid "Aplicações, projectos e tarefas deste contexto"
+msgstr ""
+
+#: src/qml/Main.qml:627 src/qml/Main.qml:706
+msgid "Descrição do contexto"
+msgstr ""
+
+#: src/qml/Main.qml:644 src/qml/Main.qml:760 src/qml/Main.qml:843
+#: src/qml/Main.qml:929 src/qml/Main.qml:1010 src/qml/AutomationEditor.qml:247
+#: src/qml/Plugins.qml:54
+msgid "Cancelar"
+msgstr ""
+
+#: src/qml/Main.qml:650
+msgid "Criar"
+msgstr ""
+
+#: src/qml/Main.qml:710
+msgid "Ícone (nome do tema, ex.: folder)"
+msgstr ""
+
+#: src/qml/Main.qml:716
+msgid "Ex.: applications-games"
+msgstr ""
+
+#: src/qml/Main.qml:722
+msgid "Cor de destaque (#RRGGBB ou #RRGGBBAA)"
+msgstr ""
+
+#: src/qml/Main.qml:728
+msgid "Ex.: #3daee9"
+msgstr ""
+
+#: src/qml/Main.qml:730
+msgid "Cor de destaque do contexto"
+msgstr ""
+
+#: src/qml/Main.qml:731
+msgid "Hexadecimal com seis ou oito dígitos"
+msgstr ""
+
+#: src/qml/Main.qml:735
+msgid "Etiquetas (separadas por vírgula)"
+msgstr ""
+
+#: src/qml/Main.qml:741
+msgid "Ex.: foco, código"
+msgstr ""
+
+#: src/qml/Main.qml:743
+msgid "Etiquetas do contexto"
+msgstr ""
+
+#: src/qml/Main.qml:766
+msgid "Guardar"
+msgstr ""
+
+#: src/qml/Main.qml:802
+msgid "Importar contexto"
+msgstr ""
+
+#: src/qml/Main.qml:803 src/qml/Main.qml:811
+msgid "Ficheiros JSON (*.json)"
+msgstr ""
+
+#: src/qml/Main.qml:832
+msgid ""
+"Vais remover o contexto '%1' e todas as suas acções, disposições e "
+"automatizações. Esta operação não pode ser anulada."
+msgstr ""
+
+#: src/qml/Main.qml:863
+msgid "Confirmar acções"
+msgstr ""
+
+#: src/qml/Main.qml:864
+msgid "Pré-visualização das acções"
+msgstr ""
+
+#: src/qml/Main.qml:882 src/qml/LaunchEditor.qml:282
+msgid "erro desconhecido"
+msgstr ""
+
+#: src/qml/Main.qml:880 src/qml/LaunchEditor.qml:280
+msgid "Não foi possível pré-visualizar as acções: %1"
+msgstr ""
+
+#: src/qml/Main.qml:891 src/qml/LaunchEditor.qml:272
+msgid "Este contexto não tem acções para pré-visualizar."
+msgstr ""
+
+#: src/qml/Main.qml:922
+msgid "Fechar"
+msgstr ""
+
+#: src/qml/Main.qml:936
+msgid "Executar acções"
+msgstr ""
+
+#: src/qml/Main.qml:952 src/qml/Main.qml:989
+msgid "Resultados da activação"
+msgstr ""
+
+#: src/qml/Main.qml:968
+msgid "A activar contexto"
+msgstr ""
+
+#: src/qml/Main.qml:973
+msgid "A activar as acções do contexto..."
+msgstr ""
+
+#: src/qml/Main.qml:1002
+msgid "Activação terminada. Cada linha indica sucesso ou falha."
+msgstr ""
+
+#: src/qml/LaunchEditor.qml:12
+msgid "Aplicação (.desktop)"
+msgstr ""
+
+#: src/qml/LaunchEditor.qml:12
+msgid "Ficheiro ou pasta"
+msgstr ""
+
+#: src/qml/LaunchEditor.qml:12 src/qml/AutomationEditor.qml:170
+msgid "URL"
+msgstr ""
+
+#: src/qml/LaunchEditor.qml:76
+msgid "Contexto das acções"
+msgstr ""
+
+#: src/qml/LaunchEditor.qml:82
+msgid "Cria primeiro um contexto para definir as suas acções."
+msgstr ""
+
+#: src/qml/LaunchEditor.qml:89
+msgid "Nova acção (ou edita uma acção existente)"
+msgstr ""
+
+#: src/qml/LaunchEditor.qml:101 src/qml/AutomationEditor.qml:162
+msgid "Tipo de acção"
+msgstr ""
+
+#: src/qml/LaunchEditor.qml:108
+msgid "ID .desktop, ex.: org.kde.kate.desktop"
+msgstr ""
+
+#: src/qml/LaunchEditor.qml:110
+msgid "Identificador da aplicação"
+msgstr ""
+
+#: src/qml/LaunchEditor.qml:118
+msgid "URL http, https, mailto ou file"
+msgstr ""
+
+#: src/qml/LaunchEditor.qml:119
+msgid "Caminho local do ficheiro ou pasta"
+msgstr ""
+
+#: src/qml/LaunchEditor.qml:121
+msgid "Caminho ou URL da acção"
+msgstr ""
+
+#: src/qml/LaunchEditor.qml:129
+msgid "Ordem da acção"
+msgstr ""
+
+#: src/qml/LaunchEditor.qml:141
+msgid "Argumentos separados por vírgula"
+msgstr ""
+
+#: src/qml/LaunchEditor.qml:143
+msgid "Argumentos da aplicação"
+msgstr ""
+
+#: src/qml/LaunchEditor.qml:149
+msgid "Pasta de trabalho (opcional)"
+msgstr ""
+
+#: src/qml/LaunchEditor.qml:151
+msgid "Pasta de trabalho"
+msgstr ""
+
+#: src/qml/LaunchEditor.qml:169
+msgid "Adicionar ou guardar acção"
+msgstr ""
+
+#: src/qml/LaunchEditor.qml:177
+msgid "Limpar formulário"
+msgstr ""
+
+#: src/qml/LaunchEditor.qml:184 src/qml/AutomationEditor.qml:228
+msgid "Pré-visualizar"
+msgstr ""
+
+#: src/qml/LaunchEditor.qml:194
+msgid "Acções do contexto (%1)"
+msgstr ""
+
+#: src/qml/LaunchEditor.qml:228
+msgid "Editar acção"
+msgstr ""
+
+#: src/qml/LaunchEditor.qml:245
+msgid "Remover acção"
+msgstr ""
+
+#: src/qml/LaunchEditor.qml:265
+msgid "Pré-visualização (comandos resolvidos)"
+msgstr ""
+
+#: src/qml/AutomationEditor.qml:10
+msgid "Atraso"
+msgstr ""
+
+#: src/qml/AutomationEditor.qml:10
+msgid "Lançar aplicação"
+msgstr ""
+
+#: src/qml/AutomationEditor.qml:10
+msgid "Abrir URL"
+msgstr ""
+
+#: src/qml/AutomationEditor.qml:11 src/qml/AutomationEditor.qml:171
+msgid "Área de trabalho"
+msgstr ""
+
+#: src/qml/AutomationEditor.qml:13
+msgid "Manual"
+msgstr ""
+
+#: src/qml/AutomationEditor.qml:13
+msgid "Início de sessão"
+msgstr ""
+
+#: src/qml/AutomationEditor.qml:14
+msgid "Ficheiro criado"
+msgstr ""
+
+#: src/qml/AutomationEditor.qml:14
+msgid "Temporizador"
+msgstr ""
+
+#: src/qml/AutomationEditor.qml:79
+msgid "Contexto da automatização"
+msgstr ""
+
+#: src/qml/AutomationEditor.qml:85
+msgid "Cria primeiro um contexto para definir automatizações."
+msgstr ""
+
+#: src/qml/AutomationEditor.qml:93 src/qml/AutomationEditor.qml:95
+msgid "Nome da sequência"
+msgstr ""
+
+#: src/qml/AutomationEditor.qml:103
+msgid "Gatilho"
+msgstr ""
+
+#: src/qml/AutomationEditor.qml:110
+msgid "Gatilho da automatização"
+msgstr ""
+
+#: src/qml/AutomationEditor.qml:116 src/qml/AutomationEditor.qml:300
+msgid "Autorizar este gatilho"
+msgstr ""
+
+#: src/qml/AutomationEditor.qml:125
+msgid "Gatilhos de ficheiro e temporizador exigem consentimento explícito."
+msgstr ""
+
+#: src/qml/AutomationEditor.qml:132
+msgid "Sequência de acções"
+msgstr ""
+
+#: src/qml/AutomationEditor.qml:169
+msgid "ID .desktop"
+msgstr ""
+
+#: src/qml/AutomationEditor.qml:173
+msgid "Destino da acção"
+msgstr ""
+
+#: src/qml/AutomationEditor.qml:184
+msgid "Atraso em milissegundos"
+msgstr ""
+
+#: src/qml/AutomationEditor.qml:201
+msgid "Ainda não existem acções. Adiciona um atraso ou uma acção para começar."
+msgstr ""
+
+#: src/qml/AutomationEditor.qml:211
+msgid "Adicionar acção"
+msgstr ""
+
+#: src/qml/AutomationEditor.qml:219
+msgid "Guardar sequência"
+msgstr ""
+
+#: src/qml/AutomationEditor.qml:237
+msgid "Executar sequência"
+msgstr ""
+
+#: src/qml/AutomationEditor.qml:278
+msgid "Automatizações guardadas"
+msgstr ""
+
+#: src/qml/AutomationEditor.qml:307
+msgid "Executar"
+msgstr ""
+
+#: src/qml/AutomationEditor.qml:320
+msgid "Histórico de execuções"
+msgstr ""
+
+#: src/qml/AutomationEditor.qml:330
+msgid "Histórico de automatizações"
+msgstr ""
+
+#: src/qml/Preferences.qml:25
+msgid "Aparência"
+msgstr ""
+
+#: src/qml/Preferences.qml:33 src/qml/Preferences.qml:41
+msgid "Tema"
+msgstr ""
+
+#: src/qml/Preferences.qml:45 src/qml/Preferences.qml:53
+msgid "Densidade"
+msgstr ""
+
+#: src/qml/Preferences.qml:57 src/qml/Preferences.qml:65
+msgid "Apresentação dos contextos"
+msgstr ""
+
+#: src/qml/Preferences.qml:72
+msgid "Acções e atalhos"
+msgstr ""
+
+#: src/qml/Preferences.qml:81
+msgid "Pedir confirmação antes de activar um contexto"
+msgstr ""
+
+#: src/qml/Preferences.qml:90
+msgid ""
+"Sem confirmação, o botão Activar e o atalho executam as acções sem pré-"
+"visualizar o comando resolvido (executável, argumentos e directório de "
+"trabalho). A validação do lançador continua activa."
+msgstr ""
+
+#: src/qml/Preferences.qml:97
+msgid "Atalho para activar o primeiro contexto (ex.: Ctrl+Alt+L)"
+msgstr ""
+
+#: src/qml/Preferences.qml:104
+msgid "Vazio desactiva o atalho"
+msgstr ""
+
+#: src/qml/Preferences.qml:107
+msgid "Sequência de teclas inválida."
+msgstr ""
+
+#: src/qml/Preferences.qml:113
+msgid "Atalho para activar o primeiro contexto"
+msgstr ""
+
+#: src/qml/Preferences.qml:126
+msgid ""
+"O atalho actua enquanto a janela da aplicação tiver foco; atalhos globais "
+"exigem integração adicional."
+msgstr ""
+
+#: src/qml/Plugins.qml:21
+msgid "Confiar em %1"
+msgstr ""
+
+#: src/qml/Plugins.qml:36
+msgid ""
+"Confiar apenas em plugins de origem conhecida. Nesta fase a aplicação lê só "
+"metadados: nenhum código nativo é carregado ou executado. A confiança fica "
+"guardada no teu perfil e pode habilitar capacidades futuras."
+msgstr ""
+
+#: src/qml/Plugins.qml:44 src/qml/Plugins.qml:145
+msgid "Capacidades declaradas: %1"
+msgstr ""
+
+#: src/qml/Plugins.qml:60
+msgid "Confiar"
+msgstr ""
+
+#: src/qml/Plugins.qml:85
+msgid ""
+"Nesta fase os plugins são apenas metadados declarativos em ficheiros JSON. "
+"Nenhum código é carregado ou executado."
+msgstr ""
+
+#: src/qml/Plugins.qml:94
+msgid "Não existem manifestos válidos em $XDG_DATA_HOME/linuxcontext/plugins."
+msgstr ""
+
+#: src/qml/Plugins.qml:105
+msgid "%1 %2"
+msgstr ""
+
+#: src/qml/Plugins.qml:122
+msgid "Autor: %1 — Licença: %2"
+msgstr ""
+
+#: src/qml/Plugins.qml:129
+msgid "Versão da API: %1"
+msgstr ""
+
+#: src/qml/Plugins.qml:152
+msgid "Origem: %1"
+msgstr ""
+
+#: src/qml/Plugins.qml:160
+msgid "Não confiável — desactivado"
+msgstr ""
+
+#: src/qml/Plugins.qml:161
+msgid "Confiável e activo"
+msgstr ""
+
+#: src/qml/Plugins.qml:162
+msgid "Confiável, desactivado"
+msgstr ""
+
+#: src/qml/Plugins.qml:175
+msgid "Confiar..."
+msgstr ""
+
+#: src/qml/Plugins.qml:184
+msgid "Retirar confiança"
+msgstr ""
+
+#: src/qml/Plugins.qml:191
+msgid "Activar plugin"
+msgstr ""

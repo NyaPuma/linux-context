@@ -8,7 +8,7 @@ As fases são marcos de produto, não estimativas de calendário. Só marcar com
 - [ ] Fazer inventário de soluções existentes e definir a diferenciação.
 - [ ] Criar um pequeno KWin Script de prova de conceito para enumerar e mover uma janela.
 - [ ] Documentar comportamento com um monitor, dois monitores, escalonamento e várias áreas de trabalho.
-- [ ] Definir política para sessões Wayland sem backend compatível.
+- [x] Definir política para sessões Wayland sem backend compatível (detecção local e matriz explícita, Task 11).
 
 **Saída:** relatório de capacidades realistas e decisão sobre o contrato `WindowManagerBackend`.
 
@@ -16,37 +16,45 @@ As fases são marcos de produto, não estimativas de calendário. Só marcar com
 
 - [x] Persistência SQLite inicial.
 - [x] Criar, listar e remover contextos.
-- [ ] Editar e duplicar contextos.
-- [ ] Ordenação manual, favoritos, etiquetas e pesquisa.
-- [ ] Migrações de esquema e testes de migração.
-- [ ] Importação/exportação JSON com validação e versão.
+- [x] Editar e duplicar contextos.
+- [x] Ordenação manual, favoritos, etiquetas e pesquisa.
+- [x] Migrações de esquema e testes de migração.
+- [x] Importação/exportação JSON com validação e versão.
+- [x] Interface de gestão completa: editor com ícone/cor/etiquetas, confirmação antes de remover, estados vazio/carregamento/erro/sucesso, navegação por teclado, nomes acessíveis e painel com capacidades reais do compositor.
+
+O formato `org.linuxcontext.workspace`, esquema 1, inclui o contexto, entradas de lançamento, disposição de janelas e automatizações. A importação valida tipo, versão, tamanho (máximo 1 MiB), caminhos e argumentos antes de escrever, e usa uma transacção: ficheiros inválidos não alteram a base de dados.
 
 **Saída:** organizador de contextos útil mesmo sem controlo de janelas.
 
 ## Fase 2 — aplicações, ficheiros e URLs
 
-- [ ] Modelo `LaunchEntry` com ID `.desktop`, argumentos, pasta de trabalho e ordem.
-- [ ] Descoberta de aplicações através de XDG Desktop Entry.
-- [ ] Abrir ficheiros e pastas através das APIs adequadas.
-- [ ] Abrir URLs no navegador predefinido.
-- [ ] Pré-visualizar a sequência de acções antes de activar.
-- [ ] Mostrar sucesso, falha, aplicação em falta e timeout por item.
-- [ ] Testes com aplicações reais e caminhos com espaços/caracteres especiais.
+- [x] Modelo `LaunchEntry` com ID `.desktop`, argumentos, pasta de trabalho e ordem.
+- [x] Descoberta de aplicações através de XDG Desktop Entry.
+- [x] Abrir ficheiros e pastas através das APIs adequadas.
+- [x] Abrir URLs no navegador predefinido.
+- [x] Pré-visualizar a sequência de acções antes de activar.
+- [x] Mostrar sucesso, falha, aplicação em falta e timeout por item.
+- [x] Editor das entradas de lançamento na interface (adicionar, editar, remover e ordenar), com validação e pré-visualização reutilizada.
+- [x] Testes com aplicações reais e caminhos com espaços/caracteres especiais.
+
+As entradas `.desktop` são analisadas sem shell: `Exec` com metacharacteres, shells explícitos, códigos de campo desconhecidos ou caminhos inválidos é recusado. A única excepção é
+`flatpak run <id>` com identificador validado. O lançamento usa `QProcess::start(programa, argumentos)`; o timeout de 30 s e o cancelamento aplicam-se ao arranque de cada acção, não ao tempo de vida da aplicação iniciada.
 
 **Saída:** o contexto consegue preparar aplicações e materiais de trabalho sem mexer em janelas.
 
 ## Fase 3 — KDE Plasma 6 / Wayland
 
-- [ ] Definir protocolo entre o serviço principal e o KWin Script.
-- [ ] Instalar/actualizar o script por utilizador sem privilégios de root.
-- [ ] Enumerar janelas com IDs estáveis durante a sessão.
-- [ ] Capturar geometria, ecrã, estado e desktop quando disponíveis.
-- [ ] Repor posições com tolerância a janelas que abrem mais tarde.
-- [ ] Detectar janelas que não podem ser movidas/redimensionadas.
+- [x] Definir protocolo entre o serviço principal e o KWin Script (`org.linuxcontext.kwin.v1`, ADR-0004).
+- [x] Instalar/actualizar o script por utilizador sem privilégios de root.
+- [x] Enumerar janelas com IDs estáveis durante a sessão (`window.internalId`).
+- [x] Capturar geometria da moldura, ecrã, desktop e permissões de movimento/redimensionamento.
+- [x] Repor posições com tolerância a janelas que abrem mais tarde (janelas ausentes são reportadas, não simuladas).
+- [x] Detectar janelas que não podem ser movidas/redimensionadas e devolver `Failed` explícito.
+- [x] Botões de captura/reposição na interface e reposição automática no fim da activação, com estado do backend explícito e recusa segura quando o backend não está validado.
 - [ ] Testar com aplicações Qt, GTK, XWayland e janelas transitórias.
 - [ ] Tratar alterações na topologia de monitores e no escalonamento.
 
-**Saída:** captura/restauro previsível no Plasma Wayland, com limitações visíveis.
+**Estado:** backend, protocolo, instalador, matriz de capacidades e prova em sessão real concluídos (KWin 6.8.3); os dois últimos pontos permanecem em aberto e estão documentados como limitações em `docs/capability-matrix.md`.
 
 ## Fase 4 — layouts e regras
 
@@ -60,8 +68,8 @@ As fases são marcos de produto, não estimativas de calendário. Só marcar com
 
 ## Fase 5 — automatização
 
-- [ ] Modelo de acções tipadas.
-- [ ] Editor visual de sequências.
+- [x] Modelo de acções tipadas (`launch`, `delay`, `setDesktop`, `openUrl`).
+- [x] Editor visual de sequências com pré-visualização, gravação, execução de rascunhos e sequências guardadas, e cancelamento.
 - [ ] Variáveis, condições e atrasos.
 - [ ] Triggers manuais e de sessão.
 - [ ] Triggers de ficheiro e temporizador, sempre com consentimento configurável.
@@ -70,14 +78,19 @@ As fases são marcos de produto, não estimativas de calendário. Só marcar com
 
 **Saída:** motor de automatização útil, auditável e previsível.
 
+**Estado parcial (Task 9):** o motor executa acções por ordem sem bloquear a interface (`QTimer`), regista cada passo e persiste o histórico na migração 3 (máximo 50 execuções, com cancelamento e logs). O editor permite montar e executar sequências, escolher o gatilho e dar consentimento; gatilhos `fileAppeared`/`timer` sem consentimento são recusados. `setDesktop` exige a confirmação já configurada em Preferências e falha explicitamente enquanto não existir backend de áreas de trabalho. Atrasos funcionam; variáveis, condições, disparo automático de ficheiro/temporizador, repetição segura e permissões por acção permanecem por implementar. As sequências podem agora ser guardadas e executadas depois de guardadas; o consentimento de uma sequência guardada é decidido pelo seu próprio gatilho. O formato de exportação continua no esquema 1, mas passa a incluir `target` e `delayMs` em cada acção (aceitando também acções antigas só com `id`/`type` na importação).
+
 ## Fase 6 — personalização e plugins
 
-- [ ] Temas e variantes visuais.
-- [ ] Atalhos globais configuráveis.
+- [x] Temas e variantes visuais: `System`/`Light`/`Dark`, densidade `Comfortable`/`Compact` e apresentação `List`/`Grid`, com preferências guardadas em KConfig.
+- [x] Confirmação configurável antes de activar e atalho local configurável para o primeiro contexto.
+- [ ] Atalhos globais configuráveis (o atalho local já existe; falta registo com `GlobalAccel`).
 - [ ] Acções rápidas e menus contextuais.
-- [ ] API de plugins com versão e capacidades declaradas.
+- [x] API de plugins com versão e capacidades declaradas (metadados JSON, `apiVersion` 1).
 - [ ] Ferramentas de desenvolvimento e exemplos de plugins.
-- [ ] Gestão de confiança e desactivação de extensões.
+- [x] Gestão de confiança e desactivação de extensões (confiança explícita, activação por plugin, persistência em KConfig do utilizador).
+
+**Estado parcial (Task 10):** manifestos descobertos em `$XDG_DATA_HOME/linuxcontext/plugins/*.json` são limitados a 256 KiB, validados (ID reverse-DNS, `apiVersion` 1, lista fechada de capacidades) e apresentados na página **Plugins** com origem, autor e capacidades. Confiar exige diálogo de aviso; confiar não activa e retirar a confiança desactiva. O estado fica em `$XDG_CONFIG_HOME/linuxcontext-pluginsrc`. **Nenhum código nativo de plugin é carregado ou executado nesta fase** — a API é declarativa. Configuração de plugins, exemplos, ferramentas e carregamento executado permanecem por fazer.
 
 **Saída:** ecossistema extensível sem acoplar o core aos plugins.
 
@@ -85,16 +98,30 @@ As fases são marcos de produto, não estimativas de calendário. Só marcar com
 
 - [ ] Backend GNOME, se as APIs suportarem os casos de uso.
 - [ ] Backend wlroots/Hyprland/Sway, de forma individual e documentada.
-- [ ] Matriz de compatibilidade por compositor/versão/capacidade.
+- [x] Detecção do compositor e matriz explícita de capacidades, sem anunciar suporte não validado (Task 11).
+- [ ] Matriz de compatibilidade por compositor/versão/capacidade (além do Plasma Wayland já documentado).
 - [ ] Testes automatizados em máquinas virtuais e sessões reais.
+
+**Estado parcial (Task 11):** `DesktopEnvironment::detect()` identifica Plasma (Wayland/X11),
+GNOME Wayland, Sway e Hyprland por variáveis de ambiente locais; `CompositorBackends::capabilities()`
+só devolve capacidades para Plasma Wayland. A interface mostra o compositor detectado e
+«sem backend validado — capacidades por validar» para todos os outros. Nenhum backend GNOME,
+Sway ou Hyprland foi implementado ou reivindicado.
 
 **Saída:** cobertura Linux mais ampla sem comprometer a integração KDE.
 
 ## Fase 8 — lançamento
 
-- [ ] Auditoria de segurança, privacidade e dependências.
-- [ ] Testes de upgrade de base de dados e recuperação.
-- [ ] AppStream metainfo, ícones, traduções e documentação de utilizador.
-- [ ] Flatpak e pacotes nativos para distribuições prioritárias.
-- [ ] CI, artefactos assinados e processo de release.
-- [ ] Política de suporte e recolha de bugs sem telemetria obrigatória.
+- [x] Auditoria de segurança e privacidade (`docs/SECURITY_AUDIT.md`); revisão formal de dependências por fazer.
+- [ ] Testes de upgrade de base de dados e recuperação. As migrações são testadas isoladamente; não existe upgrade a partir de uma versão publicada.
+- [x] AppStream metainfo, ícone SVG e template de tradução instalados e validados; guia de utilizador dedicado por fazer.
+- [ ] Flatpak e pacotes nativos para distribuições prioritárias. Existe apenas o esqueleto `flatpak/org.linuxcontext.LinuxContext.yaml`, sem build executado.
+- [ ] CI, artefactos assinados e processo de release. O workflow `.github/workflows/ci.yml` foi criado, mas não foi executado localmente; não há artefactos assinados.
+- [ ] Política de suporte e recolha de bugs sem telemetria obrigatória. `docs/PLATFORM_SUPPORT.md` descreve o suporte actual; falta definir o canal de bugs.
+
+**Estado parcial (Task 12):** metainfo validado com `appstreamcli validate --no-net` (sem erros
+nem avisos), ícone instalado via CMake e `.desktop` actualizado, POT gerado a partir das chamadas
+`i18n()` do QML, manifesto Flatpak esqueleto, workflow de CI em Arch/KF6 e auditoria de
+segurança com riscos residuais explícitos. `cmake --preset dev`, build e `ctest` (11/11) passaram;
+`git clang-format --diff HEAD` está limpo. Não foram executados build Flatpak nem GitHub Actions.
+Ver `docs/RELEASE_CHECKLIST.md` para os itens ainda em aberto.

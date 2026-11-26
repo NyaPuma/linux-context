@@ -1,0 +1,92 @@
+#pragma once
+
+#include "domain/ports/application_launcher.h"
+#include "domain/ports/window_manager_backend.h"
+#include "infrastructure/desktop_environment.h"
+#include "infrastructure/workspace_repository.h"
+
+#include <QObject>
+#include <QPointer>
+#include <QStringList>
+#include <QVariantList>
+#include <functional>
+
+class ActivationService final : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(QStringList previewList READ previewList NOTIFY previewListChanged)
+    Q_PROPERTY(QStringList resultList READ resultList NOTIFY resultListChanged)
+    Q_PROPERTY(bool active READ active NOTIFY activeChanged)
+    Q_PROPERTY(QString previewStatus READ previewStatus NOTIFY previewStatusChanged)
+    Q_PROPERTY(QString backendId READ backendId NOTIFY backendStatusChanged)
+    Q_PROPERTY(QString compositor READ compositor NOTIFY backendStatusChanged)
+    Q_PROPERTY(QString backendStatus READ backendStatus NOTIFY backendStatusChanged)
+    Q_PROPERTY(QString backendMessage READ backendMessage NOTIFY backendStatusChanged)
+    Q_PROPERTY(
+        QVariantList backendCapabilities READ backendCapabilities NOTIFY backendStatusChanged)
+    Q_PROPERTY(QString layoutStatus READ layoutStatus NOTIFY layoutStatusChanged)
+
+  public:
+    explicit ActivationService(WorkspaceRepository* repository, ApplicationLauncher* launcher,
+                               WindowManagerBackend* backend = nullptr, QObject* parent = nullptr);
+
+    [[nodiscard]] QStringList preview(const QString& workspaceId) const;
+    void activate(const QString& workspaceId, std::function<void(LaunchResult, int)> callback);
+
+    [[nodiscard]] QStringList previewList() const;
+    [[nodiscard]] QStringList resultList() const;
+    [[nodiscard]] bool active() const;
+    [[nodiscard]] QString previewStatus() const;
+    [[nodiscard]] QString backendId() const;
+    [[nodiscard]] QString compositor() const;
+    [[nodiscard]] QString backendStatus() const;
+    [[nodiscard]] QString backendMessage() const;
+    [[nodiscard]] QVariantList backendCapabilities() const;
+    [[nodiscard]] QString layoutStatus() const;
+
+    Q_INVOKABLE void showPreview(const QString& workspaceId);
+    Q_INVOKABLE void activateWorkspace(const QString& workspaceId);
+    Q_INVOKABLE void cancelActivation();
+    Q_INVOKABLE void refreshBackendStatus();
+    Q_INVOKABLE void captureWorkspaceLayout(const QString& workspaceId);
+    Q_INVOKABLE void restoreWorkspaceLayout(const QString& workspaceId);
+    void setCompositor(Compositor compositor);
+
+  Q_SIGNALS:
+    void previewListChanged();
+    void previewStatusChanged();
+    void resultListChanged();
+    void activeChanged();
+    void backendStatusChanged();
+    void layoutStatusChanged();
+
+  private:
+    [[nodiscard]] QStringList previewLines(const QString& workspaceId, bool* error) const;
+    [[nodiscard]] LaunchResult openTarget(const LaunchEntry& entry) const;
+    [[nodiscard]] QString layoutBackendError(Capability capability) const;
+    void setLayoutStatus(const QString& status);
+    void restoreLayoutForWorkspace(const QString& workspaceId, bool appendResult);
+    void handleResult(int index, LaunchResult result);
+    void activateNext();
+    void setActive(bool value);
+    void setBackendState(const QString& status, const QString& message,
+                         const QVariantList& capabilities);
+
+    WorkspaceRepository* m_repository = nullptr;
+    ApplicationLauncher* m_launcher = nullptr;
+    WindowManagerBackend* m_backend = nullptr;
+    QList<LaunchEntry> m_entries;
+    QStringList m_previewList;
+    QStringList m_resultList;
+    QString m_previewStatus = QStringLiteral("empty");
+    QString m_layoutStatus;
+    QString m_currentWorkspaceId;
+    QString m_backendId;
+    Compositor m_compositor = Compositor::Unknown;
+    QString m_backendStatus = QStringLiteral("checking");
+    QString m_backendMessage;
+    QVariantList m_backendCapabilities;
+    std::function<void(LaunchResult, int)> m_callback;
+    int m_index = 0;
+    bool m_active = false;
+    bool m_cancelled = false;
+};
