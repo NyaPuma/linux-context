@@ -217,6 +217,30 @@ Kirigami.ApplicationWindow {
                         }
 
                         Controls.ToolButton {
+                            text: i18n("Pré-visualizar acções")
+                            icon.name: "view-list-details"
+                            display: Controls.AbstractButton.IconOnly
+                            onClicked: {
+                                activationService.showPreview(workspaceCard.workspaceId)
+                                previewDialog.open()
+                            }
+                            Controls.ToolTip.visible: hovered
+                            Controls.ToolTip.text: text
+                        }
+
+                        Controls.ToolButton {
+                            text: i18n("Activar contexto")
+                            icon.name: "system-run"
+                            display: Controls.AbstractButton.IconOnly
+                            onClicked: {
+                                activationService.activateWorkspace(workspaceCard.workspaceId)
+                                activationDialog.open()
+                            }
+                            Controls.ToolTip.visible: hovered
+                            Controls.ToolTip.text: text
+                        }
+
+                        Controls.ToolButton {
                             text: workspaceCard.archived ? i18n("Restaurar") : i18n("Arquivar")
                             icon.name: workspaceCard.archived ? "edit-undo" : "archive"
                             display: Controls.AbstractButton.IconOnly
@@ -240,7 +264,7 @@ Kirigami.ApplicationWindow {
 
             Controls.Label {
                 Layout.fillWidth: true
-                text: i18n("Os contextos podem ser editados, duplicados, ordenados, marcados como favoritos, arquivados, pesquisados, importados e exportados; a captura e reposição de janelas chegam nas próximas fases.")
+                text: i18n("Os contextos podem ser editados, duplicados, ordenados, marcados como favoritos, arquivados, pesquisados, importados, exportados e activados; a captura e reposição de janelas chegam nas próximas fases.")
                 color: Kirigami.Theme.disabledTextColor
                 font.pixelSize: 12
                 wrapMode: Text.WordWrap
@@ -408,5 +432,87 @@ Kirigami.ApplicationWindow {
         nameFilters: [i18n("Ficheiros JSON (*.json)")]
         property string workspaceId: ""
         onAccepted: workspaceModel.exportWorkspaceToFile(exportDialog.workspaceId, selectedFile)
+    }
+
+    Controls.Dialog {
+        id: previewDialog
+        title: i18n("Pré-visualização das acções")
+        modal: true
+        standardButtons: Controls.Dialog.Close
+        width: Math.min(root.width - Kirigami.Units.largeSpacing * 4, 600)
+        height: Math.min(root.height - Kirigami.Units.largeSpacing * 4, 480)
+
+        ColumnLayout {
+            anchors.fill: parent
+            spacing: Kirigami.Units.smallSpacing
+
+            Controls.Label {
+                Layout.fillWidth: true
+                visible: activationService.previewList.length === 0
+                text: i18n("Este contexto não tem acções para pré-visualizar.")
+                color: Kirigami.Theme.disabledTextColor
+                wrapMode: Text.WordWrap
+            }
+
+            ListView {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                visible: activationService.previewList.length > 0
+                model: activationService.previewList
+                clip: true
+                spacing: Kirigami.Units.smallSpacing
+
+                delegate: Controls.Label {
+                    width: ListView.view.width
+                    text: modelData
+                    wrapMode: Text.WordWrap
+                }
+            }
+        }
+    }
+
+    Controls.Dialog {
+        id: activationDialog
+        title: i18n("Resultados da activação")
+        modal: true
+        standardButtons: Controls.Dialog.Close
+        width: Math.min(root.width - Kirigami.Units.largeSpacing * 4, 600)
+        height: Math.min(root.height - Kirigami.Units.largeSpacing * 4, 480)
+
+        ColumnLayout {
+            anchors.fill: parent
+            spacing: Kirigami.Units.smallSpacing
+
+            Controls.Label {
+                Layout.fillWidth: true
+                visible: activationService.resultList.length === 0
+                text: i18n("A activar as acções do contexto...")
+                color: Kirigami.Theme.disabledTextColor
+                wrapMode: Text.WordWrap
+            }
+
+            ListView {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                visible: activationService.resultList.length > 0
+                model: activationService.resultList
+                clip: true
+                spacing: Kirigami.Units.smallSpacing
+
+                delegate: Controls.Label {
+                    width: ListView.view.width
+                    text: modelData
+                    wrapMode: Text.WordWrap
+                }
+            }
+
+            Controls.Button {
+                Layout.alignment: Qt.AlignRight
+                text: i18n("Cancelar")
+                icon.name: "dialog-cancel"
+                enabled: activationService.active
+                onClicked: activationService.cancelActivation()
+            }
+        }
     }
 }

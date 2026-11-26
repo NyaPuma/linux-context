@@ -1,3 +1,5 @@
+#include "application/activation_service.h"
+#include "infrastructure/process_launcher.h"
 #include "infrastructure/workspace_repository.h"
 #include "presentation/workspace_list_model.h"
 
@@ -40,10 +42,14 @@ int main(int argc, char* argv[])
     }
 
     WorkspaceListModel workspaceModel(&repository);
+    ProcessLauncher launcher;
+    ActivationService activationService(&repository, &launcher);
 
     QQmlApplicationEngine engine;
     KLocalization::setupLocalizedContext(&engine);
     engine.rootContext()->setContextProperty(QStringLiteral("workspaceModel"), &workspaceModel);
+    engine.rootContext()->setContextProperty(QStringLiteral("activationService"),
+                                             &activationService);
     engine.loadFromModule(QStringLiteral("org.linuxcontext.app"), QStringLiteral("Main"));
 
     if (engine.rootObjects().isEmpty()) {
