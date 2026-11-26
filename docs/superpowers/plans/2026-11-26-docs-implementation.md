@@ -197,3 +197,19 @@
 - [ ] **Step 3:** Rodar `cmake --preset dev && cmake --build --preset dev && ctest --preset dev --output-on-failure`, `clang-format --dry-run -Werror` nos ficheiros alterados, `clang-tidy` quando viável; validar metainfo e JSON/YAML.
 - [ ] **Step 4:** Revisão final de todo o branch por subagente; corrigir achados críticos/importantes; relatório final com decisões, ficheiros, testes, limitações e riscos.
 - [ ] **Step 5:** Commit `feat: packaging, CI and release documentation`.
+
+---
+
+### Task 13: Fechar minors finais, validar Release e estática
+
+**Files:** Modify `src/qml/Main.qml`, `src/application/automation_engine.cpp`, `tests/tst_automation_engine.cpp`, `docs/RELEASE_CHECKLIST.md`, `docs/ROADMAP.md`, `docs/TESTING.md` (conforme evidência real).
+
+**Interfaces:**
+- Consumes: `AutomationEngine::saveAutomation(workspaceId, id, name, trigger, enabled, actions)` (Task 9); `activationService.layoutStatus` (Task 12).
+- Produces: nada novo — apenas correcções e verificação.
+
+- [ ] **Step 1:** Corrigir os dois minors do re-review final: (a) botões «Capturar janelas»/«Repor janelas» em `Main.qml` não devem abrir o diálogo modal de resultados — o estado real já está em `activationService.layoutStatus`; (b) `saveAutomation()` deve rejeitar `target` não vazio em acções `delay`, espelhando a validação do serializador, com teste em `tst_automation_engine.cpp`.
+- [ ] **Step 2:** Rodar `cmake --preset release && cmake --build --preset release && ctest --preset release --output-on-failure`; registar resultado exacto.
+- [ ] **Step 3:** Executar as verificações estáticas disponíveis (`clang-tidy` com a compile DB filtrada como no CI; `clazy` se compatível) e validadores de metadados; registar output. `qmllint` e `flatpak-builder` não estão instalados — documentar sem inventar sucesso.
+- [ ] **Step 4:** Actualizar `RELEASE_CHECKLIST.md`, `ROADMAP.md` e `TESTING.md` apenas com itens verificados; manter por fazer o que exige ambiente/credenciais externas (Flatpak, GitHub Actions, assinatura, licenças de terceiros, XWayland, backends GNOME/Sway/Hyprland) com uma nota factual. Não marcar fases 7-8 como concluídas.
+- [ ] **Step 5:** `git clang-format --diff HEAD` limpo, commit `fix: close residual findings and verify release build`.
