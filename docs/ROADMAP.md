@@ -54,7 +54,7 @@ As entradas `.desktop` são analisadas sem shell: `Exec` com metacharacteres, sh
 - [ ] Testar com aplicações Qt, GTK, XWayland e janelas transitórias.
 - [ ] Tratar alterações na topologia de monitores e no escalonamento.
 
-**Estado:** backend, protocolo, instalador, matriz de capacidades e prova em sessão real concluídos (KWin 6.8.3); os dois últimos pontos permanecem em aberto e estão documentados como limitações em `docs/capability-matrix.md`.
+**Estado:** backend, protocolo, instalador, matriz de capacidades e prova em sessão real concluídos (KWin 6.8.3); os dois últimos pontos permanecem em aberto e estão documentados como limitações em `docs/capability-matrix.md`. Na Task 13, os botões de captura/reposição deixaram de abrir o diálogo modal de resultados: o estado real passa a ficar visível apenas no rótulo acessível `activationService.layoutStatus`, sem alterar a activação.
 
 ## Fase 4 — layouts e regras
 
@@ -78,7 +78,7 @@ As entradas `.desktop` são analisadas sem shell: `Exec` com metacharacteres, sh
 
 **Saída:** motor de automatização útil, auditável e previsível.
 
-**Estado parcial (Task 9):** o motor executa acções por ordem sem bloquear a interface (`QTimer`), regista cada passo e persiste o histórico na migração 3 (máximo 50 execuções, com cancelamento e logs). O editor permite montar e executar sequências, escolher o gatilho e dar consentimento; gatilhos `fileAppeared`/`timer` sem consentimento são recusados. `setDesktop` exige a confirmação já configurada em Preferências e falha explicitamente enquanto não existir backend de áreas de trabalho. Atrasos funcionam; variáveis, condições, disparo automático de ficheiro/temporizador, repetição segura e permissões por acção permanecem por implementar. As sequências podem agora ser guardadas e executadas depois de guardadas; o consentimento de uma sequência guardada é decidido pelo seu próprio gatilho. O formato de exportação continua no esquema 1, mas passa a incluir `target` e `delayMs` em cada acção (aceitando também acções antigas só com `id`/`type` na importação).
+**Estado parcial (Task 9):** o motor executa acções por ordem sem bloquear a interface (`QTimer`), regista cada passo e persiste o histórico na migração 3 (máximo 50 execuções, com cancelamento e logs). O editor permite montar e executar sequências, escolher o gatilho e dar consentimento; gatilhos `fileAppeared`/`timer` sem consentimento são recusados. `setDesktop` exige a confirmação já configurada em Preferências e falha explicitamente enquanto não existir backend de áreas de trabalho. Atrasos funcionam; variáveis, condições, disparo automático de ficheiro/temporizador, repetição segura e permissões por acção permanecem por implementar. As sequências podem agora ser guardadas e executadas depois de guardadas; o consentimento de uma sequência guardada é decidido pelo seu próprio gatilho. O formato de exportação continua no esquema 1, mas passa a incluir `target` e `delayMs` em cada acção (aceitando também acções antigas só com `id`/`type` na importação). Na Task 13, `saveAutomation()` passou a rejeitar `target` não vazio em acções `delay`, com teste de regressão `delayActionRejectsTarget()` (`PASS`), alinhando gravação e importação.
 
 ## Fase 6 — personalização e plugins
 
@@ -119,9 +119,17 @@ Sway ou Hyprland foi implementado ou reivindicado.
 - [ ] CI, artefactos assinados e processo de release. O workflow `.github/workflows/ci.yml` foi criado, mas não foi executado localmente; não há artefactos assinados.
 - [ ] Política de suporte e recolha de bugs sem telemetria obrigatória. `docs/PLATFORM_SUPPORT.md` descreve o suporte actual; falta definir o canal de bugs.
 
-**Estado parcial (Task 12):** metainfo validado com `appstreamcli validate --no-net` (sem erros
-nem avisos), ícone instalado via CMake e `.desktop` actualizado, POT gerado a partir das chamadas
-`i18n()` do QML, manifesto Flatpak esqueleto, workflow de CI em Arch/KF6 e auditoria de
-segurança com riscos residuais explícitos. `cmake --preset dev`, build e `ctest` (11/11) passaram;
-`git clang-format --diff HEAD` está limpo. Não foram executados build Flatpak nem GitHub Actions.
-Ver `docs/RELEASE_CHECKLIST.md` para os itens ainda em aberto.
+**Estado parcial (Task 13):** metainfo validado com `appstreamcli validate --no-net`
+(«Validação bem sucedida: redundante: 1»), `desktop-file-validate` limpo, `msgfmt --check
+--check-header` concluído com 4 avisos de cabeçalho, `CMakePresets.json` válido como JSON,
+ícone instalado via CMake e `.desktop` actualizado, POT gerado a partir das chamadas `i18n()`
+do QML, manifesto Flatpak esqueleto, workflow de CI em Arch/KF6 e auditoria de segurança com
+riscos residuais explícitos. Nesta task, `cmake --preset release` + build + `ctest --preset
+release` passaram (11/11, 3.80 s) e o preset `dev` voltou a 11/11 (5.12 s); `clang-tidy`
+(compile DB filtrada, 17 ficheiros) terminou com 149 avisos e 0 erros e `clazy-standalone`
+com 34 avisos únicos e 0 erros; `git clang-format --diff HEAD` está limpo. `qmllint` e
+`flatpak-builder` não estão instalados, PyYAML não está disponível localmente e GitHub
+Actions não corre localmente; assinatura de artefactos e revisão formal de licenças de
+terceiros exigem decisão/credenciais. Fases 7 e 8 permanecem por concluir — XWayland e os
+backends GNOME/Sway/Hyprland exigem ambientes ou POCs não disponíveis. Ver
+`docs/RELEASE_CHECKLIST.md` para os itens ainda em aberto.

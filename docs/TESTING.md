@@ -114,3 +114,42 @@ obtidas com o backend `screenshot2` do MCP `kwin-mcp` (ver `docs/screenshots/`).
 - [x] Pré-visualização de contexto sem acções mantém "Executar acções" desativado.
 - [ ] Leitor de ecrã completo (apenas nomes/estados AT-SPI foram inspeccionados).
 - [ ] Monitor múltiplo, escala mista e várias áreas de trabalho — fora do âmbito desta alteração.
+
+## Verificação de Release e análise estática (2026-11-26, Task 13)
+
+Duas correcções foram fechadas nesta fase, com evidência real:
+
+- `src/qml/Main.qml`: os botões «Capturar janelas» e «Repor janelas» chamam apenas
+  `captureWorkspaceLayout()` / `restoreWorkspaceLayout()`; deixaram de abrir `activationDialog`,
+  para não esconder nem substituir o rótulo acessível `activationService.layoutStatus` da página.
+  A activação normal continua a abrir o diálogo de resultados.
+- `src/application/automation_engine.cpp`: `saveAutomation()` rejeita agora `target` não vazio em
+  acções `delay`, alinhando-se com `WorkspaceSerializer::validateAutomation()` na importação.
+  O teste `delayActionRejectsTarget()` em `tests/tst_automation_engine.cpp` verifica a rejeição e
+  que `delay||100` continua a guardar: `PASS`, com `Totals: 10 passed, 0 failed` no binário.
+
+Comandos e resultados (exit 0 salvo indicação):
+
+```text
+cmake --preset release && cmake --build --preset release && ctest --preset release --output-on-failure
+  100% tests passed out of 11   (Total Test time (real) = 3.80 sec)
+cmake --build --preset dev && ctest --preset dev --output-on-failure
+  100% tests passed out of 11   (5.12 sec)
+clang-tidy -p /tmp/compile-db --quiet --warnings-as-errors=   (sobre find src -name '*.cpp')
+  17 ficheiros, 149 avisos, 0 erros; compile DB filtrada com -mno-direct-extern-access removido
+clazy-standalone -p /tmp/compile-db                            (mesmos 17 ficheiros)
+  34 avisos únicos, 0 erros de compilação; ruído -Wlogical-op (flag GCC-only)
+appstreamcli validate --no-net ...metainfo.xml     -> «Validação bem sucedida: redundante: 1»
+desktop-file-validate ...desktop                    -> sem saída
+msgfmt --check --check-header -o /dev/null ...pot  -> 4 avisos de cabeçalho
+python3 JSON check (CMakePresets.json)             -> OK
+git clang-format --diff HEAD                        -> "clang-format did not modify any files"
+```
+
+Limitações verificadas, não presumidas: `qmllint` e `flatpak-builder` não estão instalados
+(`command -v` não encontra os executáveis); o wrapper `clazy` 1.17 não aceita `-p`/`--quiet`
+(`unsupported option '-p'`), tendo sido usado `clazy-standalone`; o módulo Python `yaml` não está
+disponível localmente (`ModuleNotFoundError`), pelo que os ficheiros YAML não foram validados por
+parser nesta máquina; GitHub Actions, build Flatpak, assinatura de artefactos e revisão de licenças
+de terceiros não foram executados (exigem ambiente, decisão ou credenciais). As fases 7-8 da
+roadmap mantêm-se em aberto.

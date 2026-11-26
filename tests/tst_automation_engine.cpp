@@ -274,6 +274,37 @@ class AutomationEngineTest final : public QObject {
         QVERIFY(!engine.saveError().isEmpty());
         QCOMPARE(repository.automations(workspace->id, &error).size(), 1);
     }
+
+    void delayActionRejectsTarget() {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        Database database(directory.filePath(QStringLiteral("engine.sqlite3")));
+        QString error;
+        QVERIFY2(database.initialize(&error), qPrintable(error));
+        AutomationRepository history(&database);
+        QVERIFY2(history.initialize(&error), qPrintable(error));
+        WorkspaceRepository repository(&database);
+        QVERIFY2(repository.initialize(&error), qPrintable(error));
+        const auto workspace = repository.create(QStringLiteral("Atrasos"), QString(), &error);
+        QVERIFY2(workspace.has_value(), qPrintable(error));
+
+        FakeLauncher launcher;
+        AutomationEngine engine(&repository, &launcher, &history);
+
+        QVERIFY(engine
+                    .saveAutomation(workspace->id, {}, QStringLiteral("Inválida"),
+                                    QStringLiteral("manual"), {QStringLiteral("delay|app-7|100")})
+                    .isEmpty());
+        QVERIFY(!engine.saveError().isEmpty());
+        QCOMPARE(repository.automations(workspace->id, &error).size(), 0);
+
+        QVERIFY(!engine
+                     .saveAutomation(workspace->id, {}, QStringLiteral("Válida"),
+                                     QStringLiteral("manual"), {QStringLiteral("delay||100")})
+                     .isEmpty());
+        QVERIFY(engine.saveError().isEmpty());
+        QCOMPARE(repository.automations(workspace->id, &error).size(), 1);
+    }
 };
 
 QTEST_MAIN(AutomationEngineTest)
