@@ -390,7 +390,8 @@ bool WorkspaceSerializer::validate(const QByteArray& data, QString* error) {
         return invalid(error, QStringLiteral("Formato de ficheiro desconhecido."));
     }
     const QJsonValue version = root.value(QStringLiteral("schemaVersion"));
-    if (!version.isDouble() || version.toInteger() != 1) {
+    if (!isInteger(root, QStringLiteral("schemaVersion"), QStringLiteral("raiz"), error) ||
+        version.toInteger() != 1) {
         return invalid(error, QStringLiteral("Versão de esquema não suportada."));
     }
 

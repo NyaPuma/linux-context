@@ -490,6 +490,7 @@ bool WorkspaceRepository::importWorkspaceData(const Workspace& workspace,
         return false;
     }
     if (!database.commit()) {
+        database.rollback();
         setError(error, database.lastError().text());
         return false;
     }
