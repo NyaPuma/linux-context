@@ -59,4 +59,6 @@ class SettingsModel final : public QObject {
 
   private:
     Settings* m_settings = nullptr;
+    // Captured before any setPalette() so System can restore the real desktop palette.
+    QPalette m_systemPalette;
 };

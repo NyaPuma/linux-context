@@ -3,6 +3,9 @@
 
 #include <KConfig>
 #include <KConfigGroup>
+#include <QColor>
+#include <QGuiApplication>
+#include <QPalette>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QtTest>
@@ -16,6 +19,7 @@ class SettingsTest final : public QObject {
     void invalidStoredValuesFallBackToDefaults();
     void modelExposesPropertiesAndInvokables();
     void shortcutIsValidated();
+    void systemThemeRestoresCapturedPalette();
 };
 
 void SettingsTest::defaultsAreSafe() {
@@ -134,6 +138,34 @@ void SettingsTest::shortcutIsValidated() {
 
     QVERIFY(model.setShortcut(QString()));
     QVERIFY(model.shortcut().isEmpty());
+}
+
+void SettingsTest::systemThemeRestoresCapturedPalette() {
+    const QPalette originalPalette = QGuiApplication::palette();
+    const QColor distinctiveColor(1, 2, 3);
+    QPalette systemPalette = originalPalette;
+    systemPalette.setColor(QPalette::Window, distinctiveColor);
+    QGuiApplication::setPalette(systemPalette);
+
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+    KConfig config(temporaryDirectory.filePath(QStringLiteral("settings.rc")),
+                   KConfig::SimpleConfig);
+    Settings settings(&config);
+    SettingsModel model(&settings); // captures the current (system) palette
+
+    model.setTheme(QStringLiteral("Dark"));
+    QGuiApplication::setPalette(model.applicationPalette()); // as main.cpp does on change
+    const QColor darkWindow = QGuiApplication::palette().color(QPalette::Window);
+
+    model.setTheme(QStringLiteral("System"));
+    QGuiApplication::setPalette(model.applicationPalette());
+    const QColor restoredWindow = QGuiApplication::palette().color(QPalette::Window);
+
+    QGuiApplication::setPalette(originalPalette);
+
+    QVERIFY(darkWindow != distinctiveColor);
+    QCOMPARE(restoredWindow, distinctiveColor);
 }
 
 QTEST_MAIN(SettingsTest)

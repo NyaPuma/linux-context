@@ -29,6 +29,8 @@ A página **Preferências** já permite escolher:
 
 As preferências são guardadas apenas no ficheiro do utilizador `~/.config/linuxcontextrc`, grupo `[General]`, com as chaves `theme`, `density`, `viewMode`, `confirmBeforeActivate` e `shortcut`. Valores inválidos lidos do ficheiro caem nos valores por omissão (`System`, `Comfortable`, `List`, confirmação activa, sem atalho). Não há escrita global, telemetria ou sincronização.
 
+**Atenção:** desactivar a confirmação remove também a pré-visualização do comando resolvido (executável, argumentos e directório de trabalho). Nesse modo, o botão “Activar contexto” e o atalho executam as acções directamente, sem abrir a janela “Confirmar acções”. A validação no lançador continua activa, mas o utilizador deixa de ver o que vai ser executado antes da execução. O valor por omissão é confirmação activa e não deve ser alterado sem perceber este efeito.
+
 **Limitações conhecidas:** o atalho configurável é local (actua enquanto a janela tem foco); o registo de atalhos globais com `KF6::GlobalAccel` ainda não foi feito. O estilo `org.kde.desktop` usa a paleta global do Plasma para alguns controlos e os diálogos modais são janelas separadas, pelo que esses elementos não mudam quando o tema da aplicação é alterado; a aplicação aplica a paleta escolhida à paleta do `QApplication` e aos tokens `Kirigami.Theme` das páginas.
 
 ## 2. Personalização dos contextos
