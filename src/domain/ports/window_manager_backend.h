@@ -40,6 +40,17 @@ class WindowManagerBackend {
     [[nodiscard]] virtual QString backendId() const = 0;
     [[nodiscard]] virtual QSet<Capability> capabilities() const = 0;
 
+    // Um backend sem sondagem própria é reportado como indisponível, nunca como suportado.
+    virtual void initialize(std::function<void(CapabilityStatus)> callback) {
+        if (callback) {
+            callback(CapabilityStatus::Unavailable);
+        }
+    }
+
+    [[nodiscard]] virtual QString lastError() const {
+        return {};
+    }
+
     virtual void listWindows(std::function<void(BackendResult)> callback) = 0;
     virtual void captureLayout(std::function<void(BackendResult)> callback) = 0;
     virtual void restoreLayout(const WindowLayout& layout,

@@ -1,10 +1,13 @@
 #pragma once
 
 #include "domain/ports/application_launcher.h"
+#include "domain/ports/window_manager_backend.h"
 #include "infrastructure/workspace_repository.h"
 
 #include <QObject>
+#include <QPointer>
 #include <QStringList>
+#include <QVariantList>
 #include <functional>
 
 class ActivationService final : public QObject {
@@ -12,10 +15,16 @@ class ActivationService final : public QObject {
     Q_PROPERTY(QStringList previewList READ previewList NOTIFY previewListChanged)
     Q_PROPERTY(QStringList resultList READ resultList NOTIFY resultListChanged)
     Q_PROPERTY(bool active READ active NOTIFY activeChanged)
+    Q_PROPERTY(QString previewStatus READ previewStatus NOTIFY previewStatusChanged)
+    Q_PROPERTY(QString backendId READ backendId NOTIFY backendStatusChanged)
+    Q_PROPERTY(QString backendStatus READ backendStatus NOTIFY backendStatusChanged)
+    Q_PROPERTY(QString backendMessage READ backendMessage NOTIFY backendStatusChanged)
+    Q_PROPERTY(
+        QVariantList backendCapabilities READ backendCapabilities NOTIFY backendStatusChanged)
 
   public:
     explicit ActivationService(WorkspaceRepository* repository, ApplicationLauncher* launcher,
-                               QObject* parent = nullptr);
+                               WindowManagerBackend* backend = nullptr, QObject* parent = nullptr);
 
     [[nodiscard]] QStringList preview(const QString& workspaceId) const;
     void activate(const QString& workspaceId, std::function<void(LaunchResult, int)> callback);
@@ -23,27 +32,44 @@ class ActivationService final : public QObject {
     [[nodiscard]] QStringList previewList() const;
     [[nodiscard]] QStringList resultList() const;
     [[nodiscard]] bool active() const;
+    [[nodiscard]] QString previewStatus() const;
+    [[nodiscard]] QString backendId() const;
+    [[nodiscard]] QString backendStatus() const;
+    [[nodiscard]] QString backendMessage() const;
+    [[nodiscard]] QVariantList backendCapabilities() const;
 
     Q_INVOKABLE void showPreview(const QString& workspaceId);
     Q_INVOKABLE void activateWorkspace(const QString& workspaceId);
     Q_INVOKABLE void cancelActivation();
+    Q_INVOKABLE void refreshBackendStatus();
 
   Q_SIGNALS:
     void previewListChanged();
+    void previewStatusChanged();
     void resultListChanged();
     void activeChanged();
+    void backendStatusChanged();
 
   private:
+    [[nodiscard]] QStringList previewLines(const QString& workspaceId, bool* error) const;
     [[nodiscard]] LaunchResult openTarget(const LaunchEntry& entry) const;
     void handleResult(int index, LaunchResult result);
     void activateNext();
     void setActive(bool value);
+    void setBackendState(const QString& status, const QString& message,
+                         const QVariantList& capabilities);
 
     WorkspaceRepository* m_repository = nullptr;
     ApplicationLauncher* m_launcher = nullptr;
+    WindowManagerBackend* m_backend = nullptr;
     QList<LaunchEntry> m_entries;
     QStringList m_previewList;
     QStringList m_resultList;
+    QString m_previewStatus = QStringLiteral("empty");
+    QString m_backendId;
+    QString m_backendStatus = QStringLiteral("checking");
+    QString m_backendMessage;
+    QVariantList m_backendCapabilities;
     std::function<void(LaunchResult, int)> m_callback;
     int m_index = 0;
     bool m_active = false;

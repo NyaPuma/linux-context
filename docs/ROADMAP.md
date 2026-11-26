@@ -20,6 +20,7 @@ As fases são marcos de produto, não estimativas de calendário. Só marcar com
 - [x] Ordenação manual, favoritos, etiquetas e pesquisa.
 - [x] Migrações de esquema e testes de migração.
 - [x] Importação/exportação JSON com validação e versão.
+- [x] Interface de gestão completa: editor com ícone/cor/etiquetas, estados vazio/carregamento/erro/sucesso, navegação por teclado, nomes acessíveis e painel com capacidades reais do compositor.
 
 O formato `org.linuxcontext.workspace`, esquema 1, inclui o contexto, entradas de lançamento, disposição de janelas e automatizações. A importação valida tipo, versão, tamanho (máximo 1 MiB), caminhos e argumentos antes de escrever, e usa uma transacção: ficheiros inválidos não alteram a base de dados.
 

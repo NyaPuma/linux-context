@@ -17,6 +17,23 @@ Kirigami.ApplicationWindow {
         id: homePage
         title: i18n("Os teus contextos")
 
+        function backendStatusLabel() {
+            switch (activationService.backendStatus) {
+            case "checking":
+                return i18n("A verificar capacidades...")
+            case "supported":
+                return i18n("Backend %1 pronto", activationService.backendId)
+            case "unavailable":
+                return i18n("Backend indisponível")
+            case "unsupported":
+                return i18n("Backend não suportado")
+            case "permission-required":
+                return i18n("Permissão necessária")
+            default:
+                return i18n("Falha no backend")
+            }
+        }
+
         ColumnLayout {
             anchors.fill: parent
             spacing: Kirigami.Units.largeSpacing
@@ -31,8 +48,9 @@ Kirigami.ApplicationWindow {
 
                     Controls.Label {
                         text: i18n("Organiza o teu ambiente de trabalho")
-                        font.pixelSize: 24
+                        font.pixelSize: Kirigami.Units.gridUnit * 1.5
                         font.weight: Font.DemiBold
+                        wrapMode: Text.WordWrap
                     }
 
                     Controls.Label {
@@ -47,24 +65,29 @@ Kirigami.ApplicationWindow {
                     Layout.fillWidth: true
                     placeholderText: i18n("Pesquisar contextos...")
                     onTextChanged: workspaceModel.setSearchFilter(text)
+                    Accessible.name: i18n("Pesquisar contextos")
+                    Accessible.description: i18n("Filtra por nome, descrição ou etiquetas")
                 }
 
                 Controls.CheckBox {
                     text: i18n("Arquivados")
                     checked: workspaceModel.showArchived
                     onToggled: workspaceModel.showArchived = checked
+                    Accessible.name: text
                 }
 
                 Controls.Button {
                     text: i18n("Novo contexto")
                     icon.name: "list-add"
                     onClicked: createDialog.open()
+                    Accessible.name: text
                 }
 
                 Controls.Button {
                     text: i18n("Importar")
                     icon.name: "document-open"
                     onClicked: importDialog.open()
+                    Accessible.name: text
                 }
             }
 
@@ -74,6 +97,7 @@ Kirigami.ApplicationWindow {
                 text: workspaceModel.errorMessage
                 color: Kirigami.Theme.negativeTextColor
                 wrapMode: Text.WordWrap
+                Accessible.name: text
             }
 
             Controls.Label {
@@ -82,6 +106,102 @@ Kirigami.ApplicationWindow {
                 text: workspaceModel.statusMessage
                 color: Kirigami.Theme.positiveTextColor
                 wrapMode: Text.WordWrap
+                Accessible.name: text
+            }
+
+            Controls.Button {
+                id: capabilitiesToggle
+                Layout.fillWidth: true
+                checkable: true
+                text: i18n("Capacidades do compositor: %1", homePage.backendStatusLabel())
+                icon.name: activationService.backendStatus === "supported" ? "dialog-ok"
+                                                                          : "dialog-warning"
+                Accessible.name: text
+                Accessible.description: i18n("Mostra o estado real do backend de janelas")
+            }
+
+            Controls.Frame {
+                Layout.fillWidth: true
+                visible: capabilitiesToggle.checked
+                width: parent.width
+
+                ColumnLayout {
+                    width: parent.width
+                    spacing: Kirigami.Units.smallSpacing
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Kirigami.Units.smallSpacing
+
+                        Controls.BusyIndicator {
+                            visible: activationService.backendStatus === "checking"
+                            running: visible
+                            Accessible.name: i18n("A verificar capacidades")
+                        }
+
+                        Controls.Label {
+                            Layout.fillWidth: true
+                            visible: activationService.backendStatus === "checking"
+                            text: i18n("A verificar capacidades do compositor...")
+                            color: Kirigami.Theme.disabledTextColor
+                            wrapMode: Text.WordWrap
+                        }
+
+                        Controls.Label {
+                            Layout.fillWidth: true
+                            visible: activationService.backendStatus !== "checking"
+                            text: i18n("Backend: %1 — %2", activationService.backendId,
+                                       homePage.backendStatusLabel())
+                            color: activationService.backendStatus === "supported"
+                                   ? Kirigami.Theme.positiveTextColor
+                                   : Kirigami.Theme.negativeTextColor
+                            wrapMode: Text.WordWrap
+                            Accessible.name: text
+                        }
+
+                        Controls.Button {
+                            text: i18n("Actualizar")
+                            icon.name: "view-refresh"
+                            onClicked: activationService.refreshBackendStatus()
+                            Accessible.name: text
+                        }
+                    }
+
+                    Controls.Label {
+                        Layout.fillWidth: true
+                        visible: activationService.backendStatus !== "checking"
+                                 && activationService.backendStatus !== "supported"
+                                 && activationService.backendMessage.length > 0
+                        text: activationService.backendMessage
+                        color: Kirigami.Theme.negativeTextColor
+                        wrapMode: Text.WordWrap
+                        Accessible.name: text
+                    }
+
+                    Repeater {
+                        model: activationService.backendStatus === "supported"
+                               ? activationService.backendCapabilities : []
+
+                        delegate: RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Kirigami.Units.smallSpacing
+
+                            Controls.Label {
+                                Layout.fillWidth: true
+                                text: modelData.name
+                                wrapMode: Text.WordWrap
+                                Accessible.name: text
+                            }
+
+                            Controls.Label {
+                                text: modelData.supported ? i18n("Suportada") : i18n("Não suportada")
+                                color: modelData.supported ? Kirigami.Theme.positiveTextColor
+                                                           : Kirigami.Theme.disabledTextColor
+                                Accessible.name: text
+                            }
+                        }
+                    }
+                }
             }
 
             Controls.Label {
@@ -95,6 +215,7 @@ Kirigami.ApplicationWindow {
                 verticalAlignment: Text.AlignVCenter
                 wrapMode: Text.WordWrap
                 Layout.fillHeight: true
+                Accessible.name: text
             }
 
             ListView {
@@ -105,34 +226,63 @@ Kirigami.ApplicationWindow {
                 model: workspaceModel
                 clip: true
                 spacing: Kirigami.Units.mediumSpacing
+                focus: true
+                keyNavigationEnabled: true
+                Accessible.name: i18n("Lista de contextos")
 
                 delegate: Controls.Frame {
                     id: workspaceCard
                     required property string workspaceId
                     required property string name
                     required property string description
+                    required property string iconName
+                    required property string accentColor
                     required property var tags
                     required property bool favorite
                     required property bool archived
 
                     width: ListView.view.width
+                    Accessible.name: i18n("Contexto %1", workspaceCard.name)
+                    Accessible.description: workspaceCard.description
 
                     RowLayout {
                         anchors.fill: parent
                         spacing: Kirigami.Units.largeSpacing
 
+                        Rectangle {
+                            Layout.fillHeight: true
+                            Layout.preferredWidth: Kirigami.Units.smallSpacing
+                            color: workspaceCard.accentColor.length > 0
+                                   ? workspaceCard.accentColor : Kirigami.Theme.highlightColor
+                            radius: Kirigami.Units.smallSpacing / 2
+                        }
+
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: Kirigami.Units.smallSpacing
 
-                            Controls.Label {
+                            RowLayout {
                                 Layout.fillWidth: true
-                                text: workspaceCard.favorite
-                                      ? "★ " + workspaceCard.name
-                                      : workspaceCard.name
-                                font.weight: Font.DemiBold
-                                font.pixelSize: 18
-                                elide: Text.ElideRight
+                                spacing: Kirigami.Units.smallSpacing
+
+                                Kirigami.Icon {
+                                    source: workspaceCard.iconName.length > 0
+                                            ? workspaceCard.iconName : "folder"
+                                    Layout.preferredWidth: Kirigami.Units.iconSizes.medium
+                                    Layout.preferredHeight: Kirigami.Units.iconSizes.medium
+                                    Accessible.name: i18n("Ícone do contexto")
+                                }
+
+                                Controls.Label {
+                                    Layout.fillWidth: true
+                                    text: workspaceCard.favorite
+                                          ? "★ " + workspaceCard.name
+                                          : workspaceCard.name
+                                    font.weight: Font.DemiBold
+                                    font.pixelSize: Kirigami.Units.gridUnit
+                                    elide: Text.ElideRight
+                                    Accessible.name: text
+                                }
                             }
 
                             Controls.Label {
@@ -158,6 +308,8 @@ Kirigami.ApplicationWindow {
                             text: i18n("Subir")
                             icon.name: "go-up"
                             display: Controls.AbstractButton.IconOnly
+                            activeFocusOnTab: true
+                            Accessible.name: text
                             enabled: searchField.text.length === 0 && !workspaceModel.showArchived
                             onClicked: workspaceModel.moveWorkspace(workspaceCard.workspaceId, -1)
                             Controls.ToolTip.visible: hovered
@@ -168,6 +320,8 @@ Kirigami.ApplicationWindow {
                             text: i18n("Descer")
                             icon.name: "go-down"
                             display: Controls.AbstractButton.IconOnly
+                            activeFocusOnTab: true
+                            Accessible.name: text
                             enabled: searchField.text.length === 0 && !workspaceModel.showArchived
                             onClicked: workspaceModel.moveWorkspace(workspaceCard.workspaceId, 1)
                             Controls.ToolTip.visible: hovered
@@ -178,6 +332,8 @@ Kirigami.ApplicationWindow {
                             text: i18n("Favorito")
                             icon.name: workspaceCard.favorite ? "star" : "star-outline"
                             display: Controls.AbstractButton.IconOnly
+                            activeFocusOnTab: true
+                            Accessible.name: text
                             onClicked: workspaceModel.toggleFavorite(workspaceCard.workspaceId)
                             Controls.ToolTip.visible: hovered
                             Controls.ToolTip.text: i18n("Alternar favorito")
@@ -187,10 +343,14 @@ Kirigami.ApplicationWindow {
                             text: i18n("Editar")
                             icon.name: "document-edit"
                             display: Controls.AbstractButton.IconOnly
+                            activeFocusOnTab: true
+                            Accessible.name: text
                             onClicked: editDialog.openFor(workspaceCard.workspaceId,
                                                           workspaceCard.name,
                                                           workspaceCard.description,
-                                                          workspaceCard.tags)
+                                                          workspaceCard.tags,
+                                                          workspaceCard.iconName,
+                                                          workspaceCard.accentColor)
                             Controls.ToolTip.visible: hovered
                             Controls.ToolTip.text: i18n("Editar contexto")
                         }
@@ -199,6 +359,8 @@ Kirigami.ApplicationWindow {
                             text: i18n("Duplicar")
                             icon.name: "edit-copy"
                             display: Controls.AbstractButton.IconOnly
+                            activeFocusOnTab: true
+                            Accessible.name: text
                             onClicked: workspaceModel.duplicateWorkspace(workspaceCard.workspaceId)
                             Controls.ToolTip.visible: hovered
                             Controls.ToolTip.text: i18n("Duplicar contexto")
@@ -208,6 +370,8 @@ Kirigami.ApplicationWindow {
                             text: i18n("Exportar")
                             icon.name: "document-save-as"
                             display: Controls.AbstractButton.IconOnly
+                            activeFocusOnTab: true
+                            Accessible.name: text
                             onClicked: {
                                 exportDialog.workspaceId = workspaceCard.workspaceId
                                 exportDialog.open()
@@ -220,6 +384,8 @@ Kirigami.ApplicationWindow {
                             text: i18n("Pré-visualizar acções")
                             icon.name: "view-list-details"
                             display: Controls.AbstractButton.IconOnly
+                            activeFocusOnTab: true
+                            Accessible.name: text
                             onClicked: {
                                 previewDialog.workspaceId = workspaceCard.workspaceId
                                 previewDialog.confirmActivation = false
@@ -234,6 +400,8 @@ Kirigami.ApplicationWindow {
                             text: i18n("Activar contexto")
                             icon.name: "system-run"
                             display: Controls.AbstractButton.IconOnly
+                            activeFocusOnTab: true
+                            Accessible.name: text
                             onClicked: {
                                 previewDialog.workspaceId = workspaceCard.workspaceId
                                 previewDialog.confirmActivation = true
@@ -248,6 +416,8 @@ Kirigami.ApplicationWindow {
                             text: workspaceCard.archived ? i18n("Restaurar") : i18n("Arquivar")
                             icon.name: workspaceCard.archived ? "edit-undo" : "archive"
                             display: Controls.AbstractButton.IconOnly
+                            activeFocusOnTab: true
+                            Accessible.name: text
                             onClicked: workspaceModel.archiveWorkspace(workspaceCard.workspaceId,
                                                                        !workspaceCard.archived)
                             Controls.ToolTip.visible: hovered
@@ -258,6 +428,8 @@ Kirigami.ApplicationWindow {
                             text: i18n("Remover")
                             icon.name: "edit-delete"
                             display: Controls.AbstractButton.IconOnly
+                            activeFocusOnTab: true
+                            Accessible.name: text
                             onClicked: workspaceModel.removeWorkspace(workspaceCard.workspaceId)
                             Controls.ToolTip.visible: hovered
                             Controls.ToolTip.text: i18n("Remover contexto")
@@ -270,8 +442,9 @@ Kirigami.ApplicationWindow {
                 Layout.fillWidth: true
                 text: i18n("Os contextos podem ser editados, duplicados, ordenados, marcados como favoritos, arquivados, pesquisados, importados, exportados e activados; a captura e reposição de janelas chegam nas próximas fases.")
                 color: Kirigami.Theme.disabledTextColor
-                font.pixelSize: 12
+                font.pixelSize: Math.max(Kirigami.Units.gridUnit * 0.75, 10)
                 wrapMode: Text.WordWrap
+                Accessible.name: text
             }
         }
     }
@@ -296,6 +469,7 @@ Kirigami.ApplicationWindow {
                 Layout.fillWidth: true
                 placeholderText: i18n("Ex.: Desenvolvimento")
                 onAccepted: createDialog.createWorkspace()
+                Accessible.name: i18n("Nome do contexto")
             }
 
             Controls.Label {
@@ -305,9 +479,19 @@ Kirigami.ApplicationWindow {
             Controls.TextArea {
                 id: descriptionField
                 Layout.fillWidth: true
-                Layout.preferredHeight: 88
+                Layout.preferredHeight: Kirigami.Units.gridUnit * 5
                 placeholderText: i18n("Aplicações, projectos e tarefas deste contexto")
                 wrapMode: TextEdit.Wrap
+                Accessible.name: i18n("Descrição do contexto")
+            }
+
+            Controls.Label {
+                Layout.fillWidth: true
+                visible: workspaceModel.errorMessage.length > 0
+                text: workspaceModel.errorMessage
+                color: Kirigami.Theme.negativeTextColor
+                wrapMode: Text.WordWrap
+                Accessible.name: text
             }
 
             RowLayout {
@@ -317,6 +501,7 @@ Kirigami.ApplicationWindow {
                 Controls.Button {
                     text: i18n("Cancelar")
                     onClicked: createDialog.close()
+                    Accessible.name: text
                 }
 
                 Controls.Button {
@@ -324,6 +509,7 @@ Kirigami.ApplicationWindow {
                     icon.name: "dialog-ok-apply"
                     enabled: nameField.text.trim().length > 0
                     onClicked: createDialog.createWorkspace()
+                    Accessible.name: text
                 }
             }
         }
@@ -336,7 +522,10 @@ Kirigami.ApplicationWindow {
             }
         }
 
-        onOpened: nameField.forceActiveFocus()
+        onOpened: {
+            workspaceModel.clearError()
+            nameField.forceActiveFocus()
+        }
     }
 
     Controls.Dialog {
@@ -360,6 +549,7 @@ Kirigami.ApplicationWindow {
                 id: editNameField
                 Layout.fillWidth: true
                 onAccepted: editDialog.save()
+                Accessible.name: i18n("Nome do contexto")
             }
 
             Controls.Label {
@@ -369,8 +559,34 @@ Kirigami.ApplicationWindow {
             Controls.TextArea {
                 id: editDescriptionField
                 Layout.fillWidth: true
-                Layout.preferredHeight: 88
+                Layout.preferredHeight: Kirigami.Units.gridUnit * 5
                 wrapMode: TextEdit.Wrap
+                Accessible.name: i18n("Descrição do contexto")
+            }
+
+            Controls.Label {
+                text: i18n("Ícone (nome do tema, ex.: folder)")
+            }
+
+            Controls.TextField {
+                id: editIconField
+                Layout.fillWidth: true
+                placeholderText: i18n("Ex.: applications-games")
+                onAccepted: editDialog.save()
+                Accessible.name: i18n("Ícone do contexto")
+            }
+
+            Controls.Label {
+                text: i18n("Cor de destaque (#RRGGBB ou #RRGGBBAA)")
+            }
+
+            Controls.TextField {
+                id: editColorField
+                Layout.fillWidth: true
+                placeholderText: i18n("Ex.: #3daee9")
+                onAccepted: editDialog.save()
+                Accessible.name: i18n("Cor de destaque do contexto")
+                Accessible.description: i18n("Hexadecimal com seis ou oito dígitos")
             }
 
             Controls.Label {
@@ -382,6 +598,16 @@ Kirigami.ApplicationWindow {
                 Layout.fillWidth: true
                 placeholderText: i18n("Ex.: foco, código")
                 onAccepted: editDialog.save()
+                Accessible.name: i18n("Etiquetas do contexto")
+            }
+
+            Controls.Label {
+                Layout.fillWidth: true
+                visible: workspaceModel.errorMessage.length > 0
+                text: workspaceModel.errorMessage
+                color: Kirigami.Theme.negativeTextColor
+                wrapMode: Text.WordWrap
+                Accessible.name: text
             }
 
             RowLayout {
@@ -391,6 +617,7 @@ Kirigami.ApplicationWindow {
                 Controls.Button {
                     text: i18n("Cancelar")
                     onClicked: editDialog.close()
+                    Accessible.name: text
                 }
 
                 Controls.Button {
@@ -398,14 +625,18 @@ Kirigami.ApplicationWindow {
                     icon.name: "document-save"
                     enabled: editNameField.text.trim().length > 0
                     onClicked: editDialog.save()
+                    Accessible.name: text
                 }
             }
         }
 
-        function openFor(id, name, description, tags) {
+        function openFor(id, name, description, tags, iconName, accentColor) {
+            workspaceModel.clearError()
             editDialog.workspaceId = id
             editNameField.text = name
             editDescriptionField.text = description
+            editIconField.text = iconName
+            editColorField.text = accentColor
             editTagsField.text = tags.join(", ")
             editDialog.open()
         }
@@ -414,7 +645,9 @@ Kirigami.ApplicationWindow {
             if (workspaceModel.updateWorkspace(editDialog.workspaceId,
                                                editNameField.text,
                                                editDescriptionField.text,
-                                               editTagsField.text.split(","))) {
+                                               editTagsField.text.split(","),
+                                               editIconField.text,
+                                               editColorField.text)) {
                 editDialog.close()
             }
         }
@@ -456,24 +689,40 @@ Kirigami.ApplicationWindow {
 
             Controls.Label {
                 Layout.fillWidth: true
-                visible: activationService.previewList.length === 0
+                visible: activationService.previewStatus === "error"
+                text: i18n("Não foi possível pré-visualizar as acções: %1",
+                           activationService.previewList.length > 0
+                           ? activationService.previewList[0] : i18n("erro desconhecido"))
+                color: Kirigami.Theme.negativeTextColor
+                wrapMode: Text.WordWrap
+                Accessible.name: text
+            }
+
+            Controls.Label {
+                Layout.fillWidth: true
+                visible: activationService.previewStatus === "empty"
                 text: i18n("Este contexto não tem acções para pré-visualizar.")
                 color: Kirigami.Theme.disabledTextColor
                 wrapMode: Text.WordWrap
+                Accessible.name: text
             }
 
             ListView {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                visible: activationService.previewList.length > 0
+                visible: activationService.previewStatus === "ready"
                 model: activationService.previewList
                 clip: true
                 spacing: Kirigami.Units.smallSpacing
+                focus: true
+                keyNavigationEnabled: true
+                Accessible.name: i18n("Acções do contexto")
 
                 delegate: Controls.Label {
                     width: ListView.view.width
                     text: modelData
                     wrapMode: Text.WordWrap
+                    Accessible.name: text
                 }
             }
 
@@ -485,19 +734,22 @@ Kirigami.ApplicationWindow {
                     visible: !previewDialog.confirmActivation
                     text: i18n("Fechar")
                     onClicked: previewDialog.close()
+                    Accessible.name: text
                 }
 
                 Controls.Button {
                     visible: previewDialog.confirmActivation
                     text: i18n("Cancelar")
                     onClicked: previewDialog.close()
+                    Accessible.name: text
                 }
 
                 Controls.Button {
                     visible: previewDialog.confirmActivation
                     text: i18n("Executar acções")
                     icon.name: "system-run"
-                    enabled: activationService.previewList.length > 0 && !activationService.active
+                    enabled: activationService.previewStatus === "ready" && !activationService.active
+                    Accessible.name: text
                     onClicked: {
                         previewDialog.close()
                         activationService.activateWorkspace(previewDialog.workspaceId)
@@ -520,12 +772,22 @@ Kirigami.ApplicationWindow {
             anchors.fill: parent
             spacing: Kirigami.Units.smallSpacing
 
-            Controls.Label {
+            RowLayout {
                 Layout.fillWidth: true
-                visible: activationService.resultList.length === 0
-                text: i18n("A activar as acções do contexto...")
-                color: Kirigami.Theme.disabledTextColor
-                wrapMode: Text.WordWrap
+                visible: activationService.active && activationService.resultList.length === 0
+
+                Controls.BusyIndicator {
+                    running: visible
+                    Accessible.name: i18n("A activar contexto")
+                }
+
+                Controls.Label {
+                    Layout.fillWidth: true
+                    text: i18n("A activar as acções do contexto...")
+                    color: Kirigami.Theme.disabledTextColor
+                    wrapMode: Text.WordWrap
+                    Accessible.name: text
+                }
             }
 
             ListView {
@@ -535,12 +797,25 @@ Kirigami.ApplicationWindow {
                 model: activationService.resultList
                 clip: true
                 spacing: Kirigami.Units.smallSpacing
+                focus: true
+                keyNavigationEnabled: true
+                Accessible.name: i18n("Resultados da activação")
 
                 delegate: Controls.Label {
                     width: ListView.view.width
                     text: modelData
                     wrapMode: Text.WordWrap
+                    Accessible.name: text
                 }
+            }
+
+            Controls.Label {
+                Layout.fillWidth: true
+                visible: !activationService.active && activationService.resultList.length > 0
+                text: i18n("Activação terminada. Cada linha indica sucesso ou falha.")
+                color: Kirigami.Theme.disabledTextColor
+                wrapMode: Text.WordWrap
+                Accessible.name: text
             }
 
             Controls.Button {
@@ -549,6 +824,7 @@ Kirigami.ApplicationWindow {
                 icon.name: "dialog-cancel"
                 enabled: activationService.active
                 onClicked: activationService.cancelActivation()
+                Accessible.name: text
             }
         }
     }

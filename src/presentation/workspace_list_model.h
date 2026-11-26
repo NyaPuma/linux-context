@@ -46,7 +46,8 @@ class WorkspaceListModel final : public QAbstractListModel {
 
     Q_INVOKABLE bool createWorkspace(const QString& name, const QString& description);
     Q_INVOKABLE bool updateWorkspace(const QString& id, const QString& name,
-                                     const QString& description, const QStringList& tags);
+                                     const QString& description, const QStringList& tags,
+                                     const QString& iconName, const QString& accentColor);
     Q_INVOKABLE bool duplicateWorkspace(const QString& id);
     Q_INVOKABLE bool removeWorkspace(const QString& id);
     Q_INVOKABLE bool archiveWorkspace(const QString& id, bool archived);

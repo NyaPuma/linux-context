@@ -6,6 +6,7 @@
 #include <QFileInfo>
 #include <QTimer>
 #include <QUrl>
+#include <QVariantMap>
 
 namespace {
 
@@ -55,22 +56,71 @@ bool validLocalPath(const QString& path) {
     return !path.isEmpty() && !path.contains(QStringLiteral("..")) && QFileInfo::exists(path);
 }
 
+QString backendStatusName(CapabilityStatus status) {
+    switch (status) {
+    case CapabilityStatus::Supported:
+        return QStringLiteral("supported");
+    case CapabilityStatus::Unsupported:
+        return QStringLiteral("unsupported");
+    case CapabilityStatus::Unavailable:
+        return QStringLiteral("unavailable");
+    case CapabilityStatus::PermissionRequired:
+        return QStringLiteral("permission-required");
+    case CapabilityStatus::Failed:
+        return QStringLiteral("failed");
+    }
+    return QStringLiteral("failed");
+}
+
+QString capabilityName(Capability capability) {
+    switch (capability) {
+    case Capability::EnumerateWindows:
+        return QStringLiteral("Enumerar janelas");
+    case Capability::MoveResizeWindows:
+        return QStringLiteral("Mover e redimensionar janelas");
+    case Capability::SwitchVirtualDesktop:
+        return QStringLiteral("Trocar de área de trabalho");
+    case Capability::MoveWindowBetweenDesktops:
+        return QStringLiteral("Mover janela entre áreas de trabalho");
+    case Capability::IdentifyDisplays:
+        return QStringLiteral("Identificar ecrãs");
+    }
+    return QStringLiteral("Capacidade desconhecida");
+}
+
+constexpr Capability kKnownCapabilities[] = {
+    Capability::EnumerateWindows, Capability::MoveResizeWindows, Capability::SwitchVirtualDesktop,
+    Capability::MoveWindowBetweenDesktops, Capability::IdentifyDisplays};
+
 } // namespace
 
 ActivationService::ActivationService(WorkspaceRepository* repository, ApplicationLauncher* launcher,
-                                     QObject* parent)
-    : QObject(parent), m_repository(repository), m_launcher(launcher) {}
+                                     WindowManagerBackend* backend, QObject* parent)
+    : QObject(parent), m_repository(repository), m_launcher(launcher), m_backend(backend) {}
 
 QStringList ActivationService::preview(const QString& workspaceId) const {
+    return previewLines(workspaceId, nullptr);
+}
+
+QStringList ActivationService::previewLines(const QString& workspaceId, bool* error) const {
     QStringList lines;
+    if (error != nullptr) {
+        *error = false;
+    }
     if (m_repository == nullptr) {
-        return {QStringLiteral("Serviço de dados indisponível.")};
+        if (error != nullptr) {
+            *error = true;
+        }
+        return {QStringLiteral("Erro: serviço de dados indisponível.")};
     }
 
-    QString error;
-    const QList<LaunchEntry> entries = m_repository->launchEntries(workspaceId, &error);
-    if (!error.isEmpty()) {
-        return {QStringLiteral("Erro: %1").arg(error)};
+    QString errorText;
+    const QList<LaunchEntry> entries = m_repository->launchEntries(workspaceId, &errorText);
+    if (!errorText.isEmpty()) {
+        if (error != nullptr) {
+            *error = true;
+        }
+        return {QStringLiteral("Erro: %1").arg(errorText)};
     }
 
     for (const LaunchEntry& entry : entries) {
@@ -172,12 +222,79 @@ bool ActivationService::active() const {
 }
 
 void ActivationService::showPreview(const QString& workspaceId) {
-    const QStringList lines = preview(workspaceId);
-    if (m_previewList == lines) {
+    bool error = false;
+    const QStringList lines = previewLines(workspaceId, &error);
+    const QString status = error             ? QStringLiteral("error")
+                           : lines.isEmpty() ? QStringLiteral("empty")
+                                             : QStringLiteral("ready");
+    const bool listChanged = m_previewList != lines;
+    if (listChanged) {
+        m_previewList = lines;
+    }
+    m_previewStatus = status;
+    Q_EMIT previewStatusChanged();
+    if (listChanged) {
+        Q_EMIT previewListChanged();
+    }
+}
+
+QString ActivationService::previewStatus() const {
+    return m_previewStatus;
+}
+
+QString ActivationService::backendId() const {
+    return m_backendId;
+}
+
+QString ActivationService::backendStatus() const {
+    return m_backendStatus;
+}
+
+QString ActivationService::backendMessage() const {
+    return m_backendMessage;
+}
+
+QVariantList ActivationService::backendCapabilities() const {
+    return m_backendCapabilities;
+}
+
+void ActivationService::refreshBackendStatus() {
+    m_backendId = m_backend == nullptr ? QStringLiteral("indisponível") : m_backend->backendId();
+    setBackendState(QStringLiteral("checking"), {}, {});
+    if (m_backend == nullptr) {
+        setBackendState(QStringLiteral("unavailable"),
+                        QStringLiteral("Sem backend de janelas disponível."), {});
         return;
     }
-    m_previewList = lines;
-    Q_EMIT previewListChanged();
+    QPointer<ActivationService> guard(this);
+    m_backend->initialize([guard, this](CapabilityStatus status) {
+        if (!guard) {
+            return;
+        }
+        QVariantList entries;
+        const QSet<Capability> supported =
+            status == CapabilityStatus::Supported ? m_backend->capabilities() : QSet<Capability>{};
+        for (Capability capability : kKnownCapabilities) {
+            entries.append(
+                QVariantMap{{QStringLiteral("name"), capabilityName(capability)},
+                            {QStringLiteral("supported"), supported.contains(capability)}});
+        }
+        const QString message =
+            status == CapabilityStatus::Supported ? QString() : m_backend->lastError();
+        setBackendState(backendStatusName(status), message, entries);
+    });
+}
+
+void ActivationService::setBackendState(const QString& status, const QString& message,
+                                        const QVariantList& capabilities) {
+    if (m_backendStatus == status && m_backendMessage == message &&
+        m_backendCapabilities == capabilities) {
+        return;
+    }
+    m_backendStatus = status;
+    m_backendMessage = message;
+    m_backendCapabilities = capabilities;
+    Q_EMIT backendStatusChanged();
 }
 
 void ActivationService::activateWorkspace(const QString& workspaceId) {
