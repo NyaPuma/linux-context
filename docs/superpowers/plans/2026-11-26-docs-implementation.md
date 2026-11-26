@@ -213,3 +213,13 @@
 - [ ] **Step 3:** Executar as verificações estáticas disponíveis (`clang-tidy` com a compile DB filtrada como no CI; `clazy` se compatível) e validadores de metadados; registar output. `qmllint` e `flatpak-builder` não estão instalados — documentar sem inventar sucesso.
 - [ ] **Step 4:** Actualizar `RELEASE_CHECKLIST.md`, `ROADMAP.md` e `TESTING.md` apenas com itens verificados; manter por fazer o que exige ambiente/credenciais externas (Flatpak, GitHub Actions, assinatura, licenças de terceiros, XWayland, backends GNOME/Sway/Hyprland) com uma nota factual. Não marcar fases 7-8 como concluídas.
 - [ ] **Step 5:** `git clang-format --diff HEAD` limpo, commit `fix: close residual findings and verify release build`.
+
+---
+
+### Task 14: Precisão final da documentação
+
+**Files:** Modify `docs/RELEASE_CHECKLIST.md`, `docs/TESTING.md`.
+
+- [ ] **Step 1:** Clearly state that `clang-tidy`/`clazy-standalone` analysed `src/*.cpp` only (17 files, same scope as CI), not `tests/*.cpp`; replace "nenhum aviso novo veio das linhas alteradas" with a scope-qualified claim.
+- [ ] **Step 2:** Document that `activationService.layoutStatus` persists until the next capture/restore (accepted UX behaviour; stale *results* dialog was removed in Task 13).
+- [ ] **Step 3:** Verify `ctest --preset dev`, `ctest --preset release`, `git clang-format --diff HEAD`, commit `docs: clarify static-analysis scope and layout status`.
