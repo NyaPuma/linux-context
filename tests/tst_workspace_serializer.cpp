@@ -164,15 +164,17 @@ void WorkspaceSerializerTest::roundTripExportValidateImport() {
 }
 
 void WorkspaceSerializerTest::rejectsUnsupportedVersion() {
-    QJsonObject object = rootObject(sampleExport());
-    object.insert(QStringLiteral("schemaVersion"), 2);
-    const QByteArray data = QJsonDocument(object).toJson(QJsonDocument::Compact);
+    for (const double version : {2.0, 1.5, 1.9}) {
+        QJsonObject object = rootObject(sampleExport());
+        object.insert(QStringLiteral("schemaVersion"), version);
+        const QByteArray data = QJsonDocument(object).toJson(QJsonDocument::Compact);
 
-    QString error;
-    QVERIFY(!WorkspaceSerializer::validate(data, &error));
-    QVERIFY(!error.isEmpty());
-    QVERIFY(!WorkspaceSerializer::importWorkspace(data, nullptr, &error).has_value());
-    QVERIFY(!error.isEmpty());
+        QString error;
+        QVERIFY(!WorkspaceSerializer::validate(data, &error));
+        QVERIFY(!error.isEmpty());
+        QVERIFY(!WorkspaceSerializer::importWorkspace(data, nullptr, &error).has_value());
+        QVERIFY(!error.isEmpty());
+    }
 }
 
 void WorkspaceSerializerTest::rejectsOversizedInput() {
