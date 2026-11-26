@@ -1,8 +1,8 @@
 # Auditoria de segurança — Linux Context 0.1.0
 
 - Data: 2026-11-26
-- Âmbito: todo o código C++/QML do branch `feature/docs-implementation` (HEAD `c0ae5de`),
-  incluindo a embalagem adicionada nesta fase.
+- Âmbito: todo o código C++/QML do branch `feature/docs-implementation`, incluindo a embalagem e a
+  ronda de correcções finais (achados da revisão de `666e6aa..3f47e6d`).
 - Método: revisão estática dirigida ao código, com verificação do comportamento em tempo de
   execução já registada nas fases anteriores (sessão Plasma Wayland real com KWin 6.8.3) e nos
   testes automáticos. **Não** foi feito fuzzing, teste de intrusão, revisão por terceiros nem
@@ -13,10 +13,10 @@
 
 | Área | Veredito | Risco residual principal |
 |---|---|---|
-| Execução de processos | Sem shell; argumentos separados | Lista negra de wrappers; timeout cobre só o arranque |
-| Importação JSON | Validação estrita antes de gravar | Regras de argumento mais fracas na importação do que no lançamento |
-| D-Bus / KWin script | Apenas barramento de sessão; protocolo validado | Qualquer processo do mesmo utilizador pode chamar o agente |
-| Plugins | Apenas metadados declarativos; confiança explícita | Confiança ligada ao ID, não ao conteúdo; manifesto sem limite de tamanho |
+| Execução de processos | Sem shell; argumentos separados; `flatpak run <id>` validado | Lista negra de wrappers (excepto o caso estreito do Flatpak); timeout cobre só o arranque |
+| Importação JSON | Validação estrita antes de gravar, incluindo ícone/cor e acções completas | Regras de argumento mais fracas na importação do que no lançamento |
+| D-Bus / KWin script | Apenas barramento de sessão; protocolo validado | Qualquer processo do mesmo utilizador pode chamar o agente (limitação MVP) |
+| Plugins | Apenas metadados declarativos; confiança explícita; manifestos até 256 KiB | Confiança ligada ao ID, não ao conteúdo |
 | Dados locais | SQLite/KConfig do utilizador; sem rede | Permissões do ficheiro dependem do `umask` |
 
 Não há código de plugin nativo, telemetria, sincronização remota, conta, `sudo` ou serviço root.
@@ -34,8 +34,10 @@ A cadeia de entrada é validada em vários pontos:
   `[Desktop Entry]`.
 - `tokenizeExec()` rejeita `;`, `|`, `` ` ``, `$`, `>`, `<`, `&`, quebras de linha, aspas por
   fechar e códigos de campo desconhecidos (`xdg_desktop_entry.cpp:50-64`, `:88-149`).
-- shells e wrappers conhecidos (`sh`, `bash`, `env`, `sudo`, `pkexec`, `flatpak`, `xargs`, …)
-  são recusados, tal como `-c`/`/c` nos tokens do `Exec` (`xdg_desktop_entry.cpp:66-86`).
+- shells e wrappers conhecidos (`sh`, `bash`, `env`, `sudo`, `pkexec`, `xargs`, …) são recusados,
+  tal como `-c`/`/c` nos tokens do `Exec` (`xdg_desktop_entry.cpp:66-100`). A única excepção é
+  `flatpak run <id>`, aceite quando o identificador tem pelo menos três segmentos alfanuméricos
+  válidos; `flatpak` sem `run`, com ID inválido ou com `-c` continua recusado.
 - `buildLaunchCommand()` valida os argumentos da entrada (`xdg_desktop_entry.cpp:243-248`), exige
   caminhos existentes sem `..` para `%f/%F/%u/%U` (`:261-297`) e uma pasta de trabalho existente
   (`:379-386`).
@@ -51,7 +53,8 @@ iniciada — limitação conhecida e aceite para o MVP.
 
 **Riscos residuosos (deixados em aberto, não corrigidos nesta fase):**
 
-- A protecção contra wrappers é uma lista negra; variantes não listadas não são detectadas.
+- A protecção contra wrappers continua a ser uma lista negra; variantes não listadas não são
+  detectadas. A excepção Flatpak cobre apenas `flatpak run <id>` com ID validado.
 - `-c`/`/c` são recusados apenas nos tokens do `.desktop`; argumentos fornecidos pelo utilizador
   são passados como valores separados (sem shell), mas podem ser interpretados pela aplicação
   de destino. Isto pode bloquear entradas legítimas e não foi testado por clique automatizado.
@@ -82,10 +85,12 @@ declarações preparadas. Nenhum valor importado é executado como código.
   que depois falha ao activar. Não há fuzzing do validador.
 - O teste `importWorkspace(data, nullptr, &error)` não prova a rejeição por si só (retorno
   antecipado); a cobertura real vem do teste de `validate()` (Task 4, deferido).
-- Dois outros ramos de `commit()` em `workspace_repository.cpp` (≈:349 e :421) não têm rollback
-  explícito; não exercitados, mesmo padrão do ramo corrigido (Task 4, deferido).
-- `reorder()` não valida lista completa/IDs duplicados e o seu teste de rollback é fraco (Task 3,
-  deferido).
+- Os ramos de `commit()` em `duplicate()` e `reorder()` passaram a fazer rollback antes de
+  reportar o erro, por simetria com a importação; a falha de `commit()` em SQLite não é
+  reproduzível de forma determinística nos testes (cobertura apenas dos caminhos de erro
+  normais).
+- `reorder()` rejeita agora listas vazias e IDs repetidos antes de abrir a transacção. A validação
+  da lista completa não é aplicada porque as vistas arquivadas submetem legitimamente um subconjunto.
 
 ## 3. D-Bus e script KWin
 
@@ -148,8 +153,8 @@ em `$XDG_CONFIG_HOME/linuxcontext-pluginsrc`, sem root e sem envio para fora do 
 
 **Riscos residuosos:**
 
-- `file.readAll()` não tem limite de tamanho (`:52-59`); um manifesto muito grande do próprio
-  utilizador pode consumir memória. Não há exemplos nem ferramentas de desenvolvimento (Task 10).
+- `discover()` ignora manifestos com mais de 256 KiB antes de os ler; ficheiros entre o limite e
+  1 MiB continuam a ser analisados. Não há exemplos nem ferramentas de desenvolvimento (Task 10).
 - A confiança está ligada apenas à *string* do ID: substituir o ficheiro por outro com o mesmo ID
   mantém a confiança, mesmo que as capacidades declaradas mudem. Hoje o impacto é apenas
   informação errada na interface; tornar-se-ia grave quando existisse carregamento nativo — o que
@@ -175,8 +180,8 @@ palavras-passe ou segredos em SQLite.
 - A segunda ligação SQLite usada para o histórico de automatizações não tem teste de concorrência
   (Task 9, deferido).
 - `Database::open()/initialize()/applyMigrations()` aceitam `error == nullptr` (alargamento
-  inofensivo da interface) e o erro de rollback das migrações não tem teste dedicado (Task 2,
-  deferido).
+  inofensivo da interface). As falhas de migração propagam agora o erro da consulta que falhou,
+  com teste dedicado que bloqueia a inserção em `schema_migrations`.
 - As migrações são testadas isoladamente (`schema-migrations`); não existe ainda actualização a
   partir de uma versão publicada, porque 0.1.0 ainda não foi lançada.
 
@@ -187,7 +192,9 @@ palavras-passe ou segredos em SQLite.
   já cometido (Task 1, deferido). `git clang-format --diff HEAD` está limpo e o CI verifica
   apenas linhas alteradas; o alinhamento global não foi feito nesta fase para evitar uma
   reformatação ampla e não relacionada.
-- Manifestos descobertos sem limite de tamanho e sem assinatura (ver §4).
+- Manifestos descobertos têm limite de tamanho, mas continuam sem assinatura (ver §4). A remoção
+  de contextos pede confirmação; os restantes diálogos não foram exercitados por clique
+  automatizado.
 - O relatório da Task 5 falava em "12 casos" quando existem 11 slots em
   `tst_activation_service.cpp` (deferido); nenhum documento versionado repete essa contagem.
 
@@ -197,6 +204,6 @@ Para o âmbito 0.1.0 (protótipo local, sem plugins nativos, sem rede), as barre
 estão implementadas e testadas: ausência de shell, validação de fronteira, transacções, protocolo
 de janela fechado e confiança explícita de plugins. Os riscos acima são conhecidos, aceites para
 o MVP e listados aqui para não serem confundidos com protecções existentes. Antes de uma
-publicação ampla devem ser priorizados: limite/autenticação no agente D-Bus, permissões
-explícitas da base de dados, limite de tamanho e vinculação de confiança ao conteúdo dos
-manifestos, e o teste real de timeout/cancelamento.
+publicação ampla devem ser priorizados: limite/autenticação no agente D-Bus (limitação MVP
+documentada, não implementada), permissões explícitas da base de dados, vinculação de confiança
+ao conteúdo dos manifestos e o teste real de timeout/cancelamento.
