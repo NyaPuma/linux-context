@@ -38,7 +38,7 @@ QColor schemeBackgroundColor(Settings::Theme theme, KColorScheme::ColorSet color
 } // namespace
 
 SettingsModel::SettingsModel(Settings* settings, QObject* parent)
-    : QObject(parent), m_settings(settings) {
+    : QObject(parent), m_settings(settings), m_systemPalette(QGuiApplication::palette()) {
     connect(settings, &Settings::changed, this, &SettingsModel::settingsChanged);
 }
 
@@ -116,7 +116,7 @@ QColor SettingsModel::positiveTextColor() const {
 
 QPalette SettingsModel::applicationPalette() const {
     if (m_settings->theme() == Settings::Theme::System) {
-        return QGuiApplication::palette();
+        return m_systemPalette;
     }
     return KColorScheme::createApplicationPalette(schemeConfig(m_settings->theme()));
 }

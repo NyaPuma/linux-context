@@ -85,6 +85,15 @@ Kirigami.ScrollablePage {
                 }
 
                 Controls.Label {
+                    Layout.fillWidth: true
+                    visible: !settingsModel.confirmBeforeActivate
+                    text: i18n("Sem confirmação, o botão Activar e o atalho executam as acções sem pré-visualizar o comando resolvido (executável, argumentos e directório de trabalho). A validação do lançador continua activa.")
+                    color: Kirigami.Theme.negativeTextColor
+                    wrapMode: Text.WordWrap
+                    Accessible.name: text
+                }
+
+                Controls.Label {
                     text: i18n("Atalho para activar o primeiro contexto (ex.: Ctrl+Alt+L)")
                 }
 
