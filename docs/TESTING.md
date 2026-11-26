@@ -128,7 +128,7 @@ Duas correcções foram fechadas nesta fase, com evidência real:
   O teste `delayActionRejectsTarget()` em `tests/tst_automation_engine.cpp` verifica a rejeição e
   que `delay||100` continua a guardar: `PASS`, com `Totals: 10 passed, 0 failed` no binário.
 
-`activationService.layoutStatus` persists until the next capture/restore; Task 13 removed the stale activation-results modal from those buttons, but the status text itself is intentionally not auto-cleared.
+`activationService.layoutStatus` persiste até à próxima captura/restauração; a Task 13 removeu o diálogo de resultados de activação obsoleto desses botões, mas o texto de estado em si não é limpo automaticamente, de forma intencional.
 
 Comandos e resultados (exit 0 salvo indicação):
 
