@@ -1,0 +1,43 @@
+# Flatpak build skeleton for Linux Context 0.1.0.
+# Builds from this source tree (no privileged host access, no network at runtime):
+#   flatpak-builder --user --install --force-clean build-dir flatpak/org.linuxcontext.LinuxContext.yaml
+# The runtime version is a placeholder: align it with the KDE SDK actually used for the release.
+id: org.linuxcontext.LinuxContext
+runtime: org.kde.Platform
+runtime-version: "6.8"
+sdk: org.kde.Sdk
+command: linux-context
+
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  # Needed only to probe/load the KWin script on Plasma Wayland.
+  - --talk-name=org.kde.KWin
+  # The app registers its own agent for the KWin script to call back into.
+  - --own-name=org.linuxcontext.Agent
+  # Deliberately no --share=network, no --filesystem=home and no --system/--device=all:
+  # the application is local-first and needs no remote services or root.
+
+modules:
+  - name: linux-context
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DBUILD_TESTING=OFF
+    sources:
+      - type: dir
+        path: ..
+    cleanup:
+      - /include
+      - /lib/cmake
+
+# Known sandbox limitations (documented in docs/SECURITY_AUDIT.md):
+# - $XDG_DATA_HOME is app-private inside Flatpak, so the KWin script installed at
+#   $XDG_DATA_HOME/kwin/scripts/linux-context is not visible to the host compositor.
+#   Window management is therefore unavailable in this Flatpak build; the app reports
+#   "no validated backend" instead of pretending to work. Granting host xdg-data/kwin
+#   write access was rejected because it would let sandboxed code affect the compositor.
+# - Likewise, host plugin manifests in $XDG_DATA_HOME/linuxcontext/plugins are not visible;
+#   no --filesystem rule is granted for them.
