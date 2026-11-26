@@ -3,6 +3,7 @@
 #include "infrastructure/automation_repository.h"
 #include "infrastructure/database.h"
 #include "infrastructure/kwin/kwin_window_backend.h"
+#include "infrastructure/plugin_registry.h"
 #include "infrastructure/process_launcher.h"
 #include "infrastructure/settings.h"
 #include "infrastructure/workspace_repository.h"
@@ -62,6 +63,12 @@ int main(int argc, char* argv[])
         QApplication::setPalette(settingsModel.applicationPalette());
     });
 
+    // Apenas metadados: nenhum código de plugin é carregado nesta fase.
+    const KSharedConfigPtr pluginConfig =
+        KSharedConfig::openConfig(QStringLiteral("linuxcontext-pluginsrc"));
+    PluginRegistry pluginRegistry(pluginConfig.data());
+    pluginRegistry.discover();
+
     Database historyDatabase(databasePath);
     if (!historyDatabase.initialize(&initializationError)) {
         qCritical().noquote() << "Falha ao inicializar o histórico:" << initializationError;
@@ -83,6 +90,7 @@ int main(int argc, char* argv[])
                                              &activationService);
     engine.rootContext()->setContextProperty(QStringLiteral("settingsModel"), &settingsModel);
     engine.rootContext()->setContextProperty(QStringLiteral("automationEngine"), &automationEngine);
+    engine.rootContext()->setContextProperty(QStringLiteral("pluginRegistry"), &pluginRegistry);
     engine.loadFromModule(QStringLiteral("org.linuxcontext.app"), QStringLiteral("Main"));
 
     if (engine.rootObjects().isEmpty()) {

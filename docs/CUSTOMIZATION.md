@@ -46,20 +46,40 @@ Cada contexto deverá poder declarar:
 - comportamento quando uma aplicação não está instalada;
 - ordem de lançamento e atrasos entre acções.
 
-## 3. Modelo de plugin futuro
+## 3. Modelo de plugin
 
-Não criar a API de plugins na primeira fase. Primeiro identificar pontos de extensão reais e estabilizar contratos.
+### Estado implementado (Task 10)
 
-Quando existir uma API, cada plugin deve fornecer:
+A API é **apenas declarativa**: a aplicação lê metadados de manifestos JSON e **não carrega nem executa código de plugin nesta fase**. Não existem pontos de extensão executáveis, bibliotecas dinâmicas nem scripts de plugin.
 
-- identificador reverse-DNS;
-- nome, versão, autor, licença e compatibilidade da API;
-- capacidades solicitadas;
-- configuração declarativa;
-- acções tipadas e documentação;
-- política de erros e timeouts.
+Cada manifesto em `$XDG_DATA_HOME/linuxcontext/plugins/*.json` (por omissão `~/.local/share/linuxcontext/plugins/`) deve fornecer:
 
-Plugins nativos executam código com os privilégios do utilizador. A interface deve mostrar origem, autor, permissões e avisos antes da instalação/activação.
+- `id`: identificador reverse-DNS com pelo menos dois rótulos (ex.: `org.example.clock`);
+- `name`, `version`, `author`, `license`: texto obrigatório;
+- `apiVersion`: actualmente só a versão `1` é compatível;
+- `capabilities`: lista de capacidades reconhecidas — `workspace.read`, `workspace.write`, `window.list`, `window.move`, `desktop.switch`, `app.launch`, `automation.run`;
+- `description`: opcional.
+
+Exemplo:
+
+```json
+{
+  "id": "org.example.clock",
+  "name": "Relogio de foco",
+  "version": "1.2.0",
+  "author": "Ana Example",
+  "license": "MIT",
+  "apiVersion": 1,
+  "capabilities": ["window.list", "app.launch"],
+  "description": "Mostra a hora no contexto"
+}
+```
+
+Manifestos com ID inválido, `apiVersion` incompatível, capacidade desconhecida, tipos errados ou JSON inválido são rejeitados e ignorados na descoberta (com aviso no registo da aplicação). A origem apresentada na interface é o caminho do ficheiro descoberto.
+
+A página **Plugins** lista origem, autor, licença, versão da API e capacidades. Confiar exige confirmar um diálogo com aviso explícito; confiar **não activa** o plugin. A confiança e o estado de activação ficam apenas em `$XDG_CONFIG_HOME/linuxcontext-pluginsrc` (grupos `[Plugins][id]`), sem root, telemetria ou sincronização. Retirar a confiança desactiva-o imediatamente.
+
+Ainda por fazer: configuração declarativa de plugins, acções tipadas, documentação de política de erros/timeouts, ferramentas de desenvolvimento, exemplos e — numa fase futura, com consentimento e revisão de segurança — carregamento de plugins nativos. Plugins nativos executam código com os privilégios do utilizador e devem continuar a ser tratados como software de confiança.
 
 ## 4. Importação e exportação
 

@@ -20,6 +20,7 @@ target_sources(linux-context
         domain/ports/window_manager_backend.h
         domain/automation.h
         domain/automation_action.h
+        domain/plugin_manifest.h
         infrastructure/automation_repository.h
         infrastructure/automation_repository.cpp
         infrastructure/window_protocol.h
@@ -36,6 +37,8 @@ target_sources(linux-context
         infrastructure/xdg_desktop_entry.cpp
         infrastructure/settings.h
         infrastructure/settings.cpp
+        infrastructure/plugin_registry.h
+        infrastructure/plugin_registry.cpp
         presentation/workspace_list_model.h
         presentation/workspace_list_model.cpp
         presentation/settings_model.h
@@ -47,6 +50,7 @@ ecm_target_qml_sources(linux-context
         qml/Main.qml
         qml/Preferences.qml
         qml/AutomationEditor.qml
+        qml/Plugins.qml
 )
 
 set_target_properties(linux-context PROPERTIES AUTORCC ON)

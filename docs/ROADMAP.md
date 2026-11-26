@@ -83,9 +83,11 @@ As entradas `.desktop` são analisadas sem shell: `Exec` com metacharacteres, sh
 - [x] Confirmação configurável antes de activar e atalho local configurável para o primeiro contexto.
 - [ ] Atalhos globais configuráveis (o atalho local já existe; falta registo com `GlobalAccel`).
 - [ ] Acções rápidas e menus contextuais.
-- [ ] API de plugins com versão e capacidades declaradas.
+- [x] API de plugins com versão e capacidades declaradas (metadados JSON, `apiVersion` 1).
 - [ ] Ferramentas de desenvolvimento e exemplos de plugins.
-- [ ] Gestão de confiança e desactivação de extensões.
+- [x] Gestão de confiança e desactivação de extensões (confiança explícita, activação por plugin, persistência em KConfig do utilizador).
+
+**Estado parcial (Task 10):** manifestos descobertos em `$XDG_DATA_HOME/linuxcontext/plugins/*.json` são validados (ID reverse-DNS, `apiVersion` 1, lista fechada de capacidades) e apresentados na página **Plugins** com origem, autor e capacidades. Confiar exige diálogo de aviso; confiar não activa e retirar a confiança desactiva. O estado fica em `$XDG_CONFIG_HOME/linuxcontext-pluginsrc`. **Nenhum código nativo de plugin é carregado ou executado nesta fase** — a API é declarativa. Configuração de plugins, exemplos, ferramentas e carregamento executado permanecem por fazer.
 
 **Saída:** ecossistema extensível sem acoplar o core aos plugins.
 
