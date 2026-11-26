@@ -7,18 +7,26 @@
 #include <QHash>
 #include <QList>
 #include <QString>
+#include <QStringList>
 
 class WorkspaceListModel final : public QAbstractListModel {
     Q_OBJECT
     Q_PROPERTY(int count READ count NOTIFY countChanged)
     Q_PROPERTY(QString errorMessage READ errorMessage NOTIFY errorMessageChanged)
+    Q_PROPERTY(bool showArchived READ showArchived WRITE setShowArchived NOTIFY showArchivedChanged)
 
-public:
+  public:
     enum Role {
         WorkspaceIdRole = Qt::UserRole + 1,
         NameRole,
         DescriptionRole,
-        CreatedAtRole
+        CreatedAtRole,
+        IconNameRole,
+        AccentColorRole,
+        TagsRole,
+        FavoriteRole,
+        ArchivedRole,
+        SortOrderRole
     };
     Q_ENUM(Role)
 
@@ -30,19 +38,33 @@ public:
 
     [[nodiscard]] int count() const;
     [[nodiscard]] QString errorMessage() const;
+    [[nodiscard]] bool showArchived() const;
+    void setShowArchived(bool showArchived);
 
     Q_INVOKABLE bool createWorkspace(const QString& name, const QString& description);
+    Q_INVOKABLE bool updateWorkspace(const QString& id, const QString& name,
+                                     const QString& description, const QStringList& tags);
+    Q_INVOKABLE bool duplicateWorkspace(const QString& id);
     Q_INVOKABLE bool removeWorkspace(const QString& id);
+    Q_INVOKABLE bool archiveWorkspace(const QString& id, bool archived);
+    Q_INVOKABLE bool toggleFavorite(const QString& id);
+    Q_INVOKABLE bool moveWorkspace(const QString& id, int direction);
+    Q_INVOKABLE void setSearchFilter(const QString& text);
     Q_INVOKABLE void clearError();
 
 Q_SIGNALS:
     void countChanged();
     void errorMessageChanged();
+    void showArchivedChanged();
 
-private:
+  private:
+    [[nodiscard]] qsizetype rowOf(const QString& id) const;
+    void refresh();
     void setErrorMessage(const QString& message);
 
     WorkspaceRepository* m_repository = nullptr;
     QList<Workspace> m_workspaces;
+    QString m_searchFilter;
+    bool m_showArchived = false;
     QString m_errorMessage;
 };
