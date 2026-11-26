@@ -8,7 +8,7 @@ As fases são marcos de produto, não estimativas de calendário. Só marcar com
 - [ ] Fazer inventário de soluções existentes e definir a diferenciação.
 - [ ] Criar um pequeno KWin Script de prova de conceito para enumerar e mover uma janela.
 - [ ] Documentar comportamento com um monitor, dois monitores, escalonamento e várias áreas de trabalho.
-- [ ] Definir política para sessões Wayland sem backend compatível.
+- [x] Definir política para sessões Wayland sem backend compatível (detecção local e matriz explícita, Task 11).
 
 **Saída:** relatório de capacidades realistas e decisão sobre o contrato `WindowManagerBackend`.
 
@@ -95,8 +95,15 @@ As entradas `.desktop` são analisadas sem shell: `Exec` com metacharacteres, sh
 
 - [ ] Backend GNOME, se as APIs suportarem os casos de uso.
 - [ ] Backend wlroots/Hyprland/Sway, de forma individual e documentada.
-- [ ] Matriz de compatibilidade por compositor/versão/capacidade.
+- [x] Detecção do compositor e matriz explícita de capacidades, sem anunciar suporte não validado (Task 11).
+- [ ] Matriz de compatibilidade por compositor/versão/capacidade (além do Plasma Wayland já documentado).
 - [ ] Testes automatizados em máquinas virtuais e sessões reais.
+
+**Estado parcial (Task 11):** `DesktopEnvironment::detect()` identifica Plasma (Wayland/X11),
+GNOME Wayland, Sway e Hyprland por variáveis de ambiente locais; `CompositorBackends::capabilities()`
+só devolve capacidades para Plasma Wayland. A interface mostra o compositor detectado e
+«sem backend validado — capacidades por validar» para todos os outros. Nenhum backend GNOME,
+Sway ou Hyprland foi implementado ou reivindicado.
 
 **Saída:** cobertura Linux mais ampla sem comprometer a integração KDE.
 

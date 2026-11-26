@@ -3,6 +3,26 @@
 Estado verificado em 2026-11-26 numa sessão real: KWin 6.8.3, Qt 6.12.1, Plasma Wayland,
 1 ecrã (`eDP-1`, 1920x1080, escala 1), 1 área de trabalho virtual.
 
+## Matriz por compositor detectado
+
+A detecção usa apenas variáveis de ambiente locais (`docs/PLATFORM_SUPPORT.md`). O conjunto
+devolvido por `CompositorBackends::capabilities()` é explícito e não é inferido da existência de
+um IPC qualquer.
+
+| Compositor detectado | Backend validado | Capacidades anunciadas | Apresentação na interface |
+|---|---|---|---|
+| `PlasmaWayland` | Sim — KWin Script `org.linuxcontext.kwin.v1` | As cinco capacidades abaixo, em interseção com as declaradas pelo backend | Estado real da sondagem D-Bus |
+| `PlasmaX11` | Não | Nenhuma | «sem backend validado — capacidades por validar» |
+| `GnomeWayland` | Não | Nenhuma | «sem backend validado — capacidades por validar» |
+| `Sway` | Não | Nenhuma | «sem backend validado — capacidades por validar» |
+| `Hyprland` | Não | Nenhuma | «sem backend validado — capacidades por validar» |
+| `Unknown` | Não | Nenhuma | «sem backend validado — capacidades por validar» |
+
+Nenhuma operação de janela (`listWindows`, `captureLayout`, `restoreLayout`) é iniciada para um
+compositor sem backend validado. GNOME, Sway e Hyprland **não** têm prova de conceito nesta versão:
+não devem ser anunciados como suporte completo. As linhas abaixo descrevem apenas Plasma Wayland
+e, quando uma capacidade não foi exercitada em sessão múltipla, o limite está indicado.
+
 ## Protocolo
 
 - Nome/versão: `org.linuxcontext.kwin.v1`, versão `1`. Qualquer outra versão é recusada.

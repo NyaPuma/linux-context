@@ -6,12 +6,34 @@ Linux é a única plataforma-alvo, mas não existe uma API universal de gestão 
 
 | Ambiente | Prioridade | Abordagem | Estado |
 |---|---:|---|---|
-| KDE Plasma 6 / Wayland | 1 | KWin Script + protocolo `org.linuxcontext.kwin.v1` + D-Bus de sessão | Backend implementado; capacidades reais em `docs/capability-matrix.md` |
-| KDE Plasma / X11 | 2 | APIs KDE/X11 existentes, se justificadas | Não implementado |
-| GNOME / Wayland | 3 | Extensão GNOME e APIs/portais suportados | Não implementado |
-| Sway | 4 | IPC do Sway | Não implementado |
-| Hyprland | 4 | IPC/socket do Hyprland | Não implementado |
-| Outros wlroots | 5 | Só quando existir interface suportável | Não implementado |
+| KDE Plasma 6 / Wayland | 1 | KWin Script + protocolo `org.linuxcontext.kwin.v1` + D-Bus de sessão | Backend validado em sessão real; capacidades em `docs/capability-matrix.md` |
+| KDE Plasma / X11 | 2 | APIs KDE/X11 existentes, se justificadas | Detectável; sem backend validado (por validar) |
+| GNOME / Wayland | 3 | Extensão GNOME e APIs/portais suportados | Detectável; sem prova de conceito (por validar) |
+| Sway | 4 | IPC do Sway | Detectável; sem prova de conceito (por validar) |
+| Hyprland | 4 | IPC/socket do Hyprland | Detectável; sem prova de conceito (por validar) |
+| Outros wlroots | 5 | Só quando existir interface suportável | Não detectados de forma fiável (`Unknown`) |
+
+## Detecção local e matriz honesta
+
+`DesktopEnvironment::detect()` (`src/infrastructure/desktop_environment.h`) usa apenas variáveis
+de ambiente locais: nenhum comando externo, acesso remoto ou privilégios de root. Sinais próprios
+do compositor têm precedência sobre o nome declarado, porque Sway e Hyprland nem sempre publicam
+um `XDG_CURRENT_DESKTOP` canónico.
+
+| `Compositor` | Sinais de detecção | Backend validado |
+|---|---|---|
+| `PlasmaWayland` | `XDG_CURRENT_DESKTOP` contém `KDE`/`plasma` e sessão `wayland` (com `WAYLAND_DISPLAY`) | Sim (KWin 6.8.3) |
+| `PlasmaX11` | `KDE`/`plasma` com `XDG_SESSION_TYPE=x11` e sem `WAYLAND_DISPLAY` | Não |
+| `GnomeWayland` | `XDG_CURRENT_DESKTOP` contém `GNOME` e sessão `wayland` | Não |
+| `Sway` | `SWAYSOCK` ou `XDG_CURRENT_DESKTOP` contém `sway` | Não |
+| `Hyprland` | `HYPRLAND_INSTANCE_SIGNATURE` ou `XDG_CURRENT_DESKTOP` contém `hyprland` | Não |
+| `Unknown` | Sem sinal utilizável: a aplicação não adivinha o compositor | Não |
+
+`CompositorBackends::capabilities()` devolve as cinco capacidades apenas para `PlasmaWayland`.
+Para todos os outros valores devolve um conjunto vazio: a interface mostra o compositor detectado
+e a mensagem «sem backend validado — capacidades por validar», sem iniciar qualquer acção de janela.
+Detectar um compositor não é reivindicar suporte. Decisão em
+`docs/decisions/ADR-0005-portability.md`.
 
 ## Interface de backend
 
