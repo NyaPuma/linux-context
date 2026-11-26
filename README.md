@@ -47,7 +47,7 @@ A escolha é explicada em `docs/TOOLING_AND_MCP.md` e nas decisões em `docs/dec
 - [ ] Disposições por monitor e área de trabalho virtual.
 - [ ] Editor de automatizações.
 - [ ] Sistema de extensões.
-- [ ] Importação/exportação de contextos.
+- [x] Importação/exportação de contextos.
 
 ## Compilar no Arch Linux / CachyOS
 

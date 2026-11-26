@@ -1,11 +1,13 @@
 #pragma once
 
 #include "database.h"
+#include "domain/automation.h"
+#include "domain/launch_entry.h"
+#include "domain/window_layout.h"
 #include "domain/workspace.h"
 
 #include <QList>
 #include <QString>
-
 #include <optional>
 
 class WorkspaceRepository final {
@@ -33,14 +35,29 @@ public:
     bool setFavorite(const QString& id, bool favorite, QString* error = nullptr);
     bool reorder(const QStringList& ids, QString* error = nullptr);
     bool remove(const QString& id, QString* error = nullptr);
+    bool importWorkspaceData(const Workspace& workspace, const QList<LaunchEntry>& launchEntries,
+                             const std::optional<WindowLayout>& windowLayout,
+                             const QList<Automation>& automations, QString* error = nullptr);
+    [[nodiscard]] QList<LaunchEntry> launchEntries(const QString& workspaceId,
+                                                   QString* error = nullptr) const;
+    [[nodiscard]] std::optional<WindowLayout> windowLayout(const QString& workspaceId,
+                                                           QString* error = nullptr) const;
+    [[nodiscard]] QList<Automation> automations(const QString& workspaceId,
+                                                QString* error = nullptr) const;
 
-private:
-  [[nodiscard]] QList<Workspace> readWorkspaces(bool includeArchived, QString* error) const;
-  bool insertWorkspace(const Workspace& workspace, QString* error) const;
-  bool setFlag(const QString& id, const QString& column, bool value, QString* error);
-  void setError(QString* target, const QString& message) const;
+  private:
+    [[nodiscard]] QList<Workspace> readWorkspaces(bool includeArchived, QString* error) const;
+    bool insertWorkspace(const Workspace& workspace, QString* error) const;
+    bool insertLaunchEntry(const LaunchEntry& entry, const QString& workspaceId,
+                           QString* error) const;
+    bool insertWindowLayout(const WindowLayout& layout, const QString& workspaceId,
+                            QString* error) const;
+    bool insertAutomation(const Automation& automation, const QString& workspaceId,
+                          QString* error) const;
+    bool setFlag(const QString& id, const QString& column, bool value, QString* error);
+    void setError(QString* target, const QString& message) const;
 
-  Database* m_database = nullptr;
-  bool m_ownedDatabase = false;
-  bool m_initialized = false;
+    Database* m_database = nullptr;
+    bool m_ownedDatabase = false;
+    bool m_initialized = false;
 };

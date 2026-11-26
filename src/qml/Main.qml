@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Layouts
+import QtQuick.Dialogs as Dialogs
 import org.kde.kirigami as Kirigami
 
 Kirigami.ApplicationWindow {
@@ -59,6 +60,12 @@ Kirigami.ApplicationWindow {
                     icon.name: "list-add"
                     onClicked: createDialog.open()
                 }
+
+                Controls.Button {
+                    text: i18n("Importar")
+                    icon.name: "document-open"
+                    onClicked: importDialog.open()
+                }
             }
 
             Controls.Label {
@@ -66,6 +73,14 @@ Kirigami.ApplicationWindow {
                 visible: workspaceModel.errorMessage.length > 0
                 text: workspaceModel.errorMessage
                 color: Kirigami.Theme.negativeTextColor
+                wrapMode: Text.WordWrap
+            }
+
+            Controls.Label {
+                Layout.fillWidth: true
+                visible: workspaceModel.statusMessage.length > 0
+                text: workspaceModel.statusMessage
+                color: Kirigami.Theme.positiveTextColor
                 wrapMode: Text.WordWrap
             }
 
@@ -190,6 +205,18 @@ Kirigami.ApplicationWindow {
                         }
 
                         Controls.ToolButton {
+                            text: i18n("Exportar")
+                            icon.name: "document-save-as"
+                            display: Controls.AbstractButton.IconOnly
+                            onClicked: {
+                                exportDialog.workspaceId = workspaceCard.workspaceId
+                                exportDialog.open()
+                            }
+                            Controls.ToolTip.visible: hovered
+                            Controls.ToolTip.text: i18n("Exportar contexto")
+                        }
+
+                        Controls.ToolButton {
                             text: workspaceCard.archived ? i18n("Restaurar") : i18n("Arquivar")
                             icon.name: workspaceCard.archived ? "edit-undo" : "archive"
                             display: Controls.AbstractButton.IconOnly
@@ -213,7 +240,7 @@ Kirigami.ApplicationWindow {
 
             Controls.Label {
                 Layout.fillWidth: true
-                text: i18n("Os contextos podem ser editados, duplicados, ordenados, marcados como favoritos, arquivados e pesquisados; a captura e reposição de janelas chegam nas próximas fases.")
+                text: i18n("Os contextos podem ser editados, duplicados, ordenados, marcados como favoritos, arquivados, pesquisados, importados e exportados; a captura e reposição de janelas chegam nas próximas fases.")
                 color: Kirigami.Theme.disabledTextColor
                 font.pixelSize: 12
                 wrapMode: Text.WordWrap
@@ -365,5 +392,21 @@ Kirigami.ApplicationWindow {
         }
 
         onOpened: editNameField.forceActiveFocus()
+    }
+
+    Dialogs.FileDialog {
+        id: importDialog
+        title: i18n("Importar contexto")
+        nameFilters: [i18n("Ficheiros JSON (*.json)")]
+        onAccepted: workspaceModel.importWorkspaceFromFile(selectedFile)
+    }
+
+    Dialogs.FileDialog {
+        id: exportDialog
+        title: i18n("Exportar contexto")
+        fileMode: Dialogs.FileDialog.SaveFile
+        nameFilters: [i18n("Ficheiros JSON (*.json)")]
+        property string workspaceId: ""
+        onAccepted: workspaceModel.exportWorkspaceToFile(exportDialog.workspaceId, selectedFile)
     }
 }

@@ -7,6 +7,8 @@ ecm_add_qml_module(linux-context
 target_sources(linux-context
     PRIVATE
         main.cpp
+        application/workspace_serializer.h
+        application/workspace_serializer.cpp
         domain/workspace.h
         domain/launch_entry.h
         domain/window_layout.h
@@ -36,6 +38,8 @@ target_link_libraries(linux-context
         Qt6::Qml
         Qt6::Quick
         Qt6::QuickControls2
+        Qt6::QuickDialogs2
+        Qt6::QuickDialogs2QuickImpl
         Qt6::Sql
         Qt6::Widgets
         KF6::I18n
