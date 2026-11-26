@@ -9,6 +9,8 @@ target_sources(linux-context
         main.cpp
         application/activation_service.h
         application/activation_service.cpp
+        application/automation_engine.h
+        application/automation_engine.cpp
         application/workspace_serializer.h
         application/workspace_serializer.cpp
         domain/workspace.h
@@ -17,6 +19,9 @@ target_sources(linux-context
         domain/window_layout.h
         domain/ports/window_manager_backend.h
         domain/automation.h
+        domain/automation_action.h
+        infrastructure/automation_repository.h
+        infrastructure/automation_repository.cpp
         infrastructure/window_protocol.h
         infrastructure/window_protocol.cpp
         infrastructure/kwin/kwin_window_backend.h
@@ -41,6 +46,7 @@ ecm_target_qml_sources(linux-context
     SOURCES
         qml/Main.qml
         qml/Preferences.qml
+        qml/AutomationEditor.qml
 )
 
 set_target_properties(linux-context PROPERTIES AUTORCC ON)

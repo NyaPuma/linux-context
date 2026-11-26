@@ -1,4 +1,7 @@
 #include "application/activation_service.h"
+#include "application/automation_engine.h"
+#include "infrastructure/automation_repository.h"
+#include "infrastructure/database.h"
 #include "infrastructure/kwin/kwin_window_backend.h"
 #include "infrastructure/process_launcher.h"
 #include "infrastructure/settings.h"
@@ -59,12 +62,27 @@ int main(int argc, char* argv[])
         QApplication::setPalette(settingsModel.applicationPalette());
     });
 
+    Database historyDatabase(databasePath);
+    if (!historyDatabase.initialize(&initializationError)) {
+        qCritical().noquote() << "Falha ao inicializar o histórico:" << initializationError;
+        return 1;
+    }
+    AutomationRepository historyRepository(&historyDatabase);
+    if (!historyRepository.initialize(&initializationError)) {
+        qCritical().noquote() << "Falha ao inicializar o histórico:" << initializationError;
+        return 1;
+    }
+    AutomationEngine automationEngine(&repository, &launcher, &historyRepository);
+    automationEngine.setConfirmationCallback(
+        [&settingsModel](const QString&) { return settingsModel.confirmBeforeActivate(); });
+
     QQmlApplicationEngine engine;
     KLocalization::setupLocalizedContext(&engine);
     engine.rootContext()->setContextProperty(QStringLiteral("workspaceModel"), &workspaceModel);
     engine.rootContext()->setContextProperty(QStringLiteral("activationService"),
                                              &activationService);
     engine.rootContext()->setContextProperty(QStringLiteral("settingsModel"), &settingsModel);
+    engine.rootContext()->setContextProperty(QStringLiteral("automationEngine"), &automationEngine);
     engine.loadFromModule(QStringLiteral("org.linuxcontext.app"), QStringLiteral("Main"));
 
     if (engine.rootObjects().isEmpty()) {

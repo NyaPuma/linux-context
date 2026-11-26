@@ -127,7 +127,7 @@ bool Database::applyMigrations(QString* error)
     }
 
     bool success = true;
-    for (int version : {1, 2}) {
+    for (int version : {1, 2, 3}) {
         if (std::find(appliedVersions.cbegin(), appliedVersions.cend(), version)
             != appliedVersions.cend()) {
             continue;
@@ -170,6 +170,23 @@ bool Database::runMigration(int version)
                 "INSERT INTO schema_migrations (version, applied_at) "
                 "VALUES (:version, :applied_at)"));
             query.bindValue(QStringLiteral(":version"), 1);
+            query.bindValue(QStringLiteral(":applied_at"), utcTimestamp());
+            success = query.exec();
+        }
+        return success;
+    }
+
+    if (version == 3) {
+        success = query.exec(QStringLiteral("CREATE TABLE IF NOT EXISTS automation_history ("
+                                            "id TEXT PRIMARY KEY NOT NULL,"
+                                            "started_at TEXT NOT NULL,"
+                                            "finished_at TEXT NOT NULL,"
+                                            "status TEXT NOT NULL,"
+                                            "log TEXT NOT NULL DEFAULT '[]')"));
+        if (success) {
+            query.prepare(QStringLiteral("INSERT INTO schema_migrations (version, applied_at) "
+                                         "VALUES (:version, :applied_at)"));
+            query.bindValue(QStringLiteral(":version"), 3);
             query.bindValue(QStringLiteral(":applied_at"), utcTimestamp());
             success = query.exec();
         }

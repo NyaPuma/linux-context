@@ -1,12 +1,9 @@
 #pragma once
 
+#include "automation_action.h"
+
 #include <QList>
 #include <QString>
-
-struct AutomationAction final {
-    QString id;
-    QString type;
-};
 
 struct Automation final {
     QString id;
