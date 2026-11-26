@@ -18,12 +18,14 @@ Linux é a única plataforma-alvo, mas não existe uma API universal de gestão 
 `DesktopEnvironment::detect()` (`src/infrastructure/desktop_environment.h`) usa apenas variáveis
 de ambiente locais: nenhum comando externo, acesso remoto ou privilégios de root. Sinais próprios
 do compositor têm precedência sobre o nome declarado, porque Sway e Hyprland nem sempre publicam
-um `XDG_CURRENT_DESKTOP` canónico.
+um `XDG_CURRENT_DESKTOP` canónico. `XDG_SESSION_TYPE` prevalece quando é `wayland` ou `x11`:
+`WAYLAND_DISPLAY` só é consultado se a sessão não for reconhecida, para não transformar um socket
+residual numa sessão Wayland falsa.
 
 | `Compositor` | Sinais de detecção | Backend validado |
 |---|---|---|
 | `PlasmaWayland` | `XDG_CURRENT_DESKTOP` contém `KDE`/`plasma` e sessão `wayland` (com `WAYLAND_DISPLAY`) | Sim (KWin 6.8.3) |
-| `PlasmaX11` | `KDE`/`plasma` com `XDG_SESSION_TYPE=x11` e sem `WAYLAND_DISPLAY` | Não |
+| `PlasmaX11` | `KDE`/`plasma` com `XDG_SESSION_TYPE=x11`, mesmo com `WAYLAND_DISPLAY` residual | Não |
 | `GnomeWayland` | `XDG_CURRENT_DESKTOP` contém `GNOME` e sessão `wayland` | Não |
 | `Sway` | `SWAYSOCK` ou `XDG_CURRENT_DESKTOP` contém `sway` | Não |
 | `Hyprland` | `HYPRLAND_INSTANCE_SIGNATURE` ou `XDG_CURRENT_DESKTOP` contém `hyprland` | Não |

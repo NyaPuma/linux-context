@@ -29,10 +29,13 @@ Compositor DesktopEnvironment::detect() {
 
     const QString desktop = qEnvironmentVariable("XDG_CURRENT_DESKTOP");
     const QString session = qEnvironmentVariable("XDG_SESSION_TYPE");
-    const bool wayland = session.compare(u"wayland", Qt::CaseInsensitive) == 0 ||
-                         !qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY");
-    const bool x11 = session.compare(u"x11", Qt::CaseInsensitive) == 0 &&
-                     qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY");
+    // XDG_SESSION_TYPE é a fonte autoritativa quando reconhecida; um WAYLAND_DISPLAY
+    // isolado só serve de fallback quando a sessão não declara wayland/x11.
+    const bool sessionWayland = session.compare(u"wayland", Qt::CaseInsensitive) == 0;
+    const bool sessionX11 = session.compare(u"x11", Qt::CaseInsensitive) == 0;
+    const bool wayland =
+        sessionWayland || (!sessionX11 && !qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY"));
+    const bool x11 = sessionX11;
 
     if (hasDesktopToken(desktop, QLatin1String("hyprland"))) {
         return Compositor::Hyprland;
