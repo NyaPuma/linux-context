@@ -221,6 +221,8 @@ Kirigami.ApplicationWindow {
                             icon.name: "view-list-details"
                             display: Controls.AbstractButton.IconOnly
                             onClicked: {
+                                previewDialog.workspaceId = workspaceCard.workspaceId
+                                previewDialog.confirmActivation = false
                                 activationService.showPreview(workspaceCard.workspaceId)
                                 previewDialog.open()
                             }
@@ -233,8 +235,10 @@ Kirigami.ApplicationWindow {
                             icon.name: "system-run"
                             display: Controls.AbstractButton.IconOnly
                             onClicked: {
-                                activationService.activateWorkspace(workspaceCard.workspaceId)
-                                activationDialog.open()
+                                previewDialog.workspaceId = workspaceCard.workspaceId
+                                previewDialog.confirmActivation = true
+                                activationService.showPreview(workspaceCard.workspaceId)
+                                previewDialog.open()
                             }
                             Controls.ToolTip.visible: hovered
                             Controls.ToolTip.text: text
@@ -436,11 +440,15 @@ Kirigami.ApplicationWindow {
 
     Controls.Dialog {
         id: previewDialog
-        title: i18n("Pré-visualização das acções")
+        title: previewDialog.confirmActivation ? i18n("Confirmar acções")
+                                               : i18n("Pré-visualização das acções")
         modal: true
-        standardButtons: Controls.Dialog.Close
+        standardButtons: Controls.Dialog.NoButton
         width: Math.min(root.width - Kirigami.Units.largeSpacing * 4, 600)
         height: Math.min(root.height - Kirigami.Units.largeSpacing * 4, 480)
+
+        property string workspaceId: ""
+        property bool confirmActivation: false
 
         ColumnLayout {
             anchors.fill: parent
@@ -466,6 +474,35 @@ Kirigami.ApplicationWindow {
                     width: ListView.view.width
                     text: modelData
                     wrapMode: Text.WordWrap
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                Item { Layout.fillWidth: true }
+
+                Controls.Button {
+                    visible: !previewDialog.confirmActivation
+                    text: i18n("Fechar")
+                    onClicked: previewDialog.close()
+                }
+
+                Controls.Button {
+                    visible: previewDialog.confirmActivation
+                    text: i18n("Cancelar")
+                    onClicked: previewDialog.close()
+                }
+
+                Controls.Button {
+                    visible: previewDialog.confirmActivation
+                    text: i18n("Executar acções")
+                    icon.name: "system-run"
+                    enabled: activationService.previewList.length > 0 && !activationService.active
+                    onClicked: {
+                        previewDialog.close()
+                        activationService.activateWorkspace(previewDialog.workspaceId)
+                        activationDialog.open()
+                    }
                 }
             }
         }
