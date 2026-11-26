@@ -77,8 +77,9 @@ As entradas `.desktop` são analisadas sem shell: `Exec` com metacharacteres, sh
 
 ## Fase 6 — personalização e plugins
 
-- [ ] Temas e variantes visuais.
-- [ ] Atalhos globais configuráveis.
+- [x] Temas e variantes visuais: `System`/`Light`/`Dark`, densidade `Comfortable`/`Compact` e apresentação `List`/`Grid`, com preferências guardadas em KConfig.
+- [x] Confirmação configurável antes de activar e atalho local configurável para o primeiro contexto.
+- [ ] Atalhos globais configuráveis (o atalho local já existe; falta registo com `GlobalAccel`).
 - [ ] Acções rápidas e menus contextuais.
 - [ ] API de plugins com versão e capacidades declaradas.
 - [ ] Ferramentas de desenvolvimento e exemplos de plugins.

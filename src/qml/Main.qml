@@ -13,9 +13,49 @@ Kirigami.ApplicationWindow {
     minimumHeight: 540
     title: i18n("Linux Context")
 
+    property bool gridView: settingsModel.viewMode === "Grid"
+    property real densityScale: settingsModel.density === "Compact" ? 0.8 : 1
+    property real cardWidth: gridView
+                             ? Math.max(Kirigami.Units.gridUnit * 20,
+                                        workspaceGrid.width / 2 - Kirigami.Units.largeSpacing)
+                             : workspaceList.width
+
+    function activateWorkspace(workspaceId) {
+        if (settingsModel.confirmBeforeActivate) {
+            previewDialog.workspaceId = workspaceId
+            previewDialog.confirmActivation = true
+            activationService.showPreview(workspaceId)
+            previewDialog.open()
+        } else {
+            activationService.activateWorkspace(workspaceId)
+            activationDialog.open()
+        }
+    }
+
+    Shortcut {
+        sequence: settingsModel.shortcut
+        enabled: settingsModel.shortcut.length > 0
+        onActivated: {
+            const firstItem = root.gridView ? workspaceGrid.itemAtIndex(0)
+                                            : workspaceList.itemAtIndex(0)
+            if (firstItem) {
+                root.activateWorkspace(firstItem.workspaceId)
+            }
+        }
+    }
+
     pageStack.initialPage: Kirigami.Page {
         id: homePage
         title: i18n("Os teus contextos")
+
+        Kirigami.Theme.inherit: false
+        Kirigami.Theme.textColor: settingsModel.textColor
+        Kirigami.Theme.disabledTextColor: settingsModel.disabledTextColor
+        Kirigami.Theme.backgroundColor: settingsModel.backgroundColor
+        Kirigami.Theme.highlightColor: settingsModel.highlightColor
+        Kirigami.Theme.highlightedTextColor: settingsModel.highlightedTextColor
+        Kirigami.Theme.negativeTextColor: settingsModel.negativeTextColor
+        Kirigami.Theme.positiveTextColor: settingsModel.positiveTextColor
 
         function backendStatusLabel() {
             switch (activationService.backendStatus) {
@@ -36,11 +76,11 @@ Kirigami.ApplicationWindow {
 
         ColumnLayout {
             anchors.fill: parent
-            spacing: Kirigami.Units.largeSpacing
+            spacing: Kirigami.Units.largeSpacing * root.densityScale
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: Kirigami.Units.largeSpacing
+                spacing: Kirigami.Units.largeSpacing * root.densityScale
 
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -48,7 +88,7 @@ Kirigami.ApplicationWindow {
 
                     Controls.Label {
                         text: i18n("Organiza o teu ambiente de trabalho")
-                        font.pixelSize: Kirigami.Units.gridUnit * 1.5
+                        font.pixelSize: Kirigami.Units.gridUnit * 1.5 * root.densityScale
                         font.weight: Font.DemiBold
                         wrapMode: Text.WordWrap
                     }
@@ -87,6 +127,13 @@ Kirigami.ApplicationWindow {
                     text: i18n("Importar")
                     icon.name: "document-open"
                     onClicked: importDialog.open()
+                    Accessible.name: text
+                }
+
+                Controls.Button {
+                    text: i18n("Preferências")
+                    icon.name: "configure"
+                    onClicked: pageStack.push(Qt.resolvedUrl("Preferences.qml"))
                     Accessible.name: text
                 }
             }
@@ -218,19 +265,10 @@ Kirigami.ApplicationWindow {
                 Accessible.name: text
             }
 
-            ListView {
-                id: workspaceList
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                visible: workspaceModel.count > 0
-                model: workspaceModel
-                clip: true
-                spacing: Kirigami.Units.mediumSpacing
-                focus: true
-                keyNavigationEnabled: true
-                Accessible.name: i18n("Lista de contextos")
+            Component {
+                id: workspaceCardComponent
 
-                delegate: Controls.Frame {
+                Controls.Frame {
                     id: workspaceCard
                     required property string workspaceId
                     required property string name
@@ -241,13 +279,14 @@ Kirigami.ApplicationWindow {
                     required property bool favorite
                     required property bool archived
 
-                    width: ListView.view.width
+                    width: root.cardWidth
+                    padding: Kirigami.Units.largeSpacing * root.densityScale
                     Accessible.name: i18n("Contexto %1", workspaceCard.name)
                     Accessible.description: workspaceCard.description
 
                     RowLayout {
                         anchors.fill: parent
-                        spacing: Kirigami.Units.largeSpacing
+                        spacing: Kirigami.Units.largeSpacing * root.densityScale
 
                         Rectangle {
                             Layout.fillHeight: true
@@ -279,7 +318,7 @@ Kirigami.ApplicationWindow {
                                           ? "★ " + workspaceCard.name
                                           : workspaceCard.name
                                     font.weight: Font.DemiBold
-                                    font.pixelSize: Kirigami.Units.gridUnit
+                                    font.pixelSize: Kirigami.Units.gridUnit * root.densityScale
                                     elide: Text.ElideRight
                                     Accessible.name: text
                                 }
@@ -402,12 +441,7 @@ Kirigami.ApplicationWindow {
                             display: Controls.AbstractButton.IconOnly
                             activeFocusOnTab: true
                             Accessible.name: text
-                            onClicked: {
-                                previewDialog.workspaceId = workspaceCard.workspaceId
-                                previewDialog.confirmActivation = true
-                                activationService.showPreview(workspaceCard.workspaceId)
-                                previewDialog.open()
-                            }
+                            onClicked: root.activateWorkspace(workspaceCard.workspaceId)
                             Controls.ToolTip.visible: hovered
                             Controls.ToolTip.text: text
                         }
@@ -436,6 +470,35 @@ Kirigami.ApplicationWindow {
                         }
                     }
                 }
+            }
+
+            ListView {
+                id: workspaceList
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                visible: workspaceModel.count > 0 && !root.gridView
+                model: workspaceModel
+                delegate: workspaceCardComponent
+                clip: true
+                spacing: Kirigami.Units.mediumSpacing * root.densityScale
+                focus: !root.gridView
+                keyNavigationEnabled: true
+                Accessible.name: i18n("Lista de contextos")
+            }
+
+            GridView {
+                id: workspaceGrid
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                visible: workspaceModel.count > 0 && root.gridView
+                model: workspaceModel
+                delegate: workspaceCardComponent
+                cellWidth: root.cardWidth
+                cellHeight: Kirigami.Units.gridUnit * 9 * root.densityScale
+                clip: true
+                focus: root.gridView
+                keyNavigationEnabled: true
+                Accessible.name: i18n("Grelha de contextos")
             }
 
             Controls.Label {

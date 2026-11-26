@@ -39,6 +39,8 @@ find_package(KF6 REQUIRED COMPONENTS
     CoreAddons
     QQC2DesktopStyle
     IconThemes
+    Config
+    ColorScheme
 )
 
 ecm_find_qmlmodule(org.kde.kirigami REQUIRED)
