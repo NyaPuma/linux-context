@@ -171,7 +171,7 @@ Não assumir que Wayland fornece uma API universal para mover, redimensionar ou 
 
 ## Licença
 
-GPL-3.0-or-later. Ver `LICENSE`.
+MIT. Ver `LICENSE`. As dependências (Qt, KDE Frameworks, Kirigami) mantêm as suas próprias licenças; este projeto não as redistribui.
 
 ## Nome e identidade
 

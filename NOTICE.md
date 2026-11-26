@@ -1,3 +1,13 @@
 # Aviso sobre o estado do projecto
 
-Este repositório é um ponto de partida técnico e de planeamento. O nome, o identificador reverse-DNS, os metadados do pacote e a organização do repositório são provisórios. A roadmap não representa funcionalidades concluídas. O protótipo actual só gere registos de contextos localmente; não controla aplicações, janelas ou áreas de trabalho.
+Linux Context é uma aplicação local para Linux, com integração validada em KDE Plasma 6 / Wayland.
+O identificador reverse-DNS e os metadados do pacote são provisórios; confirmar domínio e nome
+antes de uma publicação ampla. As funções que não foram validadas noutros compositores são
+apresentadas como «por validar» na interface — ver `docs/PLATFORM_SUPPORT.md` e
+`docs/capability-matrix.md`.
+
+## Licença
+
+O código e a documentação deste repositório são distribuídos sob a licença MIT (`LICENSE`).
+Qt, KDE Frameworks e Kirigami são dependências externas com as suas próprias licenças e não são
+redistribuídas aqui. O projecto não inclui código de plugins nativos nem serviços remotos.
