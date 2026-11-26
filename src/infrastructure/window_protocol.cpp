@@ -1,5 +1,6 @@
 #include "infrastructure/window_protocol.h"
 
+#include <QDebug>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonValue>
@@ -395,8 +396,17 @@ WindowProtocolSession::~WindowProtocolSession() {
 
 void WindowProtocolSession::execute(const WindowProtocol::Command& command,
                                     std::function<void(BackendResult)> callback) {
-    m_outbox.append(
-        QString::fromUtf8(QJsonDocument(toJson(command)).toJson(QJsonDocument::Compact)));
+    const QJsonObject json = toJson(command);
+    QString error;
+    if (!WindowProtocol::commandFromJson(json, &error).has_value()) {
+        if (callback) {
+            callback(
+                {CapabilityStatus::Failed, QStringLiteral("comando inválido: %1").arg(error), {}});
+        }
+        return;
+    }
+    const QString encoded = QString::fromUtf8(QJsonDocument(json).toJson(QJsonDocument::Compact));
+    m_outbox.append(encoded);
 
     auto* timer = new QTimer(this);
     timer->setSingleShot(true);
@@ -406,7 +416,8 @@ void WindowProtocolSession::execute(const WindowProtocol::Command& command,
                       {}});
     });
     timer->start(m_timeoutMs);
-    m_pending.insert(command.id, PendingRequest{std::move(callback), timer});
+    m_pending.insert(command.id,
+                     PendingRequest{std::move(callback), encoded, command.kind, timer, 0});
 }
 
 void WindowProtocolSession::handleMessage(const QJsonObject& message) {
@@ -422,7 +433,31 @@ void WindowProtocolSession::handleMessage(const QJsonObject& message) {
         }
         return;
     }
-    complete(result->id, toBackendResult(*result));
+    auto pending = m_pending.find(result->id);
+    const bool retryable = pending != m_pending.end() &&
+                           (pending->kind == WindowProtocol::CommandKind::Restore ||
+                            pending->kind == WindowProtocol::CommandKind::Move) &&
+                           result->status == CapabilityStatus::Failed &&
+                           !result->missingWindows.isEmpty();
+    if (retryable && pending->attempts < WindowProtocol::kMaxRestoreRetries) {
+        ++pending->attempts;
+        qInfo() << "window protocol: tentativa" << pending->attempts << "de"
+                << WindowProtocol::kMaxRestoreRetries << "para janelas ausentes em" << result->id
+                << result->missingWindows;
+        const QString id = result->id;
+        const QString encoded = pending->commandJson;
+        QTimer::singleShot(WindowProtocol::kRestoreRetryDelayMs, this, [this, id, encoded] {
+            if (m_pending.contains(id)) {
+                m_outbox.append(encoded);
+            }
+        });
+        return;
+    }
+    BackendResult backend = toBackendResult(*result);
+    if (retryable && pending->attempts >= WindowProtocol::kMaxRestoreRetries) {
+        backend.message += QStringLiteral(" (%1 tentativas)").arg(pending->attempts + 1);
+    }
+    complete(result->id, std::move(backend));
 }
 
 QString WindowProtocolSession::nextCommand() {

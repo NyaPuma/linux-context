@@ -61,6 +61,13 @@ bool copyResource(const QString& source, const QString& target, QString* error) 
         }
         return false;
     }
+    const QFileInfo targetInfo(target);
+    if (targetInfo.isSymLink()) {
+        if (error != nullptr) {
+            *error = QStringLiteral("alvo é uma ligação simbólica: %1").arg(target);
+        }
+        return false;
+    }
     QFile output(target);
     if (!output.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
         if (error != nullptr) {
@@ -310,7 +317,8 @@ void KWinWindowBackend::restoreLayout(const WindowLayout& layout,
                                       std::function<void(BackendResult)> callback) {
     QList<WindowProtocol::WindowTarget> targets;
     for (const WindowRule& rule : layout.windows) {
-        targets.append({rule.windowId, QRect(rule.x, rule.y, rule.width, rule.height), -1, -1});
+        targets.append({rule.windowId, QRect(rule.x, rule.y, rule.width, rule.height), rule.desktop,
+                        rule.screen});
     }
     run(Capability::MoveResizeWindows, WindowProtocol::CommandKind::Restore, targets, -1, -1,
         std::move(callback));

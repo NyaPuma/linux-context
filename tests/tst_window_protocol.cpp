@@ -3,9 +3,12 @@
 #include "infrastructure/window_protocol.h"
 
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QJsonValue>
 #include <QTemporaryDir>
 #include <QTimer>
 #include <QtTest>
@@ -24,6 +27,43 @@ Command sampleCommand(CommandKind kind) {
     return command;
 }
 
+Command restoreCommand(const QString& id) {
+    Command command;
+    command.id = id;
+    command.kind = CommandKind::Restore;
+    command.targets = {WindowTarget{QStringLiteral("{late}"), QRect(10, 20, 800, 600), -1, -1}};
+    return command;
+}
+
+QJsonObject responseFor(const QString& id, CapabilityStatus status,
+                        const QStringList& missing = {}) {
+    Result result;
+    result.id = id;
+    result.status = status;
+    result.message = status == CapabilityStatus::Supported
+                         ? QString{}
+                         : QStringLiteral("some windows were not applied");
+    result.missingWindows = missing;
+    return toJson(result);
+}
+
+QJsonObject payloadOf(const QJsonObject& command) {
+    return command.value(QStringLiteral("payload")).toObject();
+}
+
+QString waitForCommand(WindowProtocolSession& protocol, int timeoutMs = 1000) {
+    QElapsedTimer elapsed;
+    elapsed.start();
+    while (!elapsed.hasExpired(timeoutMs)) {
+        const QString command = protocol.nextCommand();
+        if (!command.isEmpty()) {
+            return command;
+        }
+        QTest::qWait(10);
+    }
+    return {};
+}
+
 } // namespace
 
 class WindowProtocolTest final : public QObject {
@@ -38,6 +78,11 @@ class WindowProtocolTest final : public QObject {
     void timeoutFails();
     void malformedPayloadsAreRejected();
     void scriptInstallsWithoutRoot();
+    void outgoingCommandsAreValidated();
+    void jsTargetShapesAreRejected();
+    void lateWindowIsRetriedThenApplied();
+    void lateWindowRetryExhaustionFails();
+    void scriptInstallRefusesSymlink();
     void liveSessionProbe();
 };
 
@@ -62,6 +107,8 @@ void WindowProtocolTest::commandRoundTrip() {
         QCOMPARE(decoded->targets.size(), 1);
         QCOMPARE(decoded->targets.first().windowId, QStringLiteral("{window-1}"));
         QCOMPARE(decoded->targets.first().geometry, QRect(10, 20, 800, 600));
+        QCOMPARE(decoded->targets.first().desktop, 2);
+        QCOMPARE(decoded->targets.first().screen, 1);
     }
     QCOMPARE(commandKindFromString(QStringLiteral("switchDesktop")), CommandKind::SwitchDesktop);
     QVERIFY(!commandKindFromString(QStringLiteral("exec")).has_value());
@@ -264,6 +311,164 @@ void WindowProtocolTest::scriptInstallsWithoutRoot() {
     QVERIFY(source.contains("org.linuxcontext.kwin.v1"));
     QVERIFY(source.contains("callDBus"));
     QVERIFY(source.contains("workspace.stackingOrder"));
+
+    qputenv("XDG_DATA_HOME", oldDataHome);
+}
+
+void WindowProtocolTest::outgoingCommandsAreValidated() {
+    bool done = false;
+    BackendResult result;
+    WindowProtocolSession protocol(1000);
+
+    Command invalid = restoreCommand(QStringLiteral("req-invalid"));
+    invalid.targets.first().geometry = QRect(10, 20, 0, 0); // WindowRule default width/height
+    protocol.execute(invalid, [&done, &result](BackendResult value) {
+        done = true;
+        result = value;
+    });
+    QVERIFY(done);
+    QCOMPARE(result.status, CapabilityStatus::Failed);
+    QVERIFY(result.message.contains(QStringLiteral("comando inválido")));
+    QVERIFY(result.message.contains(QStringLiteral("geometry")));
+    QCOMPARE(protocol.pendingCount(), 0);
+    QVERIFY(protocol.nextCommand().isEmpty());
+
+    Command oversized = restoreCommand(QStringLiteral("req-oversized"));
+    while (oversized.targets.size() <= 256) {
+        oversized.targets.append(oversized.targets.first());
+    }
+    done = false;
+    protocol.execute(oversized, [&done, &result](BackendResult value) {
+        done = true;
+        result = value;
+    });
+    QVERIFY(done);
+    QCOMPARE(result.status, CapabilityStatus::Failed);
+    QVERIFY(result.message.contains(QStringLiteral("256")));
+    QVERIFY(protocol.nextCommand().isEmpty());
+
+    done = false;
+    protocol.execute(restoreCommand(QStringLiteral("req-valid")),
+                     [&done](BackendResult) { done = true; });
+    QVERIFY(!done);
+    QCOMPARE(protocol.pendingCount(), 1);
+    QVERIFY(!protocol.nextCommand().isEmpty());
+}
+
+void WindowProtocolTest::jsTargetShapesAreRejected() {
+    QString error;
+    QJsonObject command = toJson(restoreCommand(QStringLiteral("req-shape")));
+    QJsonObject payload = payloadOf(command);
+
+    payload[QStringLiteral("targets")] = QJsonObject();
+    command[QStringLiteral("payload")] = payload;
+    QVERIFY(!commandFromJson(command, &error));
+    QVERIFY(error.contains(QStringLiteral("array")));
+
+    command = toJson(restoreCommand(QStringLiteral("req-shape")));
+    payload = payloadOf(command);
+    QJsonArray targets = payload.value(QStringLiteral("targets")).toArray();
+    QJsonObject target = targets.at(0).toObject();
+    target[QStringLiteral("x")] = QStringLiteral("NaN");
+    QJsonArray badCoordinate{target};
+    payload[QStringLiteral("targets")] = badCoordinate;
+    command[QStringLiteral("payload")] = payload;
+    QVERIFY(!commandFromJson(command, &error));
+    QVERIFY(error.contains(QStringLiteral("geometry")));
+
+    command = toJson(restoreCommand(QStringLiteral("req-shape")));
+    payload = payloadOf(command);
+    target = payload.value(QStringLiteral("targets")).toArray().at(0).toObject();
+    target[QStringLiteral("desktop")] = -2;
+    payload[QStringLiteral("targets")] = QJsonArray{target};
+    command[QStringLiteral("payload")] = payload;
+    QVERIFY(!commandFromJson(command, &error));
+
+    command = toJson(restoreCommand(QStringLiteral("req-shape")));
+    command[QStringLiteral("command")] = QStringLiteral("move");
+    payload = payloadOf(command);
+    target = payload.value(QStringLiteral("targets")).toArray().at(0).toObject();
+    payload[QStringLiteral("targets")] = QJsonArray{target, target};
+    command[QStringLiteral("payload")] = payload;
+    QVERIFY(!commandFromJson(command, &error));
+    QVERIFY(error.contains(QStringLiteral("exactly one")));
+}
+
+void WindowProtocolTest::lateWindowIsRetriedThenApplied() {
+    bool done = false;
+    BackendResult result;
+    WindowProtocolSession protocol(3000);
+    const Command command = restoreCommand(QStringLiteral("req-late"));
+    protocol.execute(command, [&done, &result](BackendResult value) {
+        done = true;
+        result = value;
+    });
+    QVERIFY(!protocol.nextCommand().isEmpty());
+
+    protocol.handleMessage(
+        responseFor(command.id, CapabilityStatus::Failed, {QStringLiteral("{late}")}));
+    QVERIFY(!done);
+    QCOMPARE(protocol.pendingCount(), 1);
+    QVERIFY(!waitForCommand(protocol).isEmpty());
+
+    protocol.handleMessage(responseFor(command.id, CapabilityStatus::Supported));
+    QVERIFY(done);
+    QCOMPARE(result.status, CapabilityStatus::Supported);
+    QCOMPARE(protocol.pendingCount(), 0);
+}
+
+void WindowProtocolTest::lateWindowRetryExhaustionFails() {
+    bool done = false;
+    BackendResult result;
+    WindowProtocolSession protocol(3000);
+    const Command command = restoreCommand(QStringLiteral("req-exhaust"));
+    protocol.execute(command, [&done, &result](BackendResult value) {
+        done = true;
+        result = value;
+    });
+    QVERIFY(!protocol.nextCommand().isEmpty());
+
+    for (int attempt = 0; attempt <= kMaxRestoreRetries && !done; ++attempt) {
+        protocol.handleMessage(
+            responseFor(command.id, CapabilityStatus::Failed, {QStringLiteral("{late}")}));
+        if (done) {
+            break;
+        }
+        QVERIFY(!waitForCommand(protocol).isEmpty());
+    }
+    QVERIFY(done);
+    QCOMPARE(result.status, CapabilityStatus::Failed);
+    QVERIFY(result.message.contains(QStringLiteral("{late}")));
+    QVERIFY(result.message.contains(QStringLiteral("tentativas")));
+    QCOMPARE(protocol.pendingCount(), 0);
+}
+
+void WindowProtocolTest::scriptInstallRefusesSymlink() {
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const QByteArray oldDataHome = qgetenv("XDG_DATA_HOME");
+    qputenv("XDG_DATA_HOME", directory.path().toUtf8());
+
+    KWinWindowBackend backend;
+    QString error;
+    QVERIFY2(backend.installScript(&error), qPrintable(error));
+    const QString base =
+        QDir(directory.path()).filePath(QStringLiteral("kwin/scripts/linux-context"));
+
+    const QString sentinel = QDir(directory.path()).filePath(QStringLiteral("sentinel.txt"));
+    QFile protectedFile(sentinel);
+    QVERIFY(protectedFile.open(QIODevice::WriteOnly));
+    QCOMPARE(protectedFile.write("keep"), qint64(4));
+    protectedFile.close();
+
+    const QString linkPath = QDir(base).filePath(QStringLiteral("metadata.json"));
+    QVERIFY(QFile::remove(linkPath));
+    QVERIFY(QFile::link(sentinel, linkPath));
+    error.clear();
+    QVERIFY(!backend.installScript(&error));
+    QVERIFY(error.contains(QStringLiteral("ligação")));
+    QVERIFY(protectedFile.open(QIODevice::ReadOnly));
+    QCOMPARE(protectedFile.readAll(), QByteArray("keep"));
 
     qputenv("XDG_DATA_HOME", oldDataHome);
 }
