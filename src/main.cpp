@@ -1,15 +1,25 @@
+#include "application/activation_service.h"
+#include "application/automation_engine.h"
+#include "infrastructure/automation_repository.h"
+#include "infrastructure/database.h"
+#include "infrastructure/desktop_environment.h"
+#include "infrastructure/kwin/kwin_window_backend.h"
+#include "infrastructure/plugin_registry.h"
+#include "infrastructure/process_launcher.h"
+#include "infrastructure/settings.h"
 #include "infrastructure/workspace_repository.h"
+#include "presentation/settings_model.h"
 #include "presentation/workspace_list_model.h"
 
 #include <KIconTheme>
 #include <KLocalizedQmlContext>
 #include <KLocalizedString>
-
+#include <KSharedConfig>
 #include <QApplication>
 #include <QDir>
 #include <QLoggingCategory>
-#include <QQmlContext>
 #include <QQmlApplicationEngine>
+#include <QQmlContext>
 #include <QQuickStyle>
 #include <QStandardPaths>
 
@@ -40,10 +50,49 @@ int main(int argc, char* argv[])
     }
 
     WorkspaceListModel workspaceModel(&repository);
+    ProcessLauncher launcher;
+    KWinWindowBackend windowBackend;
+    ActivationService activationService(&repository, &launcher, &windowBackend);
+    activationService.setCompositor(DesktopEnvironment::detect());
+    activationService.refreshBackendStatus();
+
+    const KSharedConfigPtr preferencesConfig =
+        KSharedConfig::openConfig(QStringLiteral("linuxcontextrc"));
+    Settings settings(preferencesConfig.data());
+    SettingsModel settingsModel(&settings);
+    QApplication::setPalette(settingsModel.applicationPalette());
+    QObject::connect(&settings, &Settings::changed, &app, [&settingsModel]() {
+        QApplication::setPalette(settingsModel.applicationPalette());
+    });
+
+    // Apenas metadados: nenhum código de plugin é carregado nesta fase.
+    const KSharedConfigPtr pluginConfig =
+        KSharedConfig::openConfig(QStringLiteral("linuxcontext-pluginsrc"));
+    PluginRegistry pluginRegistry(pluginConfig.data());
+    pluginRegistry.discover();
+
+    Database historyDatabase(databasePath);
+    if (!historyDatabase.initialize(&initializationError)) {
+        qCritical().noquote() << "Falha ao inicializar o histórico:" << initializationError;
+        return 1;
+    }
+    AutomationRepository historyRepository(&historyDatabase);
+    if (!historyRepository.initialize(&initializationError)) {
+        qCritical().noquote() << "Falha ao inicializar o histórico:" << initializationError;
+        return 1;
+    }
+    AutomationEngine automationEngine(&repository, &launcher, &historyRepository);
+    automationEngine.setConfirmationCallback(
+        [&settingsModel](const QString&) { return settingsModel.confirmBeforeActivate(); });
 
     QQmlApplicationEngine engine;
     KLocalization::setupLocalizedContext(&engine);
     engine.rootContext()->setContextProperty(QStringLiteral("workspaceModel"), &workspaceModel);
+    engine.rootContext()->setContextProperty(QStringLiteral("activationService"),
+                                             &activationService);
+    engine.rootContext()->setContextProperty(QStringLiteral("settingsModel"), &settingsModel);
+    engine.rootContext()->setContextProperty(QStringLiteral("automationEngine"), &automationEngine);
+    engine.rootContext()->setContextProperty(QStringLiteral("pluginRegistry"), &pluginRegistry);
     engine.loadFromModule(QStringLiteral("org.linuxcontext.app"), QStringLiteral("Main"));
 
     if (engine.rootObjects().isEmpty()) {

@@ -21,10 +21,13 @@ include(ECMQmlModule)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS
     Core
+    DBus
     Gui
     Qml
     Quick
     QuickControls2
+    QuickDialogs2
+    QuickDialogs2QuickImpl
     Sql
     Test
     Widgets
@@ -36,6 +39,8 @@ find_package(KF6 REQUIRED COMPONENTS
     CoreAddons
     QQC2DesktopStyle
     IconThemes
+    Config
+    ColorScheme
 )
 
 ecm_find_qmlmodule(org.kde.kirigami REQUIRED)
@@ -50,6 +55,16 @@ endif()
 install(
     PROGRAMS org.linuxcontext.LinuxContext.desktop
     DESTINATION ${KDE_INSTALL_APPDIR}
+)
+
+install(
+    FILES org.linuxcontext.LinuxContext.metainfo.xml
+    DESTINATION ${KDE_INSTALL_METAINFODIR}
+)
+
+install(
+    FILES icons/hicolor/scalable/apps/org.linuxcontext.LinuxContext.svg
+    DESTINATION ${KDE_INSTALL_ICONDIR}/hicolor/scalable/apps
 )
 
 feature_summary(WHAT ALL INCLUDE_QUIET_PACKAGES FATAL_ON_MISSING_REQUIRED_PACKAGES)

@@ -6,36 +6,63 @@ Linux é a única plataforma-alvo, mas não existe uma API universal de gestão 
 
 | Ambiente | Prioridade | Abordagem | Estado |
 |---|---:|---|---|
-| KDE Plasma 6 / Wayland | 1 | KWin Script + D-Bus + KDE Frameworks | Em investigação; não implementado |
-| KDE Plasma / X11 | 2 | APIs KDE/X11 existentes, se justificadas | Não implementado |
-| GNOME / Wayland | 3 | Extensão GNOME e APIs/portais suportados | Não implementado |
-| Sway | 4 | IPC do Sway | Não implementado |
-| Hyprland | 4 | IPC/socket do Hyprland | Não implementado |
-| Outros wlroots | 5 | Só quando existir interface suportável | Não implementado |
+| KDE Plasma 6 / Wayland | 1 | KWin Script + protocolo `org.linuxcontext.kwin.v1` + D-Bus de sessão | Backend validado em sessão real; capacidades em `docs/capability-matrix.md` |
+| KDE Plasma / X11 | 2 | APIs KDE/X11 existentes, se justificadas | Detectável; sem backend validado (por validar) |
+| GNOME / Wayland | 3 | Extensão GNOME e APIs/portais suportados | Detectável; sem prova de conceito (por validar) |
+| Sway | 4 | IPC do Sway | Detectável; sem prova de conceito (por validar) |
+| Hyprland | 4 | IPC/socket do Hyprland | Detectável; sem prova de conceito (por validar) |
+| Outros wlroots | 5 | Só quando existir interface suportável | Não detectados de forma fiável (`Unknown`) |
+
+## Detecção local e matriz honesta
+
+`DesktopEnvironment::detect()` (`src/infrastructure/desktop_environment.h`) usa apenas variáveis
+de ambiente locais: nenhum comando externo, acesso remoto ou privilégios de root. Sinais próprios
+do compositor têm precedência sobre o nome declarado, porque Sway e Hyprland nem sempre publicam
+um `XDG_CURRENT_DESKTOP` canónico. `XDG_SESSION_TYPE` prevalece quando é `wayland` ou `x11`:
+`WAYLAND_DISPLAY` só é consultado se a sessão não for reconhecida, para não transformar um socket
+residual numa sessão Wayland falsa.
+
+| `Compositor` | Sinais de detecção | Backend validado |
+|---|---|---|
+| `PlasmaWayland` | `XDG_CURRENT_DESKTOP` contém `KDE`/`plasma` e sessão `wayland` (com `WAYLAND_DISPLAY`) | Sim (KWin 6.8.3) |
+| `PlasmaX11` | `KDE`/`plasma` com `XDG_SESSION_TYPE=x11`, mesmo com `WAYLAND_DISPLAY` residual | Não |
+| `GnomeWayland` | `XDG_CURRENT_DESKTOP` contém `GNOME` e sessão `wayland` | Não |
+| `Sway` | `SWAYSOCK` ou `XDG_CURRENT_DESKTOP` contém `sway` | Não |
+| `Hyprland` | `HYPRLAND_INSTANCE_SIGNATURE` ou `XDG_CURRENT_DESKTOP` contém `hyprland` | Não |
+| `Unknown` | Sem sinal utilizável: a aplicação não adivinha o compositor | Não |
+
+`CompositorBackends::capabilities()` devolve as cinco capacidades apenas para `PlasmaWayland`.
+Para todos os outros valores devolve um conjunto vazio: a interface mostra o compositor detectado
+e a mensagem «sem backend validado — capacidades por validar», sem iniciar qualquer acção de janela.
+Detectar um compositor não é reivindicar suporte. Decisão em
+`docs/decisions/ADR-0005-portability.md`.
 
 ## Interface de backend
 
-Uma interface conceptual futura:
+A interface está implementada em `src/domain/ports/window_manager_backend.h` (sem tipos KWin):
 
 ```cpp
 enum class Capability {
-    EnumerateWindows,
-    MoveResizeWindows,
-    SwitchVirtualDesktop,
-    MoveWindowBetweenDesktops,
-    IdentifyDisplays
+    EnumerateWindows, MoveResizeWindows, SwitchVirtualDesktop,
+    MoveWindowBetweenDesktops, IdentifyDisplays
 };
+enum class CapabilityStatus { Supported, Unsupported, Unavailable, PermissionRequired, Failed };
 
 class WindowManagerBackend {
 public:
     virtual ~WindowManagerBackend() = default;
     virtual QString backendId() const = 0;
     virtual QSet<Capability> capabilities() const = 0;
-    // As operações concretas devem ser assíncronas e devolver resultados tipados.
+    virtual void listWindows(std::function<void(BackendResult)> callback) = 0;
+    virtual void captureLayout(std::function<void(BackendResult)> callback) = 0;
+    virtual void restoreLayout(const WindowLayout&,
+                               std::function<void(BackendResult)> callback) = 0;
 };
 ```
 
-Não implementar já esta interface sem validar os casos reais. O desenho final deve incluir resultados como sucesso, capacidade não suportada, permissão necessária, janela desaparecida e timeout.
+`BackendResult` contém `status`, `message` e janelas. Capacidade ausente, versão incorrecta,
+janela desaparecida, janela não movível e timeout são explícitos; nunca se simula sucesso.
+O contrato e a decisão estão em `docs/decisions/ADR-0004-window-backend.md`.
 
 ## Wayland
 
@@ -43,7 +70,7 @@ Não assumir que a aplicação consegue enumerar ou posicionar janelas de outras
 
 ## KDE Plasma
 
-O KWin dispõe de scripting API para manipulação de janelas. A aplicação deve usar um script pequeno, versionado, instalado ao nível do utilizador e com uma interface controlada. O script deve validar os pedidos e devolver resultados; não deve executar comandos externos arbitrários.
+O KWin dispõe de scripting API para manipulação de janelas. O backend usa um script pequeno, versionado (`org.linuxcontext.kwin.v1`), instalado ao nível do utilizador em `$XDG_DATA_HOME/kwin/scripts/linux-context/` e carregado por `org.kde.kwin.Scripting`. O script valida `protocol`, `version`, `id` e payloads, usa apenas `callDBus` e a API documentada, e não executa comandos externos. A aplicação expõe o agente D-Bus apenas no barramento de sessão. Ver `docs/capability-matrix.md` para o que foi realmente verificado.
 
 ## GNOME e wlroots
 

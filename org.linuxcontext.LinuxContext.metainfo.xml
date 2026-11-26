@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.linuxcontext.LinuxContext</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Linux Context</name>
+  <summary>Prepare, save and restore work contexts on Linux</summary>
+  <description>
+    <p>
+      Linux Context is a local-first tool for preparing and restoring work contexts:
+      applications, project folders, files, window layouts and automation sequences.
+      Data stays on the computer; the application needs no account, subscription,
+      remote service or telemetry.
+    </p>
+    <p>
+      Version 0.1.0 is an early technical preview. Context management, safe launch
+      with preview and confirmation, versioned JSON import/export, a KWin window
+      backend for Plasma Wayland, personalization and a declarative plugin API are
+      implemented. Window control on other compositors is not validated and is
+      reported honestly in the interface.
+    </p>
+  </description>
+  <developer id="org.linuxcontext">
+    <name>Linux Context contributors</name>
+  </developer>
+  <launchable type="desktop-id">org.linuxcontext.LinuxContext.desktop</launchable>
+  <provides>
+    <binary>linux-context</binary>
+  </provides>
+  <icon type="stock">org.linuxcontext.LinuxContext</icon>
+  <!-- Provisional: matches the placeholder organization domain in src/main.cpp; verify before publishing. -->
+  <url type="homepage">https://linuxcontext.org</url>
+  <categories>
+    <category>Utility</category>
+  </categories>
+  <keywords>
+    <keyword>workspace</keyword>
+    <keyword>context</keyword>
+    <keyword>productivity</keyword>
+    <keyword>automation</keyword>
+  </keywords>
+  <supports>
+    <control>keyboard</control>
+    <control>pointing</control>
+  </supports>
+  <releases>
+    <release version="0.1.0" date="2026-11-26">
+      <description>
+        <p>First technical preview with local contexts, safe activation, Plasma Wayland window support and a declarative plugin API.</p>
+      </description>
+    </release>
+  </releases>
+  <content_rating type="oars-1.1">
+    <content_attribute id="violence-cartoon">none</content_attribute>
+    <content_attribute id="violence-fantasy">none</content_attribute>
+    <content_attribute id="violence-realistic">none</content_attribute>
+    <content_attribute id="violence-bloodshed">none</content_attribute>
+    <content_attribute id="language-profanity">none</content_attribute>
+    <content_attribute id="language-humor">none</content_attribute>
+    <content_attribute id="language-discrimination">none</content_attribute>
+    <content_attribute id="social-chat">none</content_attribute>
+    <content_attribute id="social-info">none</content_attribute>
+    <content_attribute id="social-audio">none</content_attribute>
+    <content_attribute id="social-location">none</content_attribute>
+    <content_attribute id="social-contacts">none</content_attribute>
+    <content_attribute id="money-advertising">none</content_attribute>
+    <content_attribute id="money-gambling">none</content_attribute>
+    <content_attribute id="money-purchasing">none</content_attribute>
+    <content_attribute id="drugs-alcohol">none</content_attribute>
+  </content_rating>
+</component>

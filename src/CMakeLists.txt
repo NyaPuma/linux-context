@@ -7,17 +7,59 @@ ecm_add_qml_module(linux-context
 target_sources(linux-context
     PRIVATE
         main.cpp
+        application/activation_service.h
+        application/activation_service.cpp
+        application/automation_engine.h
+        application/automation_engine.cpp
+        application/workspace_serializer.h
+        application/workspace_serializer.cpp
         domain/workspace.h
+        domain/launch_entry.h
+        domain/ports/application_launcher.h
+        domain/window_layout.h
+        domain/ports/window_manager_backend.h
+        domain/automation.h
+        domain/automation_action.h
+        domain/plugin_manifest.h
+        infrastructure/automation_repository.h
+        infrastructure/automation_repository.cpp
+        infrastructure/desktop_environment.h
+        infrastructure/desktop_environment.cpp
+        infrastructure/compositor_backends.h
+        infrastructure/compositor_backends.cpp
+        infrastructure/window_protocol.h
+        infrastructure/window_protocol.cpp
+        infrastructure/kwin/kwin_window_backend.h
+        infrastructure/kwin/kwin_window_backend.cpp
+        infrastructure/database.h
+        infrastructure/database.cpp
+        infrastructure/process_launcher.h
+        infrastructure/process_launcher.cpp
         infrastructure/workspace_repository.h
         infrastructure/workspace_repository.cpp
+        infrastructure/xdg_desktop_entry.h
+        infrastructure/xdg_desktop_entry.cpp
+        infrastructure/settings.h
+        infrastructure/settings.cpp
+        infrastructure/plugin_registry.h
+        infrastructure/plugin_registry.cpp
         presentation/workspace_list_model.h
         presentation/workspace_list_model.cpp
+        presentation/settings_model.h
+        presentation/settings_model.cpp
 )
 
 ecm_target_qml_sources(linux-context
     SOURCES
         qml/Main.qml
+        qml/LaunchEditor.qml
+        qml/Preferences.qml
+        qml/AutomationEditor.qml
+        qml/Plugins.qml
 )
+
+set_target_properties(linux-context PROPERTIES AUTORCC ON)
+target_sources(linux-context PRIVATE infrastructure/kwin/kwin_script.qrc)
 
 target_include_directories(linux-context
     PRIVATE
@@ -27,16 +69,22 @@ target_include_directories(linux-context
 target_link_libraries(linux-context
     PRIVATE
         Qt6::Core
+        Qt6::DBus
         Qt6::Gui
         Qt6::Qml
         Qt6::Quick
         Qt6::QuickControls2
+        Qt6::QuickDialogs2
+        Qt6::QuickDialogs2QuickImpl
         Qt6::Sql
         Qt6::Widgets
         KF6::I18n
         KF6::I18nQml
         KF6::CoreAddons
         KF6::IconThemes
+        KF6::ConfigCore
+        KF6::ConfigGui
+        KF6::ColorScheme
 )
 
 install(TARGETS linux-context ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})

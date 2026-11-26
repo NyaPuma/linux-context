@@ -1,16 +1,19 @@
 #pragma once
 
+#include "database.h"
+#include "domain/automation.h"
+#include "domain/launch_entry.h"
+#include "domain/window_layout.h"
 #include "domain/workspace.h"
 
 #include <QList>
-#include <QSqlDatabase>
 #include <QString>
-
 #include <optional>
 
 class WorkspaceRepository final {
 public:
     explicit WorkspaceRepository(QString databasePath);
+    explicit WorkspaceRepository(Database* database);
     ~WorkspaceRepository();
 
     WorkspaceRepository(const WorkspaceRepository&) = delete;
@@ -18,19 +21,50 @@ public:
 
     bool initialize(QString* error = nullptr);
     [[nodiscard]] QList<Workspace> listAll(QString* error = nullptr) const;
+    [[nodiscard]] QList<Workspace> listAll(bool includeArchived, QString* error = nullptr) const;
+    [[nodiscard]] QList<Workspace> search(const QString& text, bool includeArchived = false,
+                                          QString* error = nullptr) const;
     [[nodiscard]] std::optional<Workspace> create(
         const QString& name,
         const QString& description,
         QString* error = nullptr
     );
+    bool update(const Workspace& workspace, QString* error = nullptr);
+    [[nodiscard]] std::optional<Workspace> duplicate(const QString& id, QString* error = nullptr);
+    bool setArchived(const QString& id, bool archived, QString* error = nullptr);
+    bool setFavorite(const QString& id, bool favorite, QString* error = nullptr);
+    bool reorder(const QStringList& ids, QString* error = nullptr);
     bool remove(const QString& id, QString* error = nullptr);
+    bool importWorkspaceData(const Workspace& workspace, const QList<LaunchEntry>& launchEntries,
+                             const std::optional<WindowLayout>& windowLayout,
+                             const QList<Automation>& automations, QString* error = nullptr);
+    [[nodiscard]] QList<LaunchEntry> launchEntries(const QString& workspaceId,
+                                                   QString* error = nullptr) const;
+    bool addLaunchEntry(const QString& workspaceId, const LaunchEntry& entry,
+                        QString* error = nullptr);
+    bool updateLaunchEntry(const LaunchEntry& entry, QString* error = nullptr);
+    bool removeLaunchEntry(const QString& id, QString* error = nullptr);
+    [[nodiscard]] std::optional<WindowLayout> windowLayout(const QString& workspaceId,
+                                                           QString* error = nullptr) const;
+    bool saveWindowLayout(const QString& workspaceId, const WindowLayout& layout,
+                          QString* error = nullptr);
+    [[nodiscard]] QList<Automation> automations(const QString& workspaceId,
+                                                QString* error = nullptr) const;
+    bool saveAutomation(const Automation& automation, QString* error = nullptr);
 
-private:
+  private:
+    [[nodiscard]] QList<Workspace> readWorkspaces(bool includeArchived, QString* error) const;
+    bool insertWorkspace(const Workspace& workspace, QString* error) const;
+    bool insertLaunchEntry(const LaunchEntry& entry, const QString& workspaceId,
+                           QString* error) const;
+    bool insertWindowLayout(const WindowLayout& layout, const QString& workspaceId,
+                            QString* error) const;
+    bool insertAutomation(const Automation& automation, const QString& workspaceId,
+                          QString* error) const;
+    bool setFlag(const QString& id, const QString& column, bool value, QString* error);
     void setError(QString* target, const QString& message) const;
 
-    QString m_databasePath;
-    QString m_connectionName;
-    QSqlDatabase m_database;
+    Database* m_database = nullptr;
+    bool m_ownedDatabase = false;
     bool m_initialized = false;
-    bool m_connectionRegistered = false;
 };
