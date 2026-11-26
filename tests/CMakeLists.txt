@@ -2,6 +2,8 @@ add_executable(tst_workspace_repository
     tst_workspace_repository.cpp
     ../src/infrastructure/workspace_repository.cpp
     ../src/infrastructure/workspace_repository.h
+    ../src/infrastructure/database.h
+    ../src/infrastructure/database.cpp
     ../src/domain/workspace.h
 )
 
@@ -19,3 +21,27 @@ target_link_libraries(tst_workspace_repository
 
 add_test(NAME workspace-repository COMMAND tst_workspace_repository)
 set_tests_properties(workspace-repository PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+add_executable(tst_schema_migrations
+    tst_schema_migrations.cpp
+    ../src/infrastructure/workspace_repository.cpp
+    ../src/infrastructure/workspace_repository.h
+    ../src/infrastructure/database.h
+    ../src/infrastructure/database.cpp
+    ../src/domain/workspace.h
+)
+
+target_include_directories(tst_schema_migrations
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src
+)
+
+target_link_libraries(tst_schema_migrations
+    PRIVATE
+        Qt6::Core
+        Qt6::Sql
+        Qt6::Test
+)
+
+add_test(NAME schema-migrations COMMAND tst_schema_migrations)
+set_tests_properties(schema-migrations PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
