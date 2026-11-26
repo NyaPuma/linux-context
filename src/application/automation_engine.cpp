@@ -203,6 +203,9 @@ QString AutomationEngine::saveAutomation(const QString& workspaceId, const QStri
             if (action.delayMs < 0 || action.delayMs > kMaxAutomationDelayMs) {
                 errors.append(QStringLiteral("Atraso fora do intervalo permitido."));
             }
+            if (!action.target.isEmpty()) {
+                errors.append(QStringLiteral("Acção de atraso não pode ter destino."));
+            }
         } else if (!safeTarget(action.target)) {
             errors.append(QStringLiteral("Destino de acção inválido."));
         }

@@ -1,7 +1,8 @@
 # Lista de verificação para uma versão pública
 
-Estado em 2026-11-26 (versão `0.1.0`, branch `feature/docs-implementation`). Só está marcado o
-que tem código, teste ou evidência real neste repositório. Itens em aberto mantêm-se por fazer.
+Estado em 2026-11-26 (versão `0.1.0`, branch `main`). Só está marcado o que tem código, teste ou
+evidência real produzida neste repositório; a secção final regista os comandos executados na Task 13.
+Itens em aberto mantêm-se por fazer.
 
 ## Produto
 
@@ -12,12 +13,12 @@ que tem código, teste ou evidência real neste repositório. Itens em aberto ma
 
 ## Qualidade
 
-- [ ] Build limpo em Debug e Release. Apenas o preset `dev` (Debug) foi executado nesta fase; o preset `release` não foi verificado.
-- [x] CTest aprovados (11/11 em `ctest --preset dev --output-on-failure`); QML verificado em sessão Wayland real, sem suíte QML automatizada.
+- [x] Build limpo em Debug e Release. `cmake --preset dev`/`cmake --build --preset dev` e `cmake --preset release`/`cmake --build --preset release` concluídos sem erros na Task 13.
+- [x] CTest aprovados: 11/11 em `ctest --preset dev --output-on-failure` e 11/11 em `ctest --preset release --output-on-failure`; QML verificado em sessão Wayland real, sem suíte QML automatizada.
 - [ ] Testes na versão mínima e versão actual de Plasma suportadas. Só KWin 6.8.3 / Plasma actual foi exercitado.
 - [ ] Testes em Wayland e XWayland. Só Wayland nativo foi testado; XWayland serve apenas como comparação, nunca como base de conclusão.
 - [x] Validação de importação/exportação e actualização da base de dados: testes do serializador e das migrações, exportação exercitada em sessão real. Sem upgrade a partir de uma versão já publicada (0.1.0 é a primeira).
-- [ ] Análise estática e revisão das dependências. `clang-tidy` está configurado no CI; não foi executado localmente nesta fase e a revisão formal de licenças/dependências não foi feita.
+- [ ] Revisão formal das dependências e licenças de terceiros por fazer. `clang-tidy` (149 avisos, 0 erros) e `clazy-standalone` (34 avisos únicos, 0 erros) correram localmente sobre `src/*.cpp` na Task 13; nenhum aviso novo veio das linhas alteradas.
 - [ ] Nenhum erro crítico nos logs. Verificado informalmente nas fases de UI/backend; não repetido como verificação sistemática nesta fase.
 
 ## Segurança e privacidade
@@ -30,8 +31,21 @@ que tem código, teste ou evidência real neste repositório. Itens em aberto ma
 
 ## Distribuição
 
-- [x] Metadados AppStream e ícone instalados — `appstreamcli validate --no-net` sem erros/avisos; `desktop-file-validate` limpo; instalação ligada no CMake e verificada em prefixo temporário.
-- [ ] Pacote Flatpak verificado. O manifesto em `flatpak/` é um esqueleto; `flatpak-builder` não está disponível e nenhum build foi executado.
+- [x] Metadados AppStream e ícone instalados — `appstreamcli validate --no-net` terminou com «Validação bem sucedida» (`redundante: 1`, sem erros); `desktop-file-validate` limpo; `msgfmt --check --check-header` concluído com 4 avisos de cabeçalho do template; `CMakePresets.json` válido como JSON; instalação ligada no CMake e verificada em prefixo temporário. A validação YAML local não foi possível (ver secção final).
+- [ ] Pacote Flatpak verificado. O manifesto em `flatpak/` é um esqueleto; `command -v flatpak-builder` não encontra o executável e nenhum build foi executado.
 - [ ] Pacotes nativos testados em distribuições suportadas. Apenas Arch/CachyOS (Qt 6.12.1, KF6 6.32) foi usado.
-- [ ] Checksums e assinatura dos artefactos publicados. Nenhum artefacto publicado até agora.
-- [ ] Licenças de dependências verificadas. `LICENSE` e `NOTICE.md` existem; auditoria de licenses de terceiros por fazer.
+- [ ] Checksums e assinatura dos artefactos publicados. Requer decisão e credenciais de assinatura; nenhum artefacto publicado até agora.
+- [ ] Licenças de dependências verificadas. `LICENSE` e `NOTICE.md` existem; a auditoria formal de licenças de terceiros continua por fazer (requer decisão/revisão).
+
+## Evidência produzida na Task 13 (2026-11-26)
+
+Comandos executados de verdade, com os respectivos resultados:
+
+- `cmake --preset release && cmake --build --preset release && ctest --preset release --output-on-failure` — exit 0; 115 alvos de compilação; `100% tests passed out of 11` (`Total Test time (real) = 3.80 sec`). Ambiente: GCC 16.2.1, Qt 6.12.1, KF6 6.32.0.
+- `cmake --build --preset dev && ctest --preset dev --output-on-failure` — exit 0; `100% tests passed out of 11` (`5.12 sec`).
+- `./build/release/bin/tst_automation_engine -v2` — novo caso `delayActionRejectsTarget()` com `PASS`; `Totals: 10 passed, 0 failed`. Confirma que `delay` com `target` não vazio é recusado e que `delay||100` continua a guardar.
+- `clang-tidy` com compile database filtrada (mesma abordagem de `.github/workflows/ci.yml`: remover `-mno-direct-extern-access` de 77 entradas) sobre `find src -name '*.cpp'` — exit 0, 17 ficheiros processados, **149 avisos, 0 erros**. Categorias mais frequentes: `readability-trailing-comma` (37), `cppcoreguidelines-pro-bounds-array-to-pointer-decay` (23), `performance-implicit-conversion-in-loop` (17). Nenhum aviso aponta para as linhas alteradas nesta task.
+- `clazy`: o wrapper `clazy` 1.17 falha com `unsupported option '-p'`/`unknown argument '--quiet'` neste ambiente; `clazy-standalone -p /tmp/compile-db` sobre os mesmos 17 ficheiros correu com exit 0, **34 avisos únicos, 0 erros de compilação** (principalmente `range-loop-detach` e `empty-qstringliteral`), com ruído de `-Wlogical-op` (flag só do GCC) sem impacto.
+- `appstreamcli validate --no-net org.linuxcontext.LinuxContext.metainfo.xml` — exit 0, «Validação bem sucedida: redundante: 1». `desktop-file-validate org.linuxcontext.LinuxContext.desktop` — exit 0, sem saída. `msgfmt --check --check-header -o /dev/null po/linux-context.pot` — exit 0, 4 avisos de cabeçalho ainda com valores iniciais (`PO-Revision-Date`, `Last-Translator`, `Language-Team`, `Language`). `python3 -c 'import json; json.load(open("CMakePresets.json"))'` — exit 0.
+- `git clang-format --diff HEAD` — «clang-format did not modify any files», exit 0 (diff de formatação limpo).
+- **Não executados / indisponíveis (sem sucesso inventado):** `qmllint` e `flatpak-builder` não estão instalados (`command -v` não encontra); a validação YAML com PyYAML falhou localmente com `ModuleNotFoundError: No module named 'yaml'` (o CI instala `python-yaml`), pelo que os dois ficheiros YAML não foram validados por parser nesta máquina; GitHub Actions não é executável localmente; build Flatpak não executado; assinatura de artefactos e revisão de licenças de terceiros exigem decisão/credenciais; XWayland e backends GNOME/Sway/Hyprland exigem ambientes ou POCs não disponíveis. As fases 7 e 8 da roadmap permanecem por concluir.

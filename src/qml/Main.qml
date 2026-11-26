@@ -499,10 +499,7 @@ Kirigami.ApplicationWindow {
                             display: Controls.AbstractButton.IconOnly
                             activeFocusOnTab: true
                             Accessible.name: text
-                            onClicked: {
-                                activationService.captureWorkspaceLayout(workspaceCard.workspaceId)
-                                activationDialog.open()
-                            }
+                            onClicked: activationService.captureWorkspaceLayout(workspaceCard.workspaceId)
                             Controls.ToolTip.visible: hovered
                             Controls.ToolTip.text: i18n("Guarda a disposição actual das janelas")
                         }
@@ -513,10 +510,7 @@ Kirigami.ApplicationWindow {
                             display: Controls.AbstractButton.IconOnly
                             activeFocusOnTab: true
                             Accessible.name: text
-                            onClicked: {
-                                activationService.restoreWorkspaceLayout(workspaceCard.workspaceId)
-                                activationDialog.open()
-                            }
+                            onClicked: activationService.restoreWorkspaceLayout(workspaceCard.workspaceId)
                             Controls.ToolTip.visible: hovered
                             Controls.ToolTip.text: i18n("Repõe a disposição guardada, se existir")
                         }
