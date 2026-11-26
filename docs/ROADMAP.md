@@ -16,9 +16,9 @@ As fases são marcos de produto, não estimativas de calendário. Só marcar com
 
 - [x] Persistência SQLite inicial.
 - [x] Criar, listar e remover contextos.
-- [ ] Editar e duplicar contextos.
-- [ ] Ordenação manual, favoritos, etiquetas e pesquisa.
-- [ ] Migrações de esquema e testes de migração.
+- [x] Editar e duplicar contextos.
+- [x] Ordenação manual, favoritos, etiquetas e pesquisa.
+- [x] Migrações de esquema e testes de migração.
 - [ ] Importação/exportação JSON com validação e versão.
 
 **Saída:** organizador de contextos útil mesmo sem controlo de janelas.
