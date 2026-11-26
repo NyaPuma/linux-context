@@ -35,7 +35,7 @@ class KWinWindowBackend final : public QObject, public WindowManagerBackend {
     explicit KWinWindowBackend(QObject* parent = nullptr);
     ~KWinWindowBackend() override;
 
-    void initialize(std::function<void(CapabilityStatus)> callback);
+    void initialize(std::function<void(CapabilityStatus)> callback) override;
 
     [[nodiscard]] QString backendId() const override;
     [[nodiscard]] QSet<Capability> capabilities() const override;
@@ -51,7 +51,7 @@ class KWinWindowBackend final : public QObject, public WindowManagerBackend {
 
     [[nodiscard]] bool installScript(QString* error) const;
     [[nodiscard]] QString scriptDirectory() const;
-    [[nodiscard]] QString lastError() const;
+    [[nodiscard]] QString lastError() const override;
     void shutdown();
 
   private:

@@ -10,8 +10,11 @@ class WorkspaceListModelTest final : public QObject {
 
   private Q_SLOTS:
     void exposesExtendedRolesAndEdits();
+    void editsAppearanceAndRejectsInvalidValues();
+    void emitsChangeSignalsForMutationsAndErrors();
     void duplicatesArchivesAndFavorites();
     void movesAndSearches();
+    void searchesDescriptionAndTags();
     void exportsAndImportsFiles();
 };
 
@@ -57,7 +60,8 @@ void WorkspaceListModelTest::exposesExtendedRolesAndEdits() {
     QCOMPARE(model.data(index, WorkspaceListModel::SortOrderRole).toInt(), 0);
 
     QVERIFY(model.updateWorkspace(created->id, QStringLiteral("Novo"), QStringLiteral("Descrição"),
-                                  {QStringLiteral("etiqueta")}));
+                                  {QStringLiteral("etiqueta")}, QStringLiteral("folder"),
+                                  QStringLiteral("#abcdef")));
     const QModelIndex updated = model.index(0, 0);
     QCOMPARE(model.data(updated, WorkspaceListModel::NameRole).toString(), QStringLiteral("Novo"));
     QCOMPARE(model.data(updated, WorkspaceListModel::DescriptionRole).toString(),
@@ -67,7 +71,8 @@ void WorkspaceListModelTest::exposesExtendedRolesAndEdits() {
     QCOMPARE(model.data(updated, WorkspaceListModel::IconNameRole).toString(),
              QStringLiteral("folder"));
 
-    QVERIFY(!model.updateWorkspace(created->id, QStringLiteral(" "), QString(), {}));
+    QVERIFY(!model.updateWorkspace(created->id, QStringLiteral(" "), QString(), {}, QString(),
+                                   QString()));
     QVERIFY(!model.errorMessage().isEmpty());
     QCOMPARE(namesFrom(model), QStringList({QStringLiteral("Novo")}));
 }
@@ -131,6 +136,116 @@ void WorkspaceListModelTest::movesAndSearches() {
     QCOMPARE(namesFrom(model), QStringList({QStringLiteral("Segundo")}));
     model.setSearchFilter(QString());
     QCOMPARE(model.count(), 3);
+    QVERIFY(model.errorMessage().isEmpty());
+}
+
+void WorkspaceListModelTest::editsAppearanceAndRejectsInvalidValues() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+
+    WorkspaceRepository repository(temporaryDirectory.filePath(QStringLiteral("test.sqlite3")));
+    QString error;
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+    const auto created = repository.create(QStringLiteral("Aparência"), QString(), &error);
+    QVERIFY2(created.has_value(), qPrintable(error));
+
+    WorkspaceListModel model(&repository);
+    QVERIFY(model.updateWorkspace(created->id, QStringLiteral("Aparência"), QString(), {},
+                                  QStringLiteral("applications-games"), QStringLiteral("#3daee9")));
+    QCOMPARE(model.data(model.index(0, 0), WorkspaceListModel::IconNameRole).toString(),
+             QStringLiteral("applications-games"));
+    QCOMPARE(model.data(model.index(0, 0), WorkspaceListModel::AccentColorRole).toString(),
+             QStringLiteral("#3daee9"));
+    QCOMPARE(repository.listAll(&error).constFirst().accentColor, QStringLiteral("#3daee9"));
+
+    QVERIFY(!model.updateWorkspace(created->id, QStringLiteral("Aparência"), QString(), {},
+                                   QString(), QStringLiteral("nao-e-uma-cor")));
+    QVERIFY(!model.errorMessage().isEmpty());
+    QCOMPARE(model.data(model.index(0, 0), WorkspaceListModel::AccentColorRole).toString(),
+             QStringLiteral("#3daee9"));
+
+    QVERIFY(!model.updateWorkspace(created->id, QStringLiteral("Aparência"), QString(), {},
+                                   QStringLiteral("../fora"), QString()));
+    QVERIFY(!model.errorMessage().isEmpty());
+    QCOMPARE(model.data(model.index(0, 0), WorkspaceListModel::IconNameRole).toString(),
+             QStringLiteral("applications-games"));
+
+    model.clearError();
+    QVERIFY(model.errorMessage().isEmpty());
+    QVERIFY(model.updateWorkspace(created->id, QStringLiteral("Aparência"), QString(), {},
+                                  QString(), QString()));
+    QVERIFY(model.errorMessage().isEmpty());
+}
+
+void WorkspaceListModelTest::emitsChangeSignalsForMutationsAndErrors() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+
+    WorkspaceRepository repository(temporaryDirectory.filePath(QStringLiteral("test.sqlite3")));
+    QString error;
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+    const auto created = repository.create(QStringLiteral("Sinais"), QString(), &error);
+    QVERIFY2(created.has_value(), qPrintable(error));
+
+    WorkspaceListModel model(&repository);
+    QSignalSpy countSpy(&model, &WorkspaceListModel::countChanged);
+    QSignalSpy errorSpy(&model, &WorkspaceListModel::errorMessageChanged);
+    QSignalSpy statusSpy(&model, &WorkspaceListModel::statusMessageChanged);
+    QSignalSpy archivedSpy(&model, &WorkspaceListModel::showArchivedChanged);
+
+    QVERIFY(model.duplicateWorkspace(created->id));
+    QCOMPARE(countSpy.count(), 1);
+    QCOMPARE(errorSpy.count(), 0);
+
+    QVERIFY(model.archiveWorkspace(created->id, true));
+    QCOMPARE(countSpy.count(), 2);
+    QVERIFY(model.archiveWorkspace(created->id, false));
+    QCOMPARE(countSpy.count(), 3);
+
+    QVERIFY(model.toggleFavorite(created->id));
+    QVERIFY(model.data(model.index(0, 0), WorkspaceListModel::FavoriteRole).toBool());
+    QCOMPARE(countSpy.count(), 3);
+
+    QVERIFY(!model.toggleFavorite(QStringLiteral("inexistente")));
+    QCOMPARE(errorSpy.count(), 1);
+
+    QVERIFY(model.exportWorkspaceToFile(
+        created->id,
+        QUrl::fromLocalFile(temporaryDirectory.filePath(QStringLiteral("sinais.json")))));
+    QCOMPARE(statusSpy.count(), 1);
+    QVERIFY(!model.statusMessage().isEmpty());
+
+    model.setShowArchived(true);
+    QCOMPARE(model.count(), 2);
+    QCOMPARE(countSpy.count(), 3);
+    QCOMPARE(archivedSpy.count(), 1);
+}
+
+void WorkspaceListModelTest::searchesDescriptionAndTags() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+
+    WorkspaceRepository repository(temporaryDirectory.filePath(QStringLiteral("test.sqlite3")));
+    QString error;
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+    const auto created = repository.create(QStringLiteral("Projeto"),
+                                           QStringLiteral("Documentação do Texas"), &error);
+    QVERIFY2(created.has_value(), qPrintable(error));
+    Workspace seeded = *created;
+    seeded.tags = {QStringLiteral("planeamento"), QStringLiteral("foco")};
+    QVERIFY2(repository.update(seeded, &error), qPrintable(error));
+
+    WorkspaceListModel model(&repository);
+    model.setSearchFilter(QStringLiteral("TEXAS"));
+    QCOMPARE(namesFrom(model), QStringList({QStringLiteral("Projeto")}));
+    model.setSearchFilter(QStringLiteral("plane"));
+    QCOMPARE(namesFrom(model), QStringList({QStringLiteral("Projeto")}));
+    model.setSearchFilter(QStringLiteral("  foco  "));
+    QCOMPARE(namesFrom(model), QStringList({QStringLiteral("Projeto")}));
+    model.setSearchFilter(QStringLiteral("nada-corresponde"));
+    QCOMPARE(model.count(), 0);
+    model.setSearchFilter(QString());
+    QCOMPARE(model.count(), 1);
     QVERIFY(model.errorMessage().isEmpty());
 }
 

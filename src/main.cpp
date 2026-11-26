@@ -1,4 +1,5 @@
 #include "application/activation_service.h"
+#include "infrastructure/kwin/kwin_window_backend.h"
 #include "infrastructure/process_launcher.h"
 #include "infrastructure/workspace_repository.h"
 #include "presentation/workspace_list_model.h"
@@ -6,12 +7,11 @@
 #include <KIconTheme>
 #include <KLocalizedQmlContext>
 #include <KLocalizedString>
-
 #include <QApplication>
 #include <QDir>
 #include <QLoggingCategory>
-#include <QQmlContext>
 #include <QQmlApplicationEngine>
+#include <QQmlContext>
 #include <QQuickStyle>
 #include <QStandardPaths>
 
@@ -43,7 +43,9 @@ int main(int argc, char* argv[])
 
     WorkspaceListModel workspaceModel(&repository);
     ProcessLauncher launcher;
-    ActivationService activationService(&repository, &launcher);
+    KWinWindowBackend windowBackend;
+    ActivationService activationService(&repository, &launcher, &windowBackend);
+    activationService.refreshBackendStatus();
 
     QQmlApplicationEngine engine;
     KLocalization::setupLocalizedContext(&engine);

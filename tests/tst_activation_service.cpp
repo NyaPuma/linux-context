@@ -1,5 +1,6 @@
 #include "application/activation_service.h"
 #include "domain/ports/application_launcher.h"
+#include "domain/ports/window_manager_backend.h"
 #include "infrastructure/process_launcher.h"
 #include "infrastructure/workspace_repository.h"
 #include "infrastructure/xdg_desktop_entry.h"
@@ -41,6 +42,38 @@ class FakeLauncher final : public ApplicationLauncher {
     LaunchEntry lastEntry;
     QList<LaunchResult> scripted;
     std::function<void(LaunchResult)> pending;
+};
+
+class FakeWindowBackend final : public WindowManagerBackend {
+  public:
+    [[nodiscard]] QString backendId() const override {
+        return QStringLiteral("fake-backend");
+    }
+
+    [[nodiscard]] QSet<Capability> capabilities() const override {
+        return m_capabilities;
+    }
+
+    void initialize(std::function<void(CapabilityStatus)> callback) override {
+        m_callback = std::move(callback);
+    }
+
+    void listWindows(std::function<void(BackendResult)>) override {}
+    void captureLayout(std::function<void(BackendResult)>) override {}
+    void restoreLayout(const WindowLayout&, std::function<void(BackendResult)>) override {}
+
+    [[nodiscard]] QString lastError() const override {
+        return QStringLiteral("motivo de teste");
+    }
+
+    void complete(CapabilityStatus status) {
+        if (m_callback) {
+            m_callback(status);
+        }
+    }
+
+    QSet<Capability> m_capabilities;
+    std::function<void(CapabilityStatus)> m_callback;
 };
 
 // Isola a pesquisa de ficheiros .desktop da máquina do utilizador.
@@ -105,6 +138,8 @@ class ActivationServiceTest final : public QObject {
   private Q_SLOTS:
     void previewListsActionsInOrder();
     void previewShowsResolvedCommand();
+    void previewStatusDistinguishesEmptyReadyAndError();
+    void backendStatusReflectsRealProbe();
     void missingApplicationAndInvalidExec();
     void fieldCodesPreservePathsAndArguments();
     void embeddedFieldCodesExpandInToken();
@@ -188,6 +223,88 @@ void ActivationServiceTest::previewShowsResolvedCommand() {
     service.showPreview(QStringLiteral("ws-1"));
     QCOMPARE(fake.launchCount, 0);
     QCOMPARE(service.previewList(), lines);
+}
+
+void ActivationServiceTest::previewStatusDistinguishesEmptyReadyAndError() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+
+    WorkspaceRepository repository(temporaryDirectory.filePath(QStringLiteral("test.sqlite3")));
+    QString error;
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+    const auto created = repository.create(QStringLiteral("Vazio"), QString(), &error);
+    QVERIFY2(created.has_value(), qPrintable(error));
+
+    FakeLauncher fake;
+    ActivationService service(&repository, &fake);
+    QSignalSpy statusSpy(&service, &ActivationService::previewStatusChanged);
+    service.showPreview(created->id);
+    QCOMPARE(service.previewStatus(), QStringLiteral("empty"));
+    QVERIFY(service.previewList().isEmpty());
+    QCOMPARE(fake.launchCount, 0);
+    QCOMPARE(statusSpy.count(), 1);
+
+    QVERIFY2(seed(repository,
+                  {entry(QStringLiteral("a"), QStringLiteral("preview.desktop"),
+                         QStringLiteral("url"), QStringLiteral("https://example.org"))},
+                  &error),
+             qPrintable(error));
+    service.showPreview(QStringLiteral("ws-1"));
+    QCOMPARE(service.previewStatus(), QStringLiteral("ready"));
+    QCOMPARE(service.previewList(), QStringList({QStringLiteral("URL: https://example.org")}));
+    QCOMPARE(statusSpy.count(), 2);
+    QCOMPARE(fake.launchCount, 0);
+
+    WorkspaceRepository uninitialized(
+        temporaryDirectory.filePath(QStringLiteral("uninitialized.sqlite3")));
+    ActivationService broken(&uninitialized, &fake);
+    broken.showPreview(QStringLiteral("ws-1"));
+    QCOMPARE(broken.previewStatus(), QStringLiteral("error"));
+    QVERIFY(!broken.previewList().isEmpty());
+    QCOMPARE(fake.launchCount, 0);
+}
+
+void ActivationServiceTest::backendStatusReflectsRealProbe() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+
+    WorkspaceRepository repository(temporaryDirectory.filePath(QStringLiteral("test.sqlite3")));
+    QString error;
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+
+    FakeLauncher fake;
+    FakeWindowBackend backend;
+    backend.m_capabilities = {Capability::EnumerateWindows};
+    ActivationService service(&repository, &fake, &backend);
+    QSignalSpy spy(&service, &ActivationService::backendStatusChanged);
+    service.refreshBackendStatus();
+    QCOMPARE(service.backendStatus(), QStringLiteral("checking"));
+    QCOMPARE(service.backendId(), QStringLiteral("fake-backend"));
+    QVERIFY(service.backendCapabilities().isEmpty());
+
+    backend.complete(CapabilityStatus::Supported);
+    QCOMPARE(service.backendStatus(), QStringLiteral("supported"));
+    QCOMPARE(service.backendMessage(), QString());
+    const QVariantList capabilities = service.backendCapabilities();
+    QCOMPARE(capabilities.size(), 5);
+    const QVariantMap first = capabilities.constFirst().toMap();
+    QCOMPARE(first.value(QStringLiteral("name")).toString(), QStringLiteral("Enumerar janelas"));
+    QVERIFY(first.value(QStringLiteral("supported")).toBool());
+    const QVariantMap second = capabilities.at(1).toMap();
+    QVERIFY(!second.value(QStringLiteral("supported")).toBool());
+    QVERIFY(spy.count() >= 1);
+
+    backend.complete(CapabilityStatus::Unavailable);
+    QCOMPARE(service.backendStatus(), QStringLiteral("unavailable"));
+    QCOMPARE(service.backendMessage(), QStringLiteral("motivo de teste"));
+    for (const QVariant& capability : service.backendCapabilities()) {
+        QVERIFY(!capability.toMap().value(QStringLiteral("supported")).toBool());
+    }
+
+    ActivationService noBackend(&repository, &fake);
+    noBackend.refreshBackendStatus();
+    QCOMPARE(noBackend.backendStatus(), QStringLiteral("unavailable"));
+    QVERIFY(!noBackend.backendMessage().isEmpty());
 }
 
 void ActivationServiceTest::missingApplicationAndInvalidExec() {

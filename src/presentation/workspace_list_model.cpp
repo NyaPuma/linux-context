@@ -6,8 +6,29 @@
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QRegularExpression>
 #include <QSaveFile>
 #include <utility>
+
+namespace {
+
+bool validIconName(const QString& value) {
+    if (value.isEmpty()) {
+        return true;
+    }
+    static const QRegularExpression pattern(QStringLiteral("^[A-Za-z0-9][A-Za-z0-9_.+-]{0,63}$"));
+    return pattern.match(value).hasMatch();
+}
+
+bool validAccentColor(const QString& value) {
+    if (value.isEmpty()) {
+        return true;
+    }
+    static const QRegularExpression pattern(QStringLiteral("^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"));
+    return pattern.match(value).hasMatch();
+}
+
+} // namespace
 
 WorkspaceListModel::WorkspaceListModel(WorkspaceRepository* repository, QObject* parent)
     : QAbstractListModel(parent)
@@ -108,16 +129,26 @@ bool WorkspaceListModel::createWorkspace(const QString& name, const QString& des
 }
 
 bool WorkspaceListModel::updateWorkspace(const QString& id, const QString& name,
-                                         const QString& description, const QStringList& tags) {
+                                         const QString& description, const QStringList& tags,
+                                         const QString& iconName, const QString& accentColor) {
     const qsizetype row = rowOf(id);
     if (row < 0) {
         setErrorMessage(QStringLiteral("O contexto indicado não foi encontrado."));
+        return false;
+    }
+    const QString cleanIcon = iconName.trimmed();
+    const QString cleanColor = accentColor.trimmed();
+    if (!validIconName(cleanIcon) || !validAccentColor(cleanColor)) {
+        setErrorMessage(QStringLiteral(
+            "Ícone ou cor inválidos. Usa um nome de ícone simples e uma cor como #3daee9."));
         return false;
     }
 
     Workspace changed = m_workspaces.at(row);
     changed.name = name;
     changed.description = description;
+    changed.iconName = cleanIcon;
+    changed.accentColor = cleanColor;
     changed.tags.clear();
     for (const QString& tag : tags) {
         const QString cleanTag = tag.trimmed();
@@ -325,10 +356,13 @@ void WorkspaceListModel::refresh() {
         m_searchFilter.isEmpty() ? m_repository->listAll(m_showArchived, &error)
                                  : m_repository->search(m_searchFilter, m_showArchived, &error);
 
+    const int previousCount = count();
     beginResetModel();
     m_workspaces = workspaces;
     endResetModel();
-    Q_EMIT countChanged();
+    if (count() != previousCount) {
+        Q_EMIT countChanged();
+    }
     setErrorMessage(error);
 }
 
