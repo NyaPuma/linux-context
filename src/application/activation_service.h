@@ -2,6 +2,7 @@
 
 #include "domain/ports/application_launcher.h"
 #include "domain/ports/window_manager_backend.h"
+#include "infrastructure/desktop_environment.h"
 #include "infrastructure/workspace_repository.h"
 
 #include <QObject>
@@ -17,6 +18,7 @@ class ActivationService final : public QObject {
     Q_PROPERTY(bool active READ active NOTIFY activeChanged)
     Q_PROPERTY(QString previewStatus READ previewStatus NOTIFY previewStatusChanged)
     Q_PROPERTY(QString backendId READ backendId NOTIFY backendStatusChanged)
+    Q_PROPERTY(QString compositor READ compositor NOTIFY backendStatusChanged)
     Q_PROPERTY(QString backendStatus READ backendStatus NOTIFY backendStatusChanged)
     Q_PROPERTY(QString backendMessage READ backendMessage NOTIFY backendStatusChanged)
     Q_PROPERTY(
@@ -34,6 +36,7 @@ class ActivationService final : public QObject {
     [[nodiscard]] bool active() const;
     [[nodiscard]] QString previewStatus() const;
     [[nodiscard]] QString backendId() const;
+    [[nodiscard]] QString compositor() const;
     [[nodiscard]] QString backendStatus() const;
     [[nodiscard]] QString backendMessage() const;
     [[nodiscard]] QVariantList backendCapabilities() const;
@@ -42,6 +45,7 @@ class ActivationService final : public QObject {
     Q_INVOKABLE void activateWorkspace(const QString& workspaceId);
     Q_INVOKABLE void cancelActivation();
     Q_INVOKABLE void refreshBackendStatus();
+    void setCompositor(Compositor compositor);
 
   Q_SIGNALS:
     void previewListChanged();
@@ -67,6 +71,7 @@ class ActivationService final : public QObject {
     QStringList m_resultList;
     QString m_previewStatus = QStringLiteral("empty");
     QString m_backendId;
+    Compositor m_compositor = Compositor::Unknown;
     QString m_backendStatus = QStringLiteral("checking");
     QString m_backendMessage;
     QVariantList m_backendCapabilities;

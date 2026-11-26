@@ -1,5 +1,6 @@
 #include "activation_service.h"
 
+#include "infrastructure/compositor_backends.h"
 #include "infrastructure/xdg_desktop_entry.h"
 
 #include <QDesktopServices>
@@ -86,6 +87,24 @@ QString capabilityName(Capability capability) {
         return QStringLiteral("Identificar ecrãs");
     }
     return QStringLiteral("Capacidade desconhecida");
+}
+
+QString compositorName(Compositor compositor) {
+    switch (compositor) {
+    case Compositor::PlasmaWayland:
+        return QStringLiteral("KDE Plasma / Wayland");
+    case Compositor::PlasmaX11:
+        return QStringLiteral("KDE Plasma / X11");
+    case Compositor::GnomeWayland:
+        return QStringLiteral("GNOME / Wayland");
+    case Compositor::Sway:
+        return QStringLiteral("Sway");
+    case Compositor::Hyprland:
+        return QStringLiteral("Hyprland");
+    case Compositor::Unknown:
+        return QStringLiteral("não identificado");
+    }
+    return QStringLiteral("não identificado");
 }
 
 constexpr Capability kKnownCapabilities[] = {
@@ -246,6 +265,18 @@ QString ActivationService::backendId() const {
     return m_backendId;
 }
 
+QString ActivationService::compositor() const {
+    return compositorName(m_compositor);
+}
+
+void ActivationService::setCompositor(Compositor compositor) {
+    if (m_compositor == compositor) {
+        return;
+    }
+    m_compositor = compositor;
+    Q_EMIT backendStatusChanged();
+}
+
 QString ActivationService::backendStatus() const {
     return m_backendStatus;
 }
@@ -259,21 +290,35 @@ QVariantList ActivationService::backendCapabilities() const {
 }
 
 void ActivationService::refreshBackendStatus() {
-    m_backendId = m_backend == nullptr ? QStringLiteral("indisponível") : m_backend->backendId();
+    const QSet<Capability> validated = CompositorBackends::capabilities(m_compositor);
+    m_backendId = validated.isEmpty() ? compositorName(m_compositor)
+                                      : (m_backend == nullptr ? QStringLiteral("indisponível")
+                                                              : m_backend->backendId());
     setBackendState(QStringLiteral("checking"), {}, {});
+    if (validated.isEmpty()) {
+        // Sem backend validado não se inicia qualquer acção de janela.
+        setBackendState(
+            QStringLiteral("unsupported"),
+            QStringLiteral(
+                "Compositor %1 detectado; sem backend validado — capacidades por validar.")
+                .arg(compositorName(m_compositor)),
+            {});
+        return;
+    }
     if (m_backend == nullptr) {
         setBackendState(QStringLiteral("unavailable"),
                         QStringLiteral("Sem backend de janelas disponível."), {});
         return;
     }
     QPointer<ActivationService> guard(this);
-    m_backend->initialize([guard, this](CapabilityStatus status) {
+    m_backend->initialize([guard, this, validated](CapabilityStatus status) {
         if (!guard) {
             return;
         }
         QVariantList entries;
-        const QSet<Capability> supported =
-            status == CapabilityStatus::Supported ? m_backend->capabilities() : QSet<Capability>{};
+        const QSet<Capability> supported = status == CapabilityStatus::Supported
+                                               ? m_backend->capabilities() & validated
+                                               : QSet<Capability>{};
         for (Capability capability : kKnownCapabilities) {
             entries.append(
                 QVariantMap{{QStringLiteral("name"), capabilityName(capability)},

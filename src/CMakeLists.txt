@@ -23,6 +23,10 @@ target_sources(linux-context
         domain/plugin_manifest.h
         infrastructure/automation_repository.h
         infrastructure/automation_repository.cpp
+        infrastructure/desktop_environment.h
+        infrastructure/desktop_environment.cpp
+        infrastructure/compositor_backends.h
+        infrastructure/compositor_backends.cpp
         infrastructure/window_protocol.h
         infrastructure/window_protocol.cpp
         infrastructure/kwin/kwin_window_backend.h

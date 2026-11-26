@@ -238,6 +238,15 @@ Kirigami.ApplicationWindow {
                     Controls.Label {
                         Layout.fillWidth: true
                         visible: activationService.backendStatus !== "checking"
+                        text: i18n("Compositor detectado: %1", activationService.compositor)
+                        color: Kirigami.Theme.disabledTextColor
+                        wrapMode: Text.WordWrap
+                        Accessible.name: text
+                    }
+
+                    Controls.Label {
+                        Layout.fillWidth: true
+                        visible: activationService.backendStatus !== "checking"
                                  && activationService.backendStatus !== "supported"
                                  && activationService.backendMessage.length > 0
                         text: activationService.backendMessage

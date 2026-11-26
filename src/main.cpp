@@ -2,6 +2,7 @@
 #include "application/automation_engine.h"
 #include "infrastructure/automation_repository.h"
 #include "infrastructure/database.h"
+#include "infrastructure/desktop_environment.h"
 #include "infrastructure/kwin/kwin_window_backend.h"
 #include "infrastructure/plugin_registry.h"
 #include "infrastructure/process_launcher.h"
@@ -52,6 +53,7 @@ int main(int argc, char* argv[])
     ProcessLauncher launcher;
     KWinWindowBackend windowBackend;
     ActivationService activationService(&repository, &launcher, &windowBackend);
+    activationService.setCompositor(DesktopEnvironment::detect());
     activationService.refreshBackendStatus();
 
     const KSharedConfigPtr preferencesConfig =

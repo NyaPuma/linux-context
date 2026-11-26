@@ -107,6 +107,9 @@ add_executable(tst_activation_service
     tst_activation_service.cpp
     ../src/application/activation_service.cpp
     ../src/application/activation_service.h
+    ../src/infrastructure/compositor_backends.cpp
+    ../src/infrastructure/compositor_backends.h
+    ../src/infrastructure/desktop_environment.h
     ../src/domain/ports/application_launcher.h
     ../src/infrastructure/process_launcher.cpp
     ../src/infrastructure/process_launcher.h
@@ -244,3 +247,27 @@ target_link_libraries(tst_plugin_registry
 
 add_test(NAME plugin-registry COMMAND tst_plugin_registry)
 set_tests_properties(plugin-registry PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+add_executable(tst_desktop_environment
+    tst_desktop_environment.cpp
+    ../src/infrastructure/desktop_environment.cpp
+    ../src/infrastructure/desktop_environment.h
+    ../src/infrastructure/compositor_backends.cpp
+    ../src/infrastructure/compositor_backends.h
+    ../src/domain/ports/window_manager_backend.h
+    ../src/domain/window_layout.h
+)
+
+target_include_directories(tst_desktop_environment
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src
+)
+
+target_link_libraries(tst_desktop_environment
+    PRIVATE
+        Qt6::Core
+        Qt6::Test
+)
+
+add_test(NAME desktop-environment COMMAND tst_desktop_environment)
+set_tests_properties(desktop-environment PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

@@ -1,6 +1,7 @@
 #include "application/activation_service.h"
 #include "domain/ports/application_launcher.h"
 #include "domain/ports/window_manager_backend.h"
+#include "infrastructure/desktop_environment.h"
 #include "infrastructure/process_launcher.h"
 #include "infrastructure/workspace_repository.h"
 #include "infrastructure/xdg_desktop_entry.h"
@@ -55,6 +56,7 @@ class FakeWindowBackend final : public WindowManagerBackend {
     }
 
     void initialize(std::function<void(CapabilityStatus)> callback) override {
+        ++initializeCount;
         m_callback = std::move(callback);
     }
 
@@ -74,6 +76,7 @@ class FakeWindowBackend final : public WindowManagerBackend {
 
     QSet<Capability> m_capabilities;
     std::function<void(CapabilityStatus)> m_callback;
+    int initializeCount = 0;
 };
 
 // Isola a pesquisa de ficheiros .desktop da máquina do utilizador.
@@ -276,6 +279,7 @@ void ActivationServiceTest::backendStatusReflectsRealProbe() {
     FakeWindowBackend backend;
     backend.m_capabilities = {Capability::EnumerateWindows};
     ActivationService service(&repository, &fake, &backend);
+    service.setCompositor(Compositor::PlasmaWayland);
     QSignalSpy spy(&service, &ActivationService::backendStatusChanged);
     service.refreshBackendStatus();
     QCOMPARE(service.backendStatus(), QStringLiteral("checking"));
@@ -302,9 +306,21 @@ void ActivationServiceTest::backendStatusReflectsRealProbe() {
     }
 
     ActivationService noBackend(&repository, &fake);
+    noBackend.setCompositor(Compositor::PlasmaWayland);
     noBackend.refreshBackendStatus();
     QCOMPARE(noBackend.backendStatus(), QStringLiteral("unavailable"));
     QVERIFY(!noBackend.backendMessage().isEmpty());
+
+    // Compositor sem backend validado: nunca sondar janelas e dizer explicitamente "por validar".
+    FakeWindowBackend unvalidatedBackend;
+    ActivationService unproven(&repository, &fake, &unvalidatedBackend);
+    unproven.setCompositor(Compositor::GnomeWayland);
+    unproven.refreshBackendStatus();
+    QCOMPARE(unproven.backendStatus(), QStringLiteral("unsupported"));
+    QCOMPARE(unproven.compositor(), QStringLiteral("GNOME / Wayland"));
+    QVERIFY(unproven.backendCapabilities().isEmpty());
+    QVERIFY(unproven.backendMessage().contains(QStringLiteral("por validar")));
+    QCOMPARE(unvalidatedBackend.initializeCount, 0);
 }
 
 void ActivationServiceTest::missingApplicationAndInvalidExec() {
