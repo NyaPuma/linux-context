@@ -78,6 +78,7 @@ class SchemaMigrationsTest final : public QObject {
     void migrationIsIdempotent();
     void freshDatabaseReceivesAllMigrations();
     void createsV2Tables();
+    void v2TablesEnforceWorkspaceForeignKey();
     void addsWorkspaceColumnsWithDefaults();
     void opensNamedConnectionWithPragmasAndPath();
     void workspaceRepositoryUsesExtendedModelOnDatabase();
@@ -176,6 +177,39 @@ void SchemaMigrationsTest::createsV2Tables() {
     QVERIFY(tableExists(database.database(), QStringLiteral("launch_entries")));
     QVERIFY(tableExists(database.database(), QStringLiteral("window_layouts")));
     QVERIFY(tableExists(database.database(), QStringLiteral("automations")));
+}
+
+void SchemaMigrationsTest::v2TablesEnforceWorkspaceForeignKey() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+
+    Database database(temporaryDirectory.filePath(QStringLiteral("foreign-keys.sqlite3")));
+    QString error;
+    QVERIFY2(database.initialize(&error), qPrintable(error));
+
+    const QStringList fkTables = {
+        QStringLiteral("launch_entries"),
+        QStringLiteral("window_layouts"),
+        QStringLiteral("automations"),
+    };
+
+    for (const QString& table : fkTables) {
+        QSqlQuery query(database.database());
+        const QString pragmaQuery =
+            QStringLiteral("PRAGMA foreign_key_list(") + table + QStringLiteral(")");
+        QVERIFY(query.exec(pragmaQuery));
+
+        QStringList foreignTables;
+        QStringList onDeletes;
+        while (query.next()) {
+            foreignTables.append(query.value(2).toString());
+            onDeletes.append(query.value(6).toString());
+        }
+
+        QCOMPARE(foreignTables.size(), 1);
+        QCOMPARE(foreignTables.constFirst(), QStringLiteral("workspaces"));
+        QCOMPARE(onDeletes.constFirst(), QStringLiteral("CASCADE"));
+    }
 }
 
 void SchemaMigrationsTest::addsWorkspaceColumnsWithDefaults() {

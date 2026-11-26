@@ -108,14 +108,13 @@ bool Database::applyMigrations(QString* error)
     }
 
     QSqlQuery query(database);
-    if (!query.exec(QStringLiteral(
-            "CREATE TABLE IF NOT EXISTS schema_migrations ("
-            "version INTEGER PRIMARY KEY,"
-            "applied_at TEXT NOT NULL)"
-        ))) {
+    if (!query.exec(QStringLiteral("CREATE TABLE IF NOT EXISTS schema_migrations ("
+                                   "version INTEGER PRIMARY KEY,"
+                                   "applied_at TEXT)"))) {
+        const QString failureMessage = query.lastError().text();
         database.rollback();
         if (error != nullptr) {
-            *error = query.lastError().text();
+            *error = failureMessage;
         }
         return false;
     }
@@ -142,12 +141,10 @@ bool Database::applyMigrations(QString* error)
     if (success) {
         database.commit();
     } else {
+        const QString failureMessage = database.lastError().text();
         database.rollback();
-    }
-
-    if (!success) {
         if (error != nullptr) {
-            *error = query.lastError().text();
+            *error = failureMessage;
         }
         return false;
     }
@@ -215,8 +212,8 @@ bool Database::runMigration(int version)
             "arguments TEXT NOT NULL DEFAULT '[]',"
             "working_directory TEXT NOT NULL DEFAULT '',"
             "type TEXT NOT NULL DEFAULT '',"
-            "sort_order INTEGER NOT NULL DEFAULT 0)"
-        ));
+            "sort_order INTEGER NOT NULL DEFAULT 0,"
+            "FOREIGN KEY (workspace_id) REFERENCES workspaces (id) ON DELETE CASCADE)"));
     }
     if (success) {
         success = query.exec(QStringLiteral(
@@ -224,8 +221,8 @@ bool Database::runMigration(int version)
             "id TEXT PRIMARY KEY NOT NULL,"
             "workspace_id TEXT NOT NULL,"
             "name TEXT NOT NULL DEFAULT '',"
-            "windows TEXT NOT NULL DEFAULT '[]')"
-        ));
+            "windows TEXT NOT NULL DEFAULT '[]',"
+            "FOREIGN KEY (workspace_id) REFERENCES workspaces (id) ON DELETE CASCADE)"));
     }
     if (success) {
         success = query.exec(QStringLiteral(
@@ -235,8 +232,8 @@ bool Database::runMigration(int version)
             "name TEXT NOT NULL DEFAULT '',"
             "trigger TEXT NOT NULL DEFAULT '',"
             "enabled INTEGER NOT NULL DEFAULT 1,"
-            "actions TEXT NOT NULL DEFAULT '[]')"
-        ));
+            "actions TEXT NOT NULL DEFAULT '[]',"
+            "FOREIGN KEY (workspace_id) REFERENCES workspaces (id) ON DELETE CASCADE)"));
     }
     if (success) {
         query.prepare(QStringLiteral(
