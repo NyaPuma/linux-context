@@ -73,7 +73,10 @@ void InstanceController::requestRaise() {
     }
     const QDBusMessage message = QDBusMessage::createMethodCall(
         m_serviceName, kObjectPath, kInterface, QStringLiteral("Raise"));
-    bus.call(message, QDBus::BlockWithGui, kRaiseTimeoutMs);
+    const QDBusMessage reply = bus.call(message, QDBus::BlockWithGui, kRaiseTimeoutMs);
+    if (reply.type() == QDBusMessage::ErrorMessage) {
+        qWarning().noquote() << QStringLiteral("Raise falhou: %1").arg(reply.errorMessage());
+    }
 }
 
 #include "instance_controller.moc"

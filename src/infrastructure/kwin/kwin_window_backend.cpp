@@ -14,6 +14,7 @@
 #include <QTimer>
 #include <QUuid>
 #include <optional>
+#include <utility>
 
 namespace {
 
@@ -258,6 +259,7 @@ void KWinWindowBackend::initialize(std::function<void(CapabilityStatus)> callbac
 
             const QString pluginPath =
                 QDir(scriptDirectory()).filePath(QStringLiteral("contents/code/main.js"));
+            m_scriptPath = pluginPath;
             asyncCall(
                 this, QStringLiteral("org.kde.KWin"), QStringLiteral("/Scripting"),
                 QStringLiteral("org.kde.kwin.Scripting"), QStringLiteral("isScriptLoaded"),
@@ -366,6 +368,42 @@ void KWinWindowBackend::switchDesktop(int desktop, int screen,
         screen, std::move(callback));
 }
 
+void KWinWindowBackend::unloadScript(const QString& scriptPath, const QString& service) {
+    if (scriptPath.isEmpty()) {
+        return;
+    }
+    auto bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected()) {
+        return;
+    }
+
+    // KWin usa o caminho completo como pluginName; "linux-context" não identifica o script.
+    auto unload = QDBusMessage::createMethodCall(service, QStringLiteral("/Scripting"),
+                                                 QStringLiteral("org.kde.kwin.Scripting"),
+                                                 QStringLiteral("unloadScript"));
+    unload.setArguments({scriptPath});
+    const QDBusMessage reply = bus.call(unload, QDBus::Block, kDbusTimeoutMs);
+    if (reply.type() == QDBusMessage::ErrorMessage) {
+        qWarning().noquote()
+            << QStringLiteral("Falha ao descarregar script KWin: %1").arg(reply.errorMessage());
+        return;
+    }
+
+    auto check = QDBusMessage::createMethodCall(service, QStringLiteral("/Scripting"),
+                                                QStringLiteral("org.kde.kwin.Scripting"),
+                                                QStringLiteral("isScriptLoaded"));
+    check.setArguments({scriptPath});
+    const QDBusMessage verify = bus.call(check, QDBus::Block, kDbusTimeoutMs);
+    if (verify.type() == QDBusMessage::ErrorMessage) {
+        qWarning().noquote()
+            << QStringLiteral("Falha ao verificar script KWin: %1").arg(verify.errorMessage());
+        return;
+    }
+    if (!verify.arguments().isEmpty() && verify.arguments().first().toBool()) {
+        qWarning().noquote() << QStringLiteral("Script KWin ainda carregado: %1").arg(scriptPath);
+    }
+}
+
 void KWinWindowBackend::shutdown() {
     m_windowEventCallback = {};
     if (m_protocol) {
@@ -377,6 +415,7 @@ void KWinWindowBackend::shutdown() {
     bus.unregisterService(QStringLiteral("org.linuxcontext.Agent"));
     m_protocol.reset();
     m_capabilities.clear();
+    unloadScript(std::exchange(m_scriptPath, QString{}));
 }
 
 #include "moc_kwin_window_backend.cpp"
