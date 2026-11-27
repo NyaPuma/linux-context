@@ -35,7 +35,9 @@ struct SolveResult final {
 };
 
 // Limite determinístico: em caso de esgotamento, nada é promovido.
-constexpr int kSearchBudget = 20000;
+// 5M estados cobrem grafos densos de 16 a 32 selectores; acima disso, o resultado é
+// conservador (ambíguo) em vez de arriscar mover janelas sem evidência de unicidade.
+constexpr int kSearchBudget = 5000000;
 
 [[nodiscard]] bool eligible(const WindowInfo& window) {
     return window.normalWindow && !window.transient;
@@ -98,15 +100,6 @@ constexpr int kSearchBudget = 20000;
 
 [[nodiscard]] bool isStrong(MatchConfidence confidence) {
     return confidence == MatchConfidence::Exact || confidence == MatchConfidence::High;
-}
-
-[[nodiscard]] MatchConfidence edgeConfidence(const QList<Edge>& edges, int windowIndex) {
-    for (const Edge& edge : edges) {
-        if (edge.windowIndex == windowIndex) {
-            return edge.confidence;
-        }
-    }
-    return MatchConfidence::None;
 }
 
 [[nodiscard]] int compareProfiles(const QList<int>& left, const QList<int>& right) {
@@ -273,15 +266,28 @@ QList<WindowMatch> match(const QList<WindowSelector>& selectors, const QList<Win
             return {};
         }
 
-        QList<int> options{-1};
+        QList<QPair<int, int>> options{{0, -1}};
         if (required > 0) {
             for (const Edge& edge : edgesByPosition.at(pos)) {
                 if (!used.contains(edge.windowIndex)) {
-                    options.append(edge.windowIndex);
+                    options.append({confidenceRank(edge.confidence), edge.windowIndex});
                 }
             }
         }
-        for (int windowIndex : options) {
+        std::stable_sort(options.begin(), options.end(),
+                         [](const QPair<int, int>& left, const QPair<int, int>& right) {
+                             if (left.first != right.first) {
+                                 return left.first > right.first;
+                             }
+                             return left.second < right.second;
+                         });
+        for (const QPair<int, int>& option : options) {
+            const int rank = option.first;
+            const int windowIndex = option.second;
+            // Um rank inferior nesta posição nunca pode igualar o melhor perfil encontrado.
+            if (best.valid && rank < best.profile.constFirst()) {
+                break;
+            }
             QList<int> nextUsed = used;
             if (windowIndex >= 0) {
                 const auto at = std::lower_bound(nextUsed.begin(), nextUsed.end(), windowIndex);
@@ -294,10 +300,7 @@ QList<WindowMatch> match(const QList<WindowSelector>& selectors, const QList<Win
                 }
                 continue;
             }
-            const MatchConfidence confidence =
-                windowIndex >= 0 ? edgeConfidence(edgesByPosition.at(pos), windowIndex)
-                                 : MatchConfidence::None;
-            QList<int> profile{confidenceRank(confidence)};
+            QList<int> profile{rank};
             profile.append(child.profile);
             const int comparison = best.valid ? compareProfiles(profile, best.profile) : 1;
             if (comparison > 0) {
