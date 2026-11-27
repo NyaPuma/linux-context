@@ -11,6 +11,8 @@ namespace {
 
 constexpr int kMaxItems = 256;
 constexpr int kMaxCoordinate = 100000;
+constexpr int kMaxString = 256;
+constexpr int kMaxTitle = 512;
 
 bool reject(QString* error, const QString& message) {
     if (error != nullptr) {
@@ -29,6 +31,10 @@ bool validGeometry(const QRect& geometry) {
            geometry.width() <= kMaxCoordinate && geometry.height() <= kMaxCoordinate;
 }
 
+QString boundedString(const QJsonValue& value, int limit) {
+    return value.toString().left(limit);
+}
+
 QJsonObject targetToJson(const WindowProtocol::WindowTarget& target) {
     QJsonObject json;
     json.insert(QStringLiteral("windowId"), target.windowId);
@@ -38,6 +44,8 @@ QJsonObject targetToJson(const WindowProtocol::WindowTarget& target) {
     json.insert(QStringLiteral("height"), target.geometry.height());
     json.insert(QStringLiteral("desktop"), target.desktop);
     json.insert(QStringLiteral("screen"), target.screen);
+    json.insert(QStringLiteral("outputName"), target.outputName);
+    json.insert(QStringLiteral("outputSerial"), target.outputSerial);
     return json;
 }
 
@@ -50,6 +58,17 @@ std::optional<WindowProtocol::WindowTarget> targetFromJson(const QJsonObject& js
                          json.value(QStringLiteral("height")).toInt());
     const int desktop = json.value(QStringLiteral("desktop")).toInt(-1);
     const int screen = json.value(QStringLiteral("screen")).toInt(-1);
+    const QJsonValue outputNameValue = json.value(QStringLiteral("outputName"));
+    const QJsonValue outputSerialValue = json.value(QStringLiteral("outputSerial"));
+    const auto isText = [](const QJsonValue& value) {
+        return value.isUndefined() || value.isNull() || value.isString();
+    };
+    if (!isText(outputNameValue) || !isText(outputSerialValue)) {
+        reject(error, QStringLiteral("target output name/serial must be strings"));
+        return std::nullopt;
+    }
+    const QString outputName = outputNameValue.toString();
+    const QString outputSerial = outputSerialValue.toString();
     if (!validId(windowId)) {
         reject(error, QStringLiteral("target windowId missing or too long"));
         return std::nullopt;
@@ -62,24 +81,42 @@ std::optional<WindowProtocol::WindowTarget> targetFromJson(const QJsonObject& js
         reject(error, QStringLiteral("target desktop/screen out of range"));
         return std::nullopt;
     }
-    return WindowProtocol::WindowTarget{windowId, geometry, desktop, screen};
+    if (outputName.size() > kMaxString || outputSerial.size() > kMaxString) {
+        reject(error, QStringLiteral("target output name/serial too long"));
+        return std::nullopt;
+    }
+    return WindowProtocol::WindowTarget{
+        windowId, geometry, desktop, screen, outputName, outputSerial,
+    };
 }
 
 QJsonObject windowToJson(const WindowInfo& window) {
     QJsonObject json;
     json.insert(QStringLiteral("id"), window.id);
-    json.insert(QStringLiteral("appId"), window.appId);
-    json.insert(QStringLiteral("title"), window.title);
+    json.insert(QStringLiteral("appId"), boundedString(window.appId, kMaxString));
+    json.insert(QStringLiteral("title"), boundedString(window.title, kMaxTitle));
+    json.insert(QStringLiteral("desktopFileName"),
+                boundedString(window.desktopFileName, kMaxString));
+    json.insert(QStringLiteral("resourceClass"), boundedString(window.resourceClass, kMaxString));
+    json.insert(QStringLiteral("resourceName"), boundedString(window.resourceName, kMaxString));
+    json.insert(QStringLiteral("windowRole"), boundedString(window.windowRole, kMaxString));
     json.insert(QStringLiteral("x"), window.geometry.x());
     json.insert(QStringLiteral("y"), window.geometry.y());
     json.insert(QStringLiteral("width"), window.geometry.width());
     json.insert(QStringLiteral("height"), window.geometry.height());
     json.insert(QStringLiteral("desktop"), window.desktop);
     json.insert(QStringLiteral("screen"), window.screen);
+    json.insert(QStringLiteral("normalWindow"), window.normalWindow);
+    json.insert(QStringLiteral("transient"), window.transient);
+    json.insert(QStringLiteral("pid"), window.pid);
+    json.insert(QStringLiteral("outputName"), boundedString(window.outputName, kMaxString));
+    json.insert(QStringLiteral("outputSerial"), boundedString(window.outputSerial, kMaxString));
     return json;
 }
 
-std::optional<WindowInfo> windowFromJson(const QJsonObject& json, QString* error) {
+// Events may describe an already deleted window, so geometry is optional there.
+std::optional<WindowInfo> windowFromJson(const QJsonObject& json, QString* error,
+                                         bool requireGeometry = true) {
     const QString id = json.value(QStringLiteral("id")).toString();
     const QRect geometry(json.value(QStringLiteral("x")).toInt(-100001),
                          json.value(QStringLiteral("y")).toInt(-100001),
@@ -91,7 +128,7 @@ std::optional<WindowInfo> windowFromJson(const QJsonObject& json, QString* error
         reject(error, QStringLiteral("window id missing or too long"));
         return std::nullopt;
     }
-    if (!validGeometry(geometry)) {
+    if (requireGeometry && !validGeometry(geometry)) {
         reject(error, QStringLiteral("window geometry out of range"));
         return std::nullopt;
     }
@@ -101,11 +138,21 @@ std::optional<WindowInfo> windowFromJson(const QJsonObject& json, QString* error
     }
     WindowInfo window;
     window.id = id;
-    window.appId = json.value(QStringLiteral("appId")).toString().left(256);
-    window.title = json.value(QStringLiteral("title")).toString().left(512);
-    window.geometry = geometry;
+    window.appId = boundedString(json.value(QStringLiteral("appId")), kMaxString);
+    window.title = boundedString(json.value(QStringLiteral("title")), kMaxTitle);
+    window.desktopFileName =
+        boundedString(json.value(QStringLiteral("desktopFileName")), kMaxString);
+    window.resourceClass = boundedString(json.value(QStringLiteral("resourceClass")), kMaxString);
+    window.resourceName = boundedString(json.value(QStringLiteral("resourceName")), kMaxString);
+    window.windowRole = boundedString(json.value(QStringLiteral("windowRole")), kMaxString);
+    window.geometry = requireGeometry || validGeometry(geometry) ? geometry : QRect{};
     window.desktop = desktop;
     window.screen = screen;
+    window.normalWindow = json.value(QStringLiteral("normalWindow")).toBool(true);
+    window.transient = json.value(QStringLiteral("transient")).toBool(false);
+    window.pid = json.value(QStringLiteral("pid")).toInt(-1);
+    window.outputName = boundedString(json.value(QStringLiteral("outputName")), kMaxString);
+    window.outputSerial = boundedString(json.value(QStringLiteral("outputSerial")), kMaxString);
     return window;
 }
 
@@ -295,6 +342,10 @@ QJsonObject toJson(const Result& result) {
     for (const QString& id : result.immutableWindows) {
         immutable.append(id);
     }
+    QJsonArray unavailable;
+    for (const QString& monitor : result.unavailableMonitors) {
+        unavailable.append(monitor);
+    }
 
     QJsonObject json;
     json.insert(QStringLiteral("protocol"), kName);
@@ -305,6 +356,7 @@ QJsonObject toJson(const Result& result) {
     json.insert(QStringLiteral("windows"), windows);
     json.insert(QStringLiteral("missingWindows"), missing);
     json.insert(QStringLiteral("immutableWindows"), immutable);
+    json.insert(QStringLiteral("unavailableMonitors"), unavailable);
     return json;
 }
 
@@ -350,6 +402,12 @@ std::optional<Result> resultFromJson(const QJsonObject& json, QString* error) {
     if (error != nullptr && !error->isEmpty()) {
         return std::nullopt;
     }
+    result.unavailableMonitors =
+        stringListFromJson(json.value(QStringLiteral("unavailableMonitors")), error,
+                           QStringLiteral("unavailableMonitors"));
+    if (error != nullptr && !error->isEmpty()) {
+        return std::nullopt;
+    }
     for (const QJsonValue& value : windowsValue.toArray()) {
         const std::optional<WindowInfo> window = windowFromJson(value.toObject(), error);
         if (!window.has_value()) {
@@ -379,10 +437,57 @@ BackendResult toBackendResult(const Result& result) {
                                result.immutableWindows.join(QStringLiteral(", "));
         }
     }
+    if (!result.unavailableMonitors.isEmpty()) {
+        backend.status = CapabilityStatus::Unavailable;
+        QStringList unnamed;
+        for (const QString& monitor : result.unavailableMonitors) {
+            if (!backend.message.contains(monitor)) {
+                unnamed.append(monitor);
+            }
+        }
+        if (!unnamed.isEmpty()) {
+            const QString detail = QStringLiteral("monitor alvo não existe: %1")
+                                       .arg(unnamed.join(QStringLiteral(", ")));
+            backend.message = backend.message.isEmpty()
+                                  ? detail
+                                  : backend.message + QStringLiteral("; ") + detail;
+        }
+    }
     if (backend.message.isEmpty()) {
         backend.message = statusName(backend.status);
     }
     return backend;
+}
+
+WindowTarget targetFromRule(const WindowRule& rule) {
+    return WindowTarget{.windowId = rule.windowId,
+                        .geometry = QRect(rule.x, rule.y, rule.width, rule.height),
+                        .desktop = rule.desktop,
+                        .screen = rule.screen,
+                        .outputName = rule.selector.outputName,
+                        .outputSerial = rule.selector.outputSerial};
+}
+
+// Sem chamador em produção: o script KWin resolve saídas em applyTargets(); aqui serve
+// apenas para verificar a regra de precedência serial/nome > índice nos testes.
+int resolveOutputIndex(const QList<WindowInfo>& outputs, const WindowTarget& target) {
+    if (!target.outputSerial.isEmpty()) {
+        for (int i = 0; i < outputs.size(); ++i) {
+            if (outputs.at(i).outputSerial == target.outputSerial) {
+                return i;
+            }
+        }
+        return -1;
+    }
+    if (!target.outputName.isEmpty()) {
+        for (int i = 0; i < outputs.size(); ++i) {
+            if (outputs.at(i).outputName == target.outputName) {
+                return i;
+            }
+        }
+        return -1;
+    }
+    return target.screen >= 0 && target.screen < outputs.size() ? target.screen : -1;
 }
 
 } // namespace WindowProtocol
@@ -458,6 +563,26 @@ void WindowProtocolSession::handleMessage(const QJsonObject& message) {
         backend.message += QStringLiteral(" (%1 tentativas)").arg(pending->attempts + 1);
     }
     complete(result->id, std::move(backend));
+}
+
+void WindowProtocolSession::handleStateMessage(const QJsonObject& message) {
+    QString error;
+    if (!validEnvelope(message, &error)) {
+        return;
+    }
+    const QString kind = message.value(QStringLiteral("kind")).toString();
+    if (kind != QStringLiteral("windowAdded") && kind != QStringLiteral("windowRemoved")) {
+        return;
+    }
+    const QJsonValue windowValue = message.value(QStringLiteral("window"));
+    if (!windowValue.isObject()) {
+        return;
+    }
+    const std::optional<WindowInfo> window = windowFromJson(windowValue.toObject(), &error, false);
+    if (!window.has_value()) {
+        return;
+    }
+    Q_EMIT windowEvents(*window, kind == QStringLiteral("windowAdded"));
 }
 
 QString WindowProtocolSession::nextCommand() {

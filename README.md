@@ -5,7 +5,7 @@ Estado: protótipo técnico — versão `0.1.0`
 
 Linux Context permite preparar, guardar e recuperar contextos de trabalho locais: aplicações, projectos, ficheiros, disposições de janelas e automatizações associadas a cada actividade.
 
-> Esta é uma versão de protótipo, não uma aplicação final. Inclui gestão de contextos em SQLite, lançamento seguro com pré-visualização e confirmação, importação/exportação JSON versionada, backend de janelas validado em Plasma Wayland, personalização, motor de automatizações e uma API de plugins declarativa. Não há suporte validado para outros compositores, carregamento de código nativo de plugins, sincronização remota nem telemetria. Ver `docs/ROADMAP.md` e `docs/capability-matrix.md`.
+> Esta é uma versão de protótipo, não uma aplicação final. Inclui gestão de contextos em SQLite, lançamento seguro com pré-visualização e confirmação, importação/exportação JSON versionada (esquema 2), restauro de janelas por identidade persistente com protocolo KWin v2, personalização, motor de automatizações e uma API de plugins declarativa. Não há suporte validado para outros compositores, multi-monitor, carregamento de código nativo de plugins, sincronização remota nem telemetria. Ver `docs/ROADMAP.md`, `docs/capability-matrix.md` e `docs/decisions/ADR-0006-window-identity.md`.
 
 ## Objectivos do produto
 
@@ -35,21 +35,22 @@ A escolha é explicada em `docs/TOOLING_AND_MCP.md` e nas decisões em `docs/dec
 
 ## Estado do protótipo
 
-- [x] Estrutura CMake/ECM/KF6 e 11 alvos CTest aprovados.
+- [x] Estrutura CMake/ECM/KF6 e 14 alvos CTest aprovados.
 - [x] Interface Kirigami completa (gestão, acções do contexto, preferências, automatizações, plugins).
 - [x] Modelo de lista ligado a QML.
 - [x] Repositório SQLite com migrações transaccionais.
 - [x] Criar, listar, editar, duplicar, ordenar, pesquisar, favoritar e remover contextos (remoção com confirmação).
 - [x] Editor das acções do contexto (aplicações `.desktop`, ficheiros e URLs) com pré-visualização dos comandos resolvidos.
-- [x] Importação/exportação JSON com esquema versionado e validação.
+- [x] Importação/exportação JSON com esquema versionado (esquema 2, aceita 1) e validação.
 - [x] Lançamento seguro de aplicações `.desktop`, ficheiros e URLs, com pré-visualização e confirmação.
-- [x] Captura/restauro limitado de janelas no Plasma Wayland (KWin 6.8.3, sessão real).
+- [x] Captura/restauro de janelas no Plasma Wayland (KWin 6.8.3, sessão real para o backend e a interface). Identificadores persistentes, protocolo v2 e recusa de mover janelas ambíguas foram validados com backend falso — não houve relançamento real de aplicações no compositor.
+- [x] Migração SQLite 4 e restauro tudo-ou-nada com espera limitada, progresso e cancelamento.
 - [x] Detecção local do compositor com matriz de capacidades explícita.
 - [x] Personalização (tema, densidade, vista, confirmação, atalho app-local) guardada em KConfig.
 - [x] Editor e motor de automatizações com gravação, exportação completa (`target`/`delayMs`) e histórico auditável.
 - [x] API de plugins declarativa com confiança explícita (nenhum código nativo é carregado).
 - [x] Metadados AppStream, ícone, template de tradução, manifesto Flatpak (esqueleto) e CI.
-- [ ] Disposições por monitor e área de trabalho virtual (vetor de janelas existe; perfis/regras não).
+- [ ] Disposições por monitor e área de trabalho virtual (o v2 guarda nome/serial do ecrã, mas perfis, regras e validação com dois monitores não existem).
 - [ ] Backends GNOME, wlroots/Hyprland e Sway.
 - [ ] Atalhos globais via `GlobalAccel` (o atalho é apenas app-local).
 - [ ] Carregamento/execução de plugins nativos e ferramentas para autores.
@@ -125,7 +126,7 @@ Depois repete a instalação. Evita misturar uma actualização parcial do Arch/
 │   ├── presentation/           # Modelos Qt expostos a QML
 │   ├── qml/                    # Interface Kirigami
 │   └── main.cpp
-├── tests/                      # Testes C++ (11 alvos CTest)
+├── tests/                      # Testes C++ (14 alvos CTest)
 ├── org.linuxcontext.LinuxContext.desktop
 ├── org.linuxcontext.LinuxContext.metainfo.xml
 ├── AGENTS.md                   # Regras para agentes de programação
@@ -154,13 +155,16 @@ Depois repete a instalação. Evita misturar uma actualização parcial do Arch/
 
 ## Validação desta entrega
 
-Verificação executada em 2026-11-26 (CachyOS, Qt 6.12.1, KDE Frameworks 6.32, Plasma Wayland):
-`cmake --preset dev`, `cmake --build --preset dev`, `ctest --preset dev --output-on-failure`
-(11/11 aprovados), `git clang-format --diff HEAD` (sem alterações), `appstreamcli validate --no-net`
-no metainfo (sem erros nem avisos), `desktop-file-validate` e `msgfmt --check --check-header`.
-A auditoria de segurança e os comandos completos estão em `docs/SECURITY_AUDIT.md` e no
-relatório da fase de lançamento. **Não** foram executados localmente um build Flatpak nem o
-workflow do GitHub Actions.
+Verificação executada em 2026-11-27 (CachyOS, Qt 6.12.1, KDE Frameworks 6.32, Plasma Wayland,
+KWin 6.8.3): `cmake --preset dev && cmake --build --preset dev && ctest --preset dev
+--output-on-failure` (14/14, 2,56 s) e o equivalente `release` (14/14, 4,46 s),
+`git clang-format --diff HEAD` (limpo), `clang-tidy` com compile DB filtrada (19 ficheiros,
+154 avisos, 0 erros), `clazy-standalone` (0 erros), `qmllint` (0 erros de sintaxe) e validadores
+de metadados (`appstreamcli`, `desktop-file-validate`, `msgfmt`). Capturas reais em
+`docs/screenshots/p3-*.png`. Comandos, resultados e limitações completos em
+`docs/TESTING.md`, auditoria em `docs/SECURITY_AUDIT.md`. **Não** foram executados localmente
+um build Flatpak nem o workflow do GitHub Actions; multi-monitor e janelas GTK/XWayland/transitórias
+permanecem por validar.
 
 A revisão 0.1.0 corrigiu a utilização de `signals`/`slots`/`emit` incompatível com `QT_NO_KEYWORDS`
 (usar `Q_SIGNALS`, `Q_SLOTS` e `Q_EMIT`) e a inclusão explícita de `QQmlContext`. Ver `docs/BUILD_FIXES.md`.

@@ -41,6 +41,7 @@ class KWinWindowBackend final : public QObject, public WindowManagerBackend {
     [[nodiscard]] QSet<Capability> capabilities() const override;
 
     void listWindows(std::function<void(BackendResult)> callback) override;
+    void subscribeWindowEvents(std::function<void(WindowInfo, bool)> callback) override;
     void captureLayout(std::function<void(BackendResult)> callback) override;
     void restoreLayout(const WindowLayout& layout,
                        std::function<void(BackendResult)> callback) override;
@@ -63,5 +64,6 @@ class KWinWindowBackend final : public QObject, public WindowManagerBackend {
 
     QString m_lastError;
     QSet<Capability> m_capabilities;
+    std::function<void(WindowInfo, bool)> m_windowEventCallback;
     std::unique_ptr<WindowProtocolSession> m_protocol;
 };

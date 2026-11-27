@@ -1,4 +1,5 @@
 #include "application/workspace_serializer.h"
+#include "domain/window_identity.h"
 #include "infrastructure/database.h"
 #include "infrastructure/workspace_repository.h"
 
@@ -55,6 +56,19 @@ std::optional<WindowLayout> sampleLayout() {
     rule.y = 20;
     rule.width = 800;
     rule.height = 600;
+    rule.selector.desktopFileName = QStringLiteral("org.kde.kate");
+    rule.selector.resourceClass = QStringLiteral("kate");
+    rule.selector.resourceName = QStringLiteral("kate");
+    rule.selector.windowRole = QStringLiteral("mainWindow");
+    rule.selector.normalizedTitle = normalizeTitle(QStringLiteral("Untitled — Kate"));
+    rule.selector.titleKey = titleKeyFor(rule.selector.normalizedTitle);
+    rule.selector.outputName = QStringLiteral("eDP-1");
+    rule.selector.outputSerial = QStringLiteral("serial-1");
+    rule.selector.legacyWindowId = rule.windowId;
+    rule.selector.userRuleId = QStringLiteral("regra-1");
+    rule.selector.normalWindow = true;
+    rule.selector.transient = false;
+    rule.selector.ordinal = 2;
 
     WindowLayout layout;
     layout.id = QStringLiteral("layout-1");
@@ -143,6 +157,48 @@ QJsonObject withWorkspaceField(const QJsonObject& root, const QString& field,
     return result;
 }
 
+QJsonObject withWindowField(const QJsonObject& root, const QString& field,
+                            const QJsonValue& value) {
+    QJsonObject result = root;
+    QJsonObject workspace = result.value(QStringLiteral("workspace")).toObject();
+    QJsonObject layout = workspace.value(QStringLiteral("windowLayout")).toObject();
+    QJsonArray windows = layout.value(QStringLiteral("windows")).toArray();
+    QJsonObject window = windows.isEmpty() ? QJsonObject() : windows.at(0).toObject();
+    if (value.isNull()) {
+        window.remove(field);
+    } else {
+        window.insert(field, value);
+    }
+    if (windows.isEmpty()) {
+        windows.append(window);
+    } else {
+        windows.replace(0, window);
+    }
+    layout.insert(QStringLiteral("windows"), windows);
+    workspace.insert(QStringLiteral("windowLayout"), layout);
+    result.insert(QStringLiteral("workspace"), workspace);
+    return result;
+}
+
+QJsonObject withSelectorField(const QJsonObject& root, const QString& field,
+                              const QJsonValue& value) {
+    QJsonObject window = root.value(QStringLiteral("workspace"))
+                             .toObject()
+                             .value(QStringLiteral("windowLayout"))
+                             .toObject()
+                             .value(QStringLiteral("windows"))
+                             .toArray()
+                             .at(0)
+                             .toObject();
+    QJsonObject selector = window.value(QStringLiteral("selector")).toObject();
+    if (value.isNull()) {
+        selector.remove(field);
+    } else {
+        selector.insert(field, value);
+    }
+    return withWindowField(root, QStringLiteral("selector"), selector);
+}
+
 int tableRowCount(const Database& database, const QString& statement) {
     QSqlQuery query(statement, database.database());
     return query.next() ? query.value(0).toInt() : -1;
@@ -166,6 +222,10 @@ class WorkspaceSerializerTest final : public QObject {
     void automationActionsRoundTripWithTargetAndDelay();
     void acceptsLegacyAutomationActions();
     void rejectsInvalidAutomationActionsAndAppearance();
+    void exportsSchema2WithSelectorsAndRoundTrips();
+    void importsSchema1LegacyLayoutMigratingSelector();
+    void rejectsFutureSchemaVersionWithActionableMessage();
+    void rejectsUnknownSelectorKeysAndWrongTypes();
 };
 
 void WorkspaceSerializerTest::roundTripExportValidateImport() {
@@ -268,7 +328,7 @@ void WorkspaceSerializerTest::windowRulePlacementRoundTrips() {
 }
 
 void WorkspaceSerializerTest::rejectsUnsupportedVersion() {
-    for (const double version : {2.0, 1.5, 1.9}) {
+    for (const double version : {0.0, 1.5, 1.9, -1.0}) {
         QJsonObject object = rootObject(sampleExport());
         object.insert(QStringLiteral("schemaVersion"), version);
         const QByteArray data = QJsonDocument(object).toJson(QJsonDocument::Compact);
@@ -479,6 +539,170 @@ void WorkspaceSerializerTest::rejectsInvalidAutomationActionsAndAppearance() {
                                          QStringLiteral("vermelho")))
             .toJson(),
         &error));
+}
+
+void WorkspaceSerializerTest::exportsSchema2WithSelectorsAndRoundTrips() {
+    const QByteArray data = sampleExport();
+    const QJsonObject root = rootObject(data);
+    QCOMPARE(root.value(QStringLiteral("schemaVersion")).toInt(), 2);
+
+    const QJsonObject exportedSelector = root.value(QStringLiteral("workspace"))
+                                             .toObject()
+                                             .value(QStringLiteral("windowLayout"))
+                                             .toObject()
+                                             .value(QStringLiteral("windows"))
+                                             .toArray()
+                                             .at(0)
+                                             .toObject()
+                                             .value(QStringLiteral("selector"))
+                                             .toObject();
+    const WindowSelector expected = sampleLayout()->windows.first().selector;
+    QCOMPARE(exportedSelector.value(QStringLiteral("desktopFileName")).toString(),
+             expected.desktopFileName);
+    QCOMPARE(exportedSelector.value(QStringLiteral("resourceClass")).toString(),
+             expected.resourceClass);
+    QCOMPARE(exportedSelector.value(QStringLiteral("resourceName")).toString(),
+             expected.resourceName);
+    QCOMPARE(exportedSelector.value(QStringLiteral("windowRole")).toString(), expected.windowRole);
+    QCOMPARE(exportedSelector.value(QStringLiteral("normalizedTitle")).toString(),
+             expected.normalizedTitle);
+    QCOMPARE(exportedSelector.value(QStringLiteral("titleKey")).toString(), expected.titleKey);
+    QCOMPARE(exportedSelector.value(QStringLiteral("outputName")).toString(), expected.outputName);
+    QCOMPARE(exportedSelector.value(QStringLiteral("outputSerial")).toString(),
+             expected.outputSerial);
+    QCOMPARE(exportedSelector.value(QStringLiteral("legacyWindowId")).toString(),
+             expected.legacyWindowId);
+    QCOMPARE(exportedSelector.value(QStringLiteral("userRuleId")).toString(), expected.userRuleId);
+    QCOMPARE(exportedSelector.value(QStringLiteral("normalWindow")).toBool(),
+             expected.normalWindow);
+    QCOMPARE(exportedSelector.value(QStringLiteral("transient")).toBool(), expected.transient);
+    QCOMPARE(exportedSelector.value(QStringLiteral("ordinal")).toInt(), expected.ordinal);
+
+    QString error;
+    QVERIFY2(WorkspaceSerializer::validate(data, &error), qPrintable(error));
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    Database database(directory.filePath(QStringLiteral("test.sqlite3")));
+    WorkspaceRepository repository(&database);
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+    QVERIFY2(WorkspaceSerializer::importWorkspace(data, &repository, &error).has_value(),
+             qPrintable(error));
+
+    const auto stored = repository.windowLayout(sampleWorkspace().id, &error);
+    QVERIFY2(stored.has_value(), qPrintable(error));
+    QCOMPARE(stored->windows.size(), 1);
+    QCOMPARE(stored->windows.first().windowId, expected.legacyWindowId);
+    const WindowSelector actual = stored->windows.first().selector;
+    QCOMPARE(actual.desktopFileName, expected.desktopFileName);
+    QCOMPARE(actual.resourceClass, expected.resourceClass);
+    QCOMPARE(actual.resourceName, expected.resourceName);
+    QCOMPARE(actual.windowRole, expected.windowRole);
+    QCOMPARE(actual.normalizedTitle, expected.normalizedTitle);
+    QCOMPARE(actual.titleKey, expected.titleKey);
+    QCOMPARE(actual.outputName, expected.outputName);
+    QCOMPARE(actual.outputSerial, expected.outputSerial);
+    QCOMPARE(actual.legacyWindowId, expected.legacyWindowId);
+    QCOMPARE(actual.userRuleId, expected.userRuleId);
+    QCOMPARE(actual.normalWindow, expected.normalWindow);
+    QCOMPARE(actual.transient, expected.transient);
+    QCOMPARE(actual.ordinal, expected.ordinal);
+    QCOMPARE(tableRowCount(
+                 database,
+                 QStringLiteral("SELECT identity_version FROM window_layouts WHERE workspace_id = "
+                                "'%1'")
+                     .arg(sampleWorkspace().id)),
+             1);
+
+    const QByteArray reexported =
+        QJsonDocument(WorkspaceSerializer::exportWorkspace(sampleWorkspace(), sampleEntries(),
+                                                           stored, sampleAutomations()))
+            .toJson(QJsonDocument::Compact);
+    QVERIFY2(WorkspaceSerializer::validate(reexported, &error), qPrintable(error));
+    QCOMPARE(rootObject(reexported), root);
+}
+
+void WorkspaceSerializerTest::importsSchema1LegacyLayoutMigratingSelector() {
+    QJsonObject root = rootObject(sampleExport());
+    root.insert(QStringLiteral("schemaVersion"), 1);
+    root = withWindowField(root, QStringLiteral("selector"), QJsonValue(QJsonValue::Null));
+    const QByteArray legacy = QJsonDocument(root).toJson(QJsonDocument::Compact);
+
+    QString error;
+    QVERIFY2(WorkspaceSerializer::validate(legacy, &error), qPrintable(error));
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    Database database(directory.filePath(QStringLiteral("test.sqlite3")));
+    WorkspaceRepository repository(&database);
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+    QVERIFY2(WorkspaceSerializer::importWorkspace(legacy, &repository, &error).has_value(),
+             qPrintable(error));
+
+    const auto stored = repository.windowLayout(sampleWorkspace().id, &error);
+    QVERIFY2(stored.has_value(), qPrintable(error));
+    QCOMPARE(stored->windows.size(), 1);
+    const WindowRule& rule = stored->windows.first();
+    QCOMPARE(rule.windowId, QStringLiteral("janela-1"));
+    QCOMPARE(rule.x, 10);
+    QCOMPARE(rule.y, 20);
+    QCOMPARE(rule.width, 800);
+    QCOMPARE(rule.height, 600);
+    QCOMPARE(rule.selector.legacyWindowId, rule.windowId);
+    QVERIFY(rule.selector.desktopFileName.isEmpty());
+    QVERIFY(rule.selector.normalizedTitle.isEmpty());
+    QCOMPARE(rule.selector.ordinal, -1);
+    QVERIFY(rule.selector.normalWindow);
+    QVERIFY(!rule.selector.transient);
+
+    QSqlQuery query(database.database());
+    QVERIFY(query.exec(QStringLiteral("SELECT windows FROM window_layouts WHERE workspace_id = '") +
+                       sampleWorkspace().id + QStringLiteral("'")));
+    QVERIFY(query.next());
+    const QJsonArray windows = QJsonDocument::fromJson(query.value(0).toString().toUtf8()).array();
+    QCOMPARE(windows.size(), 1);
+    QCOMPARE(windows.at(0)
+                 .toObject()
+                 .value(QStringLiteral("selector"))
+                 .toObject()
+                 .value(QStringLiteral("legacyWindowId"))
+                 .toString(),
+             rule.windowId);
+}
+
+void WorkspaceSerializerTest::rejectsFutureSchemaVersionWithActionableMessage() {
+    QJsonObject root = rootObject(sampleExport());
+    root.insert(QStringLiteral("schemaVersion"), 3);
+    const QByteArray data = QJsonDocument(root).toJson(QJsonDocument::Compact);
+
+    QString error;
+    QVERIFY(!WorkspaceSerializer::validate(data, &error));
+    QVERIFY2(error.contains(QStringLiteral("3")), qPrintable(error));
+    QVERIFY2(error.contains(QStringLiteral("1 e 2")), qPrintable(error));
+    QVERIFY(!WorkspaceSerializer::importWorkspace(data, nullptr, &error).has_value());
+    QVERIFY2(!error.isEmpty(), "a importação tem de explicar a rejeição");
+}
+
+void WorkspaceSerializerTest::rejectsUnknownSelectorKeysAndWrongTypes() {
+    {
+        const QJsonObject object = withSelectorField(
+            rootObject(sampleExport()), QStringLiteral("unexpected"), QStringLiteral("x"));
+        QString error;
+        QVERIFY(!WorkspaceSerializer::validate(QJsonDocument(object).toJson(), &error));
+        QVERIFY2(error.contains(QStringLiteral("chave desconhecida")), qPrintable(error));
+    }
+    {
+        const QJsonObject object = withSelectorField(
+            rootObject(sampleExport()), QStringLiteral("normalWindow"), QStringLiteral("yes"));
+        QString error;
+        QVERIFY(!WorkspaceSerializer::validate(QJsonDocument(object).toJson(), &error));
+        QVERIFY2(!error.isEmpty(), "tipo inválido no selector tem de ser rejeitado");
+    }
+    {
+        const QJsonObject object =
+            withSelectorField(rootObject(sampleExport()), QStringLiteral("ordinal"), 1.5);
+        QString error;
+        QVERIFY(!WorkspaceSerializer::validate(QJsonDocument(object).toJson(), &error));
+        QVERIFY2(!error.isEmpty(), "ordinal não inteiro tem de ser rejeitado");
+    }
 }
 
 QTEST_GUILESS_MAIN(WorkspaceSerializerTest)
