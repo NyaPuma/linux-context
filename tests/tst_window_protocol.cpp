@@ -21,7 +21,12 @@ Command sampleCommand(CommandKind kind) {
     Command command;
     command.id = QStringLiteral("req-1");
     command.kind = kind;
-    command.targets = {WindowTarget{QStringLiteral("{window-1}"), QRect(10, 20, 800, 600), 2, 1}};
+    command.targets = {WindowTarget{.windowId = QStringLiteral("{window-1}"),
+                                    .geometry = QRect(10, 20, 800, 600),
+                                    .desktop = 2,
+                                    .screen = 1,
+                                    .outputName = {},
+                                    .outputSerial = {}}};
     command.desktop = 2;
     command.screen = 1;
     return command;
@@ -31,7 +36,12 @@ Command restoreCommand(const QString& id) {
     Command command;
     command.id = id;
     command.kind = CommandKind::Restore;
-    command.targets = {WindowTarget{QStringLiteral("{late}"), QRect(10, 20, 800, 600), -1, -1}};
+    command.targets = {WindowTarget{.windowId = QStringLiteral("{late}"),
+                                    .geometry = QRect(10, 20, 800, 600),
+                                    .desktop = -1,
+                                    .screen = -1,
+                                    .outputName = {},
+                                    .outputSerial = {}}};
     return command;
 }
 
@@ -64,6 +74,54 @@ QString waitForCommand(WindowProtocolSession& protocol, int timeoutMs = 1000) {
     return {};
 }
 
+WindowInfo richWindow() {
+    WindowInfo window;
+    window.id = QStringLiteral("{window-1}");
+    window.appId = QStringLiteral("org.kde.dolphin");
+    window.title = QStringLiteral("Ficheiros");
+    window.desktopFileName = QStringLiteral("org.kde.dolphin.desktop");
+    window.resourceClass = QStringLiteral("dolphin");
+    window.resourceName = QStringLiteral("dolphin");
+    window.windowRole = QStringLiteral("mainwindow");
+    window.geometry = QRect(12, 34, 560, 789);
+    window.desktop = 1;
+    window.screen = 0;
+    window.normalWindow = true;
+    window.transient = false;
+    window.pid = 4242;
+    window.outputName = QStringLiteral("eDP-1");
+    window.outputSerial = QStringLiteral("serial-1");
+    return window;
+}
+
+QJsonObject windowJson(const WindowInfo& window) {
+    Result result;
+    result.windows = {window};
+    return toJson(result).value(QStringLiteral("windows")).toArray().at(0).toObject();
+}
+
+QJsonObject stateEvent(const QString& id, const QString& kind, const WindowInfo& window) {
+    QJsonObject event;
+    event.insert(QStringLiteral("protocol"), kName);
+    event.insert(QStringLiteral("version"), kVersion);
+    event.insert(QStringLiteral("id"), id);
+    event.insert(QStringLiteral("kind"), kind);
+    event.insert(QStringLiteral("window"), windowJson(window));
+    return event;
+}
+
+QList<WindowInfo> twoOutputs() {
+    WindowInfo first;
+    first.outputName = QStringLiteral("eDP-1");
+    first.outputSerial = QStringLiteral("serial-1");
+    first.screen = 0;
+    WindowInfo second;
+    second.outputName = QStringLiteral("HDMI-1");
+    second.outputSerial = QStringLiteral("serial-2");
+    second.screen = 1;
+    return {first, second};
+}
+
 } // namespace
 
 class WindowProtocolTest final : public QObject {
@@ -84,6 +142,13 @@ class WindowProtocolTest final : public QObject {
     void lateWindowRetryExhaustionFails();
     void scriptInstallRefusesSymlink();
     void liveSessionProbe();
+    void v2EnvelopeIsUsed();
+    void v1EnvelopeIsRejected();
+    void targetOutputFieldsRoundTrip();
+    void windowIdentityFieldsRoundTrip();
+    void pushStateEmitsWindowEventWithoutCompleting();
+    void pushStateRejectsMalformedEvents();
+    void outputResolutionPrefersIdentityThenIndex();
 };
 
 void WindowProtocolTest::commandRoundTrip() {
@@ -308,9 +373,21 @@ void WindowProtocolTest::scriptInstallsWithoutRoot() {
     QFile script(QDir(base).filePath(QStringLiteral("contents/code/main.js")));
     QVERIFY(script.open(QIODevice::ReadOnly));
     const QByteArray source = script.readAll();
-    QVERIFY(source.contains("org.linuxcontext.kwin.v1"));
+    QVERIFY(source.contains("org.linuxcontext.kwin.v2"));
     QVERIFY(source.contains("callDBus"));
     QVERIFY(source.contains("workspace.stackingOrder"));
+    QVERIFY(source.contains("workspace.windowAdded"));
+    QVERIFY(source.contains("workspace.windowRemoved"));
+    QVERIFY(source.contains("PushState"));
+    QVERIFY(source.contains("serialNumber"));
+    QVERIFY(source.contains("desktopFileName"));
+    QVERIFY(source.contains("resourceClass"));
+    QVERIFY(source.contains("resourceName"));
+    QVERIFY(source.contains("windowRole"));
+    QVERIFY(source.contains("normalWindow"));
+    QVERIFY(source.contains("transient"));
+    QVERIFY(source.contains("pid"));
+    QVERIFY(source.contains("unavailable"));
 
     qputenv("XDG_DATA_HOME", oldDataHome);
 }
@@ -566,6 +643,205 @@ void WindowProtocolTest::liveSessionProbe() {
     if (!hold.isEmpty()) {
         QTest::qWait(hold.toInt());
     }
+}
+
+void WindowProtocolTest::v2EnvelopeIsUsed() {
+    QCOMPARE(kVersion, 2);
+    QCOMPARE(kName, QStringLiteral("org.linuxcontext.kwin.v2"));
+
+    const QJsonObject command = toJson(sampleCommand(CommandKind::List));
+    QCOMPARE(command.value(QStringLiteral("protocol")).toString(), kName);
+    QCOMPARE(command.value(QStringLiteral("version")).toInt(), 2);
+    Result result;
+    result.id = QStringLiteral("req-v2");
+    const QJsonObject response = toJson(result);
+    QCOMPARE(response.value(QStringLiteral("protocol")).toString(), kName);
+    QCOMPARE(response.value(QStringLiteral("version")).toInt(), 2);
+}
+
+void WindowProtocolTest::v1EnvelopeIsRejected() {
+    QJsonObject command = toJson(sampleCommand(CommandKind::List));
+    command[QStringLiteral("protocol")] = QStringLiteral("org.linuxcontext.kwin.v1");
+    command[QStringLiteral("version")] = 1;
+    QString error;
+    QVERIFY(!commandFromJson(command, &error));
+    QVERIFY(error.contains(QStringLiteral("protocol"), Qt::CaseInsensitive));
+
+    Result result;
+    result.id = QStringLiteral("req-v1");
+    QJsonObject response = toJson(result);
+    response[QStringLiteral("protocol")] = QStringLiteral("org.linuxcontext.kwin.v1");
+    response[QStringLiteral("version")] = 1;
+    QVERIFY(!resultFromJson(response, &error));
+    QVERIFY(error.contains(QStringLiteral("protocol"), Qt::CaseInsensitive));
+}
+
+void WindowProtocolTest::targetOutputFieldsRoundTrip() {
+    Command command = sampleCommand(CommandKind::Restore);
+    command.targets.first().outputName = QStringLiteral("HDMI-1");
+    command.targets.first().outputSerial = QStringLiteral("serial-2");
+    const QJsonObject json = toJson(command);
+    const QJsonObject targetJson =
+        payloadOf(json).value(QStringLiteral("targets")).toArray().at(0).toObject();
+    QCOMPARE(targetJson.value(QStringLiteral("outputName")).toString(), QStringLiteral("HDMI-1"));
+    QCOMPARE(targetJson.value(QStringLiteral("outputSerial")).toString(),
+             QStringLiteral("serial-2"));
+
+    QString error;
+    const std::optional<Command> decoded = commandFromJson(json, &error);
+    QVERIFY2(decoded.has_value(), qPrintable(error));
+    QCOMPARE(decoded->targets.first().outputName, command.targets.first().outputName);
+    QCOMPARE(decoded->targets.first().outputSerial, command.targets.first().outputSerial);
+
+    QJsonObject wrongType = json;
+    QJsonObject typedTarget = targetJson;
+    typedTarget[QStringLiteral("outputSerial")] = 42;
+    QJsonObject typedPayload = payloadOf(wrongType);
+    typedPayload[QStringLiteral("targets")] = QJsonArray{typedTarget};
+    wrongType[QStringLiteral("payload")] = typedPayload;
+    QVERIFY(!commandFromJson(wrongType, &error));
+
+    QJsonObject oversized = json;
+    QJsonObject badTarget = targetJson;
+    badTarget[QStringLiteral("outputSerial")] = QString(257, QLatin1Char('x'));
+    QJsonObject payload = payloadOf(oversized);
+    payload[QStringLiteral("targets")] = QJsonArray{badTarget};
+    oversized[QStringLiteral("payload")] = payload;
+    QVERIFY(!commandFromJson(oversized, &error));
+}
+
+void WindowProtocolTest::windowIdentityFieldsRoundTrip() {
+    WindowInfo window = richWindow();
+    Result result;
+    result.id = QStringLiteral("req-rich");
+    result.status = CapabilityStatus::Supported;
+    result.windows = {window};
+
+    const QJsonObject json = windowJson(window);
+    QCOMPARE(json.value(QStringLiteral("desktopFileName")).toString(), window.desktopFileName);
+    QCOMPARE(json.value(QStringLiteral("resourceClass")).toString(), window.resourceClass);
+    QCOMPARE(json.value(QStringLiteral("resourceName")).toString(), window.resourceName);
+    QCOMPARE(json.value(QStringLiteral("windowRole")).toString(), window.windowRole);
+    QCOMPARE(json.value(QStringLiteral("normalWindow")).toBool(), window.normalWindow);
+    QCOMPARE(json.value(QStringLiteral("transient")).toBool(), window.transient);
+    QCOMPARE(json.value(QStringLiteral("pid")).toInt(-1), window.pid);
+    QCOMPARE(json.value(QStringLiteral("outputName")).toString(), window.outputName);
+    QCOMPARE(json.value(QStringLiteral("outputSerial")).toString(), window.outputSerial);
+
+    QString error;
+    const std::optional<Result> decoded = resultFromJson(toJson(result), &error);
+    QVERIFY2(decoded.has_value(), qPrintable(error));
+    const WindowInfo& got = decoded->windows.first();
+    QCOMPARE(got.desktopFileName, window.desktopFileName);
+    QCOMPARE(got.resourceClass, window.resourceClass);
+    QCOMPARE(got.resourceName, window.resourceName);
+    QCOMPARE(got.windowRole, window.windowRole);
+    QCOMPARE(got.normalWindow, window.normalWindow);
+    QCOMPARE(got.transient, window.transient);
+    QCOMPARE(got.pid, window.pid);
+    QCOMPARE(got.outputName, window.outputName);
+    QCOMPARE(got.outputSerial, window.outputSerial);
+
+    WindowInfo flags = richWindow();
+    flags.normalWindow = false;
+    flags.transient = true;
+    flags.pid = -1;
+    flags.windowRole = QString(300, QLatin1Char('r'));
+    result.windows = {flags};
+    const std::optional<Result> flagsDecoded = resultFromJson(toJson(result), &error);
+    QVERIFY2(flagsDecoded.has_value(), qPrintable(error));
+    QVERIFY(!flagsDecoded->windows.first().normalWindow);
+    QVERIFY(flagsDecoded->windows.first().transient);
+    QCOMPARE(flagsDecoded->windows.first().pid, -1);
+    QCOMPARE(flagsDecoded->windows.first().windowRole.size(), 256);
+}
+
+void WindowProtocolTest::pushStateEmitsWindowEventWithoutCompleting() {
+    WindowProtocolSession protocol(3000);
+    bool completed = false;
+    protocol.execute(sampleCommand(CommandKind::List),
+                     [&completed](BackendResult) { completed = true; });
+    QCOMPARE(protocol.pendingCount(), 1);
+
+    QList<QPair<WindowInfo, bool>> events;
+    QObject::connect(
+        &protocol, &WindowProtocolSession::windowEvents, &protocol,
+        [&events](const WindowInfo& info, bool added) { events.append(qMakePair(info, added)); });
+
+    KWinAgentAdaptor adaptor(&protocol, nullptr);
+    const WindowInfo window = richWindow();
+    const QString addedId = QStringLiteral("event-added");
+    const QByteArray addedJson =
+        QJsonDocument(stateEvent(addedId, QStringLiteral("windowAdded"), window))
+            .toJson(QJsonDocument::Compact);
+    adaptor.PushState(addedId, QString::fromUtf8(addedJson));
+    QCOMPARE(events.size(), 1);
+    QVERIFY(events.first().second);
+    QCOMPARE(events.first().first.id, window.id);
+    QCOMPARE(events.first().first.outputName, window.outputName);
+    QCOMPARE(events.first().first.outputSerial, window.outputSerial);
+    QCOMPARE(events.first().first.desktopFileName, window.desktopFileName);
+    QVERIFY(!completed);
+    QCOMPARE(protocol.pendingCount(), 1);
+
+    const QString removedId = QStringLiteral("event-removed");
+    const QByteArray removedJson =
+        QJsonDocument(stateEvent(removedId, QStringLiteral("windowRemoved"), window))
+            .toJson(QJsonDocument::Compact);
+    adaptor.PushState(removedId, QString::fromUtf8(removedJson));
+    QCOMPARE(events.size(), 2);
+    QVERIFY(!events.at(1).second);
+    QVERIFY(!completed);
+    QCOMPARE(protocol.pendingCount(), 1);
+
+    protocol.handleMessage(responseFor(QStringLiteral("req-1"), CapabilityStatus::Supported));
+    QVERIFY(completed);
+    QCOMPARE(protocol.pendingCount(), 0);
+}
+
+void WindowProtocolTest::pushStateRejectsMalformedEvents() {
+    WindowProtocolSession protocol(3000);
+    int events = 0;
+    QObject::connect(&protocol, &WindowProtocolSession::windowEvents, &protocol,
+                     [&events](const WindowInfo&, bool) { ++events; });
+
+    const WindowInfo window = richWindow();
+    QJsonObject bad = stateEvent(QStringLiteral("bad"), QStringLiteral("windowAdded"), window);
+    bad[QStringLiteral("version")] = 1;
+    protocol.handleStateMessage(bad);
+    QCOMPARE(events, 0);
+
+    bad = stateEvent(QStringLiteral("bad"), QStringLiteral("explode"), window);
+    protocol.handleStateMessage(bad);
+    QCOMPARE(events, 0);
+
+    bad = stateEvent(QStringLiteral("bad"), QStringLiteral("windowAdded"), window);
+    bad[QStringLiteral("window")] = QJsonObject();
+    protocol.handleStateMessage(bad);
+    QCOMPARE(events, 0);
+}
+
+void WindowProtocolTest::outputResolutionPrefersIdentityThenIndex() {
+    const QList<WindowInfo> outputs = twoOutputs();
+    WindowTarget target;
+    QCOMPARE(resolveOutputIndex(outputs, target), -1);
+
+    target.screen = 0;
+    QCOMPARE(resolveOutputIndex(outputs, target), 0);
+    target.screen = 99;
+    QCOMPARE(resolveOutputIndex(outputs, target), -1);
+
+    target.outputSerial = QStringLiteral("serial-2");
+    QCOMPARE(resolveOutputIndex(outputs, target), 1); // identity beats fallback index
+    target.outputSerial = QStringLiteral("missing-serial");
+    QCOMPARE(resolveOutputIndex(outputs, target), -1); // no silent fallback
+
+    target.outputSerial.clear();
+    target.outputName = QStringLiteral("eDP-1");
+    target.screen = 1;
+    QCOMPARE(resolveOutputIndex(outputs, target), 0); // name beats fallback index
+    target.outputName = QStringLiteral("missing-name");
+    QCOMPARE(resolveOutputIndex(outputs, target), -1);
 }
 
 QTEST_MAIN(WindowProtocolTest)

@@ -15,8 +15,8 @@ class QTimer;
 
 namespace WindowProtocol {
 
-inline constexpr int kVersion = 1;
-inline constexpr QLatin1String kName{"org.linuxcontext.kwin.v1"};
+inline constexpr int kVersion = 2;
+inline constexpr QLatin1String kName{"org.linuxcontext.kwin.v2"};
 inline constexpr int kMaxRestoreRetries = 3;
 inline constexpr int kRestoreRetryDelayMs = 150;
 
@@ -27,6 +27,8 @@ struct WindowTarget final {
     QRect geometry;
     int desktop = -1;
     int screen = -1;
+    QString outputName;
+    QString outputSerial;
 };
 
 struct Command final {
@@ -59,6 +61,10 @@ struct Result final {
                                                    QString* error = nullptr);
 [[nodiscard]] BackendResult toBackendResult(const Result& result);
 
+// Resolve a monitor by stable output identity before falling back to a numeric index.
+// Returns -1 when the named/serialised output does not exist (no silent fallback).
+[[nodiscard]] int resolveOutputIndex(const QList<WindowInfo>& outputs, const WindowTarget& target);
+
 } // namespace WindowProtocol
 
 class WindowProtocolSession final : public QObject {
@@ -79,9 +85,13 @@ class WindowProtocolSession final : public QObject {
     void execute(const WindowProtocol::Command& command,
                  std::function<void(BackendResult)> callback);
     void handleMessage(const QJsonObject& message);
+    void handleStateMessage(const QJsonObject& message);
     [[nodiscard]] QString nextCommand();
     [[nodiscard]] int pendingCount() const;
     void cancelPending(const QString& message);
+
+  Q_SIGNALS:
+    void windowEvents(const WindowInfo& info, bool added);
 
   private:
     void complete(const QString& id, BackendResult result);
