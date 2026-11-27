@@ -1,8 +1,11 @@
 # Matriz de capacidades — KDE Plasma 6 / Wayland
 
-Estado verificado em 2026-11-27 numa sessão real: KWin 6.8.3, Qt 6.12.1, Plasma Wayland,
-1 ecrã (`eDP-1`, 1920x1080, escala 1), 1 área de trabalho virtual. A Fase 3.1 elevou o protocolo
-para a versão 2; a matriz continua limitada ao que foi realmente exercitado nessa sessão.
+Estado verificado em 2026-11-27: KWin 6.8.3, Qt 6.12.1, Plasma Wayland. Sessão real do
+utilizador com 1 ecrã (`eDP-1`, 1920x1080, escala 1), 1 área de trabalho virtual; sessão KWin
+**virtual isolada com 2 ecrãs** (`Virtual-0`/`Virtual-1`, 1280x800 cada, escala 1) usada apenas
+para investigação multi-monitor (evidência em `docs/evidence/p32-two-output-kwin-virtual.md`).
+A Fase 3.1 elevou o protocolo para a versão 2; a matriz continua limitada ao que foi realmente
+exercitado — ver os graus de evidência no fim deste ficheiro.
 
 ## Matriz por compositor detectado
 
@@ -70,7 +73,7 @@ e, quando uma capacidade não foi exercitada em sessão múltipla, o limite est�
 | `MoveResizeWindows` | `Supported` por janela | `move` com a geometria actual de uma janela Dolphin devolveu `ok` | `moveable === false` ou `resizeable === false` (ex.: painéis Plasmashell) devolve `Failed` com `immutableWindows`; não é ignorado |
 | `SwitchVirtualDesktop` | `Supported` | `switchDesktop(0, ecrã actual)` devolveu `ok` | Sessão de teste tem apenas 1 desktop; troca entre vários desktops não foi exercitada |
 | `MoveWindowBetweenDesktops` | `Supported` por API; não verificado em sessão múltipla | Script usa `window.desktops = [workspace.desktops[i]]` | Índice de desktop é posicional e pode mudar se a topologia virtual mudar; sessão de teste tem 1 desktop |
-| `IdentifyDisplays` | `Supported` para o ecrã actual | Janelas reportaram `screen = 0`, correspondente a `eDP-1`; a v2 captura também `output.name`/`serialNumber` | Índice legado ainda é usado como fallback; mapeamento com dois ecrãs, scale misto e mudança de topologia **não** foram validados |
+| `IdentifyDisplays` | `Supported` por `output.name` | Sessão real: `screen = 0` = `eDP-1`. KWin virtual com 2 ecrãs: `workspace.screens` devolveu `Virtual-0` (0,0 1280x800) e `Virtual-1` (1280,0 1280x800); `list` no script v2 reportou `screen`/`outputName` correctos por janela; `move` por nome e com nome ausente (`unavailable`) observados no compositor | `output.serialNumber` veio **vazio** nos ecrãs virtuais, pelo que matching por serial não foi verificado em execução; índice legado é fallback; escala mista, reordenação, desconexão e **monitores físicos** não foram validados |
 
 - `desktop` e `screen` de cada janela são opcionais no formato exportado (compatível com exports
   antigos) e reaplicados por janela no restauro; valores inválidos falham em vez de serem ignorados.
@@ -97,7 +100,8 @@ e, quando uma capacidade não foi exercitada em sessão múltipla, o limite est�
   ecrã inteiro, maximização, actividades ou estado de tiling).
 - Alterações de escala/topologia entre captura e restauro não são reconciliadas: a v2 prefere
   serial/nome do ecrã, mas os índices de ecrã/desktop ainda são fallback e podem não corresponder
-  ao layout original. Não há validação em sessão com dois ecrãs.
+  ao layout original. Há validação real num KWin virtual com dois ecrãs (nome e geometria; ver
+  evidência), mas **não** com dois monitores físicos, escala mista ou reordenação/desconexão.
 - Janelas XWayland, diálogos transitórios, GTK e aplicações Qt não foram todas exercitadas; a matriz
   acima não afirma compatibilidade para esses casos. O matcher exclui janelas transitórias e não
   normais em vez de arriscar movê-las.
@@ -112,3 +116,16 @@ e, quando uma capacidade não foi exercitada em sessão múltipla, o limite est�
   `org.kde.kwin.Scripting.unloadScript`.
 - `org.kde.kwin.Scripting.start()` inicia todos os scripts carregados, não apenas este.
 - Não há telemetria, sincronização remota, root ou comandos de shell no protocolo.
+
+## Graus de evidência (não confundir)
+
+| Grau | O que é | O que prova | O que **não** prova |
+|---|---|---|---|
+| Teste unitário | C++ com backend falso e compositor simulado (`ctest`) | Contratos, validação, tudo-ou-nada, monitor ausente por serial/nome | Comportamento do KWin real |
+| Simulação JS | `tests/js/kwin-restore-atomicity.cjs` com `workspace`/`callDBus` falsos | Lógica do `main.js` sem compositor | Geometria, `output.name` e D-Bus reais |
+| KWin virtual real | KWin 6.8.3 isolado, `--virtual --output-count 2`, script v2 real, janelas reais | Backend pronto, `workspace.screens`, `output.name` por janela, `move` por nome, `unavailable` com nome ausente (evidência em `docs/evidence/`) | Dois monitores físicos, escala mista, reordenação, desconexão, serial não vazio |
+| Monitor físico | Sessão live do utilizador, 1 ecrã `eDP-1` | Ciclo real fechar→reabrir→restaurar e capacidades da matriz | Multi-monitor |
+
+O MCP `kwin-mcp` instalado não expõe `output_count` em `session_start` (o parâmetro é
+ignorado); os dois ecrãs foram obtidos com `kwin_wayland --virtual --output-count 2`
+e ligados por `session_connect`. Nenhum resultado é apresentado como prova de monitores físicos.

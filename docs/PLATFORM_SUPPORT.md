@@ -78,8 +78,17 @@ janelas com correspondência fraca ou ambígua. Ver `docs/decisions/ADR-0006-win
 `docs/capability-matrix.md` para o que foi realmente verificado.
 
 **Limitações concretas:** o nome do agente é exclusivo por sessão (uma segunda instância mostra
-«Backend indisponível»); multi-monitor, escala mista e janelas GTK/XWayland/transitórias não foram
-validados. Nada disto é anunciado como suporte.
+«Backend indisponível»); janelas GTK/XWayland/transitórias não foram validadas. Nada disto é
+anunciado como suporte.
+
+**Multi-monitor:** foi exercitado num KWin 6.8.3 **virtual isolado com dois ecrãs**
+(`Virtual-0`/`Virtual-1`, 1280x800, escala 1) — compositor e script v2 reais, com janelas reais.
+O backend ficou pronto, `workspace.screens` devolveu os dois ecrãs e o script resolveu movimentos
+por `output.name`; um alvo com nome inexistente devolveu `unavailable` sem mover janelas. O campo
+`output.serialNumber` veio vazio nos ecrãs virtuais. Isto **não** é evidência de dois monitores
+físicos, escala mista, reordenação ou desconexão de ecrã — esses cenários continuam por validar.
+Evidência e distinção entre teste unitário, simulação JS, KWin virtual real e sessão física em
+`docs/capability-matrix.md` e `docs/evidence/p32-two-output-kwin-virtual.md`.
 
 ## GNOME e wlroots
 
