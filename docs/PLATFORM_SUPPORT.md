@@ -78,6 +78,16 @@ um-para-um, e recusa-se a mover janelas com correspondência fraca ou ambígua. 
 UID do chamador e limita payloads a 64 KiB; ver `docs/decisions/ADR-0006-window-identity.md`,
 `docs/decisions/ADR-0007-instance-and-hardening.md` e `docs/capability-matrix.md`.
 
+**Fase 4 (perfis e regras):** o protocolo v2 acrescenta `listDisplays` com
+`{name, serialNumber, width, height, scale, desktopCount}`, em que `desktopCount` vem de
+`workspace.desktops.length`. Perfis pertencem ao workspace (`layout_profiles`) e as regras do
+utilizador são de igualdade exacta; a compatibilidade falha fechada e a activação auto-selecciona
+um perfil compatível sem diálogo. O editor de formulário e a validação em C++ foram exercitados em
+Plasma Wayland real, mas **`listDisplays` e o restauro por perfil não foram corridos num KWin
+real**: o inventário e a compatibilidade são `unit-tested` (16/16 em dev e release). Dois monitores
+físicos, escala mista, GTK/XWayland/transitórias com perfis e troca real entre desktops permanecem
+`unverified`. Decisões e limitações em `docs/decisions/ADR-0008-layout-rules.md`.
+
 **Limitações concretas:** o nome do agente é exclusivo por sessão. Pela política de instância
 única, a segunda instância chama `org.linuxcontext.App.Raise()`, levanta a primeira janela e termina
 com código 0, sem registar `org.linuxcontext.Agent` nem mostrar «Backend indisponível». O efeito

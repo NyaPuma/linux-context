@@ -80,8 +80,9 @@ um diálogo. Nenhuma janela é movida em aplicação parcial.
 
 ### 4. Persistência e versões
 
-- Migração SQLite 5: tabelas `layout_profiles` e `match_rules`, com FK para `workspaces`/`window_layouts`
-  e `ON DELETE CASCADE`; transaccional com rollback.
+- Migração SQLite 5: tabelas `layout_profiles` e `match_rules`, com FK **apenas para `workspaces`**
+  e `ON DELETE CASCADE`; transaccional com rollback. `window_layouts` mantém-se como dados brutos e
+  legado, sem FK destas tabelas.
 - Exportação `schemaVersion: 3` acrescenta `profiles` e `matchRules`; importação aceita 1, 2 e 3,
   migrando ausências para valores por omissão; versões futuras rejeitadas com mensagem accionável.
 - Nenhum campo antigo é removido; layouts antigos continuam a restaurar pelo caminho legado.
