@@ -27,12 +27,14 @@ function sendResult(id, status, message, extra) {
         status: status,
         message: String(message || "").substring(0, 1024),
         windows: [],
+        displays: [],
         missingWindows: [],
         immutableWindows: [],
         unavailableMonitors: []
     };
     if (extra) {
         if (extra.windows) result.windows = extra.windows;
+        if (extra.displays) result.displays = extra.displays;
         if (extra.missingWindows) result.missingWindows = extra.missingWindows;
         if (extra.immutableWindows) result.immutableWindows = extra.immutableWindows;
         if (extra.unavailableMonitors) result.unavailableMonitors = extra.unavailableMonitors;
@@ -102,6 +104,33 @@ function snapshot() {
         windows.push(describeWindow(window));
     }
     return windows;
+}
+
+function describeDisplays() {
+    const screens = workspace.screens;
+    const desktopCount = workspace.desktops.length;
+    const displays = [];
+    for (const output of screens) {
+        const geometry = output.geometry || {};
+        const ratio = output.devicePixelRatio;
+        if (!finiteNumber(geometry.width) || geometry.width <= 0 ||
+            !finiteNumber(geometry.height) || geometry.height <= 0 ||
+            !finiteNumber(ratio) || ratio <= 0) {
+            return null;
+        }
+        const name = bounded(output.name, MAX_STRING);
+        const serialNumber = bounded(output.serialNumber, MAX_STRING);
+        if (!name && !serialNumber) return null;
+        displays.push({
+            name: name,
+            serialNumber: serialNumber,
+            width: Math.round(geometry.width),
+            height: Math.round(geometry.height),
+            scale: ratio,
+            desktopCount: desktopCount
+        });
+    }
+    return displays;
 }
 
 var eventSerial = 0;
@@ -229,6 +258,15 @@ function handle(command) {
     const kind = command.command;
     if (kind === "list" || kind === "capture") {
         sendResult(command.id, "ok", "", {windows: snapshot()});
+        return;
+    }
+    if (kind === "listDisplays") {
+        const displays = describeDisplays();
+        if (!displays) {
+            sendResult(command.id, "failed", "invalid display inventory");
+            return;
+        }
+        sendResult(command.id, "ok", "", {displays: displays});
         return;
     }
     if (kind === "restore" || kind === "move") {

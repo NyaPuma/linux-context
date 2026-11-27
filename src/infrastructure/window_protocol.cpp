@@ -156,6 +156,57 @@ std::optional<WindowInfo> windowFromJson(const QJsonObject& json, QString* error
     return window;
 }
 
+QJsonObject displayToJson(const DisplayInfo& display) {
+    QJsonObject json;
+    json.insert(QStringLiteral("name"), boundedString(display.name, kMaxString));
+    json.insert(QStringLiteral("serialNumber"), boundedString(display.serialNumber, kMaxString));
+    json.insert(QStringLiteral("width"), display.width);
+    json.insert(QStringLiteral("height"), display.height);
+    json.insert(QStringLiteral("scale"), display.scale);
+    json.insert(QStringLiteral("desktopCount"), display.desktopCount);
+    return json;
+}
+
+std::optional<DisplayInfo> displayFromJson(const QJsonObject& json, QString* error) {
+    const QJsonValue nameValue = json.value(QStringLiteral("name"));
+    const QJsonValue serialValue = json.value(QStringLiteral("serialNumber"));
+    const auto isText = [](const QJsonValue& value) {
+        return value.isUndefined() || value.isNull() || value.isString();
+    };
+    if (!isText(nameValue) || !isText(serialValue)) {
+        reject(error, QStringLiteral("display name/serial must be strings"));
+        return std::nullopt;
+    }
+    // A truncated identity could match the wrong output, so reject instead of bounding.
+    if (nameValue.toString().size() > kMaxString || serialValue.toString().size() > kMaxString) {
+        reject(error, QStringLiteral("display name/serial too long"));
+        return std::nullopt;
+    }
+    const QString name = nameValue.toString();
+    const QString serial = serialValue.toString();
+    if (name.isEmpty() && serial.isEmpty()) {
+        reject(error, QStringLiteral("display name/serial missing"));
+        return std::nullopt;
+    }
+    const int width = json.value(QStringLiteral("width")).toInt(0);
+    const int height = json.value(QStringLiteral("height")).toInt(0);
+    const double scale = json.value(QStringLiteral("scale")).toDouble(-1.0);
+    const int desktopCount = json.value(QStringLiteral("desktopCount")).toInt(-1);
+    if (width <= 0 || height <= 0 || width > kMaxCoordinate || height > kMaxCoordinate) {
+        reject(error, QStringLiteral("display width/height out of range"));
+        return std::nullopt;
+    }
+    if (!std::isfinite(scale) || scale <= 0.0 || scale > 100.0) {
+        reject(error, QStringLiteral("display scale out of range"));
+        return std::nullopt;
+    }
+    if (desktopCount < 0 || desktopCount > kMaxItems) {
+        reject(error, QStringLiteral("display desktopCount out of range"));
+        return std::nullopt;
+    }
+    return DisplayInfo{name, serial, width, height, scale, desktopCount};
+}
+
 bool validEnvelope(const QJsonObject& json, QString* error) {
     if (json.value(QStringLiteral("protocol")).toString() != WindowProtocol::kName) {
         return reject(error, QStringLiteral("protocol name mismatch"));
@@ -205,6 +256,8 @@ QString commandName(CommandKind kind) {
         return QStringLiteral("move");
     case CommandKind::SwitchDesktop:
         return QStringLiteral("switchDesktop");
+    case CommandKind::ListDisplays:
+        return QStringLiteral("listDisplays");
     }
     return {};
 }
@@ -224,6 +277,9 @@ std::optional<CommandKind> commandKindFromString(const QString& value) {
     }
     if (value == commandName(CommandKind::SwitchDesktop)) {
         return CommandKind::SwitchDesktop;
+    }
+    if (value == commandName(CommandKind::ListDisplays)) {
+        return CommandKind::ListDisplays;
     }
     return std::nullopt;
 }
@@ -346,6 +402,10 @@ QJsonObject toJson(const Result& result) {
     for (const QString& monitor : result.unavailableMonitors) {
         unavailable.append(monitor);
     }
+    QJsonArray displays;
+    for (const DisplayInfo& display : result.displays) {
+        displays.append(displayToJson(display));
+    }
 
     QJsonObject json;
     json.insert(QStringLiteral("protocol"), kName);
@@ -354,6 +414,7 @@ QJsonObject toJson(const Result& result) {
     json.insert(QStringLiteral("status"), statusName(result.status));
     json.insert(QStringLiteral("message"), result.message.left(1024));
     json.insert(QStringLiteral("windows"), windows);
+    json.insert(QStringLiteral("displays"), displays);
     json.insert(QStringLiteral("missingWindows"), missing);
     json.insert(QStringLiteral("immutableWindows"), immutable);
     json.insert(QStringLiteral("unavailableMonitors"), unavailable);
@@ -415,6 +476,22 @@ std::optional<Result> resultFromJson(const QJsonObject& json, QString* error) {
         }
         result.windows.append(*window);
     }
+
+    // Scripts anteriores ao inventário omitem "displays": nenhum ecrã é inventado.
+    const QJsonValue displaysValue = json.value(QStringLiteral("displays"));
+    if (!displaysValue.isUndefined() && !displaysValue.isNull()) {
+        if (!displaysValue.isArray() || displaysValue.toArray().size() > kMaxItems) {
+            reject(error, QStringLiteral("displays must be an array of at most 256 items"));
+            return std::nullopt;
+        }
+        for (const QJsonValue& value : displaysValue.toArray()) {
+            const std::optional<DisplayInfo> display = displayFromJson(value.toObject(), error);
+            if (!display.has_value()) {
+                return std::nullopt;
+            }
+            result.displays.append(*display);
+        }
+    }
     return result;
 }
 
@@ -423,6 +500,10 @@ BackendResult toBackendResult(const Result& result) {
     backend.status = result.status;
     backend.message = result.message;
     backend.windows = result.windows;
+    // Um inventário só é credível quando o comando foi aceite pelo script.
+    if (result.status == CapabilityStatus::Supported) {
+        backend.displays = result.displays;
+    }
 
     if (!result.missingWindows.isEmpty() || !result.immutableWindows.isEmpty()) {
         backend.status = CapabilityStatus::Failed;

@@ -13,6 +13,8 @@ target_sources(linux-context
         application/automation_engine.cpp
         application/instance_controller.h
         application/instance_controller.cpp
+        application/layout_compatibility.h
+        application/layout_compatibility.cpp
         application/window_matcher.h
         application/window_matcher.cpp
         application/window_startup_tracker.h
