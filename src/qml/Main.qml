@@ -1,3 +1,4 @@
+import QtQml
 import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Layouts
@@ -12,6 +13,13 @@ Kirigami.ApplicationWindow {
     minimumWidth: 760
     minimumHeight: 540
     title: i18n("Linux Context")
+
+    Connections {
+        target: instanceController
+        function onRaiseRequested() {
+            root.requestActivate()
+        }
+    }
 
     property bool gridView: settingsModel.viewMode === "Grid"
     property real densityScale: settingsModel.density === "Compact" ? 0.8 : 1

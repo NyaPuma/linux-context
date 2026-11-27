@@ -1,5 +1,6 @@
 #include "application/activation_service.h"
 #include "application/automation_engine.h"
+#include "application/instance_controller.h"
 #include "infrastructure/automation_repository.h"
 #include "infrastructure/database.h"
 #include "infrastructure/desktop_environment.h"
@@ -16,12 +17,30 @@
 #include <KLocalizedString>
 #include <KSharedConfig>
 #include <QApplication>
+#include <QDBusConnection>
+#include <QDBusMessage>
 #include <QDir>
 #include <QLoggingCategory>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
 #include <QStandardPaths>
+
+namespace {
+
+void unloadKWinScript() {
+    const auto bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected()) {
+        return;
+    }
+    QDBusMessage message = QDBusMessage::createMethodCall(
+        QStringLiteral("org.kde.KWin"), QStringLiteral("/Scripting"),
+        QStringLiteral("org.kde.kwin.Scripting"), QStringLiteral("unloadScript"));
+    message.setArguments({QStringLiteral("linux-context")});
+    bus.call(message, QDBus::Block, 1000);
+}
+
+} // namespace
 
 int main(int argc, char* argv[])
 {
@@ -37,6 +56,14 @@ int main(int argc, char* argv[])
     QApplication::setStyle(QStringLiteral("breeze"));
     if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE")) {
         QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));
+    }
+
+    // Guard antes de qualquer inicialização do backend: a segunda instância levanta a primeira
+    // e sai sem registar org.linuxcontext.Agent.
+    InstanceController instanceController(QStringLiteral("org.linuxcontext.App"), &app);
+    if (!instanceController.tryAcquire()) {
+        instanceController.requestRaise();
+        return 0;
     }
 
     const QString dataDirectory = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
@@ -87,6 +114,8 @@ int main(int argc, char* argv[])
 
     QQmlApplicationEngine engine;
     KLocalization::setupLocalizedContext(&engine);
+    engine.rootContext()->setContextProperty(QStringLiteral("instanceController"),
+                                             &instanceController);
     engine.rootContext()->setContextProperty(QStringLiteral("workspaceModel"), &workspaceModel);
     engine.rootContext()->setContextProperty(QStringLiteral("activationService"),
                                              &activationService);
@@ -100,5 +129,9 @@ int main(int argc, char* argv[])
         return 1;
     }
 
-    return app.exec();
+    const int exitCode = app.exec();
+
+    windowBackend.shutdown();
+    unloadKWinScript();
+    return exitCode;
 }
