@@ -34,10 +34,11 @@ struct SolveResult final {
     QSet<QPair<int, int>> possible;
 };
 
-// Limite determinístico: em caso de esgotamento, nada é promovido.
-// 5M estados cobrem grafos densos de 16 a 32 selectores; acima disso, o resultado é
-// conservador (ambíguo) em vez de arriscar mover janelas sem evidência de unicidade.
-constexpr int kSearchBudget = 5000000;
+// Guardas determinísticas: limite de estados e de trabalho na poda. Não garantem
+// cobertura de qualquer grafo — apenas limitam tempo e memória. Em caso de
+// esgotamento, nada é promovido e as arestas fortes ficam "ambiguous".
+constexpr int kSearchBudget = 100000;
+constexpr int kWorkBudget = 1000000;
 
 [[nodiscard]] bool eligible(const WindowInfo& window) {
     return window.normalWindow && !window.transient;
@@ -113,10 +114,15 @@ constexpr int kSearchBudget = 5000000;
 
 // Poda: cardinalidade máxima alcançável a partir desta posição com as janelas livres.
 [[nodiscard]] int matchingBound(int pos, const QList<int>& used, int windowCount,
-                                const QList<QList<Edge>>& edgesByPosition) {
+                                const QList<QList<Edge>>& edgesByPosition, int& workUsed) {
     QList<int> owner(windowCount, -1);
+    bool exceeded = false;
     const auto augment = [&](const auto& self, int rulePos, QSet<int>& seen) -> bool {
         for (const Edge& edge : edgesByPosition.at(rulePos)) {
+            if (++workUsed > kWorkBudget) {
+                exceeded = true;
+                return false;
+            }
             if (used.contains(edge.windowIndex) || seen.contains(edge.windowIndex)) {
                 continue;
             }
@@ -134,6 +140,9 @@ constexpr int kSearchBudget = 5000000;
         QSet<int> seen;
         if (augment(augment, rulePos, seen)) {
             ++count;
+        }
+        if (exceeded) {
+            return -1;
         }
     }
     return count;
@@ -239,6 +248,7 @@ QList<WindowMatch> match(const QList<WindowSelector>& selectors, const QList<Win
     }
 
     int budgetUsed = 0;
+    int workUsed = 0;
     bool budgetExceeded = false;
     QHash<QByteArray, SolveResult> memo;
     const auto solve = [&](const auto& self, int pos, const QList<int>& used) -> SolveResult {
@@ -260,7 +270,11 @@ QList<WindowMatch> match(const QList<WindowSelector>& selectors, const QList<Win
         }
 
         const int required = targetMatches - used.size();
-        const int maximum = matchingBound(pos, used, windows.size(), edgesByPosition);
+        const int maximum = matchingBound(pos, used, windows.size(), edgesByPosition, workUsed);
+        if (maximum < 0) {
+            budgetExceeded = true;
+            return {};
+        }
         SolveResult best;
         if (required < 0 || maximum < required) {
             return {};

@@ -2,6 +2,7 @@
 #include "domain/ports/window_manager_backend.h"
 #include "domain/window_identity.h"
 
+#include <QElapsedTimer>
 #include <QtTest>
 
 namespace {
@@ -40,6 +41,7 @@ class WindowMatcherTest final : public QObject {
     void weakAndProbableEdgesAreNeverPromoted();
     void legacyExactEdgeSurvivesGlobalAssignment();
     void denseGraphWithUniqueOptimumDoesNotBecomeAmbiguous();
+    void symmetricHighGraphFailsFastWithoutMovingWindows();
 };
 
 void WindowMatcherTest::legacyWindowIdWinsExactly() {
@@ -451,6 +453,37 @@ void WindowMatcherTest::denseGraphWithUniqueOptimumDoesNotBecomeAmbiguous() {
         QCOMPARE(matches.at(index).windowIndex, index);
         QCOMPARE(matches.at(index).matchedWindowId, id);
         QCOMPARE(matches.at(index).reason, QStringLiteral("legacy-window-id"));
+    }
+}
+
+void WindowMatcherTest::symmetricHighGraphFailsFastWithoutMovingWindows() {
+    QList<WindowSelector> selectors;
+    QList<WindowInfo> windows;
+    for (int index = 0; index < 32; ++index) {
+        WindowSelector selector = makeSelector(QStringLiteral("org.kde.kate"));
+        selector.windowRole = QStringLiteral("shared");
+        selector.resourceClass = QStringLiteral("kate");
+        selectors.append(selector);
+
+        WindowInfo window =
+            makeWindow(QStringLiteral("w-%1").arg(index), QStringLiteral("org.kde.kate"));
+        window.windowRole = QStringLiteral("shared");
+        window.resourceClass = QStringLiteral("kate");
+        windows.append(window);
+    }
+
+    QElapsedTimer timer;
+    timer.start();
+    const QList<WindowMatch> matches = WindowMatcher::match(selectors, windows);
+
+    QVERIFY2(timer.elapsed() < 2000,
+             qPrintable(QStringLiteral("demorou %1 ms").arg(timer.elapsed())));
+    QCOMPARE(matches.size(), 32);
+    for (const WindowMatch& match : matches) {
+        QCOMPARE(match.confidence, MatchConfidence::None);
+        QCOMPARE(match.reason, QStringLiteral("ambiguous"));
+        QCOMPARE(match.windowIndex, -1);
+        QVERIFY(match.matchedWindowId.isEmpty());
     }
 }
 
