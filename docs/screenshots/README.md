@@ -16,8 +16,12 @@ em 2026-11-27 durante a validação da Fase 3.1.
 | `p3-light-150-scale.png` | Fase 3.1, `QT_SCALE_FACTOR=1.5`, layout legível e sem clipping. Mostra «Backend indisponível» porque era uma **segunda instância** capturada antes da política de instância única da Fase 3.2. Hoje a segunda instância levanta a primeira via `Raise()` e termina com código 0 — ver ADR-0007. Não é sucesso de restauro. |
 | `task5-editor-empty-dark.png` | Fase 4, editor de disposição aberto num contexto sem perfis nem regras: estados vazio e botões `Cancelar`/`Validar`/`Guardar`. |
 | `task5-editor-error-dark.png` | Editor com perfil inválido (`x;rm`): erro C++ «Nome do perfil inválido.» visível. |
-| `task5-editor-success-dark.png` | Editor com perfil e regra de janela carregados do SQLite; «Rascunho válido. Nada foi guardado.» após `Validar`. |
+| `task5-editor-success-dark.png` | Editor com um perfil e **uma regra do utilizador** carregados do SQLite e **zero regras de janela**; mostra «Rascunho válido. Nada foi guardado.» após `Validar` — não é uma captura de gravação. |
 | `task5-editor-light.png` | Tema `Light` aplicado à página do editor; os campos mantêm a paleta do estilo KDE (limitação já presente nas outras páginas). O tema foi reposto para `System` depois da captura. |
+
+Nenhuma captura deste directório mostra o estado «Disposição guardada.» (sucesso de `Guardar`).
+A mensagem «Disposição guardada.» foi observada na sessão real e confirmada no SQLite, mas não
+foi capturada; a imagem `task5-editor-success-dark.png` mostra apenas a validação de um rascunho.
 
 ## Como foram obtidas
 

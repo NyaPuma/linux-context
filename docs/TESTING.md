@@ -458,3 +458,111 @@ foram verificados apenas em parte (nomes/estados AT-SPI), como nas secções ant
   ecrãs, desconexão/reconexão, GTK/XWayland/transitórias e execução de Flatpak/CI.
 - A disposição de cada achado de segurança, incluindo os que permanecem aceites ou não
   verificados, está em `docs/SECURITY_AUDIT.md` (secção «Disposição final dos riscos residuais»).
+
+## Fase 4 — perfis, regras e editor (QA final, 2026-11-27)
+
+Comandos executados neste branch (`phase4-layout-editor`, HEAD `b024551` antes da documentação),
+com saídas reais. Nenhuma linha abaixo é extrapolada de execuções anteriores. Os quatro graus de
+evidência continuam a ser `unit-tested`, `simulated backend`, `actual compositor verification` e
+`unverified`, definidos em ADR-0007 e aplicados sem alteração de significado em ADR-0008 e em
+`docs/capability-matrix.md`.
+
+### Configure, build e testes (grafo `unit-tested`)
+
+```text
+cmake --preset dev && cmake --build --preset dev -j 4 && ctest --preset dev --output-on-failure
+  exit 0; -- Configuring done (1.0s); -- Generating done (0.2s)
+  build completo: [151/151] Linking CXX executable bin/linux-context
+  100% tests passed out of 16; Total Test time (real) =   3.88 sec
+    1/16 appstreamtest, 2/16 workspace-repository, 3/16 workspace-list-model,
+    4/16 workspace-serializer, 5/16 schema-migrations, 6/16 activation-service,
+    7/16 window-protocol, 8/16 layout-compatibility, 9/16 settings,
+    10/16 automation-engine, 11/16 plugin-registry, 12/16 desktop-environment,
+    13/16 window-identity, 14/16 window-matcher, 15/16 window-startup-tracker,
+    16/16 instance-controller
+cmake --preset release && cmake --build --preset release -j 4 && ctest --preset release --output-on-failure
+  exit 0; -- Configuring done (3.6s); -- Generating done (0.1s)
+  100% tests passed out of 16; Total Test time (real) =   6.30 sec
+```
+
+O alvo `layout-compatibility` (15 casos) e os casos de editor/perfis/esquema 3 estão incluídos nos
+16 alvos. A cobertura da Fase 4 inclui: migração 5 com rollback, esquema 3 com importação de
+esquemas 1/2 e rejeição de versão futura, regras do utilizador no matcher (incluindo o rótulo
+`userRuleId` sem promoção de confiança), `listDisplays`/`desktopCount`, razões de compatibilidade,
+captura que preserva perfis, auto-selecção com falha fechada, repetição manual por perfil e
+validação/gravação de rascunhos com isolamento entre workspaces.
+
+### Formatação, análise estática e validadores
+
+```text
+git clang-format --diff HEAD            -> exit 0; "no modified files to format"
+git diff --check                        -> exit 0
+clang-tidy -p /tmp/opencode/phase4qa/compile-db --quiet --warnings-as-errors=
+  (21 ficheiros src/*.cpp; compile DB filtrada como no CI: -mno-direct-extern-access removido)
+  exit 0; 204 avisos, 0 erros; maioria de estilo pré-existente (trailing comma,
+  complexidade cognitiva, conversões implícitas em loops, parâmetros por valor)
+clazy-standalone -p /tmp/opencode/phase4qa/compile-db (mesmos 21 ficheiros)
+  exit 0; 0 erros; 118 linhas de aviso, incluindo o ruído conhecido de
+  -Wunknown-warning-option (-Wlogical-op é flag GCC) e avisos pré-existentes
+/usr/lib/qt6/bin/qmllint -E src/qml/*.qml
+  exit 0; 0 erros de sintaxe; 587 avisos (585 unqualified, 1 missing-property em
+  Main.qml:52, 1 Quick.layout-positioning em Main.qml:230); 115 dos avisos
+  unqualified são de LayoutEditor.qml, todos de context properties injectadas por C++
+appstreamcli validate --no-net org.linuxcontext.LinuxContext.metainfo.xml
+  exit 0; "✔ Validação bem sucedida: redundante: 1"
+desktop-file-validate org.linuxcontext.LinuxContext.desktop -> exit 0; sem saída
+msgfmt --check --check-header -o /dev/null po/linux-context.pot
+  exit 0; 4 avisos de cabeçalho predefinido
+node --check src/infrastructure/kwin/script/contents/code/main.js -> exit 0
+python3 JSON check (CMakePresets.json) -> OK
+```
+
+`clang-tidy` e `clazy-standalone` analisaram os 21 ficheiros `src/*.cpp` (âmbito do CI), não os
+testes. `qmllint` e `qmlcachegen` não estão no `PATH`; os caminhos reais são
+`/usr/lib/qt6/bin/qmllint` e `/usr/lib/qt6/qmlcachegen` (este último correu nos builds dev/release
+e gerou a cache de `LayoutEditor.qml`). `flatpak-builder` não está instalado nesta máquina e o
+módulo Python `yaml` não está disponível (`ModuleNotFoundError`), pelo que os ficheiros YAML não
+foram validados por parser. GitHub Actions, build Flatpak, assinatura de artefactos, fuzzing e
+revisão de licenças de terceiros não foram executados localmente.
+
+### Evidência visual (capturas já guardadas; nenhuma captura nova nesta task)
+
+Sessão real: `XDG_SESSION_TYPE=wayland`, `WAYLAND_DISPLAY=wayland-1`,
+`XDG_CURRENT_DESKTOP=KDE`, KWin 6.8.3, ecrã físico `eDP-1` 1920x1080. **Nesta Task 6 não foi
+aberta a aplicação nem feita qualquer verificação visual nova**: as imagens abaixo foram
+reinspeccionadas e são as capturas obtidas nas fases anteriores. A leitura dos campos e a navegação
+na Task 5 foram feitas pela árvore AT-SPI (`pyatspi`), com `ydotool` apenas para movimento do
+ponteiro; o teclado sintético não chegava à aplicação e `wtype` não é suportado pelo compositor.
+
+| Captura | O que mostra (e o que não mostra) |
+|---|---|
+| `docs/screenshots/task5-editor-empty-dark.png` | Editor aberto num contexto sem perfis/regras; estados vazio e botões `Cancelar`/`Validar`/`Guardar`. |
+| `docs/screenshots/task5-editor-error-dark.png` | Nome de perfil inválido (`x;rm -rf /tmp`) rejeitado pela validação C++ com «Nome do perfil inválido.»; nada gravado. |
+| `docs/screenshots/task5-editor-success-dark.png` | Um perfil e **uma regra do utilizador** (zero regras de janela) carregados do SQLite, com «Rascunho válido. Nada foi guardado.» após `Validar`. **Não** mostra «Disposição guardada.» — nenhuma captura dessa mensagem existe. |
+| `docs/screenshots/task5-editor-light.png` | Tema `Light` na página do editor; campos com paleta escura do estilo KDE (limitação pré-existente). Tema reposto para `System` após a captura. |
+| `docs/screenshots/p3-dark-main.png`, `p3-light-preferences.png`, `p3-light-150-scale.png` | Interface principal/Preferências em temas claro/escuro e escala `QT_SCALE_FACTOR=1.5`. `p3-light-150-scale.png` é histórica (segunda instância anterior à política `Raise()`). |
+| `docs/screenshots/p32c-08-restore-success.png`, `p32a-04-restore-failed-dynamic-title.png`, `p32e-10-ambiguous-same-app.png` | Ciclo real Fase 3.2: sucesso com título estável e falhas explícitas com título dinâmico/ambiguidade; restauro **legado**, não restauro por perfil da Fase 4. |
+| `docs/evidence/p32-two-outputs-backend-ready.png`, `p32-two-outputs-after-move-by-name.png` | KWin **virtual** com dois ecrãs: backend pronto e movimento por `output.name` com janelas reais; não são monitores físicos. |
+
+As capturas `task5-*` foram obtidas com `spectacle -b -n -o docs/screenshots/<nome>.png` (exit 0);
+`grim` falha nesta sessão com `compositor doesn't support the screen capture protocol`. A execução
+real em Wayland prova a interface do editor, **não** o restauro por perfil, o inventário
+`listDisplays` no compositor, nem a mensagem «Disposição guardada.» (observada e confirmada no
+SQLite na Task 5, mas não capturada).
+
+### Graus de evidência da Fase 4 e por fazer
+
+- `unit-tested`: 16/16 em dev e release; perfis, regras, compatibilidade, `listDisplays`, esquema 3
+  e migração 5.
+- `simulated backend`: `tests/js/kwin-restore-atomicity.cjs` e backend falso nos testes C++; sem
+  compositor.
+- `actual compositor verification`: apenas a interface do editor em Wayland real (capturas
+  `task5-*`) e, das fases anteriores, o ciclo legado e o KWin virtual de dois ecrãs.
+- `unverified`: `listDisplays` em KWin real, restauro por perfil no compositor, dois monitores
+  físicos, escala mista, GTK/XWayland/transitórias com perfis, troca real entre desktops, remoção
+  de perfis/regras na interface e o estado «Disposição guardada.» em captura.
+
+Limitações funcionais registadas em ADR-0008: não há botão que apague perfis/regras guardados
+(embora o C++ tenha `removeProfile`/`removeUserRule`); `saveLayoutDraft` não é transaccional e pode
+deixar escrita parcial; no tema `Light` os campos mantêm a paleta escura. Nada disto é anunciado
+como concluído.
