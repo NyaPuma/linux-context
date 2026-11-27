@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QDebug>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -23,7 +24,9 @@ inline void restrictToOwner(const QString& path) {
     if (path.isEmpty() || !QFileInfo::exists(path)) {
         return;
     }
-    QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner);
+    if (!QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner)) {
+        qWarning().noquote() << QStringLiteral("Falha ao aplicar 0600: %1").arg(path);
+    }
 }
 
 } // namespace FilePermissions
