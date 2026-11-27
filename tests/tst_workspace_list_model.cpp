@@ -3,6 +3,7 @@
 #include <QFile>
 #include <QTemporaryDir>
 #include <QUrl>
+#include <QUuid>
 #include <QVariantList>
 #include <QVariantMap>
 #include <QtTest>
@@ -21,6 +22,7 @@ class WorkspaceListModelTest final : public QObject {
     void managesLaunchEntriesWithValidation();
     void managesProfilesWithValidation();
     void managesUserRulesWithValidation();
+    void editorDraftValidationAndWorkspaceIsolation();
 };
 
 namespace {
@@ -479,6 +481,76 @@ void WorkspaceListModelTest::managesUserRulesWithValidation() {
     QVERIFY(model.userRules(created->id).isEmpty());
     QVERIFY(!model.removeUserRule(id));
     QVERIFY(!model.errorMessage().isEmpty());
+}
+
+void WorkspaceListModelTest::editorDraftValidationAndWorkspaceIsolation() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+    WorkspaceRepository repository(temporaryDirectory.filePath(QStringLiteral("test.sqlite3")));
+    QString error;
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+    const auto first = repository.create(QStringLiteral("Primeiro"), QString(), &error);
+    const auto second = repository.create(QStringLiteral("Segundo"), QString(), &error);
+    QVERIFY2(first.has_value() && second.has_value(), qPrintable(error));
+    WorkspaceListModel model(&repository);
+
+    QVariantMap spoofed = profileMap();
+    spoofed.insert(QStringLiteral("workspaceId"), second->id);
+    spoofed.insert(QStringLiteral("id"), QStringLiteral("../perfil;rm -rf /tmp"));
+    QVERIFY2(model.saveProfile(first->id, spoofed), qPrintable(model.errorMessage()));
+    QCOMPARE(model.profiles(first->id).size(), 1);
+    QVERIFY(model.profiles(second->id).isEmpty());
+    const QString profileId =
+        model.profiles(first->id).constFirst().toMap().value(QStringLiteral("id")).toString();
+    QVERIFY(!QUuid::fromString(profileId).isNull());
+    QVERIFY(profileId != spoofed.value(QStringLiteral("id")).toString());
+
+    QVariantMap spoofedRule = userRuleMap();
+    spoofedRule.insert(QStringLiteral("workspaceId"), second->id);
+    spoofedRule.insert(QStringLiteral("id"), QStringLiteral("regra\nmaliciosa"));
+    QVERIFY2(model.saveUserRule(first->id, spoofedRule), qPrintable(model.errorMessage()));
+    QCOMPARE(model.userRules(first->id).size(), 1);
+    QVERIFY(model.userRules(second->id).isEmpty());
+    const QString ruleId =
+        model.userRules(first->id).constFirst().toMap().value(QStringLiteral("id")).toString();
+    QVERIFY(!QUuid::fromString(ruleId).isNull());
+    QVERIFY(ruleId != spoofedRule.value(QStringLiteral("id")).toString());
+
+    // Um UUID válido pertencente a outro contexto não pode transferir o registo.
+    QVariantMap stolen = profileMap();
+    stolen.insert(QStringLiteral("id"), profileId);
+    QVERIFY2(model.saveProfile(second->id, stolen), qPrintable(model.errorMessage()));
+    QCOMPARE(model.profiles(first->id).size(), 1);
+    QCOMPARE(model.profiles(second->id).size(), 1);
+    const QString secondProfileId =
+        model.profiles(second->id).constFirst().toMap().value(QStringLiteral("id")).toString();
+    QVERIFY(secondProfileId != profileId);
+    QCOMPARE(
+        model.profiles(first->id).constFirst().toMap().value(QStringLiteral("name")).toString(),
+        QStringLiteral("Portátil"));
+
+    model.clearError();
+    QVERIFY(!model.validateLayoutDraft(
+        QVariantList{QVariantMap{{QStringLiteral("name"), QStringLiteral("x;rm")}}},
+        QVariantList{}));
+    QVERIFY(!model.errorMessage().isEmpty());
+    QVERIFY(!model.saveLayoutDraft(
+        first->id, QVariantList{QVariantMap{{QStringLiteral("name"), QStringLiteral("x;rm")}}},
+        QVariantList{}));
+    QCOMPARE(model.profiles(first->id).size(), 1);
+
+    QVariantMap validProfile = profileMap();
+    validProfile.insert(QStringLiteral("id"), profileId);
+    QVERIFY2(model.validateLayoutDraft(QVariantList{validProfile}, QVariantList{userRuleMap()}),
+             qPrintable(model.errorMessage()));
+    QVERIFY(!model.statusMessage().isEmpty());
+    QVERIFY2(
+        model.saveLayoutDraft(first->id, QVariantList{validProfile}, QVariantList{userRuleMap()}),
+        qPrintable(model.errorMessage()));
+    QCOMPARE(model.profiles(first->id).size(), 1);
+    QCOMPARE(model.profiles(first->id).constFirst().toMap().value(QStringLiteral("id")).toString(),
+             profileId);
+    QCOMPARE(model.userRules(first->id).size(), 2);
 }
 
 QTEST_GUILESS_MAIN(WorkspaceListModelTest)

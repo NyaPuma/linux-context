@@ -573,6 +573,17 @@ bool readProfile(const QVariantMap& value, LayoutProfile* profile, QString* erro
     return true;
 }
 
+// Identificadores vindos da interface só são reutilizados se forem UUIDs já pertencentes ao
+// contexto; qualquer outro valor é substituído por um UUID novo.
+QString resolvedRecordId(const QVariant& rawId, const QStringList& existingIds) {
+    const QString candidate = rawId.toString();
+    if (QUuid::fromString(candidate).isNull()) {
+        return QUuid::createUuid().toString(QUuid::WithoutBraces);
+    }
+    return existingIds.contains(candidate) ? candidate
+                                           : QUuid::createUuid().toString(QUuid::WithoutBraces);
+}
+
 bool readUserRule(const QVariantMap& value, UserMatchRule* rule, QString* error) {
     if (!safeRuleFields(value,
                         {QStringLiteral("desktopFileName"), QStringLiteral("resourceClass"),
@@ -628,10 +639,15 @@ bool WorkspaceListModel::saveProfile(const QString& workspaceId, const QVariantM
         setErrorMessage(error);
         return false;
     }
-    profile.id = value.value(QStringLiteral("id")).toString();
-    if (profile.id.isEmpty()) {
-        profile.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    QStringList existingIds;
+    for (const LayoutProfile& row : m_repository->profiles(workspaceId, &error)) {
+        existingIds.append(row.id);
     }
+    if (!error.isEmpty()) {
+        setErrorMessage(error);
+        return false;
+    }
+    profile.id = resolvedRecordId(value.value(QStringLiteral("id")), existingIds);
     // O workspace é sempre o da chamada: o cliente não pode guardar perfis noutro contexto.
     profile.workspaceId = workspaceId;
     if (!m_repository->saveProfile(profile, &error)) {
@@ -678,9 +694,15 @@ bool WorkspaceListModel::saveUserRule(const QString& workspaceId, const QVariant
         setErrorMessage(error);
         return false;
     }
-    if (rule.id.isEmpty()) {
-        rule.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    QStringList existingIds;
+    for (const UserMatchRule& row : m_repository->userRules(workspaceId, &error)) {
+        existingIds.append(row.id);
     }
+    if (!error.isEmpty()) {
+        setErrorMessage(error);
+        return false;
+    }
+    rule.id = resolvedRecordId(value.value(QStringLiteral("id")), existingIds);
     rule.workspaceId = workspaceId;
     if (!m_repository->saveUserRule(rule, &error)) {
         setErrorMessage(error);
@@ -697,6 +719,47 @@ bool WorkspaceListModel::removeUserRule(const QString& id) {
         return false;
     }
     setErrorMessage({});
+    return true;
+}
+
+bool WorkspaceListModel::validateLayoutDraft(const QVariantList& profiles,
+                                             const QVariantList& userRules) {
+    QString error;
+    for (const QVariant& value : profiles) {
+        LayoutProfile profile;
+        if (!readProfile(value.toMap(), &profile, &error)) {
+            setErrorMessage(error);
+            return false;
+        }
+    }
+    for (const QVariant& value : userRules) {
+        UserMatchRule rule;
+        if (!readUserRule(value.toMap(), &rule, &error)) {
+            setErrorMessage(error);
+            return false;
+        }
+    }
+    setErrorMessage({});
+    setStatusMessage(QStringLiteral("Rascunho válido."));
+    return true;
+}
+
+bool WorkspaceListModel::saveLayoutDraft(const QString& workspaceId, const QVariantList& profiles,
+                                         const QVariantList& userRules) {
+    if (!validateLayoutDraft(profiles, userRules)) {
+        return false;
+    }
+    for (const QVariant& value : profiles) {
+        if (!saveProfile(workspaceId, value.toMap())) {
+            return false;
+        }
+    }
+    for (const QVariant& value : userRules) {
+        if (!saveUserRule(workspaceId, value.toMap())) {
+            return false;
+        }
+    }
+    setStatusMessage(QStringLiteral("Disposição guardada."));
     return true;
 }
 
