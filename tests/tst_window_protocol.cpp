@@ -12,6 +12,7 @@
 #include <QTemporaryDir>
 #include <QTimer>
 #include <QtTest>
+#include <utility>
 
 using namespace WindowProtocol;
 
@@ -149,6 +150,8 @@ class WindowProtocolTest final : public QObject {
     void pushStateEmitsWindowEventWithoutCompleting();
     void pushStateRejectsMalformedEvents();
     void outputResolutionPrefersIdentityThenIndex();
+    void restoreTargetsCarryOutputIdentity();
+    void unavailableMonitorIsNeverSuccess();
 };
 
 void WindowProtocolTest::commandRoundTrip() {
@@ -388,6 +391,7 @@ void WindowProtocolTest::scriptInstallsWithoutRoot() {
     QVERIFY(source.contains("transient"));
     QVERIFY(source.contains("pid"));
     QVERIFY(source.contains("unavailable"));
+    QVERIFY(source.contains("unavailableMonitors"));
 
     qputenv("XDG_DATA_HOME", oldDataHome);
 }
@@ -842,6 +846,74 @@ void WindowProtocolTest::outputResolutionPrefersIdentityThenIndex() {
     QCOMPARE(resolveOutputIndex(outputs, target), 0); // name beats fallback index
     target.outputName = QStringLiteral("missing-name");
     QCOMPARE(resolveOutputIndex(outputs, target), -1);
+}
+
+void WindowProtocolTest::restoreTargetsCarryOutputIdentity() {
+    WindowRule rule;
+    rule.windowId = QStringLiteral("{window-monitor}");
+    rule.x = 10;
+    rule.y = 20;
+    rule.width = 800;
+    rule.height = 600;
+    rule.desktop = 1;
+    rule.screen = 2;
+    rule.selector.outputName = QStringLiteral("HDMI-1");
+    rule.selector.outputSerial = QStringLiteral("serial-2");
+
+    const WindowTarget target = targetFromRule(rule);
+    QCOMPARE(target.windowId, rule.windowId);
+    QCOMPARE(target.geometry, QRect(10, 20, 800, 600));
+    QCOMPARE(target.desktop, 1);
+    QCOMPARE(target.screen, 2);
+    QCOMPARE(target.outputName, QStringLiteral("HDMI-1"));
+    QCOMPARE(target.outputSerial, QStringLiteral("serial-2"));
+
+    Command command;
+    command.id = QStringLiteral("req-target");
+    command.kind = CommandKind::Restore;
+    command.targets = {target};
+    QString error;
+    const std::optional<Command> decoded = commandFromJson(toJson(command), &error);
+    QVERIFY2(decoded.has_value(), qPrintable(error));
+    QCOMPARE(decoded->targets.first().outputName, rule.selector.outputName);
+    QCOMPARE(decoded->targets.first().outputSerial, rule.selector.outputSerial);
+}
+
+void WindowProtocolTest::unavailableMonitorIsNeverSuccess() {
+    Command command = restoreCommand(QStringLiteral("req-monitor"));
+    command.targets.first().outputName = QStringLiteral("HDMI-1");
+    command.targets.first().outputSerial = QStringLiteral("serial-2");
+
+    // O script responde com o identificador estruturado do monitor ausente.
+    Result scriptResult;
+    scriptResult.id = command.id;
+    scriptResult.status = CapabilityStatus::Supported;
+    scriptResult.unavailableMonitors = {QStringLiteral("serial-2")};
+    const QJsonObject response = toJson(scriptResult);
+    QCOMPARE(response.value(QStringLiteral("unavailableMonitors")).toArray().at(0).toString(),
+             QStringLiteral("serial-2"));
+
+    QString error;
+    const std::optional<Result> parsed = resultFromJson(response, &error);
+    QVERIFY2(parsed.has_value(), qPrintable(error));
+    QCOMPARE(parsed->unavailableMonitors, QStringList{QStringLiteral("serial-2")});
+    const BackendResult backend = toBackendResult(*parsed);
+    QCOMPARE(backend.status, CapabilityStatus::Unavailable);
+    QVERIFY2(backend.message.contains(QStringLiteral("serial-2")), qPrintable(backend.message));
+
+    WindowProtocolSession protocol(1000);
+    bool done = false;
+    BackendResult received;
+    protocol.execute(command, [&done, &received](BackendResult value) {
+        done = true;
+        received = std::move(value);
+    });
+    protocol.handleMessage(response);
+    QVERIFY(done);
+    QCOMPARE(received.status, CapabilityStatus::Unavailable);
+    QVERIFY(received.message.contains(QStringLiteral("monitor alvo não existe")));
+    QVERIFY(received.message.contains(QStringLiteral("serial-2")));
+    QCOMPARE(protocol.pendingCount(), 0);
 }
 
 QTEST_MAIN(WindowProtocolTest)

@@ -22,15 +22,16 @@ void upsertWindow(QList<WindowInfo>& windows, const WindowInfo& info) {
 }
 
 [[nodiscard]] QString selectorLabel(const WindowSelector& selector, int index) {
-    QString leaf = selector.legacyWindowId;
-    if (leaf.isEmpty()) {
-        leaf = selector.normalizedTitle;
-    }
+    // O ID da sessão anterior é a pista menos útil depois do relançamento da aplicação.
+    QString leaf = selector.normalizedTitle;
     if (leaf.isEmpty()) {
         leaf = selector.windowRole;
     }
     if (leaf.isEmpty()) {
         leaf = selector.desktopFileName;
+    }
+    if (leaf.isEmpty()) {
+        leaf = selector.legacyWindowId;
     }
     if (leaf.isEmpty()) {
         leaf = QString::number(index);

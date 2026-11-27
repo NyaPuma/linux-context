@@ -6,6 +6,7 @@
 #include "infrastructure/database.h"
 #include "infrastructure/desktop_environment.h"
 #include "infrastructure/process_launcher.h"
+#include "infrastructure/window_protocol.h"
 #include "infrastructure/workspace_repository.h"
 #include "infrastructure/xdg_desktop_entry.h"
 
@@ -1174,6 +1175,9 @@ void ActivationServiceTest::missingWindowIsReportedExplicitly() {
 
     QTRY_VERIFY_WITH_TIMEOUT(
         fixture.service.layoutStatus().contains(QStringLiteral("Janela em falta")), 1000);
+    QVERIFY(
+        fixture.service.layoutStatus().contains(normalizeTitle(QStringLiteral("Untitled — Kate"))));
+    QVERIFY(!fixture.service.layoutStatus().contains(QStringLiteral("old-id")));
     QCOMPARE(fixture.backend.restoreCount, 0);
 }
 
@@ -1251,12 +1255,28 @@ void ActivationServiceTest::missingMonitorIsReportedExplicitly() {
         {liveWindow(QStringLiteral("w-1"), kTestApp, QStringLiteral("mainWindow"),
                     QStringLiteral("Monitor — Kate"))});
     QCOMPARE(fixture.backend.restoreCount, 1);
-    fixture.backend.completeRestore(
-        {CapabilityStatus::Unavailable, QStringLiteral("monitor DP-2 não existe"), {}});
+    const WindowProtocol::WindowTarget target =
+        WindowProtocol::targetFromRule(fixture.backend.restoredLayout.windows.first());
+    QCOMPARE(target.outputName, QStringLiteral("DP-2"));
+    QCOMPARE(target.outputSerial, QStringLiteral("serial-2"));
+
+    // Consome a resposta real do script (identificador estruturado), não uma mensagem inventada.
+    WindowProtocol::Result scriptResult;
+    scriptResult.id = QStringLiteral("req-monitor");
+    scriptResult.status = CapabilityStatus::Supported;
+    scriptResult.unavailableMonitors = {QStringLiteral("serial-2")};
+    const QJsonObject response = WindowProtocol::toJson(scriptResult);
+    const std::optional<WindowProtocol::Result> parsed =
+        WindowProtocol::resultFromJson(response, &error);
+    QVERIFY2(parsed.has_value(), qPrintable(error));
+    const BackendResult backendResult = WindowProtocol::toBackendResult(*parsed);
+    QCOMPARE(backendResult.status, CapabilityStatus::Unavailable);
+    fixture.backend.completeRestore(backendResult);
 
     QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("unavailable")),
              qPrintable(fixture.service.layoutStatus()));
-    QVERIFY(fixture.service.layoutStatus().contains(QStringLiteral("DP-2")));
+    QVERIFY(fixture.service.layoutStatus().contains(QStringLiteral("monitor alvo não existe")));
+    QVERIFY(fixture.service.layoutStatus().contains(QStringLiteral("serial-2")));
     QVERIFY(!fixture.service.layoutStatus().startsWith(QStringLiteral("Disposição reposta")));
 }
 

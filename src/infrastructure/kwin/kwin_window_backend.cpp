@@ -344,15 +344,9 @@ void KWinWindowBackend::captureLayout(std::function<void(BackendResult)> callbac
 void KWinWindowBackend::restoreLayout(const WindowLayout& layout,
                                       std::function<void(BackendResult)> callback) {
     QList<WindowProtocol::WindowTarget> targets;
+    targets.reserve(layout.windows.size());
     for (const WindowRule& rule : layout.windows) {
-        targets.append(WindowProtocol::WindowTarget{
-            .windowId = rule.windowId,
-            .geometry = QRect(rule.x, rule.y, rule.width, rule.height),
-            .desktop = rule.desktop,
-            .screen = rule.screen,
-            .outputName = {},
-            .outputSerial = {},
-        });
+        targets.append(WindowProtocol::targetFromRule(rule));
     }
     run(Capability::MoveResizeWindows, WindowProtocol::CommandKind::Restore, targets, -1, -1,
         std::move(callback));

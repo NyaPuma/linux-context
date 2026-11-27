@@ -121,6 +121,8 @@ add_executable(tst_activation_service
     ../src/domain/ports/application_launcher.h
     ../src/infrastructure/process_launcher.cpp
     ../src/infrastructure/process_launcher.h
+    ../src/infrastructure/window_protocol.cpp
+    ../src/infrastructure/window_protocol.h
     ../src/infrastructure/xdg_desktop_entry.cpp
     ../src/infrastructure/xdg_desktop_entry.h
     ../src/infrastructure/workspace_repository.cpp

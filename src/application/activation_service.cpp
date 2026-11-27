@@ -130,16 +130,24 @@ constexpr Capability kKnownCapabilities[] = {
 }
 
 [[nodiscard]] QString selectorLabel(const WindowSelector& selector, int index) {
-    if (!selector.legacyWindowId.isEmpty()) {
-        return selector.legacyWindowId;
+    // Uma janela antiga passa a ter novo windowId: o ID legado é a pista menos útil no erro.
+    QString leaf = selector.normalizedTitle;
+    if (leaf.isEmpty()) {
+        leaf = selector.windowRole;
     }
-    if (!selector.normalizedTitle.isEmpty()) {
-        return selector.normalizedTitle;
+    if (leaf.isEmpty()) {
+        leaf = selector.desktopFileName;
     }
-    if (!selector.windowRole.isEmpty()) {
-        return selector.windowRole;
+    if (leaf.isEmpty()) {
+        leaf = selector.legacyWindowId;
     }
-    return selector.desktopFileName.isEmpty() ? QString::number(index) : selector.desktopFileName;
+    if (leaf.isEmpty()) {
+        leaf = QString::number(index);
+    }
+    if (!selector.desktopFileName.isEmpty() && selector.desktopFileName != leaf) {
+        return QStringLiteral("%1 (%2)").arg(selector.desktopFileName, leaf);
+    }
+    return leaf;
 }
 
 void reportRestoreBackend(const WindowLayout& layout,

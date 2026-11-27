@@ -46,6 +46,7 @@ struct Result final {
     QList<WindowInfo> windows;
     QStringList missingWindows;
     QStringList immutableWindows;
+    QStringList unavailableMonitors;
 };
 
 [[nodiscard]] QString commandName(CommandKind kind);
@@ -60,6 +61,9 @@ struct Result final {
 [[nodiscard]] std::optional<Result> resultFromJson(const QJsonObject& json,
                                                    QString* error = nullptr);
 [[nodiscard]] BackendResult toBackendResult(const Result& result);
+
+// The restore command must carry the captured output identity, not only the legacy index.
+[[nodiscard]] WindowTarget targetFromRule(const WindowRule& rule);
 
 // Resolve a monitor by stable output identity before falling back to a numeric index.
 // Returns -1 when the named/serialised output does not exist (no silent fallback).
