@@ -1,0 +1,154 @@
+# Procedimento de integração real — fechar → reabrir → restaurar
+
+Este procedimento valida o ciclo completo no compositor real (Plasma Wayland/KWin 6), sem
+backend falso. Foi executado a 2026-11-27; os resultados obtidos estão em `docs/TESTING.md`
+e em `.superpowers/sdd/2026-11-27-real-world-validation/task-4-report.md`.
+
+## 1. Preparação
+
+```bash
+cd <worktree>
+cmake --build --preset dev
+```
+
+Requisitos: sessão nativa `XDG_SESSION_TYPE=wayland`, `XDG_CURRENT_DESKTOP=KDE`,
+`WAYLAND_DISPLAY` definido, `kwin-mcp` com sessão **live** (`session_connect`), AT-SPI
+ativado (`enable_accessibility=true`) e `dbus-monitor` disponível. Nesta máquina as capturas
+de ecrã do `grim` falham (`compositor doesn't support the screen capture protocol`); usar
+a ferramenta `screenshot` do `kwin-mcp` (backend `screenshot2`).
+
+Todos os artefactos temporários usados na execução real ficaram em `/tmp/opencode/`.
+Definir `P32_TMP=/tmp/opencode` antes de seguir os passos; os comandos abaixo usam
+`$P32_TMP`. Exemplo real: log D-Bus do ciclo C em `$P32_TMP/p32-dbus-cycleC.log`, com o PID
+do monitor em `$P32_TMP/p32-dbus-cycleC.pid`; o registo auditável da geometria final está em
+`docs/screenshots/p32c-final-geometry.log`.
+
+## 2. Regras de segurança (obrigatórias)
+
+1. **Nunca** fechar, mover ou redimensionar janelas pré-existentes. Antes de lançar qualquer
+   aplicação, registar `window_geometry` e comparar no fim.
+2. `window_close` está desativado em sessões live. Fechar **apenas** os PIDs devolvidos por
+   `launch_app`, com `kill -TERM <pid>`; confirmar com `window_geometry` que as janelas
+   desapareceram. Nunca usar `pkill` em nomes partilhados com o utilizador.
+3. Isolar os dados da aplicação com `XDG_DATA_HOME`/`XDG_CONFIG_HOME` próprios, para não
+   alterar os contextos reais do utilizador. O script KWin é instalado nesse diretório e
+   continua acessível ao compositor.
+4. Terminar sempre com `session_stop` (em live apenas desliga; não mata janelas alheias).
+
+## 3. Passos
+
+1. **Ligar e observar a baseline**
+
+   ```
+   kwin-mcp session_connect(enable_accessibility=true, keep_screenshots=true)
+   kwin-mcp window_geometry({})
+   kwin-mcp screenshot({max_edge:1280})
+   ```
+
+   Guardar a lista de IDs/captions/geometria de todas as janelas pré-existentes.
+
+2. **Lançar a aplicação** (PID devolvido pelo `launch_app`):
+
+   ```
+   kwin-mcp launch_app({
+     command: "<worktree>/build/dev/bin/linux-context",
+     env: { XDG_DATA_HOME: "/tmp/opencode/lc-integration-data",
+            XDG_CONFIG_HOME: "/tmp/opencode/lc-integration-config" }
+   })
+   ```
+
+   Confirmar no painel "Capacidades do compositor" o rótulo real
+   `Backend kwin-wayland pronto`. Desde a Fase 3.2, uma segunda instância chama
+   `org.linuxcontext.App.Raise()`, levanta a primeira janela e termina com código 0 sem registar
+   `org.linuxcontext.Agent`. Se aparecer "Backend indisponível" (ou nenhuma janela for levantada),
+   parar e investigar antes de continuar — ver ADR-0007.
+
+3. **Criar o contexto com duas aplicações reais.** Pela interface:
+   "Novo contexto" → nome → "Criar"; depois "Acções do contexto" → selecionar o contexto →
+   adicionar duas entradas do tipo "Aplicação (.desktop)":
+
+   - `org.kde.konsole.desktop`, com "Pasta de trabalho" = diretório estável;
+   - `org.kde.dolphin.desktop`, com argumento = diretório estável (ex.:
+     `/tmp/opencode/linux-context-starter`).
+
+   A "Pré-visualização (comandos resolvidos)" deve mostrar `Executável: konsole` e
+   `Executável: dolphin`. Alternativa documentada quando a edição de formulários é
+   bloqueada por um diálogo modal: importar um JSON de esquema 2 preparado, através do
+   botão "Importar" da aplicação (nunca escrever diretamente na base de dados).
+
+4. **Lançar as duas aplicações do procedimento** com `launch_app` e registar os PIDs.
+   Esperar as janelas aparecerem em `window_geometry` e dar-lhes geometrias distintas e
+   verificáveis com `window_set_geometry` (ex.: Konsole `80,80 740x560`; Dolphin
+   `1000,420 760x520`). Confirmar `observed` igual ao pedido.
+
+5. **Capturar a disposição**: na janela da aplicação, selecionar o cartão do contexto e
+   premir "Capturar janelas". Esperar o rótulo
+   `Disposição guardada: N janela(s) [backend: supported]`. A captura inclui **todas** as
+   janelas normais visíveis, incluindo as pré-existentes — é por isso que os seus IDs e
+   geometrias foram registados no passo 1.
+
+6. **Iniciar a observação de eventos antes de fechar**:
+
+   ```bash
+   nohup dbus-monitor --session > "$P32_TMP/p32-dbus-cycleC.log" 2>&1 & echo $! > "$P32_TMP/p32-dbus-cycleC.pid"
+   ```
+
+   Fechar **apenas** os dois PIDs do passo 4 (`kill -TERM`). Confirmar com
+   `window_geometry` que só restam as janelas pré-existentes + a aplicação, e que as
+   janelas pré-existentes mantêm ID e geometria originais.
+
+7. **Activar o contexto**: premir "Activar contexto" no cartão e depois "Executar acções"
+   na caixa "Confirmar acções". A aplicação relança as entradas e, no fim, dispara a
+   restauração da disposição.
+
+8. **Observar e guardar evidência**:
+
+   - eventos reais do compositor: `grep -A2 'member=PushState' "$P32_TMP/p32-dbus-cycleC.log"` —
+     procurar `"kind":"windowAdded"` com os novos IDs, captions, PIDs e geometria inicial;
+   - janelas vivas e geometria final: `window_geometry` (comparar com as geometrias do
+     passo 4);
+   - estado da interface: rótulo `Disposição reposta: N janela(s) [backend: supported]`
+     ou `Falha ao repor janelas: ...` na árvore AT-SPI e na caixa "Resultados da activação";
+   - capturas: `screenshot` antes da captura, depois de fechar, e depois de restaurar.
+
+9. **Critérios de sucesso**
+
+   - [x] Motor de D-Bus do KWin reporta `windowAdded` para cada janela relançada, com ID
+         diferente do ID capturado (prova de que é uma instância nova).
+   - [x] As duas aplicações do procedimento voltam a existir em `window_geometry`.
+   - [x] Geometria final igual à capturada (tolerância de arredondamento do compositor).
+   - [x] Estado da aplicação diz `Disposição reposta: ... [backend: supported]`.
+   - [x] Nenhuma janela pré-existente muda de ID, caption ou geometria.
+   - [x] Capturas e log D-Bus guardados com os comandos usados.
+
+10. **Critérios de falha (honestos)**
+
+   - `Falha ao repor janelas: tempo esgotado ... janelas em falta: ...` — um selector não
+     foi correspondido; nada é movido (tudo-ou-nada). Exemplo real: título dinâmico do
+     Dolphin mudou de `linux-context-starter — Dolphin` para `Pasta Pessoal — Dolphin`.
+   - `Correspondência ambígua` — duas janelas da mesma aplicação com a mesma identidade;
+     nada é movido. Isto é segurança, não regressão.
+   - Ausência de `windowAdded` no log D-Bus, ou geometria final diferente da capturada com
+     estado de sucesso: investigar antes de declarar êxito.
+
+11. **Limpeza**
+
+    ```bash
+    kill -TERM <pids das aplicações lançadas pelo procedimento e da aplicação>
+    ```
+
+    Confirmar que só restam as janelas da baseline; `session_stop`; parar o `dbus-monitor`
+    (`kill $(cat "$P32_TMP/p32-dbus-cycleC.pid")`). Se o processo da aplicação foi terminado com sinal,
+    o script KWin pode ficar carregado (`isScriptLoaded` = true); isso não afeta o
+    compositor e o próximo arranque reutiliza o script.
+
+## 4. Notas operacionais observadas na execução real
+
+- Diálogos Qt Quick reportam retângulos AT-SPI deslocados; para clicar no botão "Fechar"
+  da caixa de resultados foi preciso usar as coordenadas da captura, não as da árvore AT-SPI.
+- Um diálogo de ficheiro pode ficar aberto **atrás** da janela principal e bloquear cliques;
+  verificar a árvore AT-SPI por `role=dialog` antes de atribuir falha a um botão.
+- `keyboard_type` reproduziu um `/` inicial como `-` no diálogo de ficheiro; usar
+  `keyboard_type_unicode` com o caminho absoluto.
+- O script KWin emitiu três `windowAdded` por janela (ligações duplicadas de instâncias
+  anteriores do script); o protocolo usa `upsert` por ID, pelo que o resultado é idempotente.

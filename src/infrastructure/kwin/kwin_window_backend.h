@@ -4,11 +4,13 @@
 #include "infrastructure/window_protocol.h"
 
 #include <QDBusAbstractAdaptor>
+#include <QDBusContext>
 #include <QObject>
 #include <QSet>
 #include <QString>
 #include <functional>
 #include <memory>
+#include <optional>
 
 class WindowProtocolSession;
 
@@ -17,7 +19,10 @@ class KWinAgentAdaptor final : public QDBusAbstractAdaptor {
     Q_CLASSINFO("D-Bus Interface", "org.linuxcontext.Agent1")
 
   public:
-    explicit KWinAgentAdaptor(WindowProtocolSession* protocol, QObject* parent);
+    explicit KWinAgentAdaptor(WindowProtocolSession* protocol, QObject* parent,
+                              std::optional<uint> allowedUid = std::nullopt);
+
+    [[nodiscard]] static bool uidIsAllowed(uint uid);
 
   public Q_SLOTS:
     void PushState(const QString& requestId, const QString& payloadJson);
@@ -26,11 +31,14 @@ class KWinAgentAdaptor final : public QDBusAbstractAdaptor {
 
   private:
     void push(const QString& requestId, const QString& payloadJson);
+    [[nodiscard]] bool canProcess(const QString& payloadJson) const;
+    [[nodiscard]] bool peerIsAllowed() const;
 
     WindowProtocolSession* m_protocol = nullptr;
+    std::optional<uint> m_allowedUid;
 };
 
-class KWinWindowBackend final : public QObject, public WindowManagerBackend {
+class KWinWindowBackend final : public QObject, public WindowManagerBackend, public QDBusContext {
   public:
     explicit KWinWindowBackend(QObject* parent = nullptr);
     ~KWinWindowBackend() override;
@@ -54,6 +62,8 @@ class KWinWindowBackend final : public QObject, public WindowManagerBackend {
     [[nodiscard]] QString scriptDirectory() const;
     [[nodiscard]] QString lastError() const override;
     void shutdown();
+    void unloadScript(const QString& scriptPath,
+                      const QString& service = QStringLiteral("org.kde.KWin"));
 
   private:
     void run(Capability capability, WindowProtocol::CommandKind kind,
@@ -63,6 +73,7 @@ class KWinWindowBackend final : public QObject, public WindowManagerBackend {
                           const std::function<void(CapabilityStatus)>& callback);
 
     QString m_lastError;
+    QString m_scriptPath;
     QSet<Capability> m_capabilities;
     std::function<void(WindowInfo, bool)> m_windowEventCallback;
     std::unique_ptr<WindowProtocolSession> m_protocol;

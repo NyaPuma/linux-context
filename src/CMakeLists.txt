@@ -11,6 +11,8 @@ target_sources(linux-context
         application/activation_service.cpp
         application/automation_engine.h
         application/automation_engine.cpp
+        application/instance_controller.h
+        application/instance_controller.cpp
         application/window_matcher.h
         application/window_matcher.cpp
         application/window_startup_tracker.h

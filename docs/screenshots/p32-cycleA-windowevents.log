@@ -1,0 +1,61 @@
+# dbus-monitor --session (live Plasma Wayland); filtered PushState window events, cycle A
+
+method call time=1795793906.435911 sender=:1.6 -> destination=org.linuxcontext.Agent serial=21371 path=/linuxcontext; interface=org.linuxcontext.Agent1; member=PushState
+   string "state-1795793906435-31"
+   string "{"protocol":"org.linuxcontext.kwin.v2","version":2,"id":"state-1795793906435-31","kind":"windowAdded","window":{"id":"{605a32cd-e325-47c6-ae71-8eab4ef6ff12}","appId":"org.kde.konsole","title":"phase32-real-validation : fish — Konsole","desktopFileName":"org.kde.konsole","resourceClass":"org.kde.konsole","resourceName":"konsole","windowRole":"","x":590,"y":237,"width":740,"height":560,"desktop":0,"screen":0,"normalWindow":true,"transient":false,"pid":36993,"outputName":"eDP-1","outputSerial":"","moveable":true,"resizeable":true}}"
+
+method call time=1795793906.435997 sender=:1.6 -> destination=org.linuxcontext.Agent serial=21372 path=/linuxcontext; interface=org.linuxcontext.Agent1; member=PushState
+   string "state-1795793906436-15"
+   string "{"protocol":"org.linuxcontext.kwin.v2","version":2,"id":"state-1795793906436-15","kind":"windowAdded","window":{"id":"{605a32cd-e325-47c6-ae71-8eab4ef6ff12}","appId":"org.kde.konsole","title":"phase32-real-validation : fish — Konsole","desktopFileName":"org.kde.konsole","resourceClass":"org.kde.konsole","resourceName":"konsole","windowRole":"","x":590,"y":237,"width":740,"height":560,"desktop":0,"screen":0,"normalWindow":true,"transient":false,"pid":36993,"outputName":"eDP-1","outputSerial":"","moveable":true,"resizeable":true}}"
+
+method call time=1795793906.436194 sender=:1.6 -> destination=org.linuxcontext.Agent serial=21373 path=/linuxcontext; interface=org.linuxcontext.Agent1; member=PushState
+   string "state-1795793906436-5"
+   string "{"protocol":"org.linuxcontext.kwin.v2","version":2,"id":"state-1795793906436-5","kind":"windowAdded","window":{"id":"{605a32cd-e325-47c6-ae71-8eab4ef6ff12}","appId":"org.kde.konsole","title":"phase32-real-validation : fish — Konsole","desktopFileName":"org.kde.konsole","resourceClass":"org.kde.konsole","resourceName":"konsole","windowRole":"","x":590,"y":237,"width":740,"height":560,"desktop":0,"screen":0,"normalWindow":true,"transient":false,"pid":36993,"outputName":"eDP-1","outputSerial":"","moveable":true,"resizeable":true}}"
+
+method call time=1795793906.878770 sender=:1.6 -> destination=org.linuxcontext.Agent serial=21383 path=/linuxcontext; interface=org.linuxcontext.Agent1; member=PushState
+   string "state-1795793906878-32"
+   string "{"protocol":"org.linuxcontext.kwin.v2","version":2,"id":"state-1795793906878-32","kind":"windowAdded","window":{"id":"{0661644b-0d0a-43bf-997c-5db62fe46c81}","appId":"org.kde.dolphin","title":"Pasta Pessoal — Dolphin","desktopFileName":"org.kde.dolphin","resourceClass":"org.kde.dolphin","resourceName":"dolphin","windowRole":"","x":580,"y":257,"width":760,"height":520,"desktop":0,"screen":0,"normalWindow":true,"transient":false,"pid":36994,"outputName":"eDP-1","outputSerial":"","moveable":true,"resizeable":true}}"
+
+method call time=1795793906.878941 sender=:1.6 -> destination=org.linuxcontext.Agent serial=21384 path=/linuxcontext; interface=org.linuxcontext.Agent1; member=PushState
+   string "state-1795793906879-16"
+   string "{"protocol":"org.linuxcontext.kwin.v2","version":2,"id":"state-1795793906879-16","kind":"windowAdded","window":{"id":"{0661644b-0d0a-43bf-997c-5db62fe46c81}","appId":"org.kde.dolphin","title":"Pasta Pessoal — Dolphin","desktopFileName":"org.kde.dolphin","resourceClass":"org.kde.dolphin","resourceName":"dolphin","windowRole":"","x":580,"y":257,"width":760,"height":520,"desktop":0,"screen":0,"normalWindow":true,"transient":false,"pid":36994,"outputName":"eDP-1","outputSerial":"","moveable":true,"resizeable":true}}"
+
+method call time=1795793906.881300 sender=:1.6 -> destination=org.linuxcontext.Agent serial=21385 path=/linuxcontext; interface=org.linuxcontext.Agent1; member=PushState
+   string "state-1795793906879-6"
+   string "{"protocol":"org.linuxcontext.kwin.v2","version":2,"id":"state-1795793906879-6","kind":"windowAdded","window":{"id":"{0661644b-0d0a-43bf-997c-5db62fe46c81}","appId":"org.kde.dolphin","title":"Pasta Pessoal — Dolphin","desktopFileName":"org.kde.dolphin","resourceClass":"org.kde.dolphin","resourceName":"dolphin","windowRole":"","x":580,"y":257,"width":760,"height":520,"desktop":0,"screen":0,"normalWindow":true,"transient":false,"pid":36994,"outputName":"eDP-1","outputSerial":"","moveable":true,"resizeable":true}}"
+
+method call time=1795794010.738549 sender=:1.6 -> destination=org.linuxcontext.Agent serial=22759 path=/linuxcontext; interface=org.linuxcontext.Agent1; member=PushState
+   string "state-1795794010738-33"
+   string "{"protocol":"org.linuxcontext.kwin.v2","version":2,"id":"state-1795794010738-33","kind":"windowRemoved","window":{"id":"{0661644b-0d0a-43bf-997c-5db62fe46c81}","appId":"org.kde.dolphin","title":"Pasta Pessoal — Dolphin","desktopFileName":"org.kde.dolphin","resourceClass":"org.kde.dolphin","resourceName":"dolphin","windowRole":"","x":580,"y":257,"width":760,"height":520,"desktop":0,"screen":0,"normalWindow":true,"transient":false,"pid":36994,"outputName":"eDP-1","outputSerial":"","moveable":true,"resizeable":true}}"
+
+method call time=1795794010.740115 sender=:1.6 -> destination=org.linuxcontext.Agent serial=22760 path=/linuxcontext; interface=org.linuxcontext.Agent1; member=PushState
+   string "state-1795794010738-17"
+   string "{"protocol":"org.linuxcontext.kwin.v2","version":2,"id":"state-1795794010738-17","kind":"windowRemoved","window":{"id":"{0661644b-0d0a-43bf-997c-5db62fe46c81}","appId":"org.kde.dolphin","title":"Pasta Pessoal — Dolphin","desktopFileName":"org.kde.dolphin","resourceClass":"org.kde.dolphin","resourceName":"dolphin","windowRole":"","x":580,"y":257,"width":760,"height":520,"desktop":0,"screen":0,"normalWindow":true,"transient":false,"pid":36994,"outputName":"eDP-1","outputSerial":"","moveable":true,"resizeable":true}}"
+
+method call time=1795794010.740124 sender=:1.6 -> destination=org.linuxcontext.Agent serial=22761 path=/linuxcontext; interface=org.linuxcontext.Agent1; member=PushState
+   string "state-1795794010738-7"
+   string "{"protocol":"org.linuxcontext.kwin.v2","version":2,"id":"state-1795794010738-7","kind":"windowRemoved","window":{"id":"{0661644b-0d0a-43bf-997c-5db62fe46c81}","appId":"org.kde.dolphin","title":"Pasta Pessoal — Dolphin","desktopFileName":"org.kde.dolphin","resourceClass":"org.kde.dolphin","resourceName":"dolphin","windowRole":"","x":580,"y":257,"width":760,"height":520,"desktop":0,"screen":0,"normalWindow":true,"transient":false,"pid":36994,"outputName":"eDP-1","outputSerial":"","moveable":true,"resizeable":true}}"
+
+method call time=1795794010.768098 sender=:1.6 -> destination=org.linuxcontext.Agent serial=22762 path=/linuxcontext; interface=org.linuxcontext.Agent1; member=PushState
+   string "state-1795794010741-34"
+   string "{"protocol":"org.linuxcontext.kwin.v2","version":2,"id":"state-1795794010741-34","kind":"windowRemoved","window":{"id":"{605a32cd-e325-47c6-ae71-8eab4ef6ff12}","appId":"org.kde.konsole","title":"phase32-real-validation : fish — Konsole","desktopFileName":"org.kde.konsole","resourceClass":"org.kde.konsole","resourceName":"konsole","windowRole":"","x":590,"y":237,"width":740,"height":560,"desktop":0,"screen":0,"normalWindow":true,"transient":false,"pid":36993,"outputName":"eDP-1","outputSerial":"","moveable":true,"resizeable":true}}"
+
+method call time=1795794010.768108 sender=:1.6 -> destination=org.linuxcontext.Agent serial=22763 path=/linuxcontext; interface=org.linuxcontext.Agent1; member=PushState
+   string "state-1795794010741-18"
+   string "{"protocol":"org.linuxcontext.kwin.v2","version":2,"id":"state-1795794010741-18","kind":"windowRemoved","window":{"id":"{605a32cd-e325-47c6-ae71-8eab4ef6ff12}","appId":"org.kde.konsole","title":"phase32-real-validation : fish — Konsole","desktopFileName":"org.kde.konsole","resourceClass":"org.kde.konsole","resourceName":"konsole","windowRole":"","x":590,"y":237,"width":740,"height":560,"desktop":0,"screen":0,"normalWindow":true,"transient":false,"pid":36993,"outputName":"eDP-1","outputSerial":"","moveable":true,"resizeable":true}}"
+
+method call time=1795794010.769986 sender=:1.6 -> destination=org.linuxcontext.Agent serial=22764 path=/linuxcontext; interface=org.linuxcontext.Agent1; member=PushState
+   string "state-1795794010741-8"
+   string "{"protocol":"org.linuxcontext.kwin.v2","version":2,"id":"state-1795794010741-8","kind":"windowRemoved","window":{"id":"{605a32cd-e325-47c6-ae71-8eab4ef6ff12}","appId":"org.kde.konsole","title":"phase32-real-validation : fish — Konsole","desktopFileName":"org.kde.konsole","resourceClass":"org.kde.konsole","resourceName":"konsole","windowRole":"","x":590,"y":237,"width":740,"height":560,"desktop":0,"screen":0,"normalWindow":true,"transient":false,"pid":36993,"outputName":"eDP-1","outputSerial":"","moveable":true,"resizeable":true}}"
+
+method call time=1795794050.083454 sender=:1.6 -> destination=org.linuxcontext.Agent serial=23264 path=/linuxcontext; interface=org.linuxcontext.Agent1; member=PushState
+   string "state-1795794050079-35"
+   string "{"protocol":"org.linuxcontext.kwin.v2","version":2,"id":"state-1795794050079-35","kind":"windowRemoved","window":{"id":"{610ae187-e7e9-4f1e-a973-7cab577d3e4e}","appId":"org.linuxcontext.LinuxContext","title":"Linux Context","desktopFileName":"org.linuxcontext.LinuxContext","resourceClass":"org.linuxcontext.LinuxContext","resourceName":"linux-context","windowRole":"","x":420,"y":143,"width":1080,"height":748,"desktop":0,"screen":0,"normalWindow":true,"transient":false,"pid":36611,"outputName":"eDP-1","outputSerial":"","moveable":true,"resizeable":true}}"
+
+method call time=1795794050.083470 sender=:1.6 -> destination=org.linuxcontext.Agent serial=23265 path=/linuxcontext; interface=org.linuxcontext.Agent1; member=PushState
+   string "state-1795794050080-19"
+   string "{"protocol":"org.linuxcontext.kwin.v2","version":2,"id":"state-1795794050080-19","kind":"windowRemoved","window":{"id":"{610ae187-e7e9-4f1e-a973-7cab577d3e4e}","appId":"org.linuxcontext.LinuxContext","title":"Linux Context","desktopFileName":"org.linuxcontext.LinuxContext","resourceClass":"org.linuxcontext.LinuxContext","resourceName":"linux-context","windowRole":"","x":420,"y":143,"width":1080,"height":748,"desktop":0,"screen":0,"normalWindow":true,"transient":false,"pid":36611,"outputName":"eDP-1","outputSerial":"","moveable":true,"resizeable":true}}"
+
+method call time=1795794050.083494 sender=:1.6 -> destination=org.linuxcontext.Agent serial=23266 path=/linuxcontext; interface=org.linuxcontext.Agent1; member=PushState
+   string "state-1795794050080-9"
+   string "{"protocol":"org.linuxcontext.kwin.v2","version":2,"id":"state-1795794050080-9","kind":"windowRemoved","window":{"id":"{610ae187-e7e9-4f1e-a973-7cab577d3e4e}","appId":"org.linuxcontext.LinuxContext","title":"Linux Context","desktopFileName":"org.linuxcontext.LinuxContext","resourceClass":"org.linuxcontext.LinuxContext","resourceName":"linux-context","windowRole":"","x":420,"y":143,"width":1080,"height":748,"desktop":0,"screen":0,"normalWindow":true,"transient":false,"pid":36611,"outputName":"eDP-1","outputSerial":"","moveable":true,"resizeable":true}}"

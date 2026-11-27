@@ -1,8 +1,12 @@
 # Matriz de capacidades — KDE Plasma 6 / Wayland
 
-Estado verificado em 2026-11-27 numa sessão real: KWin 6.8.3, Qt 6.12.1, Plasma Wayland,
-1 ecrã (`eDP-1`, 1920x1080, escala 1), 1 área de trabalho virtual. A Fase 3.1 elevou o protocolo
-para a versão 2; a matriz continua limitada ao que foi realmente exercitado nessa sessão.
+Estado verificado em 2026-11-27: KWin 6.8.3, Qt 6.12.1, Plasma Wayland. Sessão real do
+utilizador com 1 ecrã (`eDP-1`, 1920x1080, escala 1), 1 área de trabalho virtual; sessão KWin
+**virtual isolada com 2 ecrãs** (`Virtual-0`/`Virtual-1`, 1280x800 cada, escala 1) usada apenas
+para investigação multi-monitor (evidência em `docs/evidence/p32-two-output-kwin-virtual.md`).
+A Fase 3.1 elevou o protocolo para a versão 2 e a Fase 3.2 acrescentou instância única, limites
+D-Bus e atribuição global. A matriz continua limitada ao que foi realmente exercitado — ver os
+quatro graus de evidência no fim deste ficheiro.
 
 ## Matriz por compositor detectado
 
@@ -30,6 +34,9 @@ e, quando uma capacidade não foi exercitada em sessão múltipla, o limite est�
   (sem degrade silencioso); o script e o agente têm de ser actualizados em conjunto.
 - Transporte: barramento D-Bus de sessão (sempre local). A aplicação expõe
   `org.linuxcontext.Agent`, objecto `/linuxcontext`, interface `org.linuxcontext.Agent1`:
+  as três entradas abaixo verificam o UID do chamador contra o UID do processo e rejeitam payloads
+  com mais de 64 KiB antes de os analisar (`NextCommand` também consome a fila apenas após essa
+  verificação). Processos com o mesmo UID continuam autorizados — decisão documentada em ADR-0007.
   - `NextCommand() -> s`: devolve o próximo comando JSON (ou `""`).
   - `PushResult(id, json)` (`ss`): **conclui** pedidos.
   - `PushState(id, json)` (`ss`): publica apenas eventos de estado
@@ -70,7 +77,7 @@ e, quando uma capacidade não foi exercitada em sessão múltipla, o limite est�
 | `MoveResizeWindows` | `Supported` por janela | `move` com a geometria actual de uma janela Dolphin devolveu `ok` | `moveable === false` ou `resizeable === false` (ex.: painéis Plasmashell) devolve `Failed` com `immutableWindows`; não é ignorado |
 | `SwitchVirtualDesktop` | `Supported` | `switchDesktop(0, ecrã actual)` devolveu `ok` | Sessão de teste tem apenas 1 desktop; troca entre vários desktops não foi exercitada |
 | `MoveWindowBetweenDesktops` | `Supported` por API; não verificado em sessão múltipla | Script usa `window.desktops = [workspace.desktops[i]]` | Índice de desktop é posicional e pode mudar se a topologia virtual mudar; sessão de teste tem 1 desktop |
-| `IdentifyDisplays` | `Supported` para o ecrã actual | Janelas reportaram `screen = 0`, correspondente a `eDP-1`; a v2 captura também `output.name`/`serialNumber` | Índice legado ainda é usado como fallback; mapeamento com dois ecrãs, scale misto e mudança de topologia **não** foram validados |
+| `IdentifyDisplays` | `Supported` por `output.name` | Sessão real: `screen = 0` = `eDP-1`. KWin virtual com 2 ecrãs: `workspace.screens` devolveu `Virtual-0` (0,0 1280x800) e `Virtual-1` (1280,0 1280x800); `list` no script v2 reportou `screen`/`outputName` correctos por janela; `move` por nome com coordenadas dentro do outro ecrã e com nome ausente (`unavailable`) observados no compositor; reordenação espacial com `kscreen-doctor` e novo `move` por nome verificado (`p32-two-outputs-final-geometry.log`) | `output.serialNumber` veio **vazio** nos ecrãs virtuais, pelo que matching por serial não foi verificado em execução; índice legado é fallback; a reordenação trocou posições mas **não** a ordem numérica de `screen`; escala mista, desconexão e **monitores físicos** não foram validados |
 
 - `desktop` e `screen` de cada janela são opcionais no formato exportado (compatível com exports
   antigos) e reaplicados por janela no restauro; valores inválidos falham em vez de serem ignorados.
@@ -97,14 +104,17 @@ e, quando uma capacidade não foi exercitada em sessão múltipla, o limite est�
   ecrã inteiro, maximização, actividades ou estado de tiling).
 - Alterações de escala/topologia entre captura e restauro não são reconciliadas: a v2 prefere
   serial/nome do ecrã, mas os índices de ecrã/desktop ainda são fallback e podem não corresponder
-  ao layout original. Não há validação em sessão com dois ecrãs.
+  ao layout original. Há validação real num KWin virtual com dois ecrãs (nome, geometria e reordenação espacial; ver
+  evidência), mas **não** com dois monitores físicos, escala mista, alteração da ordem numérica dos ecrãs ou desconexão.
 - Janelas XWayland, diálogos transitórios, GTK e aplicações Qt não foram todas exercitadas; a matriz
   acima não afirma compatibilidade para esses casos. O matcher exclui janelas transitórias e não
   normais em vez de arriscar movê-las.
-- O nome D-Bus `org.linuxcontext.Agent` é exclusivo por sessão: uma **segunda instância**
-  simultânea não o consegue registar e mostra «Backend indisponível». A captura
-  `p3-light-150-scale.png` mostra exactamente esse estado; não é uma prova de restauro nem de
-  suporte multi-instância. A primeira instância continua funcional.
+- O nome D-Bus `org.linuxcontext.Agent` é exclusivo por sessão. Desde a Fase 3.2, uma **segunda
+  instância** chama `org.linuxcontext.App.Raise()`, levanta a primeira janela e termina com código 0
+  sem registar o agente nem mostrar «Backend indisponível» (ADR-0007). A captura histórica
+  `p3-light-150-scale.png` mostra o comportamento **anterior** a essa política; não é uma prova de
+  restauro nem do comportamento actual. O KWin pode recusar a mudança de foco por prevenção de roubo
+  de foco: o efeito garantido é sinal + `show`/`raise`, não janela activa.
 - A sonda ao vivo de 2026-11-27 confirmou o registo de `org.linuxcontext.Agent` e o script v2
   instalado ao nível do utilizador, com «Backend kwin-wayland pronto» na primeira instância.
 - O script pode permanecer carregado no KWin se o agente terminar abruptamente; nesse caso faz
@@ -112,3 +122,19 @@ e, quando uma capacidade não foi exercitada em sessão múltipla, o limite est�
   `org.kde.kwin.Scripting.unloadScript`.
 - `org.kde.kwin.Scripting.start()` inicia todos os scripts carregados, não apenas este.
 - Não há telemetria, sincronização remota, root ou comandos de shell no protocolo.
+
+## Graus de evidência (não confundir)
+
+Os quatro nomes abaixo são os definidos em
+`docs/decisions/ADR-0007-instance-and-hardening.md` e devem ser usados em qualquer relatório.
+
+| Grau | O que é | O que prova | O que **não** prova |
+|---|---|---|---|
+| `unit-tested` | C++/Qt Test com backend falso e compositor simulado (`ctest`: 15/15 em dev e release) | Contratos, validação, tudo-ou-nada, matching global, `Raise()`, UID/limite D-Bus, `0600`, monitor ausente por serial/nome | Comportamento do KWin real |
+| `simulated backend` | `tests/js/kwin-restore-atomicity.cjs` com `workspace`/`callDBus` falsos e adaptadores D-Bus falsos nos testes C++ | Lógica do `main.js` e dos adaptadores sem compositor | Geometria, `output.name` e D-Bus reais |
+| `actual compositor verification` | KWin 6.8.3 real: sessão live com 1 ecrã físico `eDP-1` **e** KWin isolado `--virtual --output-count 2` com script v2 e janelas reais (a fonte de comandos Python do teste de dois ecrãs é simulada e está identificada como tal) | Ciclo real fechar→reabrir→restaurar, `workspace.screens`, `output.name` por janela, `move` por nome com coordenadas no outro ecrã, `unavailable` com nome ausente, reordenação espacial por `kscreen-doctor` (evidência em `docs/evidence/`) | Dois monitores físicos, escala mista, ordem numérica dos ecrãs, desconexão, serial não vazio, janela activa após `Raise()` |
+| `unverified` | Sem execução observada neste ambiente | Nada: não deve ser apresentado como suporte | Dois monitores físicos, escala mista, `outputSerial` não vazio, topologia dinâmica, GTK/XWayland/transitórias, chamador D-Bus com UID estrangeiro real, Flatpak/CI |
+
+O MCP `kwin-mcp` instalado não expõe `output_count` em `session_start` (o parâmetro é
+ignorado); os dois ecrãs foram obtidos com `kwin_wayland --virtual --output-count 2`
+e ligados por `session_connect`. Nenhum resultado é apresentado como prova de monitores físicos.

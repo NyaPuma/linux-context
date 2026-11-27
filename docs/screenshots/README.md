@@ -13,7 +13,7 @@ em 2026-11-27 durante a validação da Fase 3.1.
 | `light-scaled-150.png` | Tema claro com `QT_SCALE_FACTOR=1.5`: sem clipping ou sobreposição, texto longo elidido correctamente. |
 | `p3-dark-main.png` | Fase 3.1, tema escuro: janela principal com «Backend kwin-wayland pronto», contexto de nome longo elidido e acções de janela disponíveis. |
 | `p3-light-preferences.png` | Fase 3.1, tema `Light` seleccionado em Preferências e aplicado sem sobreposição; o tema foi reposto para `System` depois da captura. |
-| `p3-light-150-scale.png` | Fase 3.1, `QT_SCALE_FACTOR=1.5`, layout legível e sem clipping. Mostra «Backend indisponível» porque era uma **segunda instância** e o nome D-Bus do agente é exclusivo — limitação conhecida, não sucesso de restauro. |
+| `p3-light-150-scale.png` | Fase 3.1, `QT_SCALE_FACTOR=1.5`, layout legível e sem clipping. Mostra «Backend indisponível» porque era uma **segunda instância** capturada antes da política de instância única da Fase 3.2. Hoje a segunda instância levanta a primeira via `Raise()` e termina com código 0 — ver ADR-0007. Não é sucesso de restauro. |
 
 ## Como foram obtidas
 

@@ -1,5 +1,7 @@
 #include "infrastructure/workspace_repository.h"
 
+#include <QFile>
+#include <QFileInfo>
 #include <QTemporaryDir>
 #include <QtTest>
 
@@ -23,6 +25,7 @@ private Q_SLOTS:
     void rejectsDuplicateSortOrders();
     void leavesDatabaseUsableAfterFailure();
     void searchesNameDescriptionAndTagsCaseInsensitive();
+    void databaseFilesArePrivate();
 };
 
 void WorkspaceRepositoryTest::createsAndListsWorkspace()
@@ -439,6 +442,27 @@ void WorkspaceRepositoryTest::searchesNameDescriptionAndTagsCaseInsensitive() {
     QVERIFY(repository.search(QStringLiteral("inexistente"), false, &error).isEmpty());
     QCOMPARE(repository.search(QString(), false, &error).size(), 2);
     QVERIFY2(error.isEmpty(), qPrintable(error));
+}
+
+void WorkspaceRepositoryTest::databaseFilesArePrivate() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+    const QString path = temporaryDirectory.filePath(QStringLiteral("test.sqlite3"));
+
+    WorkspaceRepository repository(path);
+    QString error;
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+    const auto created = repository.create(QStringLiteral("Privado"), QString(), &error);
+    QVERIFY2(created.has_value(), qPrintable(error));
+
+    const QFile::Permissions ownerOnly =
+        QFile::ReadOwner | QFile::WriteOwner | QFile::ReadUser | QFile::WriteUser;
+    QCOMPARE(QFileInfo(path).permissions(), ownerOnly);
+    for (const QString& suffix : {QStringLiteral("-wal"), QStringLiteral("-shm")}) {
+        const QString sidecar = path + suffix;
+        QVERIFY2(QFileInfo::exists(sidecar), qPrintable(sidecar));
+        QCOMPARE(QFileInfo(sidecar).permissions(), ownerOnly);
+    }
 }
 
 QTEST_GUILESS_MAIN(WorkspaceRepositoryTest)

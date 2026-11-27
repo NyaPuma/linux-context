@@ -40,6 +40,9 @@ operação.
 - O core permanece independente do compositor; outros backends podem implementar o mesmo port.
 - O agente vive apenas no barramento de sessão do utilizador; não há acesso remoto.
 - As capacidades são verificadas antes de cada operação e os resultados incluem motivos explícitos.
+- No shutdown, `unloadScript` usa o mesmo caminho completo passado a `loadScript` como `pluginName`
+  (o nome curto `linux-context` não identifica o script para o KWin) e o resultado é verificado com
+  `isScriptLoaded`; falhas são avisadas em vez de silenciadas.
 - A captura é uma aproximação: geometria da moldura, ecrã e desktop por índice, com limitações
   descritas na matriz. Mudanças de topologia/escala não são reconciliadas automaticamente.
 - O suporte a GNOME/wlroots continua por implementar e não é reivindicado por este ADR.
