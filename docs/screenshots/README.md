@@ -20,7 +20,9 @@ em 2026-11-27 durante a validação da Fase 3.1.
 `grim` falha nesta sessão com `compositor doesn't support the screen capture protocol`.
 As capturas foram obtidas com o backend `screenshot2` do MCP `kwin-mcp`
 (`session_connect` → `screenshot`), que funciona nesta sessão e devolve coordenadas
-lógicas. As imagens são recortes da janela da aplicação, não do ambiente completo.
+lógicas. As capturas `dark-*`, `light-*` e `light-scaled-150.png` são recortes da janela da
+aplicação; as capturas `p3-*` são capturas completas do ecrã (1920x1080), com o ambiente de
+trabalho à volta da janela. Nenhuma das imagens é uma prova de restauro de janelas.
 
 Para repetir sem alterar a sessão do utilizador:
 
