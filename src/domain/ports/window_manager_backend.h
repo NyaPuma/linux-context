@@ -36,10 +36,21 @@ struct WindowInfo final {
     QString outputSerial;
 };
 
+// Inventário passivo de saídas: scale é o devicePixelRatio reportado pelo compositor.
+struct DisplayInfo final {
+    QString name;
+    QString serialNumber;
+    int width = 0;
+    int height = 0;
+    double scale = 1.0;
+    int desktopCount = 0;
+};
+
 struct BackendResult final {
     CapabilityStatus status = CapabilityStatus::Failed;
     QString message;
     QList<WindowInfo> windows;
+    QList<DisplayInfo> displays = {};
 };
 
 class WindowManagerBackend {
@@ -61,6 +72,14 @@ class WindowManagerBackend {
     }
 
     virtual void listWindows(std::function<void(BackendResult)> callback) = 0;
+    // Sem sondagem própria o inventário é indisponível, nunca uma lista inferida.
+    virtual void listDisplays(std::function<void(BackendResult)> callback) {
+        if (callback) {
+            callback({CapabilityStatus::Unavailable,
+                      QStringLiteral("inventário de ecrãs indisponível"),
+                      {}});
+        }
+    }
     // Ciclo de vida de janelas: por omissão o backend não publica eventos.
     virtual void subscribeWindowEvents(std::function<void(WindowInfo, bool)>) {}
     virtual void captureLayout(std::function<void(BackendResult)> callback) = 0;

@@ -5,7 +5,7 @@ Estado: protótipo técnico — versão `0.1.0`
 
 Linux Context permite preparar, guardar e recuperar contextos de trabalho locais: aplicações, projectos, ficheiros, disposições de janelas e automatizações associadas a cada actividade.
 
-> Esta é uma versão de protótipo, não uma aplicação final. Inclui gestão de contextos em SQLite, lançamento seguro com pré-visualização e confirmação, importação/exportação JSON versionada (esquema 2), restauro de janelas por identidade persistente com protocolo KWin v2, instância única, personalização, motor de automatizações e uma API de plugins declarativa. O ciclo fechar→reabrir→restaurar foi exercitado em Plasma Wayland real e o protocolo foi sondado num KWin virtual com dois ecrãs; **dois monitores físicos não foram validados**. Não há suporte validado para outros compositores, carregamento de código nativo de plugins, sincronização remota nem telemetria. Ver `docs/ROADMAP.md`, `docs/capability-matrix.md`, `docs/decisions/ADR-0006-window-identity.md` e `docs/decisions/ADR-0007-instance-and-hardening.md`.
+> Esta é uma versão de protótipo, não uma aplicação final. Inclui gestão de contextos em SQLite, lançamento seguro com pré-visualização e confirmação, importação/exportação JSON versionada (esquema 3), editor visual de layouts com perfis por saída e regras explícitas, restauro de janelas por identidade persistente com protocolo KWin v2, instância única, personalização, motor de automatizações e uma API de plugins declarativa. O ciclo fechar→reabrir→restaurar foi exercitado em Plasma Wayland real e o protocolo foi sondado num KWin virtual com dois ecrãs; **dois monitores físicos não foram validados**, e `listDisplays`/restauro por perfil não foram corridos num compositor real (são `unit-tested`). Não há suporte validado para outros compositores, carregamento de código nativo de plugins, sincronização remota nem telemetria. Ver `docs/ROADMAP.md`, `docs/capability-matrix.md`, `docs/decisions/ADR-0006-window-identity.md`, `docs/decisions/ADR-0007-instance-and-hardening.md` e `docs/decisions/ADR-0008-layout-rules.md`.
 
 ## Objectivos do produto
 
@@ -35,13 +35,13 @@ A escolha é explicada em `docs/TOOLING_AND_MCP.md` e nas decisões em `docs/dec
 
 ## Estado do protótipo
 
-- [x] Estrutura CMake/ECM/KF6 e 15 alvos CTest aprovados.
+- [x] Estrutura CMake/ECM/KF6 e 16 alvos CTest aprovados.
 - [x] Interface Kirigami completa (gestão, acções do contexto, preferências, automatizações, plugins).
 - [x] Modelo de lista ligado a QML.
 - [x] Repositório SQLite com migrações transaccionais.
 - [x] Criar, listar, editar, duplicar, ordenar, pesquisar, favoritar e remover contextos (remoção com confirmação).
 - [x] Editor das acções do contexto (aplicações `.desktop`, ficheiros e URLs) com pré-visualização dos comandos resolvidos.
-- [x] Importação/exportação JSON com esquema versionado (esquema 2, aceita 1) e validação.
+- [x] Importação/exportação JSON com esquema versionado (esquema 3 com `profiles`/`matchRules`, aceita 1/2/3) e validação.
 - [x] Lançamento seguro de aplicações `.desktop`, ficheiros e URLs, com pré-visualização e confirmação.
 - [x] Captura/restauro de janelas no Plasma Wayland (KWin 6.8.3). Identificadores persistentes, protocolo v2 e recusa de mover janelas ambíguas validados com backend falso; o ciclo real fechar→reabrir→restaurar foi executado no compositor (sucesso com títulos estáveis, falha explícita com títulos dinâmicos/ambiguidade). Ver `docs/INTEGRATION_PROCEDURE.md` e `docs/TESTING.md`.
 - [x] Migração SQLite 4 e restauro tudo-ou-nada com espera limitada, progresso e cancelamento; atribuição global única (`Exact`/`High`) sem promover `Weak`/`Probable`.
@@ -51,7 +51,8 @@ A escolha é explicada em `docs/TOOLING_AND_MCP.md` e nas decisões em `docs/dec
 - [x] Editor e motor de automatizações com gravação, exportação completa (`target`/`delayMs`) e histórico auditável.
 - [x] API de plugins declarativa com confiança explícita (nenhum código nativo é carregado).
 - [x] Metadados AppStream, ícone, template de tradução, manifesto Flatpak (esqueleto) e CI.
-- [ ] Disposições por monitor e área de trabalho virtual (o v2 guarda nome/serial do ecrã, mas perfis e regras não existem; `output.name`/movimento por nome foram exercitados num KWin virtual com dois ecrãs, nunca em dois monitores físicos).
+- [x] Editor visual de layouts (formulário, não canvas), perfis por saída/resolução guardados no workspace, regras do utilizador por igualdade exacta, mapeamento para áreas de trabalho virtuais e detecção de layouts incompatíveis com falha explícita (Fase 4; `unit-tested`, interface vista em Wayland real). Limitações: `listDisplays` e restauro por perfil não corridos em KWin real; sem apagar perfis/regras na interface; `saveLayoutDraft` não é transaccional; campos escuros no tema `Light`. Ver ADR-0008.
+- [ ] Validação real com dois monitores físicos, escala mista e janelas GTK/XWayland/transitórias com perfis; `listDisplays` e restauro por perfil em KWin real.
 - [ ] Backends GNOME, wlroots/Hyprland e Sway.
 - [ ] Atalhos globais via `GlobalAccel` (o atalho é apenas app-local).
 - [ ] Carregamento/execução de plugins nativos e ferramentas para autores.
@@ -127,7 +128,7 @@ Depois repete a instalação. Evita misturar uma actualização parcial do Arch/
 │   ├── presentation/           # Modelos Qt expostos a QML
 │   ├── qml/                    # Interface Kirigami
 │   └── main.cpp
-├── tests/                      # Testes C++ (15 alvos CTest)
+├── tests/                      # Testes C++ (16 alvos CTest)
 ├── org.linuxcontext.LinuxContext.desktop
 ├── org.linuxcontext.LinuxContext.metainfo.xml
 ├── AGENTS.md                   # Regras para agentes de programação
@@ -158,19 +159,20 @@ Depois repete a instalação. Evita misturar uma actualização parcial do Arch/
 ## Validação desta entrega
 
 Verificação executada em 2026-11-27 (CachyOS, Qt 6.12.1, Plasma Wayland, KWin 6.8.3):
-`cmake --preset dev && cmake --build --preset dev && ctest --preset dev --output-on-failure`
-(**15/15**, 2,92 s na execução original; 3,76 s numa execução posterior e 2,94 s na verificação final) e o equivalente `release` (**15/15**, 4,79 s originalmente; 2,59 s na verificação final), `git clang-format --diff HEAD`
-(limpo), `clang-tidy` com compile DB filtrada (20 ficheiros `src/*.cpp`, 174 diagnósticos, 0 erros),
-`clazy-standalone` (20 ficheiros, 0 erros; ruído conhecido de `-Wlogical-op`),
-`/usr/lib/qt6/bin/qmllint -E src/qml/*.qml` (0 erros de sintaxe; 469 avisos) e validadores de
-metadados (`appstreamcli`, `desktop-file-validate`, `msgfmt`). O ciclo real e a sondagem de dois
-ecrãs têm evidência em `docs/screenshots/` e `docs/evidence/`; temas claro/escuro e escala 100 %/150 %
-foram inspeccionados nas capturas reais. Comandos, resultados e limitações completos em
-`docs/TESTING.md`, disposição dos achados em `docs/SECURITY_AUDIT.md`, política em
-`docs/decisions/ADR-0007-instance-and-hardening.md` e graus de evidência em
+`cmake --preset dev && cmake --build --preset dev -j 4 && ctest --preset dev --output-on-failure`
+(**16/16**, 3,88 s) e o equivalente `release` (**16/16**, 6,30 s), `git clang-format --diff HEAD`
+(limpo) e `git diff --check` (limpo), `clang-tidy` com compile DB filtrada (21 ficheiros
+`src/*.cpp`, 204 avisos, 0 erros), `clazy-standalone` (21 ficheiros, 0 erros; ruído conhecido de
+`-Wlogical-op`), `/usr/lib/qt6/bin/qmllint -E src/qml/*.qml` (0 erros de sintaxe; 587 avisos,
+principalmente `unqualified` de context properties injectadas) e validadores de metadados
+(`appstreamcli`, `desktop-file-validate`, `msgfmt`, `node --check`). As capturas em
+`docs/screenshots/` e `docs/evidence/` mostram o ciclo real legado, o KWin virtual com dois ecrãs
+e o editor da Fase 4 em Wayland real; nenhuma captura mostra o restauro por perfil. Comandos,
+resultados e limitações completos em `docs/TESTING.md`, disposição dos achados em
+`docs/SECURITY_AUDIT.md`, decisões em ADR-0007 e ADR-0008 e graus de evidência em
 `docs/capability-matrix.md`. **Não** foram executados localmente um build Flatpak nem o workflow do
-GitHub Actions; dois monitores físicos, escala mista e janelas GTK/XWayland/transitórias permanecem
-por validar.
+GitHub Actions; `listDisplays` e o restauro por perfil não correram num KWin real, e dois monitores
+físicos, escala mista e janelas GTK/XWayland/transitórias permanecem por validar.
 
 A revisão 0.1.0 corrigiu a utilização de `signals`/`slots`/`emit` incompatível com `QT_NO_KEYWORDS`
 (usar `Q_SIGNALS`, `Q_SLOTS` e `Q_EMIT`) e a inclusão explícita de `QQmlContext`. Ver `docs/BUILD_FIXES.md`.

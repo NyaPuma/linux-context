@@ -1,8 +1,9 @@
 # Capturas de validação visual
 
 Este directório guarda capturas da interface em sessão **Plasma Wayland real**
-(KWin 6.8.3, ecrã `eDP-1` 1920x1080), recolhidas em 2026-11-26 e, para as capturas `p3-*`,
-em 2026-11-27 durante a validação da Fase 3.1.
+(KWin 6.8.3, ecrã `eDP-1` 1920x1080), recolhidas em 2026-11-26; as capturas `p3-*` em
+2026-11-27 durante a validação da Fase 3.1 e as capturas `task5-*` em 2026-11-27 durante a
+validação da Fase 4.
 
 | Ficheiro | Estado verificado |
 |---|---|
@@ -14,15 +15,24 @@ em 2026-11-27 durante a validação da Fase 3.1.
 | `p3-dark-main.png` | Fase 3.1, tema escuro: janela principal com «Backend kwin-wayland pronto», contexto de nome longo elidido e acções de janela disponíveis. |
 | `p3-light-preferences.png` | Fase 3.1, tema `Light` seleccionado em Preferências e aplicado sem sobreposição; o tema foi reposto para `System` depois da captura. |
 | `p3-light-150-scale.png` | Fase 3.1, `QT_SCALE_FACTOR=1.5`, layout legível e sem clipping. Mostra «Backend indisponível» porque era uma **segunda instância** capturada antes da política de instância única da Fase 3.2. Hoje a segunda instância levanta a primeira via `Raise()` e termina com código 0 — ver ADR-0007. Não é sucesso de restauro. |
+| `task5-editor-empty-dark.png` | Fase 4, editor de disposição aberto num contexto sem perfis nem regras: estados vazio e botões `Cancelar`/`Validar`/`Guardar`. |
+| `task5-editor-error-dark.png` | Editor com perfil inválido (`x;rm`): erro C++ «Nome do perfil inválido.» visível. |
+| `task5-editor-success-dark.png` | Editor com um perfil e **uma regra do utilizador** carregados do SQLite e **zero regras de janela**; mostra «Rascunho válido. Nada foi guardado.» após `Validar` — não é uma captura de gravação. |
+| `task5-editor-light.png` | Tema `Light` aplicado à página do editor; os campos mantêm a paleta do estilo KDE (limitação já presente nas outras páginas). O tema foi reposto para `System` depois da captura. |
+
+Nenhuma captura deste directório mostra o estado «Disposição guardada.» (sucesso de `Guardar`).
+A mensagem «Disposição guardada.» foi observada na sessão real e confirmada no SQLite, mas não
+foi capturada; a imagem `task5-editor-success-dark.png` mostra apenas a validação de um rascunho.
 
 ## Como foram obtidas
 
 `grim` falha nesta sessão com `compositor doesn't support the screen capture protocol`.
-As capturas foram obtidas com o backend `screenshot2` do MCP `kwin-mcp`
-(`session_connect` → `screenshot`), que funciona nesta sessão e devolve coordenadas
-lógicas. As capturas `dark-*`, `light-*` e `light-scaled-150.png` são recortes da janela da
-aplicação; as capturas `p3-*` são capturas completas do ecrã (1920x1080), com o ambiente de
-trabalho à volta da janela. Nenhuma das imagens é uma prova de restauro de janelas.
+As capturas `dark-*`, `light-*`, `light-scaled-150.png` e `p3-*` foram obtidas com o backend
+`screenshot2` do MCP `kwin-mcp` (`session_connect` → `screenshot`), que funciona nesta sessão e
+devolve coordenadas lógicas. As capturas `task5-*` (Fase 4) foram obtidas com `spectacle` — ver
+secção abaixo —, não com `screenshot2`. As capturas `dark-*`, `light-*` e `light-scaled-150.png`
+são recortes da janela da aplicação; as capturas `p3-*` são capturas completas do ecrã (1920x1080),
+com o ambiente de trabalho à volta da janela. Nenhuma das imagens é uma prova de restauro de janelas.
 
 Para repetir sem alterar a sessão do utilizador:
 
@@ -30,6 +40,14 @@ Para repetir sem alterar a sessão do utilizador:
 cmake --build --preset dev
 ./build/dev/bin/linux-context
 ```
+
+Capturas da Fase 4: `grim` falha nesta sessão com
+`compositor doesn't support the screen capture protocol` (exit 1); as imagens `task5-*`
+foram obtidas na sessão Plasma Wayland real com
+`spectacle -b -n -o docs/screenshots/<nome>.png` (exit 0), sem montagem ou simulação.
+A navegação e a leitura dos campos foram feitas pela árvore AT-SPI (pyatspi) com
+`QT_ACCESSIBILITY=1 QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1`; `ydotool` esteve disponível para
+movimento, mas os eventos de teclado sintético não chegaram à aplicação.
 
 Tema claro isolado:
 

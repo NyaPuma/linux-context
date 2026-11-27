@@ -4,10 +4,14 @@
 - Âmbito: todo o código C++/QML do branch `phase32-real-validation`, incluindo a embalagem, a ronda
   de correcções finais de 2026-11-26, a Fase 3.1 (identidade persistente e restauro fiável,
   `55730dc..34dfcda`) e toda a Fase 3.2 (`ca75f00..25ee669`): matching global, instância única,
-  endurecimento D-Bus/`0600`, ciclo real e validação de dois ecrãs em KWin virtual.
+  endurecimento D-Bus/`0600`, ciclo real e validação de dois ecrãs em KWin virtual. Acrescenta a
+  Fase 4 neste branch (`086efb4..b024551` + fecho de QA): perfis, regras do utilizador, editor,
+  migração 5 e esquema 3; decisões em ADR-0008.
 - Método: revisão estática dirigida ao código, com verificação do comportamento em tempo de
   execução já registada nas fases anteriores (sessão Plasma Wayland real com KWin 6.8.3, incluindo
-  KWin virtual com dois ecrãs) e nos testes automáticos (15/15 em dev e release na QA final).
+  KWin virtual com dois ecrãs) e nos testes automáticos (16/16 em dev e release na QA da Fase 4).
+  A Fase 4 é `unit-tested` e a interface do editor foi vista em Wayland real; `listDisplays` e o
+  restauro por perfil não foram exercitados num compositor real.
   **Não** foi feito fuzzing, teste de intrusão, revisão por terceiros nem execução de Flatpak/CI
   nesta máquina. As afirmações abaixo distinguem "verificado" de "por fazer"; a secção final
   «Disposição final dos riscos residuais» atribui um estado a cada achado em aberto.
@@ -22,6 +26,7 @@
 | Matching / restauro | Atribuição global um-para-um com só `High`/`Exact` a mover janelas; tudo-ou-nada; timeout e cancelamento | Ambiguidade residua em títulos dinâmicos sem papel de janela; dois monitores físicos por validar |
 | Plugins | Apenas metadados declarativos; confiança explícita; manifestos até 256 KiB | Confiança ligada ao ID, não ao conteúdo |
 | Dados locais | SQLite/KConfig do utilizador; sem rede; `0600` explícito em SQLite, `-wal`, `-shm` e KConfig após `sync()` | `-wal`/`-shm` recriados depois dependem do `umask`; directório partilhado com outros UIDs fora do controlo da aplicação; script KWin `0644` por necessidade do compositor |
+| Perfis/regras (Fase 4) | Validação em C++, `safeRuleText`, igualdade exacta, compatibilidade falha fechada, FK só para `workspaces`; remoção ligada na UI e limitada ao workspace | `saveLayoutDraft` não transaccional (escrita parcial); `userRuleId` em selector não passa por `safeRuleText` (é id de ligação validado em C++); razão `user-rule:<id>` é contrato de facto; botões novos não revalidados por AT-SPI |
 
 Não há código de plugin nativo, telemetria, sincronização remota, conta, `sudo` ou serviço root.
 
@@ -71,7 +76,8 @@ iniciada — limitação conhecida e aceite para o MVP.
 
 **Verificado.** `WorkspaceSerializer::validate()` (`src/application/workspace_serializer.cpp`)
 limita a entrada a 1 MiB, exige JSON com objecto raiz, chaves exactas (sem desconhecidas),
-`format == org.linuxcontext.workspace`, `schemaVersion` 1 **ou 2**, tipos correctos, datas ISO 8601,
+`format == org.linuxcontext.workspace`, `schemaVersion` 1, 2 **ou 3** (Fase 4), tipos correctos,
+datas ISO 8601,
 identificador e nome não vazios, e valida cada entrada, layout e automatização. Caminhos com `..`
 e argumentos com `;`, `|`, `` ` `` ou `$(` são recusados. Versões futuras são rejeitadas com
 mensagem accionável; nenhum campo é descartado silenciosamente.
@@ -224,6 +230,50 @@ O tracker não detecta, por si só, mudanças de topologia de monitores — isso
 `unavailable` do script; o caminho de nome de ecrã ausente foi exercitado num KWin virtual com dois
 ecrãs, mas desconexão/reconexão real continua por verificar.
 
+### 3.3 Perfis, regras do utilizador e editor (Fase 4)
+
+**Verificado.** As regras do utilizador são comparadas por igualdade exacta: só activas, completas
+e com um único candidato produzem aresta `High`; desactivadas, incompletas ou ambíguas não geram
+aresta. `userRuleId` do selector é uma etiqueta e não uma fonte de confiança — o teste
+`userRuleIdLabelIsNotATrustSignal` confirma que um rótulo não promove uma correspondência fraca.
+O motivo devolvido é `user-rule` ou `user-rule:<id>`; consumidores devem usar `startsWith` porque
+o sufixo é dados (contrato de facto, ADR-0008).
+
+`LayoutCompatibility::check()` é puro e falha fechada: inventário vazio, saída ausente,
+resolução/escala diferentes, desktop fora do intervalo, regra sem aplicação ou perfil sem regras impedem
+qualquer movimento. `restoreWorkspaceLayoutForProfile()` reaplica a validação antes de mover.
+`listDisplays` usa apenas `workspace.screens`, `output.name`/`serialNumber`, geometria,
+`devicePixelRatio` e `workspace.desktops.length`; um script desactualizado devolve `unsupported`
+e nunca produz um inventário inventado.
+
+No editor, `validateLayoutDraft()` valida todos os rascunhos em C++ antes de qualquer escrita;
+`saveProfile()`/`saveUserRule()` usam `resolvedRecordId()`, que regenera ids que não pertençam ao
+workspace pedido (incluindo `../`, `;`, newlines e UUID de outro contexto) e forçam o
+`workspaceId` da chamada. Campos de perfil/regra passam por `safeRuleText` (sem `..`, newlines,
+`;`, `|`, `` ` ``, `$(`; limite de tamanho). Exportação `schemaVersion: 3` com `profiles`/
+`matchRules`; importação aceita 1/2/3 e rejeita versões futuras. Migração 5 cria as tabelas com
+FK apenas para `workspaces` e `ON DELETE CASCADE`, em transacção com rollback.
+
+**Riscos residuosos:**
+
+- `saveLayoutDraft()` valida o lote inteiro mas grava perfis e regras em chamadas separadas, sem
+  transacção: uma falha de SQLite a meio pode deixar escrita parcial. Aceite nesta iteração; a
+  correcção passa por uma transacção no repositório com rollback.
+- Em `validSelector()`/`WindowSelectorJson`, `userRuleId` é verificado apenas como string de
+  tamanho limitado, não por `safeRuleText`. Na prática é um id de ligação copiado para o motivo da
+  correspondência; não é executado, não é chave de confiança e a regra apontada é validada em C++
+  antes de gerar aresta.
+- `WorkspaceRepository::removeProfile()`/`removeUserRule()` são agora ligados por botões no editor
+  e recebem `workspaceId`: a cláusula `WHERE id = :id AND workspace_id = :workspace_id` impede que
+  um id válido de outro contexto apague dados. A interação dos botões não foi revalidada por AT-SPI
+  em Wayland real após esta alteração (`unverified`).
+- `listDisplays` e o restauro por perfil não foram corridos num KWin real; a prova actual é
+  `unit-tested` (16/16) mais a interface em Wayland real. Dois monitores físicos, escala mista,
+  GTK/XWayland/transitórias e a troca real entre desktops permanecem `unverified`.
+- No tema `Light` os campos do editor mantêm a paleta escura do estilo KDE
+  (`task5-editor-light.png`), comportamento pré-existente nas outras páginas; afecta a
+  legibilidade perceptiva, não a validação.
+
 ## 4. Confiança em plugins
 
 **Verificado.** Nesta versão **nenhum código de plugin é carregado ou executado**: os manifestos
@@ -332,6 +382,12 @@ significa evidência observada; `Aceite` é uma decisão de MVP, não uma confir
 | 6 | Deriva de formatação | Verificado e aceite | `clang-format` 23.1.5 mediu 74 violações preexistentes em 8 ficheiros; `git clang-format --diff HEAD` limpo; reformatação ampla e não relacionada evitada. |
 | 6 | Manifestos sem assinatura; diálogos sem clique automatizado | Aceite / Não verificado | Assinatura depende de decisão de release (Fase 8); clique automatizado não exercitado (ver §4). |
 | 6 | Relatório da Task 5 dizia «12 casos» quando existem 11 slots | Corrigido | Nenhum documento versionado repete a contagem. |
+| 3.3 | `saveLayoutDraft` não transaccional | Aceite / Risco conhecido | Validação completa antes da escrita (`editorDraftValidationAndWorkspaceIsolation`); escrita em chamadas separadas pode deixar perfis/regras parciais se SQLite falhar a meio. Transacção no repositório é o upgrade (ADR-0008). |
+| 3.3 | `userRuleId` em selector sem `safeRuleText` | Aceite / Verificado como etiqueta | `validSelector()` só verifica tipo/tamanho; o valor é ecoado no motivo `user-rule:<id>` e nunca executa nem pontua. Consumidores devem usar `startsWith`. |
+| 3.3 | Motivo `user-rule:<id>` como contrato de facto | Aceite / Documentado | Testes de reason no matcher; ADR-0008 e `docs/ARCHITECTURE.md` registam o formato e a exigência de `startsWith`. |
+| 3.3 | Remoção de perfis/regras na UI | Corrigido na fix wave / Não verificado (UI) | O editor liga `removeProfile`/`removeUserRule` com `workspaceId` na cláusula SQL; cobertura `unit-tested` (`editorDraftValidationAndWorkspaceIsolation`), sem revalidação AT-SPI em Wayland real. |
+| 3.3 | `listDisplays`, restauro por perfil, dois monitores físicos, escala mista, GTK/XWayland | Não verificado (`unverified`) | `ctest` 16/16 em dev e release + `node --check`; interface do editor em Wayland real. Nenhuma prova de compositor para inventário/perfis; ver `docs/capability-matrix.md`. |
+| 3.3 | Campos escuros no tema `Light` | Diferido (UX) | `task5-editor-light.png` mostra a limitação pré-existente do estilo KDE; a validação C++ não é afectada. |
 
 Referências de linha desactualizadas foram corrigidas nesta secção (`activation_service.cpp`,
 `automation_engine.cpp`, `xdg_desktop_entry.cpp`, `workspace_serializer.cpp`,
@@ -347,11 +403,14 @@ do esquema 2), transacções, protocolo v2 fechado com canais de estado/resultad
 atribuição global conservadora com falha explícita, verificação de UID e limite de bytes no agente,
 `0600` em dados locais, instância única e confiança explícita de plugins. A Fase 3.2 fechou os
 achados que podiam ser fechados e deu estado aos restantes na tabela acima; nenhum risco
-`Não verificado` é apresentado como protecção existente. A QA final registou 15/15 alvos em dev e
+`Não verificado` é apresentado como protecção existente. A Fase 4 acrescentou validação em C++ para
+perfis/regras, igualdade exacta, compatibilidade falha fechada e esquema/migração versionados, com
+os riscos próprios registados em §3.3 e na tabela final. A QA registou **16/16** alvos em dev e
 release, 0 erros de análise estática e validadores limpos (`docs/TESTING.md`).
 
 Antes de uma publicação ampla devem ser priorizados: vinculação da confiança ao conteúdo dos
 manifestos (antes de qualquer plugin nativo), validação com dois monitores físicos, escala mista e
-janelas GTK/XWayland/transitórias, e um ponto de reaplicação de permissões para `-wal`/`-shm`.
-A próxima fase recomendada é a Fase 4 — editor visual de layouts — sem iniciar backends de outros
-compositores nem execução de plugins.
+janelas GTK/XWayland/transitórias, um ponto de reaplicação de permissões para `-wal`/`-shm`, e os
+três fechos da Fase 4 (remoção na interface, gravação composta transaccional e `listDisplays` em
+KWin real). A próxima fase recomendada é a validação real multi-monitor/escala mista e o
+endurecimento da edição — sem iniciar backends GNOME/Sway/Hyprland nem execução de plugins.

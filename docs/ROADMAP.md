@@ -66,19 +66,44 @@ As entradas `.desktop` são analisadas sem shell: `Exec` com metacharacteres, sh
 
 ## Fase 4 — layouts e regras
 
-- [ ] Editor visual de layouts.
-- [ ] Perfis por monitor e resolução.
-- [ ] Regras por classe/app ID e título, com critérios explícitos.
-- [ ] Mapeamento de janelas para áreas de trabalho virtuais.
-- [ ] Detecção de layouts incompatíveis e modo de recuperação.
+- [x] Editor visual de layouts (formulário Kirigami; validação em C++; interface aberta e lida por
+      AT-SPI em Wayland real — `docs/screenshots/task5-*.png`; `unit-tested` + interface real).
+- [x] Perfis por monitor e resolução (migração 5; `layout_profiles` pertence ao workspace; serial →
+      nome → índice legado; `unit-tested`, incluindo recaptura sem apagar perfis).
+- [x] Regras por classe/app ID e título, com critérios explícitos (`UserMatchRule` por igualdade
+      exacta, sem wildcards/regex; reason `user-rule:<id>`; `unit-tested`).
+- [x] Mapeamento de janelas para áreas de trabalho virtuais (`desktopCount` de
+      `workspace.desktops.length` via `listDisplays`, argumento corrente autoritativo e desktop do
+      perfil aplicado ao restauro; `unit-tested`, sem troca real entre vários desktops).
+- [x] Detecção de layouts incompatíveis e modo de recuperação (`LayoutCompatibility::check()` falha
+      fechada antes de mover janelas; `restoreWorkspaceLayoutForProfile()` para repetir após edição;
+      `unit-tested`). O editor liga agora o botão **Restaurar este perfil** a esse invokable.
+- [x] Exportação/importação preserva perfis e regras (`exportWorkspaceToFile` carrega ambos do
+      repositório e passa-os explicitamente ao serializer sem valores por omissão; teste de
+      round-trip ao nível do modelo — `unit-tested`).
+- [x] Editor liga `userRuleId` nas regras de janela e a remoção de perfis/regras guardados; a
+      remoção é limitada ao workspace da chamada (`unit-tested`; nova interação ainda não
+      revalidada por AT-SPI em Wayland real).
 
-**Estado:** não iniciada — próxima fase recomendada após a Fase 3.2 (editor visual de layouts).
-`WindowSelector` já guarda `outputName`/`outputSerial` e reserva `userRuleId`, e o esquema 2 já
-transporta selectores; a Fase 3.2 validou `output.name` num KWin virtual com dois ecrãs, mas não
-existe editor visual, perfil, regra de utilizador com lógica, nem validação com dois monitores
-físicos.
+**Estado:** implementada e fechada em 2026-11-27 (Tasks 1-6, commits `086efb4..b024551` e fecho de
+documentação/QA). Exportação `schemaVersion: 3` (`profiles`/`matchRules`; importa 1/2/3) e migração
+SQLite 5 transaccional com FK apenas para `workspaces`. QA final: dev **16/16** e release **16/16**,
+análise estática e validadores limpos (comandos e saídas reais em `docs/TESTING.md`). A fix wave
+final corrigiu a exportação de perfis/regras, ligou `userRuleId`, restauro e remoção no editor e
+endureceu a remoção por workspace; 16/16 continuam verdes. Decisões e limites em
+`docs/decisions/ADR-0008-layout-rules.md`.
 
-**Saída:** layouts reutilizáveis e configuráveis.
+Ainda **por verificar / por fazer** (não marcado como concluído): `listDisplays` contra KWin real,
+dois monitores físicos, escala mista, janelas GTK/XWayland/transitórias com perfis, troca real
+entre vários desktops, revalidação por AT-SPI em Wayland real dos botões novos (restauro/remoção e
+campo `userRuleId`), gravação composta transaccional em `saveLayoutDraft` (risco de escrita parcial)
+e campos com paleta escura no tema `Light`. Nenhum destes é apresentado como suporte validado.
+Uma recaptura substitui as regras do perfil corrente e agora reporta isso em `layoutStatus`
+(não há flag `userEdited`).
+
+**Saída:** layouts reutilizáveis e configuráveis, com persistência versionada e falha explícita;
+próxima fase recomendada: validação real multi-monitor/escala mista e endurecimento da edição,
+sem iniciar backends GNOME/Sway/Hyprland nem execução de plugins.
 
 ## Fase 5 — automatização
 

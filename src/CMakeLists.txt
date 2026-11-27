@@ -13,6 +13,8 @@ target_sources(linux-context
         application/automation_engine.cpp
         application/instance_controller.h
         application/instance_controller.cpp
+        application/layout_compatibility.h
+        application/layout_compatibility.cpp
         application/window_matcher.h
         application/window_matcher.cpp
         application/window_startup_tracker.h
@@ -24,6 +26,8 @@ target_sources(linux-context
         domain/launch_entry.h
         domain/ports/application_launcher.h
         domain/window_layout.h
+        domain/layout_profile.h
+        domain/user_match_rule.h
         domain/ports/window_manager_backend.h
         domain/automation.h
         domain/automation_action.h
@@ -62,6 +66,7 @@ ecm_target_qml_sources(linux-context
         qml/LaunchEditor.qml
         qml/Preferences.qml
         qml/AutomationEditor.qml
+        qml/LayoutEditor.qml
         qml/Plugins.qml
 )
 

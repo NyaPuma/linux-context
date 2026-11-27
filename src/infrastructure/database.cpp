@@ -161,7 +161,7 @@ bool Database::applyMigrations(QString* error) {
     }
 
     bool success = true;
-    for (int version : {1, 2, 3, 4}) {
+    for (int version : {1, 2, 3, 4, 5}) {
         if (std::find(appliedVersions.cbegin(), appliedVersions.cend(), version) !=
             appliedVersions.cend()) {
             continue;
@@ -215,6 +215,35 @@ bool Database::runMigration(int version, QString* error) {
                                   "name TEXT NOT NULL,"
                                   "description TEXT NOT NULL DEFAULT '',"
                                   "created_at TEXT NOT NULL)")) &&
+               record();
+    }
+
+    if (version == 5) {
+        // Perfis e regras pertencem ao workspace, não à linha volátil de window_layouts.
+        return run(QStringLiteral("CREATE TABLE IF NOT EXISTS layout_profiles ("
+                                  "id TEXT PRIMARY KEY NOT NULL,"
+                                  "workspace_id TEXT NOT NULL,"
+                                  "name TEXT NOT NULL DEFAULT '',"
+                                  "output_key TEXT NOT NULL DEFAULT '',"
+                                  "output_serial TEXT NOT NULL DEFAULT '',"
+                                  "width INTEGER NOT NULL DEFAULT 0,"
+                                  "height INTEGER NOT NULL DEFAULT 0,"
+                                  "scale_percent INTEGER NOT NULL DEFAULT 100,"
+                                  "is_default INTEGER NOT NULL DEFAULT 0,"
+                                  "rules TEXT NOT NULL DEFAULT '[]',"
+                                  "FOREIGN KEY (workspace_id) REFERENCES workspaces (id) ON DELETE "
+                                  "CASCADE)")) &&
+               run(QStringLiteral("CREATE TABLE IF NOT EXISTS match_rules ("
+                                  "id TEXT PRIMARY KEY NOT NULL,"
+                                  "workspace_id TEXT NOT NULL,"
+                                  "desktop_file_name TEXT NOT NULL DEFAULT '',"
+                                  "resource_class TEXT NOT NULL DEFAULT '',"
+                                  "window_role TEXT NOT NULL DEFAULT '',"
+                                  "normalized_title TEXT NOT NULL DEFAULT '',"
+                                  "output_name TEXT NOT NULL DEFAULT '',"
+                                  "enabled INTEGER NOT NULL DEFAULT 1,"
+                                  "FOREIGN KEY (workspace_id) REFERENCES workspaces (id) ON DELETE "
+                                  "CASCADE)")) &&
                record();
     }
 

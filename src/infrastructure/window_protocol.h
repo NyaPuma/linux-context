@@ -20,7 +20,7 @@ inline constexpr QLatin1String kName{"org.linuxcontext.kwin.v2"};
 inline constexpr int kMaxRestoreRetries = 3;
 inline constexpr int kRestoreRetryDelayMs = 150;
 
-enum class CommandKind { List, Capture, Restore, Move, SwitchDesktop };
+enum class CommandKind { List, Capture, Restore, Move, SwitchDesktop, ListDisplays };
 
 struct WindowTarget final {
     QString windowId;
@@ -44,6 +44,7 @@ struct Result final {
     CapabilityStatus status = CapabilityStatus::Failed;
     QString message;
     QList<WindowInfo> windows;
+    QList<DisplayInfo> displays;
     QStringList missingWindows;
     QStringList immutableWindows;
     QStringList unavailableMonitors;

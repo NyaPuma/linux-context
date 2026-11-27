@@ -31,7 +31,7 @@ struct WindowSelector final {
     QString outputName;
     QString outputSerial;
     QString legacyWindowId;
-    QString userRuleId; // reservado para regras do utilizador; sem lógica nesta fase.
+    QString userRuleId; // liga a regra a uma UserMatchRule: o matcher produce user-rule:<id>.
     bool normalWindow = true;
     bool transient = false;
     int ordinal = -1;
