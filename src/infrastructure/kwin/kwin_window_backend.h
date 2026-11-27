@@ -54,6 +54,8 @@ class KWinWindowBackend final : public QObject, public WindowManagerBackend {
     [[nodiscard]] QString scriptDirectory() const;
     [[nodiscard]] QString lastError() const override;
     void shutdown();
+    void unloadScript(const QString& scriptPath,
+                      const QString& service = QStringLiteral("org.kde.KWin"));
 
   private:
     void run(Capability capability, WindowProtocol::CommandKind kind,
@@ -63,6 +65,7 @@ class KWinWindowBackend final : public QObject, public WindowManagerBackend {
                           const std::function<void(CapabilityStatus)>& callback);
 
     QString m_lastError;
+    QString m_scriptPath;
     QSet<Capability> m_capabilities;
     std::function<void(WindowInfo, bool)> m_windowEventCallback;
     std::unique_ptr<WindowProtocolSession> m_protocol;

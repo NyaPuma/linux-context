@@ -17,30 +17,12 @@
 #include <KLocalizedString>
 #include <KSharedConfig>
 #include <QApplication>
-#include <QDBusConnection>
-#include <QDBusMessage>
 #include <QDir>
 #include <QLoggingCategory>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
 #include <QStandardPaths>
-
-namespace {
-
-void unloadKWinScript() {
-    const auto bus = QDBusConnection::sessionBus();
-    if (!bus.isConnected()) {
-        return;
-    }
-    QDBusMessage message = QDBusMessage::createMethodCall(
-        QStringLiteral("org.kde.KWin"), QStringLiteral("/Scripting"),
-        QStringLiteral("org.kde.kwin.Scripting"), QStringLiteral("unloadScript"));
-    message.setArguments({QStringLiteral("linux-context")});
-    bus.call(message, QDBus::Block, 1000);
-}
-
-} // namespace
 
 int main(int argc, char* argv[])
 {
@@ -79,6 +61,8 @@ int main(int argc, char* argv[])
     WorkspaceListModel workspaceModel(&repository);
     ProcessLauncher launcher;
     KWinWindowBackend windowBackend;
+    QObject::connect(&app, &QCoreApplication::aboutToQuit, &windowBackend,
+                     [&windowBackend]() { windowBackend.shutdown(); });
     ActivationService activationService(&repository, &launcher, &windowBackend);
     activationService.setCompositor(DesktopEnvironment::detect());
     activationService.refreshBackendStatus();
@@ -132,6 +116,5 @@ int main(int argc, char* argv[])
     const int exitCode = app.exec();
 
     windowBackend.shutdown();
-    unloadKWinScript();
     return exitCode;
 }

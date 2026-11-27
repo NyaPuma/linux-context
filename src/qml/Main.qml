@@ -17,6 +17,8 @@ Kirigami.ApplicationWindow {
     Connections {
         target: instanceController
         function onRaiseRequested() {
+            root.show()
+            root.raise()
             root.requestActivate()
         }
     }

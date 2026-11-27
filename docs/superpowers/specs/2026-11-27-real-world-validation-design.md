@@ -59,8 +59,11 @@ da primeira instância; quando o processo termina (inclusive por crash), o D-Bus
 No shutdown limpo, a primeira instância desregista os objectos e tenta descarregar **apenas** o
 script `linux-context` via `org.kde.kwin.Scripting.unloadScript`, sem afectar outros scripts.
 Decisão do autor (builder-check Q1): `Raise()` tem efeito observável — emite um sinal
-`raiseRequested` ligado no QML a `root.requestActivate()`, elevando a janela existente. O teste real
-confirma a janela activa com KWin; o teste unitário confirma apenas a emissão do sinal.
+`raiseRequested` ligado no QML a `root.show()`, `root.raise()` e `root.requestActivate()`. A
+aceitação é **sinal emitido e janela mostrada/elevada**, não mudança de janela activa: o KWin pode
+recusar a transferência de foco por prevenção de roubo de foco em Wayland, e esse comportamento é
+política do compositor. O teste unitário confirma a emissão do sinal; a verificação em sessão real
+não deve afirmar que a janela ficou activa.
 
 Alternativa rejeitada: `QLocalServer` — não distingue sessões e exigiria outro protocolo.
 

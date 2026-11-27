@@ -2,6 +2,10 @@
 #include "infrastructure/kwin/kwin_window_backend.h"
 #include "infrastructure/window_protocol.h"
 
+#include <QDBusAbstractAdaptor>
+#include <QDBusConnection>
+#include <QDBusConnectionInterface>
+#include <QDBusMessage>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
@@ -11,6 +15,7 @@
 #include <QJsonValue>
 #include <QTemporaryDir>
 #include <QTimer>
+#include <QUuid>
 #include <QtTest>
 #include <utility>
 
@@ -123,6 +128,45 @@ QList<WindowInfo> twoOutputs() {
     return {first, second};
 }
 
+class FakeScriptingAdaptor final : public QDBusAbstractAdaptor {
+    Q_OBJECT
+    Q_CLASSINFO("D-Bus Interface", "org.kde.kwin.Scripting")
+
+  public:
+    explicit FakeScriptingAdaptor(QObject* parent) : QDBusAbstractAdaptor(parent) {}
+
+    void markLoaded(const QString& pluginName) {
+        m_pluginName = pluginName;
+        m_loaded = true;
+    }
+    [[nodiscard]] QString lastUnloaded() const {
+        return m_lastUnloaded;
+    }
+    [[nodiscard]] int loadedQueries() const {
+        return m_loadedQueries;
+    }
+    [[nodiscard]] bool loaded() const {
+        return m_loaded;
+    }
+
+  public Q_SLOTS:
+    bool unloadScript(const QString& pluginName) {
+        m_lastUnloaded = pluginName;
+        m_loaded = false;
+        return true;
+    }
+    bool isScriptLoaded(const QString& pluginName) {
+        ++m_loadedQueries;
+        return m_loaded && pluginName == m_pluginName;
+    }
+
+  private:
+    QString m_pluginName;
+    QString m_lastUnloaded;
+    bool m_loaded = false;
+    int m_loadedQueries = 0;
+};
+
 } // namespace
 
 class WindowProtocolTest final : public QObject {
@@ -153,6 +197,7 @@ class WindowProtocolTest final : public QObject {
     void restoreTargetsCarryOutputIdentity();
     void unavailableMonitorIsNeverSuccess();
     void allUnavailableMonitorsAreReported();
+    void unloadUsesLoadedScriptPath();
 };
 
 void WindowProtocolTest::commandRoundTrip() {
@@ -937,6 +982,31 @@ void WindowProtocolTest::allUnavailableMonitorsAreReported() {
     QCOMPARE(backend.message.count(QStringLiteral("serial-1")), 1);
     QVERIFY2(backend.message.contains(QStringLiteral("HDMI-2")), qPrintable(backend.message));
     QCOMPARE(backend.message.count(QStringLiteral("monitor alvo não existe")), 1);
+}
+
+void WindowProtocolTest::unloadUsesLoadedScriptPath() {
+    auto bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected()) {
+        QSKIP("session bus indisponível");
+    }
+
+    const QString suffix = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    const QString service = QStringLiteral("org.linuxcontext.test.KWin.test") + suffix;
+    QObject owner;
+    auto* scripting = new FakeScriptingAdaptor(&owner);
+    const QString pluginPath = QStringLiteral("/tmp/linux-context-fake/contents/code/main.js");
+    scripting->markLoaded(pluginPath);
+    QVERIFY(bus.registerObject(QStringLiteral("/Scripting"), &owner));
+    QVERIFY(bus.registerService(service));
+
+    KWinWindowBackend backend;
+    backend.unloadScript(pluginPath, service);
+
+    QCOMPARE(scripting->lastUnloaded(), pluginPath);
+    QCOMPARE(scripting->loadedQueries(), 1);
+    QVERIFY(!scripting->loaded());
+
+    bus.unregisterService(service);
 }
 
 QTEST_MAIN(WindowProtocolTest)
