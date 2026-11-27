@@ -54,3 +54,4 @@ Sem contradições. Nenhum teste mandatado que apenas verifique ausência de cra
 - Final review: 0 Critical/Important; M1-M4 documentais/artefactos antes do merge; M5/M6 opcionais. Ruling: uma fix wave com M1-M6 + nits da Task 6, depois re-revisão única.
 - [x] Task 6 — docs/QA/final (BASE 25ee669; fix wave final concluída; detalhe no apêndice de `task-6-report.md`)
 - Fix wave final: M1-M6 e nits da Task 6 fechados; `ctest` dev/release 15/15; relatórios Task 1/2/3 e este ledger passam a ser cometidos com `git add -f` (o directório `.superpowers/` é ignorado).
+- Final re-review (3d2d904..b36eff4): 14/14 itens ADDRESSED, sem nova breakage; gate final passa. Estado: 6/6 tarefas completas, pronto para merge/push.
