@@ -12,12 +12,12 @@ Adoptar uma arquitectura modular em camadas, sem criar um sistema de microservi�
                             │ QAbstractItemModel / invokables
 ┌───────────────────────────▼──────────────────────────────┐
 │                    Application Services                   │
-│       WorkspaceService · ActivationService · Importer     │
+│  ActivationService · Importer · WindowMatcher · Tracker   │
 └──────────────┬───────────────────────────────┬─────────────┘
                │                               │
 ┌──────────────▼─────────────┐   ┌─────────────▼─────────────┐
 │        Domain Model        │   │       Port Interfaces     │
-│ Workspace · Action · Layout│   │ Launch · Window · Display │
+│ Workspace · Layout · Selector│ Launch · Window · Display  │
 └────────────────────────────┘   └─────────────┬─────────────┘
                                                │
                                 ┌──────────────▼─────────────┐
@@ -31,11 +31,21 @@ Adoptar uma arquitectura modular em camadas, sem criar um sistema de microservi�
 
 ### Domain
 
-Entidades e regras independentes de Qt Widgets/QML, D-Bus e SQLite. Exemplos futuros: `Workspace`, `LaunchEntry`, `WindowLayout`, `Automation`, `ActionDefinition`.
+Entidades e regras independentes de Qt Widgets/QML, D-Bus e SQLite. Exemplos: `Workspace`,
+`LaunchEntry`, `WindowLayout`, `Automation`. `WindowSelector` (`window_identity.h`) é a identidade
+persistente da janela: atributos documentados do KWin, `legacyWindowId` para compatibilidade e
+`userRuleId` reservado. `normalizeTitle()`/`titleKeyFor()` também vivem aqui. `internalId` e PID
+ficam apenas em `WindowInfo` como identidade de sessão.
 
 ### Application
 
-Coordena casos de utilização. Um `WorkspaceActivationService`, por exemplo, valida o contexto, calcula o plano de execução, pede confirmação quando necessário e executa acções através de interfaces.
+Coordena casos de utilização. `ActivationService` valida o contexto, calcula o plano de execução,
+pede confirmação quando necessário e executa acções através de interfaces. Para janelas,
+`WindowMatcher::match()` é uma função pura e determinística que pontua selectores contra janelas
+observadas (`None`/`Weak`/`Probable`/`High`/`Exact`); só `High`/`Exact` autorizam movimento e
+empates no melhor nível são ambíguos. `WindowStartupTracker` espera por janelas esperadas usando
+`listWindows` e eventos `windowAdded`/`windowRemoved`, com progresso, timeout e cancelamento —
+sem bloquear a thread GUI e com guardas contra callbacks após destruição.
 
 ### Ports / interfaces
 
@@ -58,12 +68,21 @@ Modelos Qt e propriedades apresentadas ao QML. Não deve conter SQL, comandos de
 - Usar identificadores estáveis UUID.
 - Separar dados de utilizador, preferências e estado transitório.
 - Preferências globais futuras podem usar KConfig; os contextos e as relações entre entidades ficam em SQLite.
+- Migração 4 acrescenta `window_layouts.identity_version` e reescreve, em transacção, os JSON
+  antigos para incluir `selector` com `legacyWindowId`. Exportação usa `schemaVersion: 2` com
+  `selector` por janela; a importação aceita 1 (migrando) e 2 e rejeita versões futuras com
+  mensagem accionável. Decisão em `docs/decisions/ADR-0006-window-identity.md`.
 
 ## 4. Integração com o ambiente gráfico
 
 A integração deve ser feita por adaptadores. A aplicação identifica sessão, compositor, versão e capacidades disponíveis. Para o MVP, implementar primeiro KDE Plasma 6/Wayland.
 
-O controlo de janelas deve ser mediado pelo KWin, por exemplo através de um KWin Script versionado e de uma interface D-Bus controlada. O processo principal não deve tentar contornar as restrições de Wayland.
+O controlo de janelas deve ser mediado pelo KWin, através do KWin Script versionado
+`org.linuxcontext.kwin.v2` e de uma interface D-Bus controlada. O processo principal não deve
+tentar contornar as restrições de Wayland. O protocolo v2 acrescenta atributos de identidade e
+`output.name`/`serialNumber` a cada janela, e separa dois canais: `PushResult` conclui pedidos;
+`PushState` (`windowAdded`/`windowRemoved`) alimenta apenas o acompanhamento de estado, nunca a
+conclusão de um comando. Versão diferente é recusada nos dois lados.
 
 Cada backend declara capacidades como:
 
@@ -98,10 +117,18 @@ O sistema de plugins deve ser acrescentado apenas depois de estabilizar os contr
 ## 7. Concorrência
 
 - A thread GUI nunca espera por processos, I/O de disco prolongado ou operações D-Bus lentas.
-- Serviços de activação comunicam progresso e resultados.
+- Serviços de activação comunicam progresso (`activationService.layoutProgress`) e resultados.
 - Operações de base de dados são curtas e transaccionais.
-- Cancelamento e timeout fazem parte dos contratos das operações demoradas.
+- Cancelamento e timeout fazem parte dos contratos das operações demoradas; o restauro de janelas
+  usa um timeout central de 20 s por omissão e é tudo-ou-nada: nenhuma janela é movida se algum
+  selector ficar não resolvido, fraco ou ambíguo.
 
 ## 8. Estado do código incluído
 
-A base fornecida contém Domain mínimo (`Workspace`), `Database` com migrações versionadas (SQLite) e modelo de apresentação. O `Database` aplica migrações pendentes em transacção (`schema_migrations`) e o `Workspace` mantém-se alargado com `iconName`, `accentColor`, `tags`, `favorite`, `archived`, `sortOrder` e `updatedAt`. A camada Application e os backends de desktop ainda não foram implementados. Mantém essa separação quando os acrescentares; não coloques a lógica futura de activação dentro do modelo QML.
+Domain, Application, Presentation e Infrastructure estão implementados: `Workspace` com
+`iconName`, `accentColor`, `tags`, `favorite`, `archived`, `sortOrder` e `updatedAt`; `Database`
+com migrações versionadas em transacção (`schema_migrations`, agora até à versão 4);
+`ActivationService`, `WindowMatcher`, `WindowStartupTracker`, serialização de esquema 2,
+repositório SQLite e backend KWin v2. O QML continua dedicado à apresentação: o estado do backend
+e o progresso do restauro chegam por propriedades expostas por C++, sem regras de negócio em QML.
+Limitações reais e validação em sessão estão em `docs/capability-matrix.md` e `docs/TESTING.md`.

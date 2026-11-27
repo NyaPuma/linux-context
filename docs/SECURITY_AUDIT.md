@@ -1,8 +1,9 @@
 # Auditoria de segurança — Linux Context 0.1.0
 
-- Data: 2026-11-26
-- Âmbito: todo o código C++/QML do branch `feature/docs-implementation`, incluindo a embalagem e a
-  ronda de correcções finais (achados da revisão de `666e6aa..3f47e6d`).
+- Data: 2026-11-27
+- Âmbito: todo o código C++/QML do branch `phase3-window-identity`, incluindo a embalagem, a ronda
+  de correcções finais de 2026-11-26 e a Fase 3.1 (identidade persistente restauro fiável,
+  `55730dc..34dfcda`).
 - Método: revisão estática dirigida ao código, com verificação do comportamento em tempo de
   execução já registada nas fases anteriores (sessão Plasma Wayland real com KWin 6.8.3) e nos
   testes automáticos. **Não** foi feito fuzzing, teste de intrusão, revisão por terceiros nem
@@ -15,7 +16,8 @@
 |---|---|---|
 | Execução de processos | Sem shell; argumentos separados; `flatpak run <id>` validado | Lista negra de wrappers (excepto o caso estreito do Flatpak); timeout cobre só o arranque |
 | Importação JSON | Validação estrita antes de gravar, incluindo ícone/cor e acções completas | Regras de argumento mais fracas na importação do que no lançamento |
-| D-Bus / KWin script | Apenas barramento de sessão; protocolo validado | Qualquer processo do mesmo utilizador pode chamar o agente (limitação MVP) |
+| D-Bus / KWin script | Apenas barramento de sessão; protocolo v2 validado; `PushState` separado de resultados | Qualquer processo do mesmo utilizador pode chamar o agente (limitação MVP); nome exclusivo impede segunda instância |
+| Matching / restauro | Só `High`/`Exact` movem janelas; tudo-ou-nada; timeout e cancelamento | Ambiguidade residua em títulos dinâmicos sem papel de janela; multi-monitor por validar |
 | Plugins | Apenas metadados declarativos; confiança explícita; manifestos até 256 KiB | Confiança ligada ao ID, não ao conteúdo |
 | Dados locais | SQLite/KConfig do utilizador; sem rede | Permissões do ficheiro dependem do `umask` |
 
@@ -65,11 +67,21 @@ iniciada — limitação conhecida e aceite para o MVP.
 
 ## 2. Validação de importação
 
-**Verificado.** `WorkspaceSerializer::validate()` (`src/application/workspace_serializer.cpp:396-472`)
+**Verificado.** `WorkspaceSerializer::validate()` (`src/application/workspace_serializer.cpp`)
 limita a entrada a 1 MiB, exige JSON com objecto raiz, chaves exactas (sem desconhecidas),
-`format == org.linuxcontext.workspace`, `schemaVersion == 1`, tipos correctos, datas ISO 8601,
+`format == org.linuxcontext.workspace`, `schemaVersion` 1 **ou 2**, tipos correctos, datas ISO 8601,
 identificador e nome não vazios, e valida cada entrada, layout e automatização. Caminhos com `..`
-e argumentos com `;`, `|`, `` ` `` ou `$(` são recusados (`:127-134`).
+e argumentos com `;`, `|`, `` ` `` ou `$(` são recusados. Versões futuras são rejeitadas com
+mensagem accionável; nenhum campo é descartado silenciosamente.
+
+No esquema 2, cada regra de janela pode trazer um objecto `selector` com chaves fechadas e tipos
+verificados (`desktopFileName`, `resourceClass`, `resourceName`, `windowRole`, `normalizedTitle`,
+`titleKey`, `outputName`, `outputSerial`, `legacyWindowId`, `userRuleId`, `normalWindow`,
+`transient`, `ordinal`). Selectores com chaves desconhecidas, tipos errados ou `ordinal` não inteiro
+são recusados antes de qualquer escrita. Na importação de esquema 1, o `windowId` antigo é copiado
+para `legacyWindowId` — é dados, não código: nenhum valor de selector é executado nem usado como
+comando. A migração SQLite 4 aplica a mesma reescrita em transacção, com rollback em qualquer
+falha (testes `migration4AddsSelectorsAndRollsBack`, `migration4RollsBackOnFailure`).
 
 `importWorkspace()` valida antes de tocar na base de dados e
 `WorkspaceRepository::importWorkspaceData()` faz toda a escrita numa transacção com rollback em
@@ -100,11 +112,19 @@ declarações preparadas. Nenhum valor importado é executado como código.
 serviço TCP, socket de rede nem `--system` D-Bus. O adaptador exige que o `id` do payload seja
 igual ao `requestId` recebido e rejeita JSON inválido (`:94-108`).
 
-O protocolo `org.linuxcontext.kwin.v1` valida envelope, nome/versão, comandos permitidos, alvos,
-geometria (máx. 100000 por coordenada), até 256 itens, IDs até 256 caracteres e mensagens até
-1024 caracteres nos dois sentidos (`src/infrastructure/window_protocol.cpp:12-13`, `:22-30`,
-`:112-143`, `:235-283`, `:311-361`). Comandos inválidos não chegam ao script. Nenhum payload
-pode pedir execução de programa.
+O protocolo `org.linuxcontext.kwin.v2` valida envelope, nome/versão exactos (v1 é recusada),
+comandos permitidos, alvos, geometria (máx. 100000 por coordenada), até 256 itens, IDs até 256
+caracteres, títulos até 512 e mensagens até 1024 caracteres nos dois sentidos
+(`src/infrastructure/window_protocol.cpp`). Comandos inválidos não chegam ao script. Nenhum
+payload pode pedir execução de programa. Cada `WindowInfo` e cada `WindowTarget` v2 tem os seus
+campos limitados por tamanho (`MAX_STRING = 256`), incluindo `outputName`/`outputSerial`.
+
+**Separação de canais (correcção da revisão da Task 6):** `PushResult(id, json)` é o único canal
+que conclui pedidos e exige `id` igual ao `requestId`. `PushState(id, json)` só publica eventos
+`windowAdded`/`windowRemoved`; o agente valida o `kind` e a estrutura do evento e o encaminha para
+`WindowStartupTracker`. Um `PushState` com ID de pedido válido **não** pode completar, falsificar
+ou cancelar esse pedido (teste `pushStateEmitsWindowEventWithoutCompleting`; eventos malformados
+em `pushStateRejectsMalformedEvents`).
 
 O arranque só instala o script quando `XDG_SESSION_TYPE=wayland`, `XDG_CURRENT_DESKTOP` contém
 KDE, `WAYLAND_DISPLAY` existe, `org.kde.KWin` está registado e a versão é ≥ 6
@@ -136,6 +156,44 @@ Plasma Wayland; GNOME, Sway, Hyprland e X11 recebem conjunto vazio e a interface
   instalado: o controlo de janelas fica indisponível e é reportado como tal. Não foi concedido
   acesso de escrita a `xdg-data/kwin` — isso permitiria a código sandboxed influenciar o
   compositor. O manifesto Flatpak **não foi compilado nem executado** nesta máquina.
+- O nome D-Bus `org.linuxcontext.Agent` é exclusivo por sessão do utilizador. Uma segunda
+  instância simultânea falha ao registá-lo e reporta «Backend indisponível» (visível em
+  `p3-light-150-scale.png`). Isto é uma limitação de disponibilidade, não uma falha de
+  correspondência nem uma prova de restauro; a primeira instância mantém-se funcional.
+
+### 3.1 Correspondência e confiança de restauro
+
+**Verificado.** `WindowMatcher::match()` é uma função pura: não toca em D-Bus, SQLite nem no
+compositor. O movimento só é autorizado com `High` ou `Exact`; `Weak`, `Probable`, `None`,
+empate no melhor nível, janelas transitórias e não normais bloqueiam a operação. O restauro é
+tudo-ou-nada: se algum selector não resolve, nenhuma janela é movida e a mensagem nomeia os
+selectores em falta (`allOrNothingWhenSelectorMissing`, `ambiguousMatchIsRejectedWithoutMovingWindows`,
+`tieAtBestLevelIsAmbiguous`, `transientAndNonNormalWindowsAreExcluded`). Os IDs de sessão
+(`internalId`/PID) nunca são gravados como chave primária: o `legacyWindowId` só preserva o
+comportamento anterior quando a instância original ainda existe (`originalInstanceKeepsLegacyBehaviour`).
+Depois da correspondência, o `matchedWindowId` é validado contra o índice da regra antes de
+substituir o alvo (`correspondência incompleta` falha em vez de mover a janela errada).
+
+**Riscos residuosos:** a correspondência por título normalizado continua dependente de um
+`desktopFileName`/`windowRole` estável; títulos dinâmicos sem papel de janela podem descer para
+`Probable` e, correctamente, bloquear o restauro. Isto é uma falha explícita, não um movimento silencioso.
+A validação com GTK, XWayland e diálogos transitórios reais permanece por fazer.
+
+### 3.2 Acompanhamento de arranque
+
+**Verificado.** `WindowStartupTracker` é assíncrono e usa `QTimer` mais os eventos v2; não bloqueia
+a thread GUI. O timeout é central (20 s por omissão, configurável), o cancelamento pára o
+acompanhamento e limpa o progresso, e `finished` reporta IDs/títulos em falta em vez de sucesso
+(`timeoutReportsMissingSelector`, `cancelWhileWaitingClearsReasonAndProgress`, `cancelIgnoresLateCallbacks`).
+Callbacks de `listWindows` e de eventos usam guardas de destruição para não tocar num objecto já
+libertado (`destroyedTrackerIgnoresWindowEvents`, correcção da Task 6). O progresso é monótono
+(`progressIsMonotonic`) e as remoções observadas antes da snapshot são honradas
+(`removalBeforeListSnapshotIsHonoured`).
+
+**Riscos residuosos:** o timeout de 20 s é uma heurística; aplicações que demorem mais falham
+explicitamente e podem ser repetidas pelo utilizador. O tracker não detecta, por si só, mudanças
+de topologia de monitores — isso depende da resposta `unavailable` do script e não foi validado
+com dois ecrãs.
 
 ## 4. Confiança em plugins
 
@@ -201,9 +259,11 @@ palavras-passe ou segredos em SQLite.
 ## Conclusão
 
 Para o âmbito 0.1.0 (protótipo local, sem plugins nativos, sem rede), as barreiras principais
-estão implementadas e testadas: ausência de shell, validação de fronteira, transacções, protocolo
-de janela fechado e confiança explícita de plugins. Os riscos acima são conhecidos, aceites para
-o MVP e listados aqui para não serem confundidos com protecções existentes. Antes de uma
-publicação ampla devem ser priorizados: limite/autenticação no agente D-Bus (limitação MVP
-documentada, não implementada), permissões explícitas da base de dados, vinculação de confiança
-ao conteúdo dos manifestos e o teste real de timeout/cancelamento.
+estão implementadas e testadas: ausência de shell, validação de fronteira (incluindo selectores
+do esquema 2), transacções, protocolo v2 fechado com canais de estado/resultado separados,
+correspondência conservadora com falha explícita e confiança explícita de plugins. Os riscos
+acima são conhecidos, aceites para o MVP e listados aqui para não serem confundidos com
+protecções existentes. Antes de uma publicação ampla devem ser priorizados: limite/autenticação
+no agente D-Bus e exclusividade da segunda instância (limitações MVP documentadas, não
+implementadas), permissões explícitas da base de dados, vinculação de confiança ao conteúdo dos
+manifestos, e validação em sessão real de multi-monitor, escala mista e janelas GTK/XWayland.
