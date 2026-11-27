@@ -66,6 +66,7 @@ ecm_target_qml_sources(linux-context
         qml/LaunchEditor.qml
         qml/Preferences.qml
         qml/AutomationEditor.qml
+        qml/LayoutEditor.qml
         qml/Plugins.qml
 )
 

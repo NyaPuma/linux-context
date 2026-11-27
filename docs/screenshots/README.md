@@ -14,6 +14,10 @@ em 2026-11-27 durante a validação da Fase 3.1.
 | `p3-dark-main.png` | Fase 3.1, tema escuro: janela principal com «Backend kwin-wayland pronto», contexto de nome longo elidido e acções de janela disponíveis. |
 | `p3-light-preferences.png` | Fase 3.1, tema `Light` seleccionado em Preferências e aplicado sem sobreposição; o tema foi reposto para `System` depois da captura. |
 | `p3-light-150-scale.png` | Fase 3.1, `QT_SCALE_FACTOR=1.5`, layout legível e sem clipping. Mostra «Backend indisponível» porque era uma **segunda instância** capturada antes da política de instância única da Fase 3.2. Hoje a segunda instância levanta a primeira via `Raise()` e termina com código 0 — ver ADR-0007. Não é sucesso de restauro. |
+| `task5-editor-empty-dark.png` | Fase 4, editor de disposição aberto num contexto sem perfis nem regras: estados vazio e botões `Cancelar`/`Validar`/`Guardar`. |
+| `task5-editor-error-dark.png` | Editor com perfil inválido (`x;rm`): erro C++ «Nome do perfil inválido.» visível. |
+| `task5-editor-success-dark.png` | Editor com perfil e regra de janela carregados do SQLite; «Rascunho válido. Nada foi guardado.» após `Validar`. |
+| `task5-editor-light.png` | Tema `Light` aplicado à página do editor; os campos mantêm a paleta do estilo KDE (limitação já presente nas outras páginas). O tema foi reposto para `System` depois da captura. |
 
 ## Como foram obtidas
 
@@ -30,6 +34,14 @@ Para repetir sem alterar a sessão do utilizador:
 cmake --build --preset dev
 ./build/dev/bin/linux-context
 ```
+
+Capturas da Fase 4: `grim` falha nesta sessão com
+`compositor doesn't support the screen capture protocol` (exit 1); as imagens `task5-*`
+foram obtidas na sessão Plasma Wayland real com
+`spectacle -b -n -o docs/screenshots/<nome>.png` (exit 0), sem montagem ou simulação.
+A navegação e a leitura dos campos foram feitas pela árvore AT-SPI (pyatspi) com
+`QT_ACCESSIBILITY=1 QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1`; `ydotool` esteve disponível para
+movimento, mas os eventos de teclado sintético não chegaram à aplicação.
 
 Tema claro isolado:
 

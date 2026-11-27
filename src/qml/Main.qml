@@ -535,6 +535,18 @@ Kirigami.ApplicationWindow {
                         }
 
                         Controls.ToolButton {
+                            text: i18n("Editar disposição")
+                            icon.name: "document-edit"
+                            display: Controls.AbstractButton.IconOnly
+                            activeFocusOnTab: true
+                            Accessible.name: text
+                            onClicked: pageStack.push(Qt.resolvedUrl("LayoutEditor.qml"),
+                                                      {"workspaceId": workspaceCard.workspaceId})
+                            Controls.ToolTip.visible: hovered
+                            Controls.ToolTip.text: i18n("Edita regras, perfis e correspondências")
+                        }
+
+                        Controls.ToolButton {
                             text: workspaceCard.archived ? i18n("Restaurar") : i18n("Arquivar")
                             icon.name: workspaceCard.archived ? "edit-undo" : "archive"
                             display: Controls.AbstractButton.IconOnly
