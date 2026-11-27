@@ -73,13 +73,17 @@ Não assumir que a aplicação consegue enumerar ou posicionar janelas de outras
 O KWin dispõe de scripting API para manipulação de janelas. O backend usa um script pequeno, versionado (`org.linuxcontext.kwin.v2`), instalado ao nível do utilizador em `$XDG_DATA_HOME/kwin/scripts/linux-context/` e carregado por `org.kde.kwin.Scripting`. O script valida `protocol`, `version`, `id` e payloads, usa apenas `callDBus` e a API documentada, e não executa comandos externos. A aplicação expõe o agente D-Bus apenas no barramento de sessão.
 
 A v2 publica atributos de identidade por janela e eventos `windowAdded`/`windowRemoved` num canal
-de estado separado dos resultados. O restauro usa selectores persistentes e recusa-se a mover
-janelas com correspondência fraca ou ambígua. Ver `docs/decisions/ADR-0006-window-identity.md` e
-`docs/capability-matrix.md` para o que foi realmente verificado.
+de estado separado dos resultados. O restauro usa selectores persistentes e uma atribuição global
+um-para-um, e recusa-se a mover janelas com correspondência fraca ou ambígua. O agente verifica o
+UID do chamador e limita payloads a 64 KiB; ver `docs/decisions/ADR-0006-window-identity.md`,
+`docs/decisions/ADR-0007-instance-and-hardening.md` e `docs/capability-matrix.md`.
 
-**Limitações concretas:** o nome do agente é exclusivo por sessão (uma segunda instância mostra
-«Backend indisponível»); janelas GTK/XWayland/transitórias não foram validadas. Nada disto é
-anunciado como suporte.
+**Limitações concretas:** o nome do agente é exclusivo por sessão. Pela política de instância
+única, a segunda instância chama `org.linuxcontext.App.Raise()`, levanta a primeira janela e termina
+com código 0, sem registar `org.linuxcontext.Agent` nem mostrar «Backend indisponível». O efeito
+garantido é sinal + `show`/`raise`; o KWin pode recusar a mudança de foco por prevenção de roubo de
+foco, o que não é reivindicado como suporte (ADR-0007). Janelas GTK/XWayland/transitórias não
+foram validadas. Nada disto é anunciado como suporte.
 
 **Multi-monitor:** foi exercitado num KWin 6.8.3 **virtual isolado com dois ecrãs**
 (`Virtual-0`/`Virtual-1`, 1280x800, escala 1) — compositor e script v2 reais, com janelas reais.
@@ -90,8 +94,12 @@ ecrãs na sessão isolada e um novo movimento por nome continuou a respeitar `ou
 `output.serialNumber` veio vazio nos ecrãs virtuais. Isto **não** é evidência de dois monitores
 físicos, escala mista, alteração da ordem numérica dos ecrãs ou desconexão — esses cenários
 continuam por validar.
-Evidência e distinção entre teste unitário, simulação JS, KWin virtual real e sessão física em
-`docs/capability-matrix.md` e `docs/evidence/p32-two-output-kwin-virtual.md`.
+Evidência e distinção entre os quatro graus — `unit-tested`, `simulated backend`,
+`actual compositor verification` e `unverified` — em
+`docs/decisions/ADR-0007-instance-and-hardening.md`, `docs/capability-matrix.md` e
+`docs/evidence/p32-two-output-kwin-virtual.md`. O ciclo real com um ecrã físico está em
+`docs/INTEGRATION_PROCEDURE.md`; monitores físicos em configuração de dois ecrãs continuam
+`unverified`.
 
 ## GNOME e wlroots
 

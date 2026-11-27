@@ -58,8 +58,10 @@ do monitor em `$P32_TMP/p32-dbus-cycleC.pid`; o registo auditável da geometria 
    ```
 
    Confirmar no painel "Capacidades do compositor" o rótulo real
-   `Backend kwin-wayland pronto`. Se aparecer "Backend indisponível", há outra instância a
-   deter `org.linuxcontext.Agent` — parar e investigar antes de continuar.
+   `Backend kwin-wayland pronto`. Desde a Fase 3.2, uma segunda instância chama
+   `org.linuxcontext.App.Raise()`, levanta a primeira janela e termina com código 0 sem registar
+   `org.linuxcontext.Agent`. Se aparecer "Backend indisponível" (ou nenhuma janela for levantada),
+   parar e investigar antes de continuar — ver ADR-0007.
 
 3. **Criar o contexto com duas aplicações reais.** Pela interface:
    "Novo contexto" → nome → "Criar"; depois "Acções do contexto" → selecionar o contexto →

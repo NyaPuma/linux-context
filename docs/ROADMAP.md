@@ -53,10 +53,16 @@ As entradas `.desktop` são analisadas sem shell: `Exec` com metacharacteres, sh
 - [x] Botões de captura/reposição na interface e reposição automática no fim da activação, com estado do backend explícito e recusa segura quando o backend não está validado.
 - [x] Restauro fiável por selectores persistentes: espera limitada com progresso/cancelamento, correspondência determinística e falha explícita antes de mover janelas (Fase 3.1, Tasks 1-6).
 - [x] Documentação (ADR-0006), 14 casos de aceitação com testes e verificação completa dev/release, análise estática, validadores e capturas em sessão Wayland real (Fase 3.1, Task 7).
+- [x] Atribuição global um-para-um no matching (`Exact`/`High`), com falha conservadoramente ambígua e `Weak`/`Probable` sem movimento (Fase 3.2, Task 1).
+- [x] Instância única com `org.linuxcontext.App.Raise()`, limite de foco documentado e descarrego do script pelo caminho carregado no shutdown limpo (Task 2).
+- [x] Endurecimento D-Bus (UID do peer, `NextCommand` protegido, limite de 64 KiB) e `0600` em SQLite/KConfig, com excepção documentada do script KWin (Task 3).
+- [x] Ciclo real fechar→reabrir→restaurar em Plasma Wayland, com sucesso e falhas explícitas registadas e procedimento reproduzível (Task 4).
+- [x] Sondagem de dois ecrãs num KWin **virtual** real: `output.name`, `unavailable` e reordenação espacial; sem afirmação de monitores físicos (Task 5).
+- [x] ADR-0007, disposição dos achados de segurança, QA final dev/release e relatório (Task 6).
 - [ ] Testar com aplicações Qt, GTK, XWayland e janelas transitórias.
-- [ ] Tratar alterações na topologia de monitores e no escalonamento.
+- [ ] Tratar alterações na topologia de monitores e no escalonamento (dois monitores físicos e escala mista continuam por validar).
 
-**Estado:** backend, protocolo v2, instalador, matriz de capacidades e prova em sessão real concluídos (KWin 6.8.3, `build/dev/bin/linux-context` com «Backend kwin-wayland pronto»); os dois últimos pontos permanecem em aberto e estão documentados como limitações em `docs/capability-matrix.md`. Na Task 13, os botões de captura/reposição deixaram de abrir o diálogo modal de resultados: o estado real passa a ficar visível apenas no rótulo acessível `activationService.layoutStatus`, sem alterar a activação. A Fase 3.1 acrescenta o protocolo v2, selectores persistidos (migração 4, esquema 2) e restauro tudo-ou-nada; o rótulo `activationService.layoutProgress` mostra o progresso da espera. O comando de restauro transporta o nome/serial do ecrã capturado e a resposta do script identifica monitores indisponíveis de forma explícita; não é feita qualquer afirmação de suporte multi-monitor sem sessão com dois ecrãs. Em 2026-11-27: dev 14/14 (2,56 s), release 14/14 (4,46 s), `git clang-format --diff HEAD` limpo, clang-tidy 0 erros, clazy 0 erros, qmllint 0 erros de sintaxe, validadores de metainfo/.desktop sem erros; capturas `p3-dark-main.png`, `p3-light-preferences.png` e `p3-light-150-scale.png` em `docs/screenshots/`. Uma segunda instância simultânea reporta «Backend indisponível» porque o nome D-Bus do agente é exclusivo — limitação conhecida, documentada, não um sucesso.
+**Estado:** backend, protocolo v2, instalador, matriz de capacidades e prova em sessão real concluídos (KWin 6.8.3, `build/dev/bin/linux-context` com «Backend kwin-wayland pronto»); GTK/XWayland/transitórias e alterações de topologia/escala permanecem em aberto e estão documentados em `docs/capability-matrix.md`. A Fase 3.1 acrescentou o protocolo v2, selectores persistidos (migração 4, esquema 2) e o restauro tudo-ou-nada, com progresso em `activationService.layoutProgress`. A Fase 3.2 acrescentou a atribuição global, a instância única com `Raise()` (a segunda instância levanta a primeira e sai com código 0 — não mostra «Backend indisponível»), o descarrego do script pelo caminho carregado, os limites D-Bus/`0600`, o ciclo real em sessão live e a sondagem de dois ecrãs em KWin virtual. O limite real de foco do `Raise()` é documentado em ADR-0007: o KWin pode recusar a transferência de foco. Em 2026-11-27, QA final: dev **15/15** (2,92 s), release **15/15** (4,79 s), `git clang-format --diff HEAD` limpo, clang-tidy 0 erros (174 diagnósticos em 20 ficheiros), clazy 0 erros, qmllint 0 erros de sintaxe (469 avisos), validadores de metainfo/.desktop sem erros; evidência em `docs/screenshots/` e `docs/evidence/`. Quatro graus de evidência (`unit-tested`, `simulated backend`, `actual compositor verification`, `unverified`) são mantidos em ADR-0007 e na matriz; nenhum resultado de backend falso é apresentado como prova de compositor.
 
 ## Fase 4 — layouts e regras
 
@@ -66,9 +72,11 @@ As entradas `.desktop` são analisadas sem shell: `Exec` com metacharacteres, sh
 - [ ] Mapeamento de janelas para áreas de trabalho virtuais.
 - [ ] Detecção de layouts incompatíveis e modo de recuperação.
 
-**Estado:** não iniciada. A Fase 3.1 preparou o terreno sem a iniciar: `WindowSelector` já guarda
-`outputName`/`outputSerial` e reserva `userRuleId`, e o esquema 2 já transporta selectores, mas
-não existe editor visual, perfil, regra de utilizador com lógica, nem validação em dois ecrãs.
+**Estado:** não iniciada — próxima fase recomendada após a Fase 3.2 (editor visual de layouts).
+`WindowSelector` já guarda `outputName`/`outputSerial` e reserva `userRuleId`, e o esquema 2 já
+transporta selectores; a Fase 3.2 validou `output.name` num KWin virtual com dois ecrãs, mas não
+existe editor visual, perfil, regra de utilizador com lógica, nem validação com dois monitores
+físicos.
 
 **Saída:** layouts reutilizáveis e configuráveis.
 

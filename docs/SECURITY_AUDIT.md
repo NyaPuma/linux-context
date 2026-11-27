@@ -1,14 +1,16 @@
 # Auditoria de segurança — Linux Context 0.1.0
 
 - Data: 2026-11-27
-- Âmbito: todo o código C++/QML do branch `phase3-window-identity`, incluindo a embalagem, a ronda
-  de correcções finais de 2026-11-26, a Fase 3.1 (identidade persistente restauro fiável,
-  `55730dc..34dfcda`) e o endurecimento D-Bus/ficheiros da Fase 3.2.
+- Âmbito: todo o código C++/QML do branch `phase32-real-validation`, incluindo a embalagem, a ronda
+  de correcções finais de 2026-11-26, a Fase 3.1 (identidade persistente e restauro fiável,
+  `55730dc..34dfcda`) e toda a Fase 3.2 (`ca75f00..25ee669`): matching global, instância única,
+  endurecimento D-Bus/`0600`, ciclo real e validação de dois ecrãs em KWin virtual.
 - Método: revisão estática dirigida ao código, com verificação do comportamento em tempo de
-  execução já registada nas fases anteriores (sessão Plasma Wayland real com KWin 6.8.3) e nos
-  testes automáticos. **Não** foi feito fuzzing, teste de intrusão, revisão por terceiros nem
-  execução de Flatpak/CI nesta máquina. As afirmações abaixo distinguem "verificado" de "por
-  fazer".
+  execução já registada nas fases anteriores (sessão Plasma Wayland real com KWin 6.8.3, incluindo
+  KWin virtual com dois ecrãs) e nos testes automáticos (15/15 em dev e release na QA final).
+  **Não** foi feito fuzzing, teste de intrusão, revisão por terceiros nem execução de Flatpak/CI
+  nesta máquina. As afirmações abaixo distinguem "verificado" de "por fazer"; a secção final
+  «Disposição final dos riscos residuais» atribui um estado a cada achado em aberto.
 
 ## Resumo
 
@@ -17,9 +19,9 @@
 | Execução de processos | Sem shell; argumentos separados; `flatpak run <id>` validado | Lista negra de wrappers (excepto o caso estreito do Flatpak); timeout cobre só o arranque |
 | Importação JSON | Validação estrita antes de gravar, incluindo ícone/cor e acções completas | Regras de argumento mais fracas na importação do que no lançamento |
 | D-Bus / KWin script | Apenas barramento de sessão; protocolo v2 validado; `PushState` separado de resultados; chamador verificado por UID e payload ≤ 64 KiB | Processos do mesmo UID continuam autorizados; script KWin legível por todos (0644) por necessidade do compositor |
-| Matching / restauro | Só `High`/`Exact` movem janelas; tudo-ou-nada; timeout e cancelamento | Ambiguidade residua em títulos dinâmicos sem papel de janela; multi-monitor por validar |
+| Matching / restauro | Atribuição global um-para-um com só `High`/`Exact` a mover janelas; tudo-ou-nada; timeout e cancelamento | Ambiguidade residua em títulos dinâmicos sem papel de janela; dois monitores físicos por validar |
 | Plugins | Apenas metadados declarativos; confiança explícita; manifestos até 256 KiB | Confiança ligada ao ID, não ao conteúdo |
-| Dados locais | SQLite/KConfig do utilizador; sem rede; `0600` explícito em SQLite, `-wal`, `-shm` e KConfig após `sync()` | `-wal`/`-shm` recriados depois dependem do `umask`; directório partilhado com outros UIDs fora do controlo da aplicação |
+| Dados locais | SQLite/KConfig do utilizador; sem rede; `0600` explícito em SQLite, `-wal`, `-shm` e KConfig após `sync()` | `-wal`/`-shm` recriados depois dependem do `umask`; directório partilhado com outros UIDs fora do controlo da aplicação; script KWin `0644` por necessidade do compositor |
 
 Não há código de plugin nativo, telemetria, sincronização remota, conta, `sudo` ou serviço root.
 
@@ -32,23 +34,23 @@ existe `sh -c`, `bash -c` ou construção de linha de comando a partir de texto 
 A cadeia de entrada é validada em vários pontos:
 
 - `XdgDesktopEntry::find()` exige um ID `.desktop` sem `..` e com carácter restrito
-  (`xdg_desktop_entry.cpp:19-31`), limita o ficheiro a 1 MiB (`:11`, `:175`) e lê apenas o grupo
+  (`xdg_desktop_entry.cpp:20-31`), limita o ficheiro a 1 MiB (`:12`, `:201`) e lê apenas o grupo
   `[Desktop Entry]`.
 - `tokenizeExec()` rejeita `;`, `|`, `` ` ``, `$`, `>`, `<`, `&`, quebras de linha, aspas por
-  fechar e códigos de campo desconhecidos (`xdg_desktop_entry.cpp:50-64`, `:88-149`).
+  fechar e códigos de campo desconhecidos (`xdg_desktop_entry.cpp:50-64`, `:127-176`).
 - shells e wrappers conhecidos (`sh`, `bash`, `env`, `sudo`, `pkexec`, `xargs`, …) são recusados,
-  tal como `-c`/`/c` nos tokens do `Exec` (`xdg_desktop_entry.cpp:66-100`). A única excepção é
+  tal como `-c`/`/c` nos tokens do `Exec` (`xdg_desktop_entry.cpp:66-113`). A única excepção é
   `flatpak run <id>`, aceite quando o identificador tem pelo menos três segmentos alfanuméricos
   válidos; `flatpak` sem `run`, com ID inválido ou com `-c` continua recusado.
-- `buildLaunchCommand()` valida os argumentos da entrada (`xdg_desktop_entry.cpp:243-248`), exige
-  caminhos existentes sem `..` para `%f/%F/%u/%U` (`:261-297`) e uma pasta de trabalho existente
-  (`:379-386`).
+- `buildLaunchCommand()` valida os argumentos da entrada (`xdg_desktop_entry.cpp:257-271`), exige
+  caminhos existentes sem `..` para `%f/%F/%u/%U` (`:281-399`) e uma pasta de trabalho existente
+  (`:404-410`).
 - `ActivationService::openTarget()` só aceita `http`, `https`, `mailto` e `file` e confirma a
-  existência de ficheiros locais (`src/application/activation_service.cpp:56-58`, `:375-389`).
+  existência de ficheiros locais (`src/application/activation_service.cpp:688-712`).
 - O motor de automatizações só executa acções tipadas; `safeTarget()` recusa `..`, caracteres de
-  shell e nova linha (`src/application/automation_engine.cpp:18-21`, `:374-377`), atrasos são
-  limitados a 5 minutos (`:16`, `:229`) e `setDesktop` falha explicitamente enquanto não há
-  backend (`:283-295`).
+  shell e nova linha (`src/application/automation_engine.cpp:16-20`, `:444-447`), atrasos são
+  limitados a 5 minutos (`:203`, `:299`; constante em `src/domain/automation_action.h:10`) e
+  `setDesktop` falha explicitamente enquanto não há backend (`:353-368`).
 
 O timeout de 30 s e o cancelamento aplicam-se ao **arranque**, não ao tempo de vida da aplicação
 iniciada — limitação conhecida e aceite para o MVP.
@@ -85,13 +87,13 @@ falha (testes `migration4AddsSelectorsAndRollsBack`, `migration4RollsBackOnFailu
 
 `importWorkspace()` valida antes de tocar na base de dados e
 `WorkspaceRepository::importWorkspaceData()` faz toda a escrita numa transacção com rollback em
-qualquer falha, incluindo falha de `commit()` (`src/infrastructure/workspace_repository.cpp:461-505`).
+qualquer falha, incluindo falha de `commit()` (`src/infrastructure/workspace_repository.cpp:466-505`).
 IDs repetidos falham pela chave primária e anulam a transacção. Todas as escritas usam
 declarações preparadas. Nenhum valor importado é executado como código.
 
 **Riscos residuosos:**
 
-- `safeArgument()` do serializador (`:131-134`) é mais fraco do que o validador de lançamento
+- `safeArgument()` do serializador (`workspace_serializer.cpp:146-153`) é mais fraco do que o validador de lançamento
   (`xdg_desktop_entry.cpp:57-64`): aceita `>`, `<`, `&` e `$` simples. Esses valores não se
   tornam execução — são revalidados no lançamento — mas uma importação pode aceitar uma entrada
   que depois falha ao activar. Não há fuzzing do validador.
@@ -108,8 +110,8 @@ declarações preparadas. Nenhum valor importado é executado como código.
 
 **Verificado.** O agente é registado apenas no barramento de sessão, como
 `org.linuxcontext.Agent`, objecto `/linuxcontext`, com `NextCommand()`, `PushResult()` e
-`PushState()` (`src/infrastructure/kwin/kwin_window_backend.h:26-28`,
-`kwin_window_backend.cpp:314-315`). Não há serviço TCP, socket de rede nem `--system` D-Bus. O
+`PushState()` (`src/infrastructure/kwin/kwin_window_backend.h:27-30`,
+`kwin_window_backend.cpp:312-315`). Não há serviço TCP, socket de rede nem `--system` D-Bus. O
 adaptador exige que o `id` do payload seja igual ao `requestId` recebido e rejeita JSON inválido
 (`kwin_window_backend.cpp:104-116`).
 
@@ -149,8 +151,9 @@ O arranque só instala o script quando `XDG_SESSION_TYPE=wayland`, `XDG_CURRENT_
 KDE, `WAYLAND_DISPLAY` existe, `org.kde.KWin` está registado e a versão é ≥ 6
 (`kwin_window_backend.cpp:259-296`). O script é escrito por utilizador em
 `$XDG_DATA_HOME/kwin/scripts/linux-context/`, sem root, recusa alvos symlink e limita o recurso
-incorporado a 64 KiB (`:26`, `:56-94`). Segundo `docs/capability-matrix.md:45-49`, o script usa
-apenas APIs de scripting do KWin e não executa comandos externos. A matriz de capacidades
+incorporado a 64 KiB (`:26`, `:56-94`). Segundo a secção «Protocolo» de
+`docs/capability-matrix.md`, o script usa apenas APIs de scripting do KWin e não executa comandos
+externos. A matriz de capacidades
 (`src/infrastructure/compositor_backends.cpp:3-19`) anuncia operações de janela apenas para
 Plasma Wayland; GNOME, Sway, Hyprland e X11 recebem conjunto vazio e a interface diz
 «sem backend validado — capacidades por validar».
@@ -169,20 +172,22 @@ Plasma Wayland; GNOME, Sway, Hyprland e X11 recebem conjunto vazio e a interface
   adaptador, e `dbusPushFromOwnUidIsAccepted` cobre o fluxo D-Bus real com o UID próprio.
 - `org.kde.kwin.Scripting.start()` inicia todos os scripts carregados, não apenas este; se o
   agente terminar abruptamente, o script pode ficar carregado a fazer polling sem efeito
-  (`docs/capability-matrix.md:84-87`).
-- Capacidades declaradas individualmente não foram verificadas uma a uma; a sonda ao vivo não
-  foi repetida na ronda de correcções da Task 6 (mas a Task 7 voltou a validar a interface em
-  sessão Wayland real).
+  (secção «Limitações documentadas» de `docs/capability-matrix.md`).
+- Capacidades declaradas individualmente não foram verificadas uma a uma; a sonda ao vivo foi
+  repetida nas Tasks 4 e 5 (sessão live com 1 ecrã e KWin virtual com 2 ecrãs) e a interface foi
+  validada em sessão Wayland real. `MoveWindowBetweenDesktops` continua sem verificação em sessão
+  múltipla; ver a disposição final e `docs/capability-matrix.md`.
 - Em Flatpak, `$XDG_DATA_HOME` é privado da aplicação, pelo que o host KWin não vê o script
   instalado: o controlo de janelas fica indisponível e é reportado como tal. Não foi concedido
   acesso de escrita a `xdg-data/kwin` — isso permitiria a código sandboxed influenciar o
   compositor. O manifesto Flatpak **não foi compilado nem executado** nesta máquina.
-- A exclusividade por sessão é aplicada por `InstanceController` através de
+- **Resolvido:** a exclusividade por sessão é aplicada por `InstanceController` através de
   `org.linuxcontext.App` (`main.cpp:43-49`, `instance_controller.cpp:48-67`), antes de qualquer
   backend ser iniciado: a segunda instância **levanta a primeira** via `Raise()` e termina com
   código 0, sem registar `org.linuxcontext.Agent`. É um comportamento de instância única
   intencional, não um erro de backend — a primeira instância mantém-se funcional. Sem barramento
-  de sessão o guard não consegue exclusivar e o arranque continua normalmente.
+  de sessão o guard não consegue exclusivar e o arranque continua normalmente. O `Raise()` não
+  garante mudança de janela activa (política de foco do KWin); ver ADR-0007.
 
 ### 3.1 Correspondência e confiança de restauro
 
@@ -214,19 +219,20 @@ libertado (`destroyedTrackerIgnoresWindowEvents`, correcção da Task 6). O prog
 (`removalBeforeListSnapshotIsHonoured`).
 
 **Riscos residuosos:** o timeout de 20 s é uma heurística; aplicações que demorem mais falham
-explicitamente e podem ser repetidas pelo utilizador. O tracker não detecta, por si só, mudanças
-de topologia de monitores — isso depende da resposta `unavailable` do script e não foi validado
-com dois ecrãs.
+explicitamente e podem ser repetidas pelo utilizador (observado nos ciclos A/B/E em sessão real).
+O tracker não detecta, por si só, mudanças de topologia de monitores — isso depende da resposta
+`unavailable` do script; o caminho de nome de ecrã ausente foi exercitado num KWin virtual com dois
+ecrãs, mas desconexão/reconexão real continua por verificar.
 
 ## 4. Confiança em plugins
 
 **Verificado.** Nesta versão **nenhum código de plugin é carregado ou executado**: os manifestos
-são apenas metadados (`src/domain/plugin_manifest.h:14-15`, `src/main.cpp:68-72`). O analisador
+são apenas metadados (`src/domain/plugin_manifest.h:14-15`, `src/main.cpp:78-83`). O analisador
 exige JSON objecto, campos obrigatórios, ID reverse-DNS com pelo menos dois rótulos (≤ 255
 caracteres), `apiVersion` exactamente 1 e capacidades de uma lista fechada
 (`plugin_manifest.h:35-105`). A descoberta lê só `$XDG_DATA_HOME/linuxcontext/plugins/*.json`,
 ignora ficheiros inválidos com aviso e ignora IDs duplicados
-(`src/infrastructure/plugin_registry.cpp:41-73`).
+(`src/infrastructure/plugin_registry.cpp:49-85`).
 
 Um plugin começa não confiável e desactivado: `setEnabled()` recusa plugins não confiáveis,
 `trust()` nunca activa automaticamente e `untrust()` desactiva (`:113-159`). O estado fica apenas
@@ -289,15 +295,63 @@ palavras-passe ou segredos em SQLite.
 - O relatório da Task 5 falava em "12 casos" quando existem 11 slots em
   `tst_activation_service.cpp` (deferido); nenhum documento versionado repete essa contagem.
 
+## Disposição final dos riscos residuais (Fase 3.2, 2026-11-27)
+
+Todos os achados em aberto nas secções acima têm agora um estado explícito. `Corrigido`/`Verificado`
+significa evidência observada; `Aceite` é uma decisão de MVP, não uma confirmação de segurança;
+`Não verificado` pertence ao grau `unverified` de ADR-0007 e não deve ser lido como sucesso.
+
+| § | Achado residual | Estado | Disposição e evidência |
+|---|---|---|---|
+| 1 | Lista negra de wrappers | Aceite (MVP) | Sem shell: `QProcess::start(programa, argumentos)`; shells/`-c` e `flatpak run <id>` cobertos por testes de `xdg_desktop_entry`. Variantes não listadas permanecem fora do âmbito. |
+| 1 | `-c`/`/c` rejeitados só nos tokens `.desktop`; args do utilizador; sem clique UI | Aceite / Não verificado (UI) | Argumentos são revalidados em `buildLaunchCommand` e passados separadamente; interpretação pela app de destino depende dessa app. Sem prova por clique automatizado. |
+| 1 | Timeout real de 30 s não executado | Não verificado | Cobertura por caminhos de timeout/cancelamento simulados; execução real de 30 s não repetida. |
+| 1 | Índice por item ausente; conclusão não distingue sucesso/erro visualmente | Parcialmente verificado / Diferido (Fase 4) | `p32c-08-restore-success.png`, `p32d-09-missing-application.png` e `p32e-10-ambiguous-same-app.png` mostram mensagens distintas; índice por item continua sem UI dedicada. |
+| 2 | `safeArgument()` do serializador mais fraco que o lançamento | Aceite / Não verificado (fuzzing) | Valores revalidados no lançamento; nenhum fuzzing do validador. |
+| 2 | Teste `importWorkspace(data, nullptr, &error)` não prova rejeição | Verificado por outro teste | Cobertura real nos testes de `validate()`; limitação do teste declarada, sem alteração de contrato. |
+| 2 | Falha de `commit()` em `duplicate()`/`reorder()` não reproduzível | Aceite | Rollback simétrico implementado; falha de `commit()` do SQLite não é reproduzível de forma determinística. |
+| 2 | `reorder()` não valida a lista completa | Aceite | Lista vazia e IDs repetidos rejeitados; subconjuntos das vistas arquivadas são legítimos. |
+| 3 | Processos com o mesmo UID autorizados | Aceite (decisão) | ADR-0007: sem polkit, segredo ou rede; impacto limitado a comandos de janela sem segredos. |
+| 3 | Chamador com UID estrangeiro real não exercitado (sem `CAP_SETUID`); limite de 64 KiB na string UTF-8 | Parcialmente verificado / Não verificado | `nextCommandChecksPeerUid` exerce o ramo de recusa com UID sintético e não consome a fila; `dbusPushFromOwnUidIsAccepted` cobre o fluxo D-Bus real com o UID próprio; `oversizedPushPayloadsAreRejected` cobre o limite. Nenhum chamador estrangeiro real nesta máquina. |
+| 3 | `start()` inicia todos os scripts; script fica carregado após saída abrupta | Corrigido (limpo) / Aceite (abrupto) | `dbus-monitor` capturou `unloadScript(<caminho completo>)` e `isScriptLoaded` passou a `false` no shutdown limpo; scripts alheios intactos. Com `SIGTERM` o script permanece carregado (documentado). |
+| 3 | Capacidades não verificadas uma a uma | Verificado em parte | Tasks 4/5: sonda em sessão live e KWin virtual; `MoveWindowBetweenDesktops` e troca entre vários desktops continuam `unverified`. |
+| 3 | Flatpak com `$XDG_DATA_HOME` privado; manifesto não compilado | Não verificado / Aceite | Nenhum build Flatpak local; sem permissão de escrita em `xdg-data/kwin`; `docs/PLATFORM_SUPPORT.md` e `docs/RELEASE_CHECKLIST.md` registam a limitação. |
+| 3 | Segunda instância mostrava «Backend indisponível» | **Corrigido** | `InstanceController` + `org.linuxcontext.App.Raise()`; teste de conflito de nome e verificação ao vivo com `busctl`; segunda instância sai com código 0. `Raise()` não garante foco (ADR-0007). |
+| 3.1 | Títulos dinâmicos sem papel estável; GTK/XWayland/transitórias | Verificado (falha segura) / Não verificado (GTK…) | Ciclos A/B falharam explicitamente sem mover janelas; ciclo C teve sucesso com título estável; capturas e logs em `docs/screenshots/`. GTK/XWayland/transitórias reais continuam `unverified`. |
+| 3.1 | Custo do matcher em grafos densos/simétricos (achado da Fase 3.2) | Aceite com limite documentado | 5 000 000 estados, 100 000 entradas de memo e 1 000 000 exames de aresta; testes denso 16×16 e simétrico 32×32 (falha rápida < 2 s). Acima do limite, `ambiguous` conservador; pico de RSS não medido. |
+| 3.2 | Timeout de 20 s é heurístico | Verificado (comportamento explícito) | Ciclos A/B/E atingiram 20000 ms e não moveram janelas; arranque real acima de 20 s não exercitado. |
+| 3.2 | Tracker não detecta mudança de topologia | Verificado em parte | `unavailable` com `outputName` inexistente exercitado em KWin virtual com dois ecrãs; desconexão/reconexão física permanece `unverified`. |
+| 4 | Manifesto entre 256 KiB e 1 MiB ainda analisado; sem exemplos/ferramentas | Aceite / Diferido (Fase 6) | Limite de 256 KiB aplicado em `discover()`; nenhum código é executado; ferramentas e exemplos permanecem na Fase 6. |
+| 4 | Confiança ligada apenas ao ID | Aceite enquanto declarativo | Nenhum plugin nativo é carregado; troca de conteúdo só mostra informação errada na UI. Nova decisão obrigatória antes de executar plugins. |
+| 4 | Diálogo de confiança sem clique automatizado | Não verificado | Estado testado em `tst_plugin_registry`; clique automatizado não exercitado. |
+| 5 | `-wal`/`-shm` recriados depois dependem do `umask` | Aceite / Verificado em parte | `0600` aplicado em `open()`/migrações e testado (`databaseFilesArePrivate`, `configFilesArePrivateAfterSync`); recriação pós-checkpoint depende do `umask`, sem ponto de aplicação fiável sem interferir no SQLite. |
+| 5 | Directório de dados partilhado permite substituição de ficheiros | Aceite (fora do controlo da app) | A aplicação não cria directórios partilhados e não exige root; risco depende da configuração do sistema. |
+| 5 | Segunda ligação SQLite sem teste de concorrência | Não verificado / Diferido | Sem teste determinístico de concorrência nesta fase. |
+| 5 | `error == nullptr` aceite; erros de migração propagam | Corrigido / Verificado | Teste dedicado bloqueia a inserção em `schema_migrations` e verifica a mensagem propagada. |
+| 5 | Migrações isoladas; sem upgrade de versão publicada | Diferido (Fase 8) | 0.1.0 ainda não foi publicada; migração 4 testada com rollback. |
+| 6 | Deriva de formatação (~88 violações na medição antiga) | Verificado e aceite | `clang-format` 23.1.5 mediu 74 violações preexistentes em 8 ficheiros; `git clang-format --diff HEAD` limpo; reformatação ampla e não relacionada evitada. |
+| 6 | Manifestos sem assinatura; diálogos sem clique automatizado | Aceite / Não verificado | Assinatura depende de decisão de release (Fase 8); clique automatizado não exercitado (ver §4). |
+| 6 | Relatório da Task 5 dizia «12 casos» quando existem 11 slots | Corrigido | Nenhum documento versionado repete a contagem. |
+
+Referências de linha desactualizadas foram corrigidas nesta secção (`activation_service.cpp`,
+`automation_engine.cpp`, `xdg_desktop_entry.cpp`, `workspace_serializer.cpp`,
+`workspace_repository.cpp`, `plugin_registry.cpp`, `main.cpp`, `kwin_window_backend.h`) e as
+referências a `docs/capability-matrix.md` passaram a citar secções em vez de números de linha.
+Comandos, saídas e capturas da QA final em `docs/TESTING.md`.
+
 ## Conclusão
 
 Para o âmbito 0.1.0 (protótipo local, sem plugins nativos, sem rede), as barreiras principais
 estão implementadas e testadas: ausência de shell, validação de fronteira (incluindo selectores
 do esquema 2), transacções, protocolo v2 fechado com canais de estado/resultado separados,
-correspondência conservadora com falha explícita e confiança explícita de plugins. Os riscos
-acima são conhecidos, aceites para o MVP e listados aqui para não serem confundidos com
-protecções existentes. A Fase 3.2 fechou o limite de bytes e a verificação de UID no agente D-Bus
-assim como as permissões `0600` de SQLite/KConfig; a exclusividade da segunda instância passou a
-ser aplicada (`org.linuxcontext.App`). Antes de uma publicação ampla devem ser priorizados:
-vinculação de confiança ao conteúdo dos manifestos, e validação em sessão real de multi-monitor,
-escala mista e janelas GTK/XWayland.
+atribuição global conservadora com falha explícita, verificação de UID e limite de bytes no agente,
+`0600` em dados locais, instância única e confiança explícita de plugins. A Fase 3.2 fechou os
+achados que podiam ser fechados e deu estado aos restantes na tabela acima; nenhum risco
+`Não verificado` é apresentado como protecção existente. A QA final registou 15/15 alvos em dev e
+release, 0 erros de análise estática e validadores limpos (`docs/TESTING.md`).
+
+Antes de uma publicação ampla devem ser priorizados: vinculação da confiança ao conteúdo dos
+manifestos (antes de qualquer plugin nativo), validação com dois monitores físicos, escala mista e
+janelas GTK/XWayland/transitórias, e um ponto de reaplicação de permissões para `-wal`/`-shm`.
+A próxima fase recomendada é a Fase 4 — editor visual de layouts — sem iniciar backends de outros
+compositores nem execução de plugins.
