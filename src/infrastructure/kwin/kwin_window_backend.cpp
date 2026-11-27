@@ -95,8 +95,9 @@ bool copyResource(const QString& source, const QString& target, QString* error) 
 
 } // namespace
 
-KWinAgentAdaptor::KWinAgentAdaptor(WindowProtocolSession* protocol, QObject* parent)
-    : QDBusAbstractAdaptor(parent), m_protocol(protocol) {}
+KWinAgentAdaptor::KWinAgentAdaptor(WindowProtocolSession* protocol, QObject* parent,
+                                   std::optional<uint> allowedUid)
+    : QDBusAbstractAdaptor(parent), m_protocol(protocol), m_allowedUid(allowedUid) {}
 
 namespace {
 
@@ -119,41 +120,47 @@ bool KWinAgentAdaptor::uidIsAllowed(uint uid) {
     return uid == static_cast<uint>(::getuid());
 }
 
-bool KWinAgentAdaptor::canProcess(const QString& payloadJson) const {
+bool KWinAgentAdaptor::peerIsAllowed() const {
     // QDBusContext pertence ao objecto exportado, não ao adaptador (documentação Qt).
     auto* context = dynamic_cast<QDBusContext*>(parent());
-    const bool fromBus = context != nullptr && context->calledFromDBus();
-    if (fromBus) {
-        auto* iface = context->connection().interface();
-        const QString sender = context->message().service();
-        if (iface == nullptr) {
-            context->sendErrorReply(QDBusError::AccessDenied,
-                                    QStringLiteral("sem interface D-Bus"));
-            return false;
-        }
-        const QDBusReply<QString> owner = iface->serviceOwner(sender);
-        if (!owner.isValid() || owner.value().isEmpty()) {
-            qWarning().noquote()
-                << QStringLiteral("D-Bus: chamador sem proprietário: %1").arg(sender);
-            context->sendErrorReply(QDBusError::AccessDenied, QStringLiteral("chamador inválido"));
-            return false;
-        }
-        const QDBusReply<uint> uid = iface->serviceUid(owner.value());
-        if (!uid.isValid() || !uidIsAllowed(uid.value())) {
-            qWarning().noquote() << QStringLiteral("D-Bus: chamador recusado: %1 UID=%2")
-                                        .arg(sender, uid.isValid()
-                                                         ? QString::number(uid.value())
-                                                         : QStringLiteral("desconhecido"));
-            context->sendErrorReply(QDBusError::AccessDenied, QStringLiteral("UID diferente"));
-            return false;
-        }
+    if (context == nullptr || !context->calledFromDBus()) {
+        return true; // chamada directa em processo
     }
+    auto* iface = context->connection().interface();
+    const QString sender = context->message().service();
+    if (iface == nullptr) {
+        context->sendErrorReply(QDBusError::AccessDenied, QStringLiteral("sem interface D-Bus"));
+        return false;
+    }
+    const QDBusReply<QString> owner = iface->serviceOwner(sender);
+    if (!owner.isValid() || owner.value().isEmpty()) {
+        qWarning().noquote() << QStringLiteral("D-Bus: chamador sem proprietário: %1").arg(sender);
+        context->sendErrorReply(QDBusError::AccessDenied, QStringLiteral("chamador inválido"));
+        return false;
+    }
+    const QDBusReply<uint> uid = iface->serviceUid(owner.value());
+    const bool allowed = uid.isValid() && (m_allowedUid.has_value() ? uid.value() == *m_allowedUid
+                                                                    : uidIsAllowed(uid.value()));
+    if (!allowed) {
+        qWarning().noquote() << QStringLiteral("D-Bus: chamador recusado: %1 UID=%2")
+                                    .arg(sender, uid.isValid() ? QString::number(uid.value())
+                                                               : QStringLiteral("desconhecido"));
+        context->sendErrorReply(QDBusError::AccessDenied, QStringLiteral("UID diferente"));
+        return false;
+    }
+    return true;
+}
 
+bool KWinAgentAdaptor::canProcess(const QString& payloadJson) const {
+    if (!peerIsAllowed()) {
+        return false;
+    }
     if (payloadJson.toUtf8().size() > kMaxPayloadBytes) {
         qWarning().noquote() << QStringLiteral("Payload D-Bus recusado: %1 bytes (limite %2)")
                                     .arg(payloadJson.toUtf8().size())
                                     .arg(kMaxPayloadBytes);
-        if (fromBus) {
+        auto* context = dynamic_cast<QDBusContext*>(parent());
+        if (context != nullptr && context->calledFromDBus()) {
             context->sendErrorReply(QDBusError::InvalidArgs, QStringLiteral("payload >64 KiB"));
         }
         return false;
@@ -186,7 +193,10 @@ void KWinAgentAdaptor::PushResult(const QString& requestId, const QString& paylo
 }
 
 QString KWinAgentAdaptor::NextCommand() const {
-    return m_protocol == nullptr ? QString{} : m_protocol->nextCommand();
+    if (!peerIsAllowed() || m_protocol == nullptr) {
+        return {};
+    }
+    return m_protocol->nextCommand();
 }
 
 KWinWindowBackend::KWinWindowBackend(QObject* parent) : QObject(parent) {}

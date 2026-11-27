@@ -9,6 +9,7 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QPalette>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QtTest>
@@ -187,6 +188,8 @@ void SettingsTest::configFilesArePrivateAfterSync() {
 
     // O agente usa um nome relativo resolvido por QStandardPaths; cobrimos também esse caso.
     const QByteArray oldConfigHome = qgetenv("XDG_CONFIG_HOME");
+    const auto restoreConfigHome =
+        qScopeGuard([oldConfigHome] { qputenv("XDG_CONFIG_HOME", oldConfigHome); });
     qputenv("XDG_CONFIG_HOME", temporaryDirectory.path().toUtf8());
     KConfig named(QStringLiteral("linuxcontextrc"), KConfig::SimpleConfig);
     Settings namedSettings(&named);
@@ -195,7 +198,6 @@ void SettingsTest::configFilesArePrivateAfterSync() {
         QDir(temporaryDirectory.path()).filePath(QStringLiteral("linuxcontextrc"));
     QVERIFY(QFileInfo::exists(resolved));
     QCOMPARE(QFileInfo(resolved).permissions(), ownerOnly);
-    qputenv("XDG_CONFIG_HOME", oldConfigHome);
 }
 
 QTEST_MAIN(SettingsTest)

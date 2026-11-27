@@ -19,7 +19,7 @@
 | D-Bus / KWin script | Apenas barramento de sessão; protocolo v2 validado; `PushState` separado de resultados; chamador verificado por UID e payload ≤ 64 KiB | Processos do mesmo UID continuam autorizados; script KWin legível por todos (0644) por necessidade do compositor |
 | Matching / restauro | Só `High`/`Exact` movem janelas; tudo-ou-nada; timeout e cancelamento | Ambiguidade residua em títulos dinâmicos sem papel de janela; multi-monitor por validar |
 | Plugins | Apenas metadados declarativos; confiança explícita; manifestos até 256 KiB | Confiança ligada ao ID, não ao conteúdo |
-| Dados locais | SQLite/KConfig do utilizador; sem rede; `0600` explícito em SQLite, `-wal`, `-shm` e KConfig após `sync()` | Directório de dados partilhado com outros UIDs continua fora do controlo da aplicação |
+| Dados locais | SQLite/KConfig do utilizador; sem rede; `0600` explícito em SQLite, `-wal`, `-shm` e KConfig após `sync()` | `-wal`/`-shm` recriados depois dependem do `umask`; directório partilhado com outros UIDs fora do controlo da aplicação |
 
 Não há código de plugin nativo, telemetria, sincronização remota, conta, `sudo` ou serviço root.
 
@@ -108,9 +108,10 @@ declarações preparadas. Nenhum valor importado é executado como código.
 
 **Verificado.** O agente é registado apenas no barramento de sessão, como
 `org.linuxcontext.Agent`, objecto `/linuxcontext`, com `NextCommand()`, `PushResult()` e
-`PushState()` (`src/infrastructure/kwin/kwin_window_backend.cpp:218-233`, `:94-120`). Não há
-serviço TCP, socket de rede nem `--system` D-Bus. O adaptador exige que o `id` do payload seja
-igual ao `requestId` recebido e rejeita JSON inválido (`:94-108`).
+`PushState()` (`src/infrastructure/kwin/kwin_window_backend.h:26-28`,
+`kwin_window_backend.cpp:314-315`). Não há serviço TCP, socket de rede nem `--system` D-Bus. O
+adaptador exige que o `id` do payload seja igual ao `requestId` recebido e rejeita JSON inválido
+(`kwin_window_backend.cpp:104-116`).
 
 O protocolo `org.linuxcontext.kwin.v2` valida envelope, nome/versão exactos (v1 é recusada),
 comandos permitidos, alvos, geometria (máx. 100000 por coordenada), até 256 itens, IDs até 256
@@ -128,13 +129,15 @@ em `pushStateRejectsMalformedEvents`).
 
 **Verificação de peer e limite (Fase 3.2):** `PushState`/`PushResult` rejeitam strings de payload
 acima de 64 KiB **antes** de `QJsonDocument::fromJson` e respondem `InvalidArgs` quando a chamada
-vem do barramento. Para chamadas D-Bus, o adaptador consulta o `QDBusContext` do objecto exportado
-(o agente, não o adaptador — exigência da Qt), resolve o proprietário com
+vem do barramento. `NextCommand()` passa pelo **mesmo** controlo de UID antes de consumir a fila:
+um chamador com UID diferente não pode ler IDs/geometria de janelas nem esvaziar a fila. Para
+chamadas D-Bus, o adaptador consulta o `QDBusContext` do objecto exportado (o agente, não o
+adaptador — exigência da Qt), resolve o proprietário com
 `QDBusConnectionInterface::serviceOwner()/serviceUid()` e recusa (`AccessDenied` + aviso) UID
 diferente do UID do processo ou falha na consulta. Chamadas directas em processo (testes) não têm
 contexto D-Bus e continuam permitidas. Não há polkit nem rede; ver testes
-`oversizedPushPayloadsAreRejected`, `dbusPushFromOwnUidIsAccepted` e
-`peerUidIsComparedWithProcessUid`.
+`oversizedPushPayloadsAreRejected`, `dbusPushFromOwnUidIsAccepted`,
+`peerUidIsComparedWithProcessUid` e `nextCommandChecksPeerUid`.
 
 **Exclusão documentada:** o script KWin instalado em
 `$XDG_DATA_HOME/kwin/scripts/linux-context/` permanece com `0644` (`ReadOwner|WriteOwner|
@@ -144,9 +147,9 @@ recurso incorporado a 64 KiB.
 
 O arranque só instala o script quando `XDG_SESSION_TYPE=wayland`, `XDG_CURRENT_DESKTOP` contém
 KDE, `WAYLAND_DISPLAY` existe, `org.kde.KWin` está registado e a versão é ≥ 6
-(`kwin_window_backend.cpp:178-218`). O script é escrito por utilizador em
+(`kwin_window_backend.cpp:259-296`). O script é escrito por utilizador em
 `$XDG_DATA_HOME/kwin/scripts/linux-context/`, sem root, recusa alvos symlink e limita o recurso
-incorporado a 64 KiB (`:20`, `:49-87`). Segundo `docs/capability-matrix.md:45-49`, o script usa
+incorporado a 64 KiB (`:26`, `:56-94`). Segundo `docs/capability-matrix.md:45-49`, o script usa
 apenas APIs de scripting do KWin e não executa comandos externos. A matriz de capacidades
 (`src/infrastructure/compositor_backends.cpp:3-19`) anuncia operações de janela apenas para
 Plasma Wayland; GNOME, Sway, Hyprland e X11 recebem conjunto vazio e a interface diz
@@ -161,8 +164,9 @@ Plasma Wayland; GNOME, Sway, Hyprland e X11 recebem conjunto vazio e a interface
   interface ou provocar timeouts ao consumir a fila. Não permite executar código nem afectar
   outros utilizadores. Aceite como limite do MVP.
 - O limite de 64 KiB é aplicado à string UTF-8 recebida; a simulação de um chamador com UID
-  estranho não foi possível nesta máquina (utilizador sem CAP_SETUID), pelo que o teste cobre
-  a comparação de UID com um valor sintético e o fluxo D-Bus real com o UID próprio.
+  estranho real não foi possível nesta máquina (utilizador sem CAP_SETUID). O teste
+  `nextCommandChecksPeerUid` exercita o ramo de recusa com um UID esperado sintético injectado no
+  adaptador, e `dbusPushFromOwnUidIsAccepted` cobre o fluxo D-Bus real com o UID próprio.
 - `org.kde.kwin.Scripting.start()` inicia todos os scripts carregados, não apenas este; se o
   agente terminar abruptamente, o script pode ficar carregado a fazer polling sem efeito
   (`docs/capability-matrix.md:84-87`).
@@ -173,10 +177,12 @@ Plasma Wayland; GNOME, Sway, Hyprland e X11 recebem conjunto vazio e a interface
   instalado: o controlo de janelas fica indisponível e é reportado como tal. Não foi concedido
   acesso de escrita a `xdg-data/kwin` — isso permitiria a código sandboxed influenciar o
   compositor. O manifesto Flatpak **não foi compilado nem executado** nesta máquina.
-- O nome D-Bus `org.linuxcontext.Agent` é exclusivo por sessão do utilizador. Uma segunda
-  instância simultânea falha ao registá-lo e reporta «Backend indisponível» (visível em
-  `p3-light-150-scale.png`). Isto é uma limitação de disponibilidade, não uma falha de
-  correspondência nem uma prova de restauro; a primeira instância mantém-se funcional.
+- A exclusividade por sessão é aplicada por `InstanceController` através de
+  `org.linuxcontext.App` (`main.cpp:43-49`, `instance_controller.cpp:48-67`), antes de qualquer
+  backend ser iniciado: a segunda instância **levanta a primeira** via `Raise()` e termina com
+  código 0, sem registar `org.linuxcontext.Agent`. É um comportamento de instância única
+  intencional, não um erro de backend — a primeira instância mantém-se funcional. Sem barramento
+  de sessão o guard não consegue exclusivar e o arranque continua normalmente.
 
 ### 3.1 Correspondência e confiança de restauro
 
@@ -240,10 +246,11 @@ em `$XDG_CONFIG_HOME/linuxcontext-pluginsrc`, sem root e sem envio para fora do 
 ## 5. Armazenamento de dados e privacidade
 
 **Verificado.** A base de dados fica em
-`QStandardPaths::AppDataLocation/linux-context.sqlite3` (`src/main.cpp:42-43`), dentro da pasta
+`QStandardPaths::AppDataLocation/linux-context.sqlite3` (`src/main.cpp:51-52`), dentro da pasta
 de dados do utilizador; não é exigido root. `Database::open()` activa `PRAGMA foreign_keys = ON`
-e `journal_mode = WAL` (`src/infrastructure/database.cpp:60-73`); as migrações correm dentro de
-uma transacção (`:93-153`). Preferências e confiança de plugins usam KConfig (`main.cpp:59-72`).
+e `journal_mode = WAL` (`src/infrastructure/database.cpp:70-106`); as migrações correm dentro de
+uma transacção (`database.cpp:128-190`). Preferências e confiança de plugins usam KConfig
+(`main.cpp:70-82`).
 Não foram encontradas chamadas de rede (`QNetwork*`, sockets, HTTP) no código; não há tokens,
 palavras-passe ou segredos em SQLite.
 
@@ -253,6 +260,11 @@ palavras-passe ou segredos em SQLite.
   abertura e das migrações, e aos ficheiros KConfig depois de `sync()` (`settings`, preferências e
   confiança de plugins). Testes: `databaseFilesArePrivate`, `configFilesArePrivateAfterSync`.
   O script KWin é a excepção deliberada (`0644`, ver §3) porque o compositor precisa de o ler.
+- Limitação conhecida: o SQLite pode recriar `-wal`/`-shm` depois de um checkpoint ou de uma
+  nova ligação. Nessas recriações as permissões voltam a depender do `umask` do processo, porque
+  o `0600` só é reaplicado na abertura e no fim das migrações. Não há um ponto de aplicação
+  fiável sem envolver o ciclo de vida interno do SQLite; se a pasta for partilhada, esse risco
+  acrescenta-se ao da substituição de ficheiros abaixo.
 - Se a pasta de dados for partilhada com outros UIDs, a permissão do ficheiro não protege contra
   eliminação/substituição por quem tem permissão de escrita na pasta; essa configuração não é
   criada pela aplicação.

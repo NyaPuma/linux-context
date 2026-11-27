@@ -10,6 +10,7 @@
 #include <QString>
 #include <functional>
 #include <memory>
+#include <optional>
 
 class WindowProtocolSession;
 
@@ -18,7 +19,8 @@ class KWinAgentAdaptor final : public QDBusAbstractAdaptor {
     Q_CLASSINFO("D-Bus Interface", "org.linuxcontext.Agent1")
 
   public:
-    explicit KWinAgentAdaptor(WindowProtocolSession* protocol, QObject* parent);
+    explicit KWinAgentAdaptor(WindowProtocolSession* protocol, QObject* parent,
+                              std::optional<uint> allowedUid = std::nullopt);
 
     [[nodiscard]] static bool uidIsAllowed(uint uid);
 
@@ -30,8 +32,10 @@ class KWinAgentAdaptor final : public QDBusAbstractAdaptor {
   private:
     void push(const QString& requestId, const QString& payloadJson);
     [[nodiscard]] bool canProcess(const QString& payloadJson) const;
+    [[nodiscard]] bool peerIsAllowed() const;
 
     WindowProtocolSession* m_protocol = nullptr;
+    std::optional<uint> m_allowedUid;
 };
 
 class KWinWindowBackend final : public QObject, public WindowManagerBackend, public QDBusContext {

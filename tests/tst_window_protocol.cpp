@@ -212,6 +212,7 @@ class WindowProtocolTest final : public QObject {
     void oversizedPushPayloadsAreRejected();
     void dbusPushFromOwnUidIsAccepted();
     void peerUidIsComparedWithProcessUid();
+    void nextCommandChecksPeerUid();
     void outputResolutionPrefersIdentityThenIndex();
     void restoreTargetsCarryOutputIdentity();
     void unavailableMonitorIsNeverSuccess();
@@ -978,6 +979,39 @@ void WindowProtocolTest::peerUidIsComparedWithProcessUid() {
     const auto ownUid = static_cast<uint>(::getuid());
     QVERIFY(KWinAgentAdaptor::uidIsAllowed(ownUid));
     QVERIFY(!KWinAgentAdaptor::uidIsAllowed(ownUid + 1));
+}
+
+void WindowProtocolTest::nextCommandChecksPeerUid() {
+    auto bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected()) {
+        QSKIP("session bus indisponível");
+    }
+
+    const QString suffix = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    const QString service = QStringLiteral("org.linuxcontext.test.Next.a") + suffix;
+    const QString path = QStringLiteral("/linuxcontext/next");
+    WindowProtocolSession protocol(3000);
+    protocol.execute(sampleCommand(CommandKind::List), [](BackendResult) {});
+
+    // UID esperado diferente do UID real: a chamada D-Bus tem de ser recusada sem esvaziar a fila.
+    AgentOwner owner;
+    new KWinAgentAdaptor(&protocol, &owner, static_cast<uint>(::getuid()) + 1);
+    QVERIFY(bus.registerObject(path, &owner));
+    QVERIFY(bus.registerService(service));
+
+    QDBusMessage call = QDBusMessage::createMethodCall(
+        service, path, QStringLiteral("org.linuxcontext.Agent1"), QStringLiteral("NextCommand"));
+    const QDBusMessage reply = bus.call(call, QDBus::Block, 3000);
+    QCOMPARE(reply.type(), QDBusMessage::ErrorMessage);
+    QCOMPARE(reply.errorName(), QStringLiteral("org.freedesktop.DBus.Error.AccessDenied"));
+
+    // Directo em processo: sem contexto D-Bus, a fila é consumida normalmente.
+    KWinAgentAdaptor direct(&protocol, nullptr);
+    QVERIFY(!direct.NextCommand().isEmpty());
+    QVERIFY(direct.NextCommand().isEmpty());
+
+    bus.unregisterService(service);
+    bus.unregisterObject(path);
 }
 
 void WindowProtocolTest::outputResolutionPrefersIdentityThenIndex() {
