@@ -1,5 +1,6 @@
 #include "activation_service.h"
 
+#include "application/layout_compatibility.h"
 #include "application/window_startup_tracker.h"
 #include "domain/window_identity.h"
 #include "infrastructure/compositor_backends.h"
@@ -13,6 +14,8 @@
 #include <QUuid>
 #include <QVariantMap>
 #include <algorithm>
+#include <cmath>
+#include <optional>
 
 namespace {
 
@@ -163,6 +166,51 @@ void reportRestoreBackend(const WindowLayout& layout,
     report(QStringLiteral("Disposição reposta: %1 janela(s) [backend: %2]")
                .arg(layout.windows.size())
                .arg(status));
+}
+
+[[nodiscard]] QString issueDetails(const QList<LayoutCompatibilityIssue>& issues) {
+    QStringList messages;
+    for (const LayoutCompatibilityIssue& issue : issues) {
+        messages.append(issue.message);
+    }
+    return messages.join(QStringLiteral("; "));
+}
+
+// Nada é escolhido ao acaso: perfis incompatíveis ficam de fora e a ambiguidade falha fechada.
+[[nodiscard]] std::optional<LayoutProfile>
+selectCompatibleProfile(const QList<LayoutProfile>& profiles, const QList<DisplayInfo>& displays,
+                        int desktopCount, QString* reason) {
+    QList<LayoutProfile> compatible;
+    QStringList rejected;
+    for (const LayoutProfile& profile : profiles) {
+        const LayoutCompatibilityResult result =
+            LayoutCompatibility::check(profile, displays, desktopCount);
+        if (result.compatible) {
+            compatible.append(profile);
+            continue;
+        }
+        rejected.append(QStringLiteral("'%1': %2").arg(profile.name, issueDetails(result.issues)));
+    }
+    if (compatible.isEmpty()) {
+        *reason = QStringLiteral("nenhum perfil compatível (%1)")
+                      .arg(rejected.join(QStringLiteral(" | ")));
+        return std::nullopt;
+    }
+    if (compatible.size() > 1) {
+        QList<LayoutProfile> defaults;
+        for (const LayoutProfile& profile : compatible) {
+            if (profile.isDefault) {
+                defaults.append(profile);
+            }
+        }
+        if (defaults.size() == 1) {
+            return defaults.first();
+        }
+        *reason =
+            QStringLiteral("selecção ambígua entre %1 perfis compatíveis").arg(compatible.size());
+        return std::nullopt;
+    }
+    return compatible.first();
 }
 
 [[nodiscard]] QString unresolvedDetail(const QString& message, const QList<WindowMatch>& matches,
@@ -382,6 +430,11 @@ void ActivationService::setLayoutStatus(const QString& status) {
     Q_EMIT layoutStatusChanged();
 }
 
+void ActivationService::appendLayoutStatus(const QString& text) {
+    setLayoutStatus(m_layoutStatus.isEmpty() ? text
+                                             : QStringLiteral("%1 %2").arg(m_layoutStatus, text));
+}
+
 QString ActivationService::layoutBackendError(Capability capability) const {
     if (m_backend == nullptr) {
         return QStringLiteral("backend de janelas indisponível");
@@ -479,11 +532,101 @@ void ActivationService::captureWorkspaceLayout(const QString& workspaceId) {
         setLayoutStatus(QStringLiteral("Disposição guardada: %1 janela(s) [backend: %2]")
                             .arg(layout.windows.size())
                             .arg(status));
+
+        QString outputSerial;
+        QString outputName;
+        for (const WindowRule& rule : layout.windows) {
+            if (outputSerial.isEmpty() && !rule.selector.outputSerial.isEmpty()) {
+                outputSerial = rule.selector.outputSerial;
+            }
+            if (outputName.isEmpty() && !rule.selector.outputName.isEmpty()) {
+                outputName = rule.selector.outputName;
+            }
+        }
+        captureProfileForWorkspace(workspaceId, layout.windows, outputSerial, outputName);
+    });
+}
+
+void ActivationService::captureProfileForWorkspace(const QString& workspaceId,
+                                                   const QList<WindowRule>& rules,
+                                                   const QString& outputSerial,
+                                                   const QString& outputName) {
+    if (m_backend == nullptr || (outputSerial.isEmpty() && outputName.isEmpty())) {
+        return;
+    }
+    QPointer<ActivationService> guard(this);
+    m_backend->listDisplays([guard, this, workspaceId, rules, outputSerial,
+                             outputName](BackendResult result) {
+        if (!guard) {
+            return;
+        }
+        if (result.status != CapabilityStatus::Supported || result.displays.isEmpty()) {
+            appendLayoutStatus(
+                QStringLiteral("Perfil não criado: inventário de ecrãs indisponível."));
+            return;
+        }
+        const DisplayInfo* target = nullptr;
+        for (const DisplayInfo& display : result.displays) {
+            if (!outputSerial.isEmpty() && display.serialNumber == outputSerial) {
+                target = &display;
+                break;
+            }
+            if (outputSerial.isEmpty() && display.name == outputName) {
+                target = &display;
+                break;
+            }
+        }
+        if (target == nullptr || m_repository == nullptr) {
+            appendLayoutStatus(QStringLiteral("Perfil não criado: saída corrente ausente."));
+            return;
+        }
+
+        QString error;
+        QList<LayoutProfile> profiles = m_repository->profiles(workspaceId, &error);
+        if (!error.isEmpty()) {
+            appendLayoutStatus(QStringLiteral("Perfil não guardado: %1").arg(error));
+            return;
+        }
+        LayoutProfile profile;
+        for (LayoutProfile& existing : profiles) {
+            const bool sameOutput = outputSerial.isEmpty() ? existing.outputKey == outputName
+                                                           : existing.outputSerial == outputSerial;
+            if (sameOutput) {
+                profile = existing;
+                break;
+            }
+        }
+        if (profile.id.isEmpty()) {
+            profile.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+            profile.name = target->name;
+            profile.isDefault =
+                std::none_of(profiles.cbegin(), profiles.cend(),
+                             [](const LayoutProfile& item) { return item.isDefault; });
+        }
+        profile.workspaceId = workspaceId;
+        profile.outputKey = target->name;
+        profile.outputSerial = target->serialNumber;
+        profile.width = target->width;
+        profile.height = target->height;
+        profile.scalePercent = static_cast<int>(std::lround(target->scale * 100.0));
+        profile.rules = rules;
+        if (!m_repository->saveProfile(profile, &error)) {
+            appendLayoutStatus(
+                QStringLiteral("Perfil não guardado: %1")
+                    .arg(error.isEmpty() ? QStringLiteral("erro desconhecido") : error));
+            return;
+        }
+        appendLayoutStatus(QStringLiteral("Perfil guardado: %1.").arg(profile.name));
     });
 }
 
 void ActivationService::restoreWorkspaceLayout(const QString& workspaceId) {
-    restoreLayoutForWorkspace(workspaceId, false);
+    restoreProfileWorkspace(workspaceId, {}, false);
+}
+
+void ActivationService::restoreWorkspaceLayoutForProfile(const QString& workspaceId,
+                                                         const QString& profileId) {
+    restoreProfileWorkspace(workspaceId, profileId, false);
 }
 
 void ActivationService::setRestoreTimeoutMs(int timeoutMs) {
@@ -527,6 +670,58 @@ void ActivationService::applyRestoredLayout(const WindowLayout& layout,
     });
 }
 
+void ActivationService::applyLayoutRestore(const WindowLayout& layout,
+                                           const QList<UserMatchRule>& userRules,
+                                           const std::function<void(const QString&)>& report) {
+    // Layouts antigos só conhecem o windowId: mantém-se o comportamento directo.
+    bool allLegacy = true;
+    QList<WindowSelector> selectors;
+    selectors.reserve(layout.windows.size());
+    for (const WindowRule& rule : layout.windows) {
+        if (!legacyOnly(rule.selector)) {
+            allLegacy = false;
+        }
+        selectors.append(rule.selector);
+    }
+    if (allLegacy) {
+        applyRestoredLayout(layout, report);
+        return;
+    }
+
+    const auto onFinished = [this, report, layout](bool success, const QString& message,
+                                                   const QList<WindowMatch>& matches) {
+        m_restorePending = false;
+        setLayoutProgress({});
+        if (!success) {
+            report(QStringLiteral("Falha ao repor janelas: %1")
+                       .arg(message == QStringLiteral("cancelado")
+                                ? QStringLiteral("restauro cancelado")
+                                : unresolvedDetail(message, matches, layout)));
+            return;
+        }
+        WindowLayout resolved = layout;
+        for (const WindowMatch& match : matches) {
+            if (!strongEnough(match.confidence) || match.matchedWindowId.isEmpty() ||
+                match.ruleIndex < 0 || match.ruleIndex >= resolved.windows.size()) {
+                report(QStringLiteral("Falha ao repor janelas: correspondência incompleta."));
+                return;
+            }
+            WindowRule resolvedRule = resolved.windows.at(match.ruleIndex);
+            resolvedRule.windowId = match.matchedWindowId;
+            resolved.windows.replace(match.ruleIndex, resolvedRule);
+        }
+        applyRestoredLayout(resolved, report);
+    };
+
+    QObject::connect(
+        m_restoreTracker, &WindowStartupTracker::progress, this, [this](int matched, int total) {
+            setLayoutProgress(QStringLiteral("Janelas: %1/%2").arg(matched).arg(total));
+        });
+    QObject::connect(m_restoreTracker, &WindowStartupTracker::finished, this, onFinished);
+    m_restorePending = true;
+    m_restoreTracker->start(selectors, m_restoreTimeoutMs, userRules);
+}
+
 void ActivationService::restoreLayoutForWorkspace(const QString& workspaceId, bool appendResult) {
     const auto report = [this, appendResult](const QString& message) {
         setLayoutStatus(message);
@@ -564,53 +759,105 @@ void ActivationService::restoreLayoutForWorkspace(const QString& workspaceId, bo
         return;
     }
 
-    // Layouts antigos só conhecem o windowId: mantém-se o comportamento directo.
-    bool allLegacy = true;
-    QList<WindowSelector> selectors;
-    selectors.reserve(layout->windows.size());
-    for (const WindowRule& rule : layout->windows) {
-        if (!legacyOnly(rule.selector)) {
-            allLegacy = false;
+    applyLayoutRestore(*layout, {}, report);
+}
+
+void ActivationService::restoreProfileWorkspace(const QString& workspaceId,
+                                                const QString& profileId, bool appendResult) {
+    const auto report = [this, appendResult](const QString& message) {
+        setLayoutStatus(message);
+        if (appendResult) {
+            m_resultList.append(message);
+            Q_EMIT resultListChanged();
         }
-        selectors.append(rule.selector);
+    };
+
+    stopRestoreTracking(false);
+    setLayoutStatus({});
+
+    const QString unavailable = layoutBackendError(Capability::IdentifyDisplays);
+    if (!unavailable.isEmpty()) {
+        report(QStringLiteral("Falha ao repor janelas: %1").arg(unavailable));
+        return;
     }
-    if (allLegacy) {
-        applyRestoredLayout(*layout, report);
+    const QString moveUnavailable = layoutBackendError(Capability::MoveResizeWindows);
+    if (!moveUnavailable.isEmpty()) {
+        report(QStringLiteral("Falha ao repor janelas: %1").arg(moveUnavailable));
+        return;
+    }
+    if (m_repository == nullptr) {
+        report(QStringLiteral("Falha ao repor janelas: serviço de dados indisponível."));
         return;
     }
 
-    const auto onFinished = [this, report, layout](bool success, const QString& message,
-                                                   const QList<WindowMatch>& matches) {
-        m_restorePending = false;
-        setLayoutProgress({});
-        if (!success) {
-            report(QStringLiteral("Falha ao repor janelas: %1")
-                       .arg(message == QStringLiteral("cancelado")
-                                ? QStringLiteral("restauro cancelado")
-                                : unresolvedDetail(message, matches, *layout)));
+    QString error;
+    const QList<LayoutProfile> profiles = m_repository->profiles(workspaceId, &error);
+    if (!error.isEmpty()) {
+        report(QStringLiteral("Falha ao repor janelas: %1").arg(error));
+        return;
+    }
+    if (profiles.isEmpty()) {
+        // Sem perfis, layouts antigos continuam a restaurar pelo caminho legado.
+        restoreLayoutForWorkspace(workspaceId, appendResult);
+        return;
+    }
+    const auto found = std::find_if(
+        profiles.cbegin(), profiles.cend(),
+        [&profileId](const LayoutProfile& profile) { return profile.id == profileId; });
+    if (!profileId.isEmpty() && found == profiles.cend()) {
+        report(QStringLiteral("Falha ao repor janelas: perfil '%1' não existe.").arg(profileId));
+        return;
+    }
+
+    const LayoutProfile manualProfile = profileId.isEmpty() ? LayoutProfile{} : *found;
+    QPointer<ActivationService> guard(this);
+    m_backend->listDisplays([guard, this, workspaceId, profileId, profiles, manualProfile,
+                             report](BackendResult result) {
+        if (!guard) {
             return;
         }
-        WindowLayout resolved = *layout;
-        for (const WindowMatch& match : matches) {
-            if (!strongEnough(match.confidence) || match.matchedWindowId.isEmpty() ||
-                match.ruleIndex < 0 || match.ruleIndex >= resolved.windows.size()) {
-                report(QStringLiteral("Falha ao repor janelas: correspondência incompleta."));
+        if (result.status != CapabilityStatus::Supported || result.displays.isEmpty()) {
+            const QString detail =
+                result.message.isEmpty() ? QString() : QStringLiteral(": %1").arg(result.message);
+            report(QStringLiteral("Falha ao repor janelas: inventário de ecrãs indisponível%1.")
+                       .arg(detail));
+            return;
+        }
+        // O compositor reporta um único desktopCount global, não uma cópia por perfil.
+        const int desktopCount = result.displays.constFirst().desktopCount;
+        QString reason;
+        LayoutProfile selected;
+        if (profileId.isEmpty()) {
+            const std::optional<LayoutProfile> chosen =
+                selectCompatibleProfile(profiles, result.displays, desktopCount, &reason);
+            if (!chosen.has_value()) {
+                report(QStringLiteral("Falha ao repor janelas: %1").arg(reason));
                 return;
             }
-            WindowRule resolvedRule = resolved.windows.at(match.ruleIndex);
-            resolvedRule.windowId = match.matchedWindowId;
-            resolved.windows.replace(match.ruleIndex, resolvedRule);
+            selected = *chosen;
+        } else {
+            selected = manualProfile;
         }
-        applyRestoredLayout(resolved, report);
-    };
-
-    QObject::connect(
-        m_restoreTracker, &WindowStartupTracker::progress, this, [this](int matched, int total) {
-            setLayoutProgress(QStringLiteral("Janelas: %1/%2").arg(matched).arg(total));
-        });
-    QObject::connect(m_restoreTracker, &WindowStartupTracker::finished, this, onFinished);
-    m_restorePending = true;
-    m_restoreTracker->start(selectors, m_restoreTimeoutMs);
+        const LayoutCompatibilityResult compatibility =
+            LayoutCompatibility::check(selected, result.displays, desktopCount);
+        if (!compatibility.compatible) {
+            report(QStringLiteral("Falha ao repor janelas: perfil '%1' incompatível: %2")
+                       .arg(selected.name, issueDetails(compatibility.issues)));
+            return;
+        }
+        QString userRuleError;
+        const QList<UserMatchRule> userRules = m_repository->userRules(workspaceId, &userRuleError);
+        if (!userRuleError.isEmpty()) {
+            report(QStringLiteral("Falha ao repor janelas: %1").arg(userRuleError));
+            return;
+        }
+        WindowLayout layout;
+        layout.id = selected.id;
+        layout.workspaceId = selected.workspaceId;
+        layout.name = selected.name;
+        layout.windows = selected.rules;
+        applyLayoutRestore(layout, userRules, report);
+    });
 }
 
 void ActivationService::refreshBackendStatus() {
@@ -725,7 +972,8 @@ void ActivationService::activateNext() {
         m_entries.clear();
         m_callback = {};
         if (!m_cancelled && !workspaceId.isEmpty()) {
-            restoreLayoutForWorkspace(workspaceId, true);
+            // A activação nunca escolhe perfis manualmente nem interrompe o fluxo com diálogo.
+            restoreProfileWorkspace(workspaceId, {}, true);
         }
         return;
     }

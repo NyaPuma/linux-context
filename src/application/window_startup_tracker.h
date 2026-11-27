@@ -18,7 +18,8 @@ class WindowStartupTracker final : public QObject {
   public:
     explicit WindowStartupTracker(WindowManagerBackend* backend, QObject* parent = nullptr);
 
-    void start(const QList<WindowSelector>& selectors, int timeoutMs = 20000);
+    void start(const QList<WindowSelector>& selectors, int timeoutMs = 20000,
+               const QList<UserMatchRule>& userRules = {});
     void cancel();
 
   Q_SIGNALS:
@@ -32,6 +33,7 @@ class WindowStartupTracker final : public QObject {
 
     WindowManagerBackend* m_backend = nullptr;
     QList<WindowSelector> m_selectors;
+    QList<UserMatchRule> m_userRules;
     QList<WindowInfo> m_windows;
     QSet<QString> m_removedIds;
     QTimer* m_timeout = nullptr;

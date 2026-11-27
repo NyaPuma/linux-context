@@ -59,6 +59,8 @@ class LayoutCompatibilityTest final : public QObject {
     void profileWithoutIdentityIsUnknown();
     void scalePercentUsesRoundedRatio();
     void incompatibleProfileNeverSucceeds();
+    void ruleWithMissingMonitorIsExplicit();
+    void profileWithoutRulesIsNeverCompatible();
 };
 
 void LayoutCompatibilityTest::compatibleProfileIsAccepted() {
@@ -137,6 +139,7 @@ void LayoutCompatibilityTest::emptyInventoryIsUnknown() {
 void LayoutCompatibilityTest::serialEmptyUsesName() {
     LayoutProfile profile = laptopProfile();
     profile.outputSerial.clear();
+    profile.rules.first().selector.outputSerial.clear();
 
     DisplayInfo display = laptopDisplay();
     display.serialNumber = QStringLiteral("other-serial");
@@ -209,6 +212,29 @@ void LayoutCompatibilityTest::incompatibleProfileNeverSucceeds() {
     QVERIFY(!LayoutCompatibility::check(profile, {display}, 2).compatible);
 
     QVERIFY(!LayoutCompatibility::check(profile, {}, 2).compatible);
+}
+
+void LayoutCompatibilityTest::ruleWithMissingMonitorIsExplicit() {
+    LayoutProfile profile = laptopProfile();
+    profile.rules.first().selector.outputSerial = QStringLiteral("serial-ausente");
+    profile.rules.first().selector.outputName = QStringLiteral("HDMI-9");
+
+    const LayoutCompatibilityResult result =
+        LayoutCompatibility::check(profile, {laptopDisplay()}, 2);
+    QVERIFY(!result.compatible);
+    QVERIFY(result.hasReason(CompatibilityReason::MissingRuleOutput));
+    QVERIFY2(result.issues.first().message.contains(QStringLiteral("serial-ausente")),
+             qPrintable(result.issues.first().message));
+}
+
+void LayoutCompatibilityTest::profileWithoutRulesIsNeverCompatible() {
+    LayoutProfile profile = laptopProfile();
+    profile.rules.clear();
+
+    const LayoutCompatibilityResult result =
+        LayoutCompatibility::check(profile, {laptopDisplay()}, 2);
+    QVERIFY(!result.compatible);
+    QVERIFY(result.hasReason(CompatibilityReason::NoRules));
 }
 
 QTEST_MAIN(LayoutCompatibilityTest)

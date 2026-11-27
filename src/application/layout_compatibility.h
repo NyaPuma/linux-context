@@ -12,6 +12,8 @@ enum class CompatibilityReason {
     ResolutionMismatch,
     DesktopOutOfRange,
     RulesWithoutApplication,
+    MissingRuleOutput,
+    NoRules,
 };
 
 struct LayoutCompatibilityIssue final {

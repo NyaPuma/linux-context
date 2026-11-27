@@ -112,6 +112,8 @@ add_executable(tst_activation_service
     tst_activation_service.cpp
     ../src/application/activation_service.cpp
     ../src/application/activation_service.h
+    ../src/application/layout_compatibility.cpp
+    ../src/application/layout_compatibility.h
     ../src/application/window_matcher.cpp
     ../src/application/window_matcher.h
     ../src/application/window_startup_tracker.cpp
