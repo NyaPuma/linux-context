@@ -135,6 +135,28 @@ Kirigami.Page {
         editor.setRules(profileIndex, rules)
     }
 
+    function removeProfileAt(profileIndex) {
+        const id = editor.profileAt(profileIndex).id
+        if (id.length === 0) {
+            profileModel.remove(profileIndex)
+            return
+        }
+        if (workspaceModel.removeProfile(editor.workspaceId, id)) {
+            editor.load()
+        }
+    }
+
+    function removeUserRuleAt(ruleIndex) {
+        const id = JSON.parse(userRuleModel.get(ruleIndex).ruleJson).id
+        if (id.length === 0) {
+            userRuleModel.remove(ruleIndex)
+            return
+        }
+        if (workspaceModel.removeUserRule(editor.workspaceId, id)) {
+            editor.load()
+        }
+    }
+
     ListModel {
         id: profileModel
     }
@@ -398,6 +420,15 @@ Kirigami.Page {
                                                     "outputSerial", text, false)
                                                 Accessible.name: i18n("Serial da saída da regra")
                                             }
+                                            Controls.TextField {
+                                                Layout.fillWidth: true
+                                                placeholderText: i18n("ID da regra do utilizador")
+                                                text: ruleRow.modelData.selector.userRuleId
+                                                onTextEdited: editor.changeRuleField(
+                                                    profileRow.index, ruleRow.index,
+                                                    "userRuleId", text, false)
+                                                Accessible.name: i18n("Identificador da regra do utilizador")
+                                            }
                                             Controls.SpinBox {
                                                 Layout.fillWidth: true
                                                 from: 0
@@ -477,6 +508,21 @@ Kirigami.Page {
                                     text: i18n("Adicionar regra")
                                     icon.name: "list-add"
                                     onClicked: editor.addRule(profileRow.index)
+                                    Accessible.name: text
+                                }
+                                Controls.Button {
+                                    text: i18n("Restaurar este perfil")
+                                    icon.name: "view-restore"
+                                    enabled: editor.workspaceId.length > 0
+                                             && profileRow.form.id.length > 0
+                                    onClicked: activationService.restoreWorkspaceLayoutForProfile(
+                                        editor.workspaceId, profileRow.form.id)
+                                    Accessible.name: text
+                                }
+                                Controls.Button {
+                                    text: i18n("Remover perfil")
+                                    icon.name: "list-remove"
+                                    onClicked: editor.removeProfileAt(profileRow.index)
                                     Accessible.name: text
                                 }
                             }
@@ -580,6 +626,13 @@ Kirigami.Page {
                                                                          "enabled", checked)
                                     Accessible.name: text
                                 }
+                            }
+
+                            Controls.Button {
+                                text: i18n("Remover regra do utilizador")
+                                icon.name: "list-remove"
+                                onClicked: editor.removeUserRuleAt(matchRow.index)
+                                Accessible.name: text
                             }
                         }
                     }

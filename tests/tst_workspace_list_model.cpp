@@ -1,6 +1,8 @@
 #include "presentation/workspace_list_model.h"
 
 #include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QTemporaryDir>
 #include <QUrl>
 #include <QUuid>
@@ -19,8 +21,10 @@ class WorkspaceListModelTest final : public QObject {
     void movesAndSearches();
     void searchesDescriptionAndTags();
     void exportsAndImportsFiles();
+    void exportsAndImportsProfilesAndRules();
     void managesLaunchEntriesWithValidation();
     void managesProfilesWithValidation();
+    void rejectsNonObjectSelector();
     void managesUserRulesWithValidation();
     void editorDraftValidationAndWorkspaceIsolation();
 };
@@ -333,6 +337,51 @@ void WorkspaceListModelTest::exportsAndImportsFiles() {
     QCOMPARE(namesFrom(model), QStringList({QStringLiteral("Exportável")}));
 }
 
+void WorkspaceListModelTest::exportsAndImportsProfilesAndRules() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+
+    WorkspaceRepository repository(temporaryDirectory.filePath(QStringLiteral("test.sqlite3")));
+    QString error;
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+    const auto created = repository.create(QStringLiteral("Completo"), QString(), &error);
+    QVERIFY2(created.has_value(), qPrintable(error));
+
+    WorkspaceListModel model(&repository);
+    QVERIFY2(model.saveProfile(created->id, profileMap()), qPrintable(model.errorMessage()));
+    QVariantMap userRule = userRuleMap();
+    userRule.insert(QStringLiteral("id"), QUuid::createUuid().toString(QUuid::WithoutBraces));
+    QVERIFY2(model.saveUserRule(created->id, userRule), qPrintable(model.errorMessage()));
+
+    const QString path = temporaryDirectory.filePath(QStringLiteral("completo.json"));
+    const QUrl fileUrl = QUrl::fromLocalFile(path);
+    QVERIFY2(model.exportWorkspaceToFile(created->id, fileUrl), qPrintable(model.errorMessage()));
+
+    QFile exported(path);
+    QVERIFY(exported.open(QIODevice::ReadOnly));
+    const QJsonObject root = QJsonDocument::fromJson(exported.readAll()).object();
+    exported.close();
+    QCOMPARE(root.value(QStringLiteral("schemaVersion")).toInt(), 3);
+    const QJsonObject workspace = root.value(QStringLiteral("workspace")).toObject();
+    QCOMPARE(workspace.value(QStringLiteral("profiles")).toArray().size(), 1);
+    QCOMPARE(workspace.value(QStringLiteral("matchRules")).toArray().size(), 1);
+
+    QVERIFY(model.removeWorkspace(created->id));
+    QVERIFY2(model.importWorkspaceFromFile(fileUrl), qPrintable(model.errorMessage()));
+
+    QCOMPARE(model.profiles(created->id).size(), 1);
+    const QVariantMap restoredProfile = model.profiles(created->id).constFirst().toMap();
+    QCOMPARE(restoredProfile.value(QStringLiteral("name")).toString(), QStringLiteral("Portátil"));
+    QCOMPARE(restoredProfile.value(QStringLiteral("rules")).toList().size(), 1);
+    QCOMPARE(model.userRules(created->id).size(), 1);
+    QCOMPARE(model.userRules(created->id)
+                 .constFirst()
+                 .toMap()
+                 .value(QStringLiteral("windowRole"))
+                 .toString(),
+             QStringLiteral("mainWindow"));
+}
+
 void WorkspaceListModelTest::managesLaunchEntriesWithValidation() {
     QTemporaryDir temporaryDirectory;
     QVERIFY(temporaryDirectory.isValid());
@@ -426,10 +475,29 @@ void WorkspaceListModelTest::managesProfilesWithValidation() {
     QVERIFY(!model.errorMessage().isEmpty());
     QCOMPARE(model.profiles(created->id).size(), 1);
 
-    QVERIFY(model.removeProfile(id));
+    QVERIFY(model.removeProfile(created->id, id));
     QVERIFY(model.profiles(created->id).isEmpty());
-    QVERIFY(!model.removeProfile(id));
+    QVERIFY(!model.removeProfile(created->id, id));
     QVERIFY(!model.errorMessage().isEmpty());
+}
+
+void WorkspaceListModelTest::rejectsNonObjectSelector() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+    WorkspaceRepository repository(temporaryDirectory.filePath(QStringLiteral("test.sqlite3")));
+    QString error;
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+    const auto created = repository.create(QStringLiteral("Selectores"), QString(), &error);
+    QVERIFY2(created.has_value(), qPrintable(error));
+    WorkspaceListModel model(&repository);
+
+    QVariantMap rule = profileRuleMap();
+    rule.insert(QStringLiteral("selector"), QStringLiteral("nao-e-objecto"));
+    QVariantMap profile = profileMap();
+    profile.insert(QStringLiteral("rules"), QVariantList{rule});
+    QVERIFY(!model.saveProfile(created->id, profile));
+    QVERIFY(model.errorMessage().contains(QStringLiteral("selector")));
+    QVERIFY(model.profiles(created->id).isEmpty());
 }
 
 void WorkspaceListModelTest::managesUserRulesWithValidation() {
@@ -477,9 +545,9 @@ void WorkspaceListModelTest::managesUserRulesWithValidation() {
     QVERIFY(!model.errorMessage().isEmpty());
     QCOMPARE(model.userRules(created->id).size(), 1);
 
-    QVERIFY(model.removeUserRule(id));
+    QVERIFY(model.removeUserRule(created->id, id));
     QVERIFY(model.userRules(created->id).isEmpty());
-    QVERIFY(!model.removeUserRule(id));
+    QVERIFY(!model.removeUserRule(created->id, id));
     QVERIFY(!model.errorMessage().isEmpty());
 }
 
@@ -551,6 +619,20 @@ void WorkspaceListModelTest::editorDraftValidationAndWorkspaceIsolation() {
     QCOMPARE(model.profiles(first->id).constFirst().toMap().value(QStringLiteral("id")).toString(),
              profileId);
     QCOMPARE(model.userRules(first->id).size(), 2);
+
+    // A remoção é sempre limitada ao workspace da chamada, mesmo com um id válido alheio.
+    QVariantMap secondUserRule = userRuleMap();
+    QVERIFY2(model.saveUserRule(second->id, secondUserRule), qPrintable(model.errorMessage()));
+    const QString secondRuleId =
+        model.userRules(second->id).constFirst().toMap().value(QStringLiteral("id")).toString();
+    QVERIFY(!model.removeProfile(first->id, secondProfileId));
+    QVERIFY(!model.removeUserRule(first->id, secondRuleId));
+    QCOMPARE(model.profiles(second->id).size(), 1);
+    QCOMPARE(model.userRules(second->id).size(), 1);
+    QVERIFY(model.removeProfile(second->id, secondProfileId));
+    QVERIFY(model.removeUserRule(second->id, secondRuleId));
+    QVERIFY(model.profiles(second->id).isEmpty());
+    QVERIFY(model.userRules(second->id).isEmpty());
 }
 
 QTEST_GUILESS_MAIN(WorkspaceListModelTest)

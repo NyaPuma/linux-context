@@ -138,9 +138,11 @@ e, quando uma capacidade não foi exercitada em sessão múltipla, o limite est�
   compatibilidade falha fechada em C++ e a interface do editor em Wayland real não provam o
   restauro por perfil no KWin. Dois monitores físicos, escala mista, GTK/XWayland/transitórias com
   perfis e troca real entre vários desktops continuam `unverified` (ADR-0008).
-- Fase 4 (UX): apagar perfis/regras persistentes existe em C++ mas não está ligado na interface;
-  `saveLayoutDraft` não é transaccional (risco de escrita parcial); no tema `Light` os campos do
-  editor mantêm a paleta escura do estilo KDE (`task5-editor-light.png`).
+- Fase 4 (UX): apagar perfis/regras persistentes está ligado na interface e limitado ao workspace
+  da chamada, mas os botões novos (remoção, restauro por perfil, campo `userRuleId`) não foram
+  revalidados por AT-SPI em Wayland real; `saveLayoutDraft` não é transaccional (risco de escrita
+  parcial); no tema `Light` os campos do editor mantêm a paleta escura do estilo KDE
+  (`task5-editor-light.png`).
 
 ## Graus de evidência (não confundir)
 

@@ -777,11 +777,11 @@ void SchemaMigrationsTest::profilesSurviveWindowLayoutRecapture() {
     QCOMPARE(repository.profiles(first->id, &error).size(), 1);
     QCOMPARE(repository.profiles(first->id, &error).first().scalePercent, 150);
 
-    QVERIFY2(repository.removeProfile(profileA.id, &error), qPrintable(error));
+    QVERIFY2(repository.removeProfile(first->id, profileA.id, &error), qPrintable(error));
     QVERIFY(repository.profiles(first->id, &error).isEmpty());
     QCOMPARE(repository.profiles(second->id, &error).size(), 1);
 
-    QVERIFY2(repository.removeUserRule(userRuleA.id, &error), qPrintable(error));
+    QVERIFY2(repository.removeUserRule(first->id, userRuleA.id, &error), qPrintable(error));
     QVERIFY(repository.userRules(first->id, &error).isEmpty());
     QCOMPARE(repository.userRules(second->id, &error).size(), 1);
 }

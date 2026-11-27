@@ -914,14 +914,17 @@ bool WorkspaceRepository::saveProfile(const LayoutProfile& profile, QString* err
     return true;
 }
 
-bool WorkspaceRepository::removeProfile(const QString& id, QString* error) {
+bool WorkspaceRepository::removeProfile(const QString& workspaceId, const QString& id,
+                                        QString* error) {
     if (!m_initialized) {
         setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
         return false;
     }
     QSqlQuery query(m_database->database());
-    query.prepare(QStringLiteral("DELETE FROM layout_profiles WHERE id = :id"));
+    query.prepare(QStringLiteral(
+        "DELETE FROM layout_profiles WHERE id = :id AND workspace_id = :workspace_id"));
     query.bindValue(QStringLiteral(":id"), id);
+    query.bindValue(QStringLiteral(":workspace_id"), workspaceId);
     if (!query.exec()) {
         setError(error, query.lastError().text());
         return false;
@@ -999,14 +1002,17 @@ bool WorkspaceRepository::saveUserRule(const UserMatchRule& rule, QString* error
     return true;
 }
 
-bool WorkspaceRepository::removeUserRule(const QString& id, QString* error) {
+bool WorkspaceRepository::removeUserRule(const QString& workspaceId, const QString& id,
+                                         QString* error) {
     if (!m_initialized) {
         setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
         return false;
     }
     QSqlQuery query(m_database->database());
-    query.prepare(QStringLiteral("DELETE FROM match_rules WHERE id = :id"));
+    query.prepare(
+        QStringLiteral("DELETE FROM match_rules WHERE id = :id AND workspace_id = :workspace_id"));
     query.bindValue(QStringLiteral(":id"), id);
+    query.bindValue(QStringLiteral(":workspace_id"), workspaceId);
     if (!query.exec()) {
         setError(error, query.lastError().text());
         return false;

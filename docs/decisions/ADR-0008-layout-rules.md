@@ -21,7 +21,8 @@ de compositor real.
 ### 1. Editor de formulário, não canvas
 
 O editor (`src/qml/LayoutEditor.qml`) é uma página Kirigami com listas estruturadas de perfis,
-regras de janela e regras do utilizador, e botões **Validar**, **Guardar** e **Cancelar**. Rejeitado
+regras de janela e regras do utilizador, e botões **Validar**, **Guardar**, **Cancelar**,
+**Restaurar este perfil**, **Adicionar**/**Remover** por linha. Rejeitado
 canvas drag-and-drop: Wayland não permite manipulação arbitrária de janelas alheias e a mudança
 seria uma reformulação ampla da interface. Toda a validação vive em C++ (`validateLayoutDraft`,
 `saveProfile`, `saveUserRule` em `WorkspaceListModel`); o QML apenas monta mapas e apresenta o
@@ -35,6 +36,9 @@ isDefault, rules}` é filho do workspace, não da linha volátil de `window_layo
 da disposição bruta cria/atualiza o perfil da saída corrente e preserva os restantes
 (teste `captureUpdatesCurrentProfileWithoutDeletingOthers`). A identidade canónica da saída é
 `serialNumber` não vazio → `outputName` → índice legado; `scalePercent = round(ratio * 100)`.
+Recapturar um perfil existente substitui as suas regras; como não existe flag `userEdited`, a
+substituição é anunciada explicitamente em `layoutStatus` («regras existentes substituídas pela
+recaptura») antes de gravar (`captureUpdatesCurrentProfileWithoutDeletingOthers`).
 Resolução e escala são metadados de compatibilidade, não chave primária. O restauro legado via
 `window_layouts` permanece intacto quando não há perfis.
 
@@ -46,8 +50,10 @@ quando a regra está activa,
 completa e resolve exactamente um candidato; regras desactivadas, incompletas ou ambíguas não geram
 aresta. Não há wildcards nem regex: critérios explícitos são a garantia de segurança. O mesmo
 matching global um-para-um da ADR-0007 continua a valer — `Weak`/`Probable` nunca movem janelas.
-`WindowSelector.userRuleId` é apenas uma etiqueta de rastreabilidade, não uma fonte de confiança
-(teste `userRuleIdLabelIsNotATrustSignal`). O motivo devolvido é `user-rule` quando o id está vazio
+`WindowSelector.userRuleId` é um campo editável no editor que liga a regra de janela a uma
+`UserMatchRule` guardada; o id por si só não é fonte de confiança — a regra é que tem de existir,
+estar activa e ser completa (`userRuleIdLabelIsNotATrustSignal` e
+`savedUserRuleIdIsConsumedByMatcher`). O motivo devolvido é `user-rule` quando o id está vazio
 e `user-rule:<id>` caso contrário; este formato é um **contrato de facto**: consumidores devem
 usar `startsWith("user-rule:")` (ou aceitar o valor exacto `user-rule`), não comparar por igualdade
 com um id conhecido.
@@ -71,7 +77,8 @@ saídas correntes (ou o único perfil cuja saída corresponde); ambiguidade ou i
 falham explicitamente. A activação normal usa apenas esta selecção automática e não interrompe o
 fluxo com diálogos. `restoreWorkspaceLayoutForProfile(workspaceId, profileId)` permite repetir
 depois de o utilizador editar ou escolher outro perfil no editor, e também valida compatibilidade
-antes de mover janelas. Sem perfis, o caminho legado continua a operar.
+antes de mover janelas. O editor expõe esse invokable como botão **Restaurar este perfil** por
+linha (desactivado para rascunhos ainda sem id). Sem perfis, o caminho legado continua a operar.
 
 ### 6. Persistência versionada
 
@@ -80,13 +87,16 @@ antes de mover janelas. Sem perfis, o caminho legado continua a operar.
   referenciada por estas tabelas: é dados brutos e legado.
 - Exportação `schemaVersion: 3` acrescenta `profiles` e `matchRules`; a importação aceita 1, 2 e 3,
   migrando omissões para valores por omissão, e rejeita versões futuras com mensagem accionável.
-  Nenhum campo antigo é removido.
+  Nenhum campo antigo é removido. `WorkspaceSerializer::exportWorkspace` não tem valores por
+  omissão nos dois parâmetros novos: `WorkspaceListModel::exportWorkspaceToFile` carrega perfis e
+  regras do repositório e passa-os explicitamente, evitando exportar um esquema 3 vazio
+  (`exportsAndImportsProfilesAndRules`).
 - Campos de perfil e regra do utilizador passam por `safeRuleText` (sem `..`, newlines, `;`,
   `|`, `` ` ``, `$(`; limite de tamanho). **Limitação conhecida:** em
   `WindowSelectorJson`/`validSelector()`, `userRuleId` é verificado apenas como string de tamanho
-  limitado, não por `safeRuleText`. É uma etiqueta usada no motivo de correspondência, nunca
-  executada nem usada como chave de confiança; consumidores devem tratar o motivo como dados e
-  usar `startsWith`.
+  limitado, não por `safeRuleText`. É um id de ligação usado no motivo de correspondência, nunca
+  executado nem usado como chave de confiança; a regra apontada é validada em C++ antes de gerar
+  aresta. Consumidores devem tratar o motivo como dados e usar `startsWith`.
 
 ## Limitações e risco aceite
 
@@ -97,10 +107,12 @@ antes de mover janelas. Sem perfis, o caminho legado continua a operar.
   `node --check`; não foi corrido contra um compositor real nesta fase (`unverified`).
 - **GTK / XWayland / janelas transitórias:** não validados em restauro com perfis; a política
   existente de excluir janelas transitórias e não normais mantém-se (`unverified`).
-- **Apagar registos persistidos:** `WorkspaceRepository::removeProfile()` e `removeUserRule()`
-  existem em C++, mas o editor não liga botões a esses invokables. Para remover perfis/regras
-  guardados não há caminho na interface; `saveLayoutDraft` nunca apaga nada. Limitação UX
-  documentada, não uma função que finge existir.
+- **Apagar registos persistidos:** o editor liga botões **Remover perfil** e **Remover regra do
+  utilizador** aos invokables do modelo, e recarrega a página após sucesso. `removeProfile` e
+  `removeUserRule` recebem `workspaceId` e usam `WHERE id = :id AND workspace_id = :workspace_id`,
+  pelo que um id válido de outro contexto não apaga nada (`editorDraftValidationAndWorkspaceIsolation`).
+  `saveLayoutDraft` continua a não apagar nada. A remoção na interface foi ligada em C++/QML, mas
+  não foi revalidada com navegação AT-SPI em Wayland real após esta alteração (`unverified`).
 - **`saveLayoutDraft` não é transaccional:** valida todos os rascunhos antes de escrever, mas
   grava perfis e regras num ciclo de chamadas `saveProfile`/`saveUserRule` separadas. Uma falha
   de SQLite a meio pode deixar escrita parcial (`partial-write`). Aceite nesta iteração; se a
@@ -115,7 +127,7 @@ antes de mover janelas. Sem perfis, o caminho legado continua a operar.
 
 ## Consequências
 
-A Fase 4 entrega edição e persistência configurável sem alterar a compatibilidade do formato
-antigo. O próximo trabalho seguro é ligar a remoção na interface, tornar a gravação composta
-transaccional e validar perfis/`listDisplays` num KWin com dois monitores físicos e em janelas
-GTK/XWayland — antes de qualquer backend de outro compositor ou execução de plugins.
+A Fase 4 entrega edição, ligação a regras do utilizador, remoção na interface e persistência
+configurável sem alterar a compatibilidade do formato antigo. O próximo trabalho seguro é tornar a
+gravação composta transaccional e validar perfis/`listDisplays` num KWin com dois monitores físicos
+e em janelas GTK/XWayland — antes de qualquer backend de outro compositor ou execução de plugins.
