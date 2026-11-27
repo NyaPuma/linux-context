@@ -297,7 +297,7 @@ por ID, pelo que o efeito é idempotente.
 Casos de aceitação Fase 3.2 exercitados em sessão real: **janelas fechadas e relançadas (C)**,
 **título dinâmico (A/B/C)**, **aplicação em falta (D)**, **múltiplas janelas da mesma
 aplicação (E)** e **janelas pré-existentes durante captura/restauro (todos os ciclos)**.
-Não exercitado em sessão real: **arranque tardio** (as aplicações apareceram em < 1 s; o
+Não exercitado em sessão live com monitor físico: **arranque tardio** (as aplicações apareceram em < 1 s; o
 caso continua coberto por `tst_window_startup_tracker.cpp`), múltiplos ecrãs/áreas de trabalho,
 GTK/XWayland e leitor de ecrã completo.
 
@@ -344,9 +344,18 @@ num `dbus-run-session` isolado e ligado com `session_connect`. Resultados observ
   (`p32-two-outputs-mock-agent.py`), `list` devolveu duas janelas com `screen`/`outputName`
   correctos; `move` com `outputName="Virtual-DOES-NOT-EXIST"` devolveu `unavailable` com
   `unavailableMonitors=["Virtual-DOES-NOT-EXIST"]` e sem mover janelas; `move` com
-  `outputName="Virtual-0"` devolveu `ok` e `window_geometry` confirmou a janela em
-  `(300,150 640x420)` no ecrã 0. Log integral em `docs/evidence/`.
+  `outputName="Virtual-0"` com coordenadas `x=1400,y=100` (dentro de Virtual-1) devolveu `ok`,
+  e o `window_geometry` real confirmou a janela em `(120,100 640x420)` no ecrã 0 — o nome,
+  não as coordenadas, decidiu o ecrã. Replay auditável com timestamps, geometria dos ecrãs,
+  saída integral do `window_geometry` e resultado pós-reordenação em
+  `docs/evidence/p32-two-outputs-final-geometry.log`.
 
-Não verificado: dois monitores físicos, `outputSerial` não vazio, escala mista, reordenação,
-desconexão/reconexão e ciclo completo de restauro pela aplicação com layout multi-ecrã. O
-comando `session_stop` foi chamado e o KWin isolado removido no fim.
+Reordenação **espacial** exercitada na sessão isolada com
+`kscreen-doctor output.Virtual-0.position.1280,0 output.Virtual-1.position.0,0`:
+`wayland-info` confirmou `Virtual-0` em (1280,0) e `Virtual-1` em (0,0), e um novo
+`move` por nome continuou a respeitar `outputName="Virtual-0"`. O índice numérico
+(`screen`) não trocou, pelo que essa parte da reordenação permanece por verificar.
+Não verificado: dois monitores físicos, `outputSerial` não vazio, escala mista,
+alteração da ordem numérica dos ecrãs, desconexão/reconexão e ciclo completo de
+restauro pela aplicação com layout multi-ecrã. O comando `session_stop` foi chamado
+e o KWin isolado removido no fim.

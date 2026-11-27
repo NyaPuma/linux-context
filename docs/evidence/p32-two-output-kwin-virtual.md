@@ -86,13 +86,25 @@ id={d91bf033…} x=100,y=100 700x500  screen=0 outputName=Virtual-0 outputSerial
 mover janelas — mesmo comportamento já coberto por testes unitários, aqui
 observado no compositor.
 
-`move` com `outputName="Virtual-0"` devolveu `status=ok`; `window_geometry`
-confirmou a janela em `(300,150 640x420)` no ecrã 0
-(`p32-two-outputs-after-move-by-name.png`). Isto prova a resolução por nome num
-KWin real com dois ecrãs. O campo `serialNumber` está vazio nos dois ecrãs
-virtuais, pelo que a resolução por **serial** não pôde ser verificada nesta
-sessão (permanece coberta apenas por testes unitários).
+`move` com `outputName="Virtual-0"` e coordenadas `x=1400,y=100` — dentro de
+Virtual-1 — devolveu `status=ok`; o `window_geometry` real confirmou a janela
+em `(120,100 640x420)` no ecrã 0, e o `list` final do script reportou
+`screen=0, outputName="Virtual-0"`. O nome, não as coordenadas, decidiu o ecrã.
+O campo `serialNumber` está vazio nos dois ecrãs virtuais, pelo que a resolução
+por **serial** não pôde ser verificada nesta sessão (permanece coberta apenas
+por testes unitários). Replay com timestamps, screen geometry e saída integral
+do `window_geometry`: `p32-two-outputs-final-geometry.log`.
 
-Não foi exercitado: reordenação dos ecrãs, escala mista, desconexão/reconexão,
-restauro completo pela aplicação a partir de um layout com identidade de ecrã,
-e monitores físicos.
+Reordenação **espacial** exercitada na mesma sessão isolada, sem alterações ao
+sistema: `kscreen-doctor output.Virtual-0.position.1280,0
+output.Virtual-1.position.0,0` trocou as posições (`wayland-info` passou a
+mostrar `Virtual-0` em (1280,0) e `Virtual-1` em (0,0); o script de observação
+também confirmou as geometrias). Um novo `move` por nome com coordenadas dentro
+do outro ecrã continuou a respeitar `outputName="Virtual-0"`. O índice numérico
+`screen` não trocou, pelo que a alteração da ordem dos índices continua por
+verificar. Os comandos tentados sem sucesso e as suas mensagens exactas estão
+no mesmo log.
+
+Não foi exercitado: alteração da ordem numérica dos ecrãs, escala mista,
+desconexão/reconexão, restauro completo pela aplicação a partir de um layout
+com identidade de ecrã, e monitores físicos.

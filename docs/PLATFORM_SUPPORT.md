@@ -84,9 +84,12 @@ anunciado como suporte.
 **Multi-monitor:** foi exercitado num KWin 6.8.3 **virtual isolado com dois ecrãs**
 (`Virtual-0`/`Virtual-1`, 1280x800, escala 1) — compositor e script v2 reais, com janelas reais.
 O backend ficou pronto, `workspace.screens` devolveu os dois ecrãs e o script resolveu movimentos
-por `output.name`; um alvo com nome inexistente devolveu `unavailable` sem mover janelas. O campo
+por `output.name` mesmo quando as coordenadas apontavam para o outro ecrã; um alvo com nome
+inexistente devolveu `unavailable` sem mover janelas; `kscreen-doctor` trocou a posição dos dois
+ecrãs na sessão isolada e um novo movimento por nome continuou a respeitar `outputName`. O campo
 `output.serialNumber` veio vazio nos ecrãs virtuais. Isto **não** é evidência de dois monitores
-físicos, escala mista, reordenação ou desconexão de ecrã — esses cenários continuam por validar.
+físicos, escala mista, alteração da ordem numérica dos ecrãs ou desconexão — esses cenários
+continuam por validar.
 Evidência e distinção entre teste unitário, simulação JS, KWin virtual real e sessão física em
 `docs/capability-matrix.md` e `docs/evidence/p32-two-output-kwin-virtual.md`.
 
