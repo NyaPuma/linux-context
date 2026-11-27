@@ -258,9 +258,10 @@ por `org.freedesktop.DBus.ListNames`) e o script v2 instalado em
 - [x] Restauro real com aplicação fechada e relançada **no compositor** — ver secção
       «Integração real fechar→reabrir→restaurar» abaixo (ciclo C: sucesso com evidência em
       `docs/screenshots/p32c-08-restore-success.png`).
-- [ ] Sessão com dois monitores, escala mista, mudança/desconexão de ecrã e várias áreas de
-      trabalho virtuais: `outputName`/`outputSerial` são transportados e testados por unidade,
-      mas a resolução real com dois ecrãs não foi exercitada.
+- [x] Resolução com dois ecrãs num **KWin virtual real** — ver secção abaixo e `docs/evidence/`.
+- [ ] Dois monitores **físicos**, escala mista, mudança/desconexão de ecrã e várias áreas de
+      trabalho virtuais: não exercitados. `outputSerial` está vazio nos ecrãs virtuais e só tem
+      cobertura unitária; `outputName` tem cobertura real no KWin virtual.
 - [ ] Janelas GTK, XWayland, transitórias e maximizadas/minimizadas/fullscreen em sessão real.
 - [ ] Leitor de ecrã completo (apenas nomes/estados AT-SPI inspeccionados).
 - [ ] Segunda instância simultânea: «Backend indisponível» por exclusividade do nome D-Bus.
@@ -319,3 +320,33 @@ inicial por `-` e foi preciso `keyboard_type_unicode`; a captura inclui todas as
 normais, incluindo as do utilizador, embora a restauração lhes atribua a geometria já
 existente (sem mudança observada); após `SIGTERM` da aplicação o script KWin permanece
 carregado (`isScriptLoaded` = true), pelo que os próximos arranques reutilizam a instância.
+
+## Validação multi-monitor em KWin virtual (2026-11-27, Fase 3.2 Task 5)
+
+Graus de evidência, para não os confundir: **unitário** (backend falso/compositor simulado),
+**simulação JS** (`tests/js/kwin-restore-atomicity.cjs`), **KWin virtual real** (compositor e
+script reais, ecrãs virtuais) e **monitor físico** (sessão live do utilizador, 1 ecrã). Só os
+dois últimos exercitam código de janela real; apenas o último tem monitores físicos.
+
+O MCP `kwin-mcp` instalado não aceita `output_count` em `session_start`: a chamada é aceite mas
+silenciosamente ignorada (`wayland_info` mostrou 1 `wl_output`, captura 1920x1080). Para obter
+dois ecrãs reais foi iniciado `kwin_wayland --virtual --output-count 2 --width 1280 --height 800`
+num `dbus-run-session` isolado e ligado com `session_connect`. Resultados observados:
+
+- `wayland-info -i wl_output`: `Virtual-0` a (0,0) e `Virtual-1` a (1280,0), ambos 1280x800,
+  escala 1; `screenshot`: workspace 2560x800, cobertura completa.
+- Script KWin temporário de observação (só `console.log`, descarregado no fim): `workspace.screens`
+  com `count=2`, `name=Virtual-0|Virtual-1`, `serial=` (vazio), geometrias acima.
+- Aplicação lançada com `XDG_CURRENT_DESKTOP=KDE`/`XDG_SESSION_TYPE=wayland`: `org.linuxcontext.Agent`
+  registado, `isScriptLoaded` = true, interface «Backend kwin-wayland pronto» — KWin real, ecrãs
+  virtuais (`p32-two-outputs-backend-ready.png`).
+- Com o script v2 real e apenas a **fonte de comandos** substituída por um cliente Python
+  (`p32-two-outputs-mock-agent.py`), `list` devolveu duas janelas com `screen`/`outputName`
+  correctos; `move` com `outputName="Virtual-DOES-NOT-EXIST"` devolveu `unavailable` com
+  `unavailableMonitors=["Virtual-DOES-NOT-EXIST"]` e sem mover janelas; `move` com
+  `outputName="Virtual-0"` devolveu `ok` e `window_geometry` confirmou a janela em
+  `(300,150 640x420)` no ecrã 0. Log integral em `docs/evidence/`.
+
+Não verificado: dois monitores físicos, `outputSerial` não vazio, escala mista, reordenação,
+desconexão/reconexão e ciclo completo de restauro pela aplicação com layout multi-ecrã. O
+comando `session_stop` foi chamado e o KWin isolado removido no fim.
