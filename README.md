@@ -159,7 +159,7 @@ Depois repete a instalação. Evita misturar uma actualização parcial do Arch/
 
 Verificação executada em 2026-11-27 (CachyOS, Qt 6.12.1, Plasma Wayland, KWin 6.8.3):
 `cmake --preset dev && cmake --build --preset dev && ctest --preset dev --output-on-failure`
-(**15/15**, 2,92 s) e o equivalente `release` (**15/15**, 4,79 s), `git clang-format --diff HEAD`
+(**15/15**, 2,92 s na execução original; 3,76 s numa execução posterior e 2,94 s na verificação final) e o equivalente `release` (**15/15**, 4,79 s originalmente; 2,59 s na verificação final), `git clang-format --diff HEAD`
 (limpo), `clang-tidy` com compile DB filtrada (20 ficheiros `src/*.cpp`, 174 diagnósticos, 0 erros),
 `clazy-standalone` (20 ficheiros, 0 erros; ruído conhecido de `-Wlogical-op`),
 `/usr/lib/qt6/bin/qmllint -E src/qml/*.qml` (0 erros de sintaxe; 469 avisos) e validadores de

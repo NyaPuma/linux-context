@@ -187,7 +187,7 @@ Plasma Wayland; GNOME, Sway, Hyprland e X11 recebem conjunto vazio e a interface
   código 0, sem registar `org.linuxcontext.Agent`. É um comportamento de instância única
   intencional, não um erro de backend — a primeira instância mantém-se funcional. Sem barramento
   de sessão o guard não consegue exclusivar e o arranque continua normalmente. O `Raise()` não
-  garante mudança de janela activa (política de foco do KWin); ver ADR-0007.
+  garante mudança de janela activa (política de foco do KWin) e, por decisão explícita, não verifica UID do peer: só pede `show`/`raise` da própria janela (ADR-0007 §1.6). Transcrição live em `docs/evidence/p32-single-instance.md`.
 
 ### 3.1 Correspondência e confiança de restauro
 
@@ -284,7 +284,7 @@ palavras-passe ou segredos em SQLite.
 
 ## 6. Qualidade do processo (achados deferidos relevantes para release)
 
-- Existe deriva de formatação pré-existente: cerca de 88 violações de
+- Existe deriva de formatação pré-existente: 74 violações em 8 ficheiros de
   `clang-format --dry-run -Werror` entre o estilo configurado (LLVM/Attach) e o estilo Allman
   já cometido (Task 1, deferido). `git clang-format --diff HEAD` está limpo e o CI verifica
   apenas linhas alteradas; o alinhamento global não foi feito nesta fase para evitar uma
@@ -316,10 +316,10 @@ significa evidência observada; `Aceite` é uma decisão de MVP, não uma confir
 | 3 | `start()` inicia todos os scripts; script fica carregado após saída abrupta | Corrigido (limpo) / Aceite (abrupto) | `dbus-monitor` capturou `unloadScript(<caminho completo>)` e `isScriptLoaded` passou a `false` no shutdown limpo; scripts alheios intactos. Com `SIGTERM` o script permanece carregado (documentado). |
 | 3 | Capacidades não verificadas uma a uma | Verificado em parte | Tasks 4/5: sonda em sessão live e KWin virtual; `MoveWindowBetweenDesktops` e troca entre vários desktops continuam `unverified`. |
 | 3 | Flatpak com `$XDG_DATA_HOME` privado; manifesto não compilado | Não verificado / Aceite | Nenhum build Flatpak local; sem permissão de escrita em `xdg-data/kwin`; `docs/PLATFORM_SUPPORT.md` e `docs/RELEASE_CHECKLIST.md` registam a limitação. |
-| 3 | Segunda instância mostrava «Backend indisponível» | **Corrigido** | `InstanceController` + `org.linuxcontext.App.Raise()`; teste de conflito de nome e verificação ao vivo com `busctl`; segunda instância sai com código 0. `Raise()` não garante foco (ADR-0007). |
+| 3 | Segunda instância mostrava «Backend indisponível» | **Corrigido** | `InstanceController` + `org.linuxcontext.App.Raise()`; teste de conflito de nome e verificação ao vivo com `busctl`; segunda instância sai com código 0. Evidência live em `docs/evidence/p32-single-instance.md`. `Raise()` não garante foco e não verifica UID (decisão em ADR-0007 §1.6). |
 | 3.1 | Títulos dinâmicos sem papel estável; GTK/XWayland/transitórias | Verificado (falha segura) / Não verificado (GTK…) | Ciclos A/B falharam explicitamente sem mover janelas; ciclo C teve sucesso com título estável; capturas e logs em `docs/screenshots/`. GTK/XWayland/transitórias reais continuam `unverified`. |
-| 3.1 | Custo do matcher em grafos densos/simétricos (achado da Fase 3.2) | Aceite com limite documentado | 5 000 000 estados, 100 000 entradas de memo e 1 000 000 exames de aresta; testes denso 16×16 e simétrico 32×32 (falha rápida < 2 s). Acima do limite, `ambiguous` conservador; pico de RSS não medido. |
-| 3.2 | Timeout de 20 s é heurístico | Verificado (comportamento explícito) | Ciclos A/B/E atingiram 20000 ms e não moveram janelas; arranque real acima de 20 s não exercitado. |
+| 3.1 | Custo do matcher em grafos densos/simétricos (achado da Fase 3.2) | Aceite com limite documentado | 100 000 estados, memoização até 100 000 entradas e 1 000 000 exames de aresta; testes denso 16×16 e simétrico 32×32 (falha rápida, limiar de teste 4 s para CI carregado). Acima do limite, `ambiguous` conservador; pico de RSS não medido. |
+| 3.2 | Timeout de 20 s é heurístico | Verificado (comportamento explícito) | Ciclos A e E mostraram `tempo esgotado (20000 ms)` e não moveram janelas; no ciclo B a mesma falha foi inferida da mensagem/estado, sem texto cronometrado guardado. Arranque real acima de 20 s não exercitado. |
 | 3.2 | Tracker não detecta mudança de topologia | Verificado em parte | `unavailable` com `outputName` inexistente exercitado em KWin virtual com dois ecrãs; desconexão/reconexão física permanece `unverified`. |
 | 4 | Manifesto entre 256 KiB e 1 MiB ainda analisado; sem exemplos/ferramentas | Aceite / Diferido (Fase 6) | Limite de 256 KiB aplicado em `discover()`; nenhum código é executado; ferramentas e exemplos permanecem na Fase 6. |
 | 4 | Confiança ligada apenas ao ID | Aceite enquanto declarativo | Nenhum plugin nativo é carregado; troca de conteúdo só mostra informação errada na UI. Nova decisão obrigatória antes de executar plugins. |
@@ -329,7 +329,7 @@ significa evidência observada; `Aceite` é uma decisão de MVP, não uma confir
 | 5 | Segunda ligação SQLite sem teste de concorrência | Não verificado / Diferido | Sem teste determinístico de concorrência nesta fase. |
 | 5 | `error == nullptr` aceite; erros de migração propagam | Corrigido / Verificado | Teste dedicado bloqueia a inserção em `schema_migrations` e verifica a mensagem propagada. |
 | 5 | Migrações isoladas; sem upgrade de versão publicada | Diferido (Fase 8) | 0.1.0 ainda não foi publicada; migração 4 testada com rollback. |
-| 6 | Deriva de formatação (~88 violações na medição antiga) | Verificado e aceite | `clang-format` 23.1.5 mediu 74 violações preexistentes em 8 ficheiros; `git clang-format --diff HEAD` limpo; reformatação ampla e não relacionada evitada. |
+| 6 | Deriva de formatação | Verificado e aceite | `clang-format` 23.1.5 mediu 74 violações preexistentes em 8 ficheiros; `git clang-format --diff HEAD` limpo; reformatação ampla e não relacionada evitada. |
 | 6 | Manifestos sem assinatura; diálogos sem clique automatizado | Aceite / Não verificado | Assinatura depende de decisão de release (Fase 8); clique automatizado não exercitado (ver §4). |
 | 6 | Relatório da Task 5 dizia «12 casos» quando existem 11 slots | Corrigido | Nenhum documento versionado repete a contagem. |
 

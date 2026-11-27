@@ -35,6 +35,12 @@ decisões tomadas e, sobretudo, o que foi e não foi verificado.
    `loadScript`/`isScriptLoaded` como `pluginName` em
    `org.kde.kwin.Scripting.unloadScript`. O nome curto `linux-context` não identifica o script para
    o compositor. Scripts de terceiros não são tocados. Um `SIGTERM`/crash não executa esse caminho.
+6. `Raise()` **não** tem verificação de UID: ao contrário do agente, só pede `show`/`raise` da janela
+   da própria aplicação, sem expor dados, completar pedidos nem executar comandos. O barramento de
+   sessão é por UID e o efeito restante é apenas uma perturbação visual; a mudança de janela activa
+   continua ao critério do KWin. Decisão registada e risco aceite, não uma omissão: um processo com
+   acesso ao mesmo barramento pode provocar esse `raise`. A evidência live está em
+   `docs/evidence/p32-single-instance.md`.
 
 Alternativa rejeitada: `QLocalServer` — não distingue sessões e exigiria outro protocolo.
 
@@ -46,8 +52,11 @@ Alternativa rejeitada: `QLocalServer` — não distingue sessões e exigiria out
   escolhe a atribuição com melhor perfil lexicográfico (`Exact` > `High` > ausente); dois óptimos com
   o mesmo perfil produzem `ambiguous` e nenhuma janela é movida. `Weak`/`Probable` nunca entram no
   grafo e apenas são reportados como não resolvidos; não é devolvido um emparelhamento parcial.
-- `legacyWindowId` continua a gerar aresta `Exact` (soberania do formato antigo).
-- Limites determinísticos: orçamento de 5 000 000 estados, memoização até 100 000 entradas e
+- `legacyWindowId` continua a gerar aresta `Exact` (soberania do formato antigo), mas não
+  significa «`Exact` vence sempre»: com uma única janela contestada, o perfil lexicográfico segue a
+  ordem determinística dos selectores, pelo que um `High` anterior pode ficar com a janela
+  (teste `singleContestedWindowUsesSelectorOrderNotExactPriority`).
+- Limites determinísticos: orçamento de 100 000 estados, memoização até 100 000 entradas e
   1 000 000 exames de aresta por chamada. Ao esgotar, a pesquisa degrada para `ambiguous`
   conservador: falha explícita, nunca movimento de janela errada. Não há medição de RSS em sessão
   real; o limite de trabalho é a garantia de tempo e o limite de memoização a garantia de memória.
@@ -75,14 +84,17 @@ Alternativa rejeitada: `QLocalServer` — não distingue sessões e exigiria out
 
 | Grau | O que é | Exemplo nesta fase | O que **não** prova |
 |---|---|---|---|
-| Unit-tested | C++ / Qt Test com backend falso e compositor simulado | `ctest` 15/15 em dev e release; testes de matching global, `Raise()`, UID sintético, 64 KiB e `0600` | Comportamento do KWin real |
-| Simulated backend | Harness que simula o compositor/backend sem janela real | `tests/js/kwin-restore-atomicity.cjs` (`workspace`/`callDBus` falsos), adaptadores D-Bus falsos nos testes C++ | Geometria, `output.name` e D-Bus reais |
-| Actual compositor verification | KWin 6.8.3 real, com janelas reais | Sessão live Plasma Wayland (1 ecrã físico `eDP-1`): ciclo fechar→reabrir→restaurar; KWin virtual isolado com 2 ecrãs: `output.name`, `unavailable` e reordenação espacial | Dois monitores físicos, escala mista, foco ganho por `Raise()` |
-| Unverified | Sem execução observada | Dois monitores físicos, `outputSerial` não vazio, ordem numérica dos ecrãs, desconexão/reconexão, GTK/XWayland/transitórias, chamador com UID estrangeiro real, Flatpak/CI | Nada — não deve ser afirmado como suporte |
+| `unit-tested` | C++ / Qt Test com backend falso e compositor simulado | `ctest` 15/15 em dev e release; testes de matching global, `Raise()`, UID sintético, 64 KiB e `0600` | Comportamento do KWin real |
+| `simulated backend` | Harness que simula o compositor/backend sem janela real | `tests/js/kwin-restore-atomicity.cjs` (`workspace`/`callDBus` falsos), adaptadores D-Bus falsos nos testes C++ | Geometria, `output.name` e D-Bus reais |
+| `actual compositor verification` | KWin 6.8.3 real, com janelas reais | Sessão live Plasma Wayland (1 ecrã físico `eDP-1`): ciclo fechar→reabrir→restaurar; KWin virtual isolado com 2 ecrãs: `output.name`, `unavailable` e reordenação espacial | Dois monitores físicos, escala mista, foco ganho por `Raise()` |
+| `unverified` | Sem execução observada | Dois monitores físicos, `outputSerial` não vazio, ordem numérica dos ecrãs, desconexão/reconexão, GTK/XWayland/transitórias, chamador com UID estrangeiro real, Flatpak/CI | Nada — não deve ser afirmado como suporte |
 
+KWin virtual isolado é um **sub-grau** de `actual compositor verification`: há compositor real,
+janelas reais e `output.name` real, mas os ecrãs são virtuais e a fonte de comandos é simulada. Por
+isso não prova dois monitores físicos nem escala mista — a limitação acompanha sempre a evidência.
 Quando um resultado usa compositor real com a **fonte de comandos** simulada (caso do agente Python
-no teste de dois ecrãs), continua no grau `Actual compositor verification`, mas a limitação é
-declarada junto da evidência. Nenhum resultado de backend falso é promovido a verificação real.
+no teste de dois ecrãs), continua no grau `actual compositor verification`, com a ressalva acima.
+Nenhum resultado de backend falso é promovido a verificação real.
 
 ## Consequências
 
@@ -91,6 +103,6 @@ declarada junto da evidência. Nenhum resultado de backend falso é promovido a 
 - O restauro com vários selectores sobrepostos pode agora ter solução global única sem baixar o
   limiar de confiança; empates genuínos e orçamento esgotado falham de forma explícita.
 - Superfície D-Bus e ficheiros locais ficaram com limites verificáveis por teste; riscos que não
-  podem ser exercitados nesta máquina estão registados como `Unverified`, não como sucesso.
+  podem ser exercitados nesta máquina estão registados como `unverified`, não como sucesso.
 - A disposição final de cada achado de segurança está em `docs/SECURITY_AUDIT.md`; os comandos e
   saídas reais da QA final em `docs/TESTING.md`.

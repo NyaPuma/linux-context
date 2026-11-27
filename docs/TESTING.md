@@ -373,6 +373,7 @@ relatório são `unit-tested`, `simulated backend`, `actual compositor verificat
 ```text
 cmake --preset dev && cmake --build --preset dev && ctest --preset dev --output-on-failure
   exit 0; 15/15 alvos aprovados; Total Test time (real) = 2.92 sec
+  (execuções posteriores reais: 3.76 sec; verificação desta fix wave: 2.94 sec — sempre 15/15)
   1/15 appstreamtest, 2/15 workspace-repository, 3/15 workspace-list-model,
   4/15 workspace-serializer, 5/15 schema-migrations, 6/15 activation-service,
   7/15 window-protocol, 8/15 settings, 9/15 automation-engine, 10/15 plugin-registry,
@@ -380,13 +381,14 @@ cmake --preset dev && cmake --build --preset dev && ctest --preset dev --output-
   14/15 window-startup-tracker, 15/15 instance-controller
 cmake --preset release && cmake --build --preset release && ctest --preset release --output-on-failure
   exit 0; 15/15 alvos aprovados; Total Test time (real) = 4.79 sec
+  (verificação desta fix wave: 2.59 sec — 15/15)
   build completo: [142/142] Linking CXX executable bin/tst_window_startup_tracker
 ```
 
 Os testes da Fase 3.2 incluem: empate local com atribuição global única, grafos densos e
 simétricos com falha rápida, `Raise()` e conflito de nome, descarrego pelo caminho carregado,
-limite de 64 KiB, UID de peer (incluindo `NextCommand`), `0600` em SQLite/KConfig e o serviço de
-instância única. Cobertura adicional em sessão real está nas secções anteriores e no relatório da
+limite de 64 KiB, UID de peer (incluindo `NextCommand`), `0600` em SQLite/KConfig, o serviço de
+instância única e o desempate `Exact`/`High` com uma janela contestada. Cobertura adicional em sessão real está nas secções anteriores e no relatório da
 Task 6 do SDD.
 
 ### Análise estática e validadores
@@ -431,7 +433,7 @@ Sessão actual: `XDG_SESSION_TYPE=wayland`, `WAYLAND_DISPLAY=wayland-1`,
 | `docs/screenshots/p3-dark-main.png` | Tema escuro: janela principal com «Backend kwin-wayland pronto», nome longo elidido, sem sobreposição; captura de ecrã completa a 100 %. |
 | `docs/screenshots/p3-light-preferences.png` | Tema `Light` aplicado em Preferências (fundo claro, texto escuro legível), densidade `Comfortable` e vista `List`; sem clipping. |
 | `docs/screenshots/p3-light-150-scale.png` | `QT_SCALE_FACTOR=1.5`: texto e botões legíveis e sem clipping. É uma imagem histórica de segunda instância anterior à política de `Raise()`; não representa o comportamento actual. |
-| `docs/screenshots/p32c-08-restore-success.png` | Ciclo real: caixa «Activação terminada» com `Disposição reposta: 5 janela(s) [backend: supported]` e Konsole/Dolphin nas posições restauradas, com novos IDs de janela. |
+| `docs/screenshots/p32c-08-restore-success.png` | Ciclo real com a caixa «Activação terminada» visível; o rótulo de sucesso fica parcialmente oculto nesta captura. A confirmação textual completa e a geometria final estão em `docs/screenshots/p32c-final-geometry.log`. |
 | `docs/screenshots/p32a-04-restore-failed-dynamic-title.png` | Falha segura e explícita por título dinâmico, sem mover janelas. |
 | `docs/screenshots/p32e-10-ambiguous-same-app.png` | Falha segura por ambiguidade com duas janelas da mesma aplicação. |
 | `docs/evidence/p32-two-outputs-backend-ready.png` e `p32-two-outputs-after-move-by-name.png` | KWin **virtual** com dois ecrãs (workspace 2560x800): backend pronto e duas janelas reais, uma por ecrã, após movimento por `output.name`. |

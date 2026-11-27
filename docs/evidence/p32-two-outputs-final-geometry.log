@@ -109,6 +109,6 @@ espacial. Não se provou alteração da ORDEM NUMÉRICA dos ecrãs (índices).
 `outputSerial` continua vazio no backend virtual, pelo que o matching por serial
 permanece só com cobertura unitária.
 
-Fim: `session_stop` (desligar), scriptos temporários descarregados e KWin isolado
+Fim: `session_stop` (desligar), scripts temporários descarregados e KWin isolado
 terminado; nenhuma configuração do sistema foi alterada (a reordenação apply-se
 apenas à sessão isolada efémera).
