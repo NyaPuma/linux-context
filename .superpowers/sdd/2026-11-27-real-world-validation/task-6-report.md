@@ -59,6 +59,7 @@ Executados no worktree, com `set -e` efectivo e registos em `/tmp/opencode/p32qa
 cmake --preset dev && cmake --build --preset dev && ctest --preset dev --output-on-failure
   exit 0; 100% tests passed out of 15
   Total Test time (real) =   2.92 sec
+  (execução posterior real: 3.76 sec; verificação da fix wave final: 2.94 sec — sempre 15/15)
   15/15: appstreamtest, workspace-repository, workspace-list-model, workspace-serializer,
   schema-migrations, activation-service, window-protocol, settings, automation-engine,
   plugin-registry, desktop-environment, window-identity, window-matcher,
@@ -67,6 +68,7 @@ cmake --preset dev && cmake --build --preset dev && ctest --preset dev --output-
 cmake --preset release && cmake --build --preset release && ctest --preset release --output-on-failure
   exit 0; 100% tests passed out of 15
   Total Test time (real) =   4.79 sec
+  (verificação da fix wave final: 2.59 sec — 15/15)
   build termina em [142/142] Linking CXX executable bin/tst_window_startup_tracker
 ```
 
@@ -119,7 +121,7 @@ Sessão actual: `XDG_SESSION_TYPE=wayland`, `WAYLAND_DISPLAY=wayland-1`,
 | `docs/screenshots/p3-dark-main.png` | Tema escuro; «Backend kwin-wayland pronto»; nome de contexto longo elidido sem sobreposição; captura 1920x1080. |
 | `docs/screenshots/p3-light-preferences.png` | Tema `Light` aplicado no painel Preferências; fundo claro e texto escuro legíveis, sem clipping. |
 | `docs/screenshots/p3-light-150-scale.png` | `QT_SCALE_FACTOR=1.5`; texto/botões legíveis sem clipping. «Backend indisponível» é história de uma segunda instância anterior ao guard `Raise()` — não é o comportamento actual. |
-| `docs/screenshots/p32c-08-restore-success.png` | Caixa «Activação terminada» com `Disposição reposta: 5 janela(s) [backend: supported]`; Konsole e Dolphin nas posições restauradas com novos IDs. |
+| `docs/screenshots/p32c-08-restore-success.png` | Caixa «Activação terminada» visível; o rótulo de sucesso está parcialmente oculto nesta captura. Confirmação textual e geometria final completas em `docs/screenshots/p32c-final-geometry.log`. |
 | `docs/screenshots/p32a-04-restore-failed-dynamic-title.png` | Falha explícita por título dinâmico; janelas não movidas. |
 | `docs/screenshots/p32e-10-ambiguous-same-app.png` | Falha explícita por ambiguidade com duas janelas Konsole. |
 | `docs/evidence/p32-two-outputs-backend-ready.png`, `p32-two-outputs-after-move-by-name.png` | KWin **virtual** com dois ecrãs (workspace 2560x800); backend pronto e janelas reais, uma por ecrã, após movimento por `output.name`. |
@@ -196,3 +198,99 @@ janelas GTK/XWayland/transitórias.
   fases anteriores e inspeccionadas agora; a captura 150 % é anterior à política de instância única.
 - O relatório depende, para os eventos de compositor, de logs/capturas já cometidos nas Tasks 4/5
   e dos relatórios dessas tasks; nada aqui afirma uma nova sessão live na Task 6.
+
+---
+
+# Fix wave final — revisão whole-branch e nits da Task 6 (2026-11-27)
+
+Uma alteração por objectivo, sem mudanças de comportamento de produção. Todos os itens abaixo
+foram fechados nesta wave; a revisão da Task 6 não é reabrida, apenas recebe este apêndice.
+
+## Achado → alteração → evidência
+
+| Achado | Alteração | Evidência |
+|---|---|---|
+| **M1** — ADR-0007 e auditoria diziam 5 000 000 estados; o código tem `kSearchBudget=100000`, `kWorkBudget=1000000` (`src/application/window_matcher.cpp:40-41`) | ADR-0007 §2 e `docs/SECURITY_AUDIT.md` (disposição 3.1) passam a dizer 100 000 estados, memoização até 100 000 entradas e 1 000 000 exames de aresta | `grep -n "kSearchBudget\|kWorkBudget" src/application/window_matcher.cpp` → `100000` / `1000000`; texto agora coerente nos dois documentos |
+| **M2** — design da Fase 3.2 dizia descarregar «apenas o script `linux-context`» | Passa a dizer explicitamente o **caminho completo** devolvido por `loadScript`/`isScriptLoaded`, com ponteiro para ADR-0007 §1.5 | `docs/superpowers/specs/2026-11-27-real-world-validation-design.md`, secção «2. Instância única» |
+| **M3** — evidência live de instância única só em relatórios não versionados/artefacto ausente | Criado `docs/evidence/p32-single-instance.md` com transcrição real de `busctl introspect`, donos dos serviços, `exit=0` da segunda instância, chamada `Raise()` e `dbus-monitor` com `unloadScript(<caminho completo>)`/`isScriptLoaded=false`. ADR-0007 §1 e auditoria (linha «Resolvido» e disposição 3) passam a citar o ficheiro | Sessão live repetida nesta wave com XDG dirs isolados; excertos e limitações no próprio ficheiro de evidência |
+| **M4** — `progress.md` e relatórios Task 1/2/3 estavam untracked (`.superpowers/` é ignorado) | Adicionados com `git add -f`; nenhuma referência em documento cometido foi removida | `git status --short` mostra `A  .superpowers/.../{progress.md,task-1-report.md,task-2-report.md,task-3-report.md}` |
+| **M5** — `org.linuxcontext.App1.Raise()` sem verificação de peer/UID | **Opção documental escolhida** (a menor correta, sem risco de regressão nos testes em processo): ADR-0007 §1.6 regista a decisão — `Raise()` só pede `show`/`raise` da própria janela, sem dados/comandos/foco garantido; UID é verificado no agente, não neste serviço de sinal; risco de perturbação visual aceite. Auditoria também actualizada | ADR-0007 §1.6 e `docs/SECURITY_AUDIT.md` §3/disposição 3; nenhuma linha de `instance_controller.cpp` alterada, pelo que os testes `singleInstanceRaiseAndRelease`, `serviceConflictCleansUpObject` e `failedRaiseWarns` continuam intactos |
+| **M6a** — typo «scriptos» no log de dois ecrãs | Corrigido para «scripts» em `docs/evidence/p32-two-outputs-final-geometry.log` | `grep -n "scripts temporários" docs/evidence/p32-two-outputs-final-geometry.log` |
+| **M6b** — teste de tempo `<2000 ms` pode falhar em CI carregado | Limiar alargado para 4000 ms com comentário de uma linha; o limite de trabalho do matcher continua 1 000 000 arestas. Auditoria deixa de citar «< 2 s» | `tests/tst_window_matcher.cpp::symmetricHighGraphFailsFastWithoutMovingWindows`; `ctest -R window-matcher` PASS em 0,40 s |
+| **M6c** — não havia teste/nota para o desempate `Exact`/`High` com uma janela contestada | Novo teste `singleContestedWindowUsesSelectorOrderNotExactPriority` (ambas as ordens dos selectores) + nota em ADR-0007 §2: `legacyWindowId` dá aresta `Exact`, mas «Exact» não vence sempre; o perfil é lexicográfico pela ordem determinística | `ctest --preset dev -R window-matcher --output-on-failure` → `1/1 Test #13: window-matcher ... Passed`; teste incluído no alvo `window-matcher` |
+| **Low** — auditoria dizia «cerca de 88 violações» | Passa a 74 em 8 ficheiros, incluindo a linha da disposição 6 (que antes misturava medição antiga) | `docs/SECURITY_AUDIT.md` §6 e tabela final |
+| **Low** — tempos de dev citados só como 2,92 s | Passam a constar as três execuções reais (2,92 s original, 3,76 s posterior, 2,94 s nesta verificação); release 4,79 s original e 2,59 s final | `docs/TESTING.md`, `docs/ROADMAP.md`, `README.md` e `task-6-report.md` §3.1 |
+| **Low** — nomes dos graus de evidência capitalizados no ADR | Primeira coluna passa a `unit-tested`, `simulated backend`, `actual compositor verification`, `unverified` (minúsculas e `backticks`), como no resto da documentação | ADR-0007, secção «Graus de evidência» |
+| **Low** — KWin virtual não estava explicitamente ligado ao grau de compositor real | Aditado: KWin virtual é **sub-grau** de `actual compositor verification` (compositor/janelas/`output.name` reais; ecrãs virtuais e fonte de comandos simulada; não prova dois monitores físicos nem escala mista) | ADR-0007, nota abaixo da tabela de graus |
+| **Low** — auditoria dizia que A/B/E atingiram 20000 ms | Corrigido: A e E com texto cronometrado observado; B com a mesma falha inferida, sem texto guardado | `docs/SECURITY_AUDIT.md`, disposição 3.2 |
+| **Low** — captura `p32c-08` oculta parcialmente o rótulo de sucesso | Legendas suavizadas em `docs/TESTING.md` e neste relatório, com ponteiro para `docs/screenshots/p32c-final-geometry.log` (baseline/final e timestamps) | `docs/TESTING.md` tabela de capturas e §7 deste relatório |
+
+## Comandos e saídas desta wave
+
+```text
+$ cmake --build --preset dev
+[3/3] Linking CXX executable bin/tst_window_matcher
+
+$ ctest --preset dev -R window-matcher --output-on-failure
+1/1 Test #13: window-matcher ................... Passed    0.40 sec
+100% tests passed out of 1
+
+$ ctest --preset dev --output-on-failure
+100% tests passed out of 15
+Total Test time (real) =   2.94 sec
+
+$ cmake --build --preset release
+[3/3] Linking CXX executable bin/tst_window_matcher
+
+$ ctest --preset release --output-on-failure
+100% tests passed out of 15
+Total Test time (real) =   2.59 sec
+
+$ clang-format --dry-run -Werror tests/tst_window_matcher.cpp ; echo $?
+0
+$ git diff --check
+(no output)
+
+$ kwin_wayland --version
+kwin 6.8.3
+```
+
+Evidência live repetida para M3 (extractos; transcrição completa em
+`docs/evidence/p32-single-instance.md`):
+
+```text
+$ busctl --user list | grep -i linuxcontext
+org.linuxcontext.Agent  47170 linux-context puma :1.863 ...
+org.linuxcontext.App    47170 linux-context puma :1.863 ...
+
+$ busctl --user introspect org.linuxcontext.App /linuxcontext/app
+org.linuxcontext.App1               interface -         -            -
+.Raise                              method    -         -            -
+
+$ env XDG_DATA_HOME=... build/dev/bin/linux-context
+exit=0                     # second.log vazio; donos dos serviços inalterados
+
+$ busctl --user call org.linuxcontext.App /linuxcontext/app org.linuxcontext.App1 Raise
+(sem saída; exit 0)
+
+$ dbus-monitor --session "type=method_call,member='unloadScript'"   # durante Alt+F4
+method call time=1795800458.697452 sender=:1.863 -> destination=org.kde.KWin serial=246 path=/Scripting; interface=org.kde.kwin.Scripting; member=unloadScript
+   string "/tmp/opencode/lc-single-evidence/data/kwin/scripts/linux-context/contents/code/main.js"
+
+$ busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting isScriptLoaded s <caminho completo>
+b false
+$ busctl --user list | grep -i linuxcontext
+(none)
+```
+
+## Concerns remanescentes
+
+- `Raise()` continua sem verificação de UID por decisão documentada; qualquer processo com acesso
+  ao mesmo barramento de sessão pode provocar `show`/`raise` (perturbação visual, sem dados, comandos
+  ou garantia de foco). Não foi exercitado um chamador com UID estrangeiro real.
+- A evidência live foi obtida com `XDG_*_HOME` isolados; não cobre a configuração real do utilizador
+  nem `SIGTERM`/crash (nestes o script pode ficar carregado).
+- O limite de 4 s no teste de grafo simétrico é uma tolerância de CI; o limite funcional continua
+  sendo 1 000 000 exames de aresta e o pico de RSS não foi medido.
+- A falha cronometrada do ciclo B foi inferida do estado/mensagem, não de texto guardado; a captura
+  `p32c-08` continua parcialmente oculta, pelo que a geometria é confirmada pelo log de replay.

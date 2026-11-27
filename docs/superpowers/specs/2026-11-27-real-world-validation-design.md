@@ -57,7 +57,8 @@ ocupado, a nova instância chama `Raise()` com timeout curto e termina com códi
 `org.linuxcontext.Agent` e sem mostrar «Backend indisponível». O agente continua a ser propriedade
 da primeira instância; quando o processo termina (inclusive por crash), o D-Bus liberta o nome.
 No shutdown limpo, a primeira instância desregista os objectos e tenta descarregar **apenas** o
-script `linux-context` via `org.kde.kwin.Scripting.unloadScript`, sem afectar outros scripts.
+script que carregou, usando o **caminho completo** devolvido por `loadScript`/`isScriptLoaded` como
+`pluginName` em `org.kde.kwin.Scripting.unloadScript`, sem afectar outros scripts (ADR-0007 §1.5).
 Decisão do autor (builder-check Q1): `Raise()` tem efeito observável — emite um sinal
 `raiseRequested` ligado no QML a `root.show()`, `root.raise()` e `root.requestActivate()`. A
 aceitação é **sinal emitido e janela mostrada/elevada**, não mudança de janela activa: o KWin pode
