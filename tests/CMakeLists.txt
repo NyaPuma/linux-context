@@ -61,6 +61,8 @@ add_executable(tst_workspace_serializer
     ../src/domain/workspace.h
     ../src/domain/launch_entry.h
     ../src/domain/window_layout.h
+    ../src/domain/layout_profile.h
+    ../src/domain/user_match_rule.h
     ../src/domain/automation.h
 )
 
@@ -86,6 +88,9 @@ add_executable(tst_schema_migrations
     ../src/infrastructure/database.h
     ../src/infrastructure/database.cpp
     ../src/domain/workspace.h
+    ../src/domain/window_layout.h
+    ../src/domain/layout_profile.h
+    ../src/domain/user_match_rule.h
 )
 
 target_include_directories(tst_schema_migrations
@@ -107,6 +112,8 @@ add_executable(tst_activation_service
     tst_activation_service.cpp
     ../src/application/activation_service.cpp
     ../src/application/activation_service.h
+    ../src/application/layout_compatibility.cpp
+    ../src/application/layout_compatibility.h
     ../src/application/window_matcher.cpp
     ../src/application/window_matcher.h
     ../src/application/window_startup_tracker.cpp
@@ -176,6 +183,30 @@ target_link_libraries(tst_window_protocol
 
 add_test(NAME window-protocol COMMAND tst_window_protocol)
 set_tests_properties(window-protocol PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+add_executable(tst_layout_compatibility
+    tst_layout_compatibility.cpp
+    ../src/application/layout_compatibility.cpp
+    ../src/application/layout_compatibility.h
+    ../src/domain/layout_profile.h
+    ../src/domain/ports/window_manager_backend.h
+    ../src/domain/window_layout.h
+    ../src/domain/window_identity.h
+)
+
+target_include_directories(tst_layout_compatibility
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src
+)
+
+target_link_libraries(tst_layout_compatibility
+    PRIVATE
+        Qt6::Core
+        Qt6::Test
+)
+
+add_test(NAME layout-compatibility COMMAND tst_layout_compatibility)
+set_tests_properties(layout-compatibility PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 add_executable(tst_settings
     tst_settings.cpp

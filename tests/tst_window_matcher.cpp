@@ -1,5 +1,6 @@
 #include "application/window_matcher.h"
 #include "domain/ports/window_manager_backend.h"
+#include "domain/user_match_rule.h"
 #include "domain/window_identity.h"
 
 #include <QElapsedTimer>
@@ -18,6 +19,16 @@ WindowSelector makeSelector(const QString& desktopFileName) {
     WindowSelector selector;
     selector.desktopFileName = desktopFileName;
     return selector;
+}
+
+UserMatchRule makeUserRule(const QString& id, const QString& desktopFileName,
+                           const QString& windowRole) {
+    UserMatchRule rule;
+    rule.id = id;
+    rule.desktopFileName = desktopFileName;
+    rule.windowRole = windowRole;
+    rule.enabled = true;
+    return rule;
 }
 
 } // namespace
@@ -43,6 +54,14 @@ class WindowMatcherTest final : public QObject {
     void singleContestedWindowUsesSelectorOrderNotExactPriority();
     void denseGraphWithUniqueOptimumDoesNotBecomeAmbiguous();
     void symmetricHighGraphFailsFastWithoutMovingWindows();
+
+    // Fase 4 — regras explícitas do utilizador.
+    void activeUserRuleProducesHighAndEchoesId();
+    void disabledAndIncompleteUserRulesAreIgnored();
+    void unreferencedUserRuleIsIgnored();
+    void userRuleWithTwoCandidatesIsNotPromoted();
+    void legacyExactSurvivesUserRules();
+    void weakAndProbableAreNeverPromotedByUserRules();
 };
 
 void WindowMatcherTest::legacyWindowIdWinsExactly() {
@@ -516,6 +535,149 @@ void WindowMatcherTest::symmetricHighGraphFailsFastWithoutMovingWindows() {
         QCOMPARE(match.windowIndex, -1);
         QVERIFY(match.matchedWindowId.isEmpty());
     }
+}
+
+void WindowMatcherTest::activeUserRuleProducesHighAndEchoesId() {
+    WindowSelector selector;
+    selector.userRuleId = QStringLiteral("regra-1");
+
+    WindowInfo target = makeWindow(QStringLiteral("w-target"), QStringLiteral("org.kde.kate"));
+    target.windowRole = QStringLiteral("mainwindow");
+    WindowInfo decoy = makeWindow(QStringLiteral("w-decoy"), QStringLiteral("org.kde.kate"));
+    decoy.windowRole = QStringLiteral("dialog");
+
+    const QList<UserMatchRule> rules{makeUserRule(
+        QStringLiteral("regra-1"), QStringLiteral("org.kde.kate"), QStringLiteral("mainwindow"))};
+
+    const QList<WindowMatch> matched = WindowMatcher::match({selector}, {target, decoy}, rules);
+    QCOMPARE(matched.size(), 1);
+    QCOMPARE(matched.at(0).confidence, MatchConfidence::High);
+    QCOMPARE(matched.at(0).windowIndex, 0);
+    QCOMPARE(matched.at(0).matchedWindowId, QStringLiteral("w-target"));
+    QVERIFY(matched.at(0).reason.contains(QStringLiteral("user-rule")));
+    QVERIFY(matched.at(0).reason.contains(QStringLiteral("regra-1")));
+
+    // Sem regras, a etiqueta não é evidência: o contrato de dois argumentos mantém-se.
+    const QList<WindowMatch> baseline = WindowMatcher::match({selector}, {target, decoy});
+    QCOMPARE(baseline.at(0).confidence, MatchConfidence::None);
+    QVERIFY(baseline.at(0).matchedWindowId.isEmpty());
+    QVERIFY(!baseline.at(0).reason.contains(QStringLiteral("user-rule")));
+}
+
+void WindowMatcherTest::disabledAndIncompleteUserRulesAreIgnored() {
+    WindowSelector disabledSelector;
+    disabledSelector.userRuleId = QStringLiteral("regra-off");
+    WindowSelector incompleteSelector;
+    incompleteSelector.userRuleId = QStringLiteral("regra-incompleta");
+
+    UserMatchRule disabled = makeUserRule(
+        QStringLiteral("regra-off"), QStringLiteral("org.kde.kate"), QStringLiteral("mainwindow"));
+    disabled.enabled = false;
+    UserMatchRule incomplete;
+    incomplete.id = QStringLiteral("regra-incompleta");
+    incomplete.desktopFileName = QStringLiteral("org.kde.kate"); // sem papel nem título
+
+    WindowInfo target = makeWindow(QStringLiteral("w-target"), QStringLiteral("org.kde.kate"));
+    target.windowRole = QStringLiteral("mainwindow");
+
+    const QList<WindowMatch> matches = WindowMatcher::match({disabledSelector, incompleteSelector},
+                                                            {target}, {disabled, incomplete});
+    QCOMPARE(matches.size(), 2);
+    for (const WindowMatch& match : matches) {
+        QCOMPARE(match.confidence, MatchConfidence::None);
+        QVERIFY(match.matchedWindowId.isEmpty());
+        QVERIFY(!match.reason.contains(QStringLiteral("user-rule")));
+    }
+}
+
+void WindowMatcherTest::unreferencedUserRuleIsIgnored() {
+    WindowSelector selector;
+    selector.userRuleId = QStringLiteral("regra-outra");
+
+    const UserMatchRule rule = makeUserRule(
+        QStringLiteral("regra-1"), QStringLiteral("org.kde.kate"), QStringLiteral("mainwindow"));
+    WindowInfo target = makeWindow(QStringLiteral("w-target"), QStringLiteral("org.kde.kate"));
+    target.windowRole = QStringLiteral("mainwindow");
+
+    const QList<WindowMatch> matches = WindowMatcher::match({selector}, {target}, {rule});
+    QCOMPARE(matches.size(), 1);
+    QCOMPARE(matches.at(0).confidence, MatchConfidence::None);
+    QVERIFY(matches.at(0).matchedWindowId.isEmpty());
+}
+
+void WindowMatcherTest::userRuleWithTwoCandidatesIsNotPromoted() {
+    WindowSelector selector;
+    selector.userRuleId = QStringLiteral("regra-ambigua");
+
+    const UserMatchRule rule =
+        makeUserRule(QStringLiteral("regra-ambigua"), QStringLiteral("org.kde.kate"),
+                     QStringLiteral("mainwindow"));
+    WindowInfo first = makeWindow(QStringLiteral("w-1"), QStringLiteral("org.kde.kate"));
+    first.windowRole = QStringLiteral("mainwindow");
+    WindowInfo second = makeWindow(QStringLiteral("w-2"), QStringLiteral("org.kde.kate"));
+    second.windowRole = QStringLiteral("mainwindow");
+
+    const QList<WindowMatch> matches = WindowMatcher::match({selector}, {first, second}, {rule});
+    QCOMPARE(matches.size(), 1);
+    QCOMPARE(matches.at(0).confidence, MatchConfidence::None);
+    QCOMPARE(matches.at(0).windowIndex, -1);
+    QVERIFY(matches.at(0).matchedWindowId.isEmpty());
+    QVERIFY(!matches.at(0).reason.contains(QStringLiteral("user-rule")));
+}
+
+void WindowMatcherTest::legacyExactSurvivesUserRules() {
+    WindowSelector selector;
+    selector.userRuleId = QStringLiteral("regra-1");
+    selector.legacyWindowId = QStringLiteral("w-legacy");
+
+    const UserMatchRule rule = makeUserRule(
+        QStringLiteral("regra-1"), QStringLiteral("org.kde.kate"), QStringLiteral("mainwindow"));
+    WindowInfo legacy = makeWindow(QStringLiteral("w-legacy"), QStringLiteral("org.kde.kate"));
+    legacy.windowRole = QStringLiteral("dialog");
+    WindowInfo target = makeWindow(QStringLiteral("w-rule"), QStringLiteral("org.kde.kate"));
+    target.windowRole = QStringLiteral("mainwindow");
+
+    const QList<WindowMatch> matches = WindowMatcher::match({selector}, {legacy, target}, {rule});
+    QCOMPARE(matches.size(), 1);
+    QCOMPARE(matches.at(0).confidence, MatchConfidence::Exact);
+    QCOMPARE(matches.at(0).windowIndex, 0);
+    QCOMPARE(matches.at(0).matchedWindowId, QStringLiteral("w-legacy"));
+    QCOMPARE(matches.at(0).reason, QStringLiteral("legacy-window-id"));
+}
+
+void WindowMatcherTest::weakAndProbableAreNeverPromotedByUserRules() {
+    WindowSelector weakSelector;
+    weakSelector.normalizedTitle = normalizeTitle(QStringLiteral("Weak title"));
+    WindowSelector probableSelector = makeSelector(QStringLiteral("org.kde.kate"));
+    probableSelector.windowRole = QStringLiteral("mainwindow");
+    probableSelector.ordinal = 0;
+    WindowSelector ruleSelector;
+    ruleSelector.userRuleId = QStringLiteral("regra-1");
+
+    const UserMatchRule rule = makeUserRule(
+        QStringLiteral("regra-1"), QStringLiteral("org.kde.kate"), QStringLiteral("dialog"));
+    WindowInfo weakWindow =
+        makeWindow(QStringLiteral("w-weak"), QStringLiteral("org.kde.konqueror"));
+    weakWindow.title = QStringLiteral("Weak title");
+    WindowInfo probableWindow =
+        makeWindow(QStringLiteral("w-probable"), QStringLiteral("org.kde.kate"));
+    probableWindow.windowRole = QStringLiteral("mainwindow");
+    probableWindow.title = QStringLiteral("Outro documento — Kate");
+    WindowInfo ruleWindow = makeWindow(QStringLiteral("w-rule"), QStringLiteral("org.kde.kate"));
+    ruleWindow.windowRole = QStringLiteral("dialog");
+    ruleWindow.title = QStringLiteral("Outro documento — Kate");
+
+    const QList<WindowMatch> matches =
+        WindowMatcher::match({weakSelector, probableSelector, ruleSelector},
+                             {weakWindow, probableWindow, ruleWindow}, {rule});
+
+    QCOMPARE(matches.size(), 3);
+    QCOMPARE(matches.at(0).confidence, MatchConfidence::Weak);
+    QVERIFY(!matches.at(0).reason.contains(QStringLiteral("user-rule")));
+    QCOMPARE(matches.at(1).confidence, MatchConfidence::Probable);
+    QVERIFY(!matches.at(1).reason.contains(QStringLiteral("user-rule")));
+    QCOMPARE(matches.at(2).confidence, MatchConfidence::High);
+    QCOMPARE(matches.at(2).matchedWindowId, QStringLiteral("w-rule"));
 }
 
 QTEST_APPLESS_MAIN(WindowMatcherTest)

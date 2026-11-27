@@ -468,6 +468,13 @@ bool WorkspaceRepository::importWorkspaceData(const Workspace& workspace,
                                               const std::optional<WindowLayout>& windowLayout,
                                               const QList<Automation>& automations,
                                               QString* error) {
+    return importWorkspaceData(workspace, launchEntries, windowLayout, automations, {}, {}, error);
+}
+
+bool WorkspaceRepository::importWorkspaceData(
+    const Workspace& workspace, const QList<LaunchEntry>& launchEntries,
+    const std::optional<WindowLayout>& windowLayout, const QList<Automation>& automations,
+    const QList<LayoutProfile>& profiles, const QList<UserMatchRule>& userRules, QString* error) {
     if (!m_initialized) {
         setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
         return false;
@@ -495,6 +502,18 @@ bool WorkspaceRepository::importWorkspaceData(const Workspace& workspace,
             break;
         }
         success = insertAutomation(automation, workspace.id, &failure);
+    }
+    for (const LayoutProfile& profile : profiles) {
+        if (!success) {
+            break;
+        }
+        success = insertProfile(profile, workspace.id, &failure);
+    }
+    for (const UserMatchRule& rule : userRules) {
+        if (!success) {
+            break;
+        }
+        success = insertUserRule(rule, workspace.id, &failure);
     }
 
     if (!success) {
@@ -564,6 +583,56 @@ bool WorkspaceRepository::insertAutomation(const Automation& automation, const Q
     query.bindValue(QStringLiteral(":trigger"), nonNull(automation.trigger));
     query.bindValue(QStringLiteral(":enabled"), automation.enabled ? 1 : 0);
     query.bindValue(QStringLiteral(":actions"), actionsToJson(automation.actions));
+
+    if (!query.exec()) {
+        setError(error, query.lastError().text());
+        return false;
+    }
+    return true;
+}
+
+bool WorkspaceRepository::insertProfile(const LayoutProfile& profile, const QString& workspaceId,
+                                        QString* error) const {
+    QSqlQuery query(m_database->database());
+    query.prepare(QStringLiteral(
+        "INSERT INTO layout_profiles (id, workspace_id, name, output_key, output_serial, width, "
+        "height, scale_percent, is_default, rules) "
+        "VALUES (:id, :workspace_id, :name, :output_key, :output_serial, :width, :height, "
+        ":scale_percent, :is_default, :rules)"));
+    query.bindValue(QStringLiteral(":id"), profile.id);
+    query.bindValue(QStringLiteral(":workspace_id"), workspaceId);
+    query.bindValue(QStringLiteral(":name"), nonNull(profile.name));
+    query.bindValue(QStringLiteral(":output_key"), nonNull(profile.outputKey));
+    query.bindValue(QStringLiteral(":output_serial"), nonNull(profile.outputSerial));
+    query.bindValue(QStringLiteral(":width"), profile.width);
+    query.bindValue(QStringLiteral(":height"), profile.height);
+    query.bindValue(QStringLiteral(":scale_percent"), profile.scalePercent);
+    query.bindValue(QStringLiteral(":is_default"), profile.isDefault ? 1 : 0);
+    query.bindValue(QStringLiteral(":rules"), windowsToJson(profile.rules));
+
+    if (!query.exec()) {
+        setError(error, query.lastError().text());
+        return false;
+    }
+    return true;
+}
+
+bool WorkspaceRepository::insertUserRule(const UserMatchRule& rule, const QString& workspaceId,
+                                         QString* error) const {
+    QSqlQuery query(m_database->database());
+    query.prepare(QStringLiteral(
+        "INSERT INTO match_rules (id, workspace_id, desktop_file_name, resource_class, "
+        "window_role, normalized_title, output_name, enabled) "
+        "VALUES (:id, :workspace_id, :desktop_file_name, :resource_class, :window_role, "
+        ":normalized_title, :output_name, :enabled)"));
+    query.bindValue(QStringLiteral(":id"), rule.id);
+    query.bindValue(QStringLiteral(":workspace_id"), workspaceId);
+    query.bindValue(QStringLiteral(":desktop_file_name"), nonNull(rule.desktopFileName));
+    query.bindValue(QStringLiteral(":resource_class"), nonNull(rule.resourceClass));
+    query.bindValue(QStringLiteral(":window_role"), nonNull(rule.windowRole));
+    query.bindValue(QStringLiteral(":normalized_title"), nonNull(rule.normalizedTitle));
+    query.bindValue(QStringLiteral(":output_name"), nonNull(rule.outputName));
+    query.bindValue(QStringLiteral(":enabled"), rule.enabled ? 1 : 0);
 
     if (!query.exec()) {
         setError(error, query.lastError().text());
@@ -773,6 +842,183 @@ bool WorkspaceRepository::saveAutomation(const Automation& automation, QString* 
         const QString message = database.lastError().text();
         database.rollback();
         setError(error, message);
+        return false;
+    }
+    return true;
+}
+
+QList<LayoutProfile> WorkspaceRepository::profiles(const QString& workspaceId,
+                                                   QString* error) const {
+    QList<LayoutProfile> result;
+    if (!m_initialized) {
+        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        return result;
+    }
+    QSqlQuery query(m_database->database());
+    query.prepare(QStringLiteral(
+        "SELECT id, workspace_id, name, output_key, output_serial, width, height, scale_percent, "
+        "is_default, rules FROM layout_profiles WHERE workspace_id = :workspace_id ORDER BY id"));
+    query.bindValue(QStringLiteral(":workspace_id"), workspaceId);
+    if (!query.exec()) {
+        setError(error, query.lastError().text());
+        return result;
+    }
+    while (query.next()) {
+        LayoutProfile profile;
+        profile.id = query.value(0).toString();
+        profile.workspaceId = query.value(1).toString();
+        profile.name = query.value(2).toString();
+        profile.outputKey = query.value(3).toString();
+        profile.outputSerial = query.value(4).toString();
+        profile.width = query.value(5).toInt();
+        profile.height = query.value(6).toInt();
+        profile.scalePercent = query.value(7).toInt();
+        profile.isDefault = query.value(8).toInt() != 0;
+        profile.rules = windowsFromJson(query.value(9).toString());
+        result.append(profile);
+    }
+    return result;
+}
+
+bool WorkspaceRepository::saveProfile(const LayoutProfile& profile, QString* error) {
+    if (!m_initialized) {
+        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        return false;
+    }
+    QSqlDatabase database = m_database->database();
+    if (!database.transaction()) {
+        setError(error, database.lastError().text());
+        return false;
+    }
+    QSqlQuery query(database);
+    query.prepare(QStringLiteral("DELETE FROM layout_profiles WHERE id = :id"));
+    query.bindValue(QStringLiteral(":id"), profile.id);
+    if (!query.exec()) {
+        const QString message = query.lastError().text();
+        database.rollback();
+        setError(error, message);
+        return false;
+    }
+    QString failure;
+    if (!insertProfile(profile, profile.workspaceId, &failure)) {
+        database.rollback();
+        setError(error, failure);
+        return false;
+    }
+    if (!database.commit()) {
+        const QString message = database.lastError().text();
+        database.rollback();
+        setError(error, message);
+        return false;
+    }
+    return true;
+}
+
+bool WorkspaceRepository::removeProfile(const QString& workspaceId, const QString& id,
+                                        QString* error) {
+    if (!m_initialized) {
+        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        return false;
+    }
+    QSqlQuery query(m_database->database());
+    query.prepare(QStringLiteral(
+        "DELETE FROM layout_profiles WHERE id = :id AND workspace_id = :workspace_id"));
+    query.bindValue(QStringLiteral(":id"), id);
+    query.bindValue(QStringLiteral(":workspace_id"), workspaceId);
+    if (!query.exec()) {
+        setError(error, query.lastError().text());
+        return false;
+    }
+    if (query.numRowsAffected() == 0) {
+        setError(error, QStringLiteral("O perfil indicado já não existe."));
+        return false;
+    }
+    return true;
+}
+
+QList<UserMatchRule> WorkspaceRepository::userRules(const QString& workspaceId,
+                                                    QString* error) const {
+    QList<UserMatchRule> result;
+    if (!m_initialized) {
+        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        return result;
+    }
+    QSqlQuery query(m_database->database());
+    query.prepare(QStringLiteral(
+        "SELECT id, workspace_id, desktop_file_name, resource_class, window_role, "
+        "normalized_title, "
+        "output_name, enabled FROM match_rules WHERE workspace_id = :workspace_id ORDER BY id"));
+    query.bindValue(QStringLiteral(":workspace_id"), workspaceId);
+    if (!query.exec()) {
+        setError(error, query.lastError().text());
+        return result;
+    }
+    while (query.next()) {
+        UserMatchRule rule;
+        rule.id = query.value(0).toString();
+        rule.workspaceId = query.value(1).toString();
+        rule.desktopFileName = query.value(2).toString();
+        rule.resourceClass = query.value(3).toString();
+        rule.windowRole = query.value(4).toString();
+        rule.normalizedTitle = query.value(5).toString();
+        rule.outputName = query.value(6).toString();
+        rule.enabled = query.value(7).toInt() != 0;
+        result.append(rule);
+    }
+    return result;
+}
+
+bool WorkspaceRepository::saveUserRule(const UserMatchRule& rule, QString* error) {
+    if (!m_initialized) {
+        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        return false;
+    }
+    QSqlDatabase database = m_database->database();
+    if (!database.transaction()) {
+        setError(error, database.lastError().text());
+        return false;
+    }
+    QSqlQuery query(database);
+    query.prepare(QStringLiteral("DELETE FROM match_rules WHERE id = :id"));
+    query.bindValue(QStringLiteral(":id"), rule.id);
+    if (!query.exec()) {
+        const QString message = query.lastError().text();
+        database.rollback();
+        setError(error, message);
+        return false;
+    }
+    QString failure;
+    if (!insertUserRule(rule, rule.workspaceId, &failure)) {
+        database.rollback();
+        setError(error, failure);
+        return false;
+    }
+    if (!database.commit()) {
+        const QString message = database.lastError().text();
+        database.rollback();
+        setError(error, message);
+        return false;
+    }
+    return true;
+}
+
+bool WorkspaceRepository::removeUserRule(const QString& workspaceId, const QString& id,
+                                         QString* error) {
+    if (!m_initialized) {
+        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        return false;
+    }
+    QSqlQuery query(m_database->database());
+    query.prepare(
+        QStringLiteral("DELETE FROM match_rules WHERE id = :id AND workspace_id = :workspace_id"));
+    query.bindValue(QStringLiteral(":id"), id);
+    query.bindValue(QStringLiteral(":workspace_id"), workspaceId);
+    if (!query.exec()) {
+        setError(error, query.lastError().text());
+        return false;
+    }
+    if (query.numRowsAffected() == 0) {
+        setError(error, QStringLiteral("A regra indicada já não existe."));
         return false;
     }
     return true;

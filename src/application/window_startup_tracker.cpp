@@ -51,7 +51,8 @@ WindowStartupTracker::WindowStartupTracker(WindowManagerBackend* backend, QObjec
         if (!m_active) {
             return;
         }
-        const QList<WindowMatch> matches = WindowMatcher::match(m_selectors, m_windows);
+        const QList<WindowMatch> matches =
+            WindowMatcher::match(m_selectors, m_windows, m_userRules);
         QStringList missing;
         for (const WindowMatch& match : matches) {
             if (!strongEnough(match.confidence)) {
@@ -66,11 +67,13 @@ WindowStartupTracker::WindowStartupTracker(WindowManagerBackend* backend, QObjec
     });
 }
 
-void WindowStartupTracker::start(const QList<WindowSelector>& selectors, int timeoutMs) {
+void WindowStartupTracker::start(const QList<WindowSelector>& selectors, int timeoutMs,
+                                 const QList<UserMatchRule>& userRules) {
     if (m_active) {
         cancel();
     }
     m_selectors = selectors;
+    m_userRules = userRules;
     m_windows.clear();
     m_removedIds.clear();
     m_lastProgress = -1;
@@ -125,7 +128,7 @@ void WindowStartupTracker::evaluate() {
     if (!m_active) {
         return;
     }
-    const QList<WindowMatch> matches = WindowMatcher::match(m_selectors, m_windows);
+    const QList<WindowMatch> matches = WindowMatcher::match(m_selectors, m_windows, m_userRules);
     int matched = 0;
     for (const WindowMatch& match : matches) {
         if (strongEnough(match.confidence)) {

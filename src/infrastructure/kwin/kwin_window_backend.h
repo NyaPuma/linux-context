@@ -49,6 +49,7 @@ class KWinWindowBackend final : public QObject, public WindowManagerBackend, pub
     [[nodiscard]] QSet<Capability> capabilities() const override;
 
     void listWindows(std::function<void(BackendResult)> callback) override;
+    void listDisplays(std::function<void(BackendResult)> callback) override;
     void subscribeWindowEvents(std::function<void(WindowInfo, bool)> callback) override;
     void captureLayout(std::function<void(BackendResult)> callback) override;
     void restoreLayout(const WindowLayout& layout,
