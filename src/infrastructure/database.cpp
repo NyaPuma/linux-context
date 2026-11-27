@@ -2,11 +2,14 @@
 
 #include <QDir>
 #include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QSqlError>
 #include <QSqlQuery>
 #include <QUuid>
-
 #include <algorithm>
+#include <optional>
 #include <utility>
 
 namespace {
@@ -14,6 +17,36 @@ namespace {
 QString utcTimestamp()
 {
     return QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
+}
+
+std::optional<QString> addLegacySelectors(const QString& json, QString* error) {
+    QJsonParseError parseError;
+    const QJsonDocument document = QJsonDocument::fromJson(json.toUtf8(), &parseError);
+    if (parseError.error != QJsonParseError::NoError || !document.isArray()) {
+        if (error != nullptr) {
+            *error = QStringLiteral("Migração 4: JSON inválido numa disposição guardada.");
+        }
+        return std::nullopt;
+    }
+
+    QJsonArray windows = document.array();
+    for (qsizetype index = 0; index < windows.size(); ++index) {
+        if (!windows.at(index).isObject()) {
+            if (error != nullptr) {
+                *error = QStringLiteral("Migração 4: janela guardada inválida.");
+            }
+            return std::nullopt;
+        }
+        QJsonObject window = windows.at(index).toObject();
+        if (!window.contains(QStringLiteral("selector"))) {
+            QJsonObject selector;
+            selector.insert(QStringLiteral("legacyWindowId"),
+                            window.value(QStringLiteral("windowId")).toString());
+            window.insert(QStringLiteral("selector"), selector);
+            windows.replace(index, window);
+        }
+    }
+    return QString::fromUtf8(QJsonDocument(windows).toJson(QJsonDocument::Compact));
 }
 
 } // namespace
@@ -127,9 +160,9 @@ bool Database::applyMigrations(QString* error)
     }
 
     bool success = true;
-    for (int version : {1, 2, 3}) {
-        if (std::find(appliedVersions.cbegin(), appliedVersions.cend(), version)
-            != appliedVersions.cend()) {
+    for (int version : {1, 2, 3, 4}) {
+        if (std::find(appliedVersions.cbegin(), appliedVersions.cend(), version) !=
+            appliedVersions.cend()) {
             continue;
         }
         if (!runMigration(version, error)) {
@@ -180,6 +213,53 @@ bool Database::runMigration(int version, QString* error) {
                                   "description TEXT NOT NULL DEFAULT '',"
                                   "created_at TEXT NOT NULL)")) &&
                record();
+    }
+
+    if (version == 4) {
+        if (!run(QStringLiteral("ALTER TABLE window_layouts ADD COLUMN identity_version "
+                                "INTEGER NOT NULL DEFAULT 0"))) {
+            return false;
+        }
+
+        QSqlQuery select(m_database);
+        if (!select.exec(QStringLiteral("SELECT id, windows FROM window_layouts"))) {
+            if (error != nullptr) {
+                *error = select.lastError().text();
+            }
+            return false;
+        }
+        struct LegacyRow {
+            QString id;
+            QString windows;
+        };
+        QList<LegacyRow> rows;
+        while (select.next()) {
+            rows.append({select.value(0).toString(), select.value(1).toString()});
+        }
+        select.finish();
+
+        QSqlQuery update(m_database);
+        update.prepare(QStringLiteral("UPDATE window_layouts "
+                                      "SET windows = :windows, identity_version = 1 "
+                                      "WHERE id = :id"));
+        for (const LegacyRow& row : rows) {
+            const std::optional<QString> rewritten = addLegacySelectors(row.windows, error);
+            if (!rewritten.has_value()) {
+                return false;
+            }
+            update.bindValue(QStringLiteral(":windows"), *rewritten);
+            update.bindValue(QStringLiteral(":id"), row.id);
+            if (!update.exec()) {
+                if (error != nullptr) {
+                    const QString message = update.lastError().text();
+                    *error = message.isEmpty()
+                                 ? QStringLiteral("Falha na migração 4 ao reescrever disposições.")
+                                 : message;
+                }
+                return false;
+            }
+        }
+        return record();
     }
 
     if (version == 3) {
