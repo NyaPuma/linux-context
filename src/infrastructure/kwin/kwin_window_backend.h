@@ -4,6 +4,7 @@
 #include "infrastructure/window_protocol.h"
 
 #include <QDBusAbstractAdaptor>
+#include <QDBusContext>
 #include <QObject>
 #include <QSet>
 #include <QString>
@@ -19,6 +20,8 @@ class KWinAgentAdaptor final : public QDBusAbstractAdaptor {
   public:
     explicit KWinAgentAdaptor(WindowProtocolSession* protocol, QObject* parent);
 
+    [[nodiscard]] static bool uidIsAllowed(uint uid);
+
   public Q_SLOTS:
     void PushState(const QString& requestId, const QString& payloadJson);
     void PushResult(const QString& requestId, const QString& payloadJson);
@@ -26,11 +29,12 @@ class KWinAgentAdaptor final : public QDBusAbstractAdaptor {
 
   private:
     void push(const QString& requestId, const QString& payloadJson);
+    [[nodiscard]] bool canProcess(const QString& payloadJson) const;
 
     WindowProtocolSession* m_protocol = nullptr;
 };
 
-class KWinWindowBackend final : public QObject, public WindowManagerBackend {
+class KWinWindowBackend final : public QObject, public WindowManagerBackend, public QDBusContext {
   public:
     explicit KWinWindowBackend(QObject* parent = nullptr);
     ~KWinWindowBackend() override;

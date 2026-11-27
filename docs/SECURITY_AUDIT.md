@@ -2,8 +2,8 @@
 
 - Data: 2026-11-27
 - Âmbito: todo o código C++/QML do branch `phase3-window-identity`, incluindo a embalagem, a ronda
-  de correcções finais de 2026-11-26 e a Fase 3.1 (identidade persistente restauro fiável,
-  `55730dc..34dfcda`).
+  de correcções finais de 2026-11-26, a Fase 3.1 (identidade persistente restauro fiável,
+  `55730dc..34dfcda`) e o endurecimento D-Bus/ficheiros da Fase 3.2.
 - Método: revisão estática dirigida ao código, com verificação do comportamento em tempo de
   execução já registada nas fases anteriores (sessão Plasma Wayland real com KWin 6.8.3) e nos
   testes automáticos. **Não** foi feito fuzzing, teste de intrusão, revisão por terceiros nem
@@ -16,10 +16,10 @@
 |---|---|---|
 | Execução de processos | Sem shell; argumentos separados; `flatpak run <id>` validado | Lista negra de wrappers (excepto o caso estreito do Flatpak); timeout cobre só o arranque |
 | Importação JSON | Validação estrita antes de gravar, incluindo ícone/cor e acções completas | Regras de argumento mais fracas na importação do que no lançamento |
-| D-Bus / KWin script | Apenas barramento de sessão; protocolo v2 validado; `PushState` separado de resultados | Qualquer processo do mesmo utilizador pode chamar o agente (limitação MVP); nome exclusivo impede segunda instância |
+| D-Bus / KWin script | Apenas barramento de sessão; protocolo v2 validado; `PushState` separado de resultados; chamador verificado por UID e payload ≤ 64 KiB | Processos do mesmo UID continuam autorizados; script KWin legível por todos (0644) por necessidade do compositor |
 | Matching / restauro | Só `High`/`Exact` movem janelas; tudo-ou-nada; timeout e cancelamento | Ambiguidade residua em títulos dinâmicos sem papel de janela; multi-monitor por validar |
 | Plugins | Apenas metadados declarativos; confiança explícita; manifestos até 256 KiB | Confiança ligada ao ID, não ao conteúdo |
-| Dados locais | SQLite/KConfig do utilizador; sem rede | Permissões do ficheiro dependem do `umask` |
+| Dados locais | SQLite/KConfig do utilizador; sem rede; `0600` explícito em SQLite, `-wal`, `-shm` e KConfig após `sync()` | Directório de dados partilhado com outros UIDs continua fora do controlo da aplicação |
 
 Não há código de plugin nativo, telemetria, sincronização remota, conta, `sudo` ou serviço root.
 
@@ -126,6 +126,22 @@ que conclui pedidos e exige `id` igual ao `requestId`. `PushState(id, json)` só
 ou cancelar esse pedido (teste `pushStateEmitsWindowEventWithoutCompleting`; eventos malformados
 em `pushStateRejectsMalformedEvents`).
 
+**Verificação de peer e limite (Fase 3.2):** `PushState`/`PushResult` rejeitam strings de payload
+acima de 64 KiB **antes** de `QJsonDocument::fromJson` e respondem `InvalidArgs` quando a chamada
+vem do barramento. Para chamadas D-Bus, o adaptador consulta o `QDBusContext` do objecto exportado
+(o agente, não o adaptador — exigência da Qt), resolve o proprietário com
+`QDBusConnectionInterface::serviceOwner()/serviceUid()` e recusa (`AccessDenied` + aviso) UID
+diferente do UID do processo ou falha na consulta. Chamadas directas em processo (testes) não têm
+contexto D-Bus e continuam permitidas. Não há polkit nem rede; ver testes
+`oversizedPushPayloadsAreRejected`, `dbusPushFromOwnUidIsAccepted` e
+`peerUidIsComparedWithProcessUid`.
+
+**Exclusão documentada:** o script KWin instalado em
+`$XDG_DATA_HOME/kwin/scripts/linux-context/` permanece com `0644` (`ReadOwner|WriteOwner|
+ReadGroup|ReadOther`) porque o compositor KWin, a correr noutro contexto, precisa de o ler. Não é
+aplicado `0600` a esse ficheiro; em contrapartida a instalação recusa alvos symlink e limita o
+recurso incorporado a 64 KiB.
+
 O arranque só instala o script quando `XDG_SESSION_TYPE=wayland`, `XDG_CURRENT_DESKTOP` contém
 KDE, `WAYLAND_DISPLAY` existe, `org.kde.KWin` está registado e a versão é ≥ 6
 (`kwin_window_backend.cpp:178-218`). O script é escrito por utilizador em
@@ -138,14 +154,15 @@ Plasma Wayland; GNOME, Sway, Hyprland e X11 recebem conjunto vazio e a interface
 
 **Riscos residuosos:**
 
-- **Qualquer processo do mesmo utilizador com acesso ao barramento de sessão pode chamar
-  `NextCommand()` e `PushResult()`/`PushState()`.** Não há verificação de peer, polkit nem
-  segredo partilhado. O impacto é limitado: é possível espiar comandos (IDs de janela e
-  geometria, sem segredos), falsificar estados/resultados na interface ou provocar timeouts ao
-  consumir a fila. Não permite executar código nem afectar outros utilizadores. Aceite como
-  limite do MVP; uma futura autenticação de peer deve ser avaliada antes de expor dados sensíveis.
-- Não há limite explícito em bytes para a string JSON recebida pelo D-Bus; existem apenas limites
-  estruturais após a conversão (ver acima).
+- Processos **com o mesmo UID** e acesso ao barramento de sessão podem continuar a chamar
+  `NextCommand()` e `PushResult()`/`PushState()`. O UID é verificado, mas não há polkit, segredo
+  partilhado nem distinção entre processos do mesmo utilizador. O impacto é limitado: é possível
+  espiar comandos (IDs de janela e geometria, sem segredos), falsificar estados/resultados na
+  interface ou provocar timeouts ao consumir a fila. Não permite executar código nem afectar
+  outros utilizadores. Aceite como limite do MVP.
+- O limite de 64 KiB é aplicado à string UTF-8 recebida; a simulação de um chamador com UID
+  estranho não foi possível nesta máquina (utilizador sem CAP_SETUID), pelo que o teste cobre
+  a comparação de UID com um valor sintético e o fluxo D-Bus real com o UID próprio.
 - `org.kde.kwin.Scripting.start()` inicia todos os scripts carregados, não apenas este; se o
   agente terminar abruptamente, o script pode ficar carregado a fazer polling sem efeito
   (`docs/capability-matrix.md:84-87`).
@@ -232,9 +249,13 @@ palavras-passe ou segredos em SQLite.
 
 **Riscos residuosos:**
 
-- As permissões do ficheiro SQLite dependem do `umask` do sistema — o código não aplica
-  explicitamente `0600`. Em casa com permissões normais (0700) isso é suficiente, mas não é
-  garantido em pastas de dados partilhadas.
+- `0600` é aplicado explicitamente ao ficheiro SQLite principal e a `-wal`/`-shm` depois da
+  abertura e das migrações, e aos ficheiros KConfig depois de `sync()` (`settings`, preferências e
+  confiança de plugins). Testes: `databaseFilesArePrivate`, `configFilesArePrivateAfterSync`.
+  O script KWin é a excepção deliberada (`0644`, ver §3) porque o compositor precisa de o ler.
+- Se a pasta de dados for partilhada com outros UIDs, a permissão do ficheiro não protege contra
+  eliminação/substituição por quem tem permissão de escrita na pasta; essa configuração não é
+  criada pela aplicação.
 - A segunda ligação SQLite usada para o histórico de automatizações não tem teste de concorrência
   (Task 9, deferido).
 - `Database::open()/initialize()/applyMigrations()` aceitam `error == nullptr` (alargamento
@@ -263,7 +284,8 @@ estão implementadas e testadas: ausência de shell, validação de fronteira (i
 do esquema 2), transacções, protocolo v2 fechado com canais de estado/resultado separados,
 correspondência conservadora com falha explícita e confiança explícita de plugins. Os riscos
 acima são conhecidos, aceites para o MVP e listados aqui para não serem confundidos com
-protecções existentes. Antes de uma publicação ampla devem ser priorizados: limite/autenticação
-no agente D-Bus e exclusividade da segunda instância (limitações MVP documentadas, não
-implementadas), permissões explícitas da base de dados, vinculação de confiança ao conteúdo dos
-manifestos, e validação em sessão real de multi-monitor, escala mista e janelas GTK/XWayland.
+protecções existentes. A Fase 3.2 fechou o limite de bytes e a verificação de UID no agente D-Bus
+assim como as permissões `0600` de SQLite/KConfig; a exclusividade da segunda instância passou a
+ser aplicada (`org.linuxcontext.App`). Antes de uma publicação ampla devem ser priorizados:
+vinculação de confiança ao conteúdo dos manifestos, e validação em sessão real de multi-monitor,
+escala mista e janelas GTK/XWayland.

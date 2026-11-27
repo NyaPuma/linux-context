@@ -5,6 +5,7 @@
 #include <QDBusAbstractAdaptor>
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
+#include <QDBusContext>
 #include <QDBusMessage>
 #include <QDir>
 #include <QElapsedTimer>
@@ -17,11 +18,14 @@
 #include <QTimer>
 #include <QUuid>
 #include <QtTest>
+#include <unistd.h>
 #include <utility>
 
 using namespace WindowProtocol;
 
 namespace {
+
+constexpr qsizetype kMaxPayloadBytes = 64 * 1024;
 
 Command sampleCommand(CommandKind kind) {
     Command command;
@@ -116,6 +120,11 @@ QJsonObject stateEvent(const QString& id, const QString& kind, const WindowInfo&
     return event;
 }
 
+QString paddedJson(const QByteArray& json, qsizetype size) {
+    const QString base = QString::fromUtf8(json);
+    return base + QString(qMax<qsizetype>(0, size - base.size()), QLatin1Char(' '));
+}
+
 QList<WindowInfo> twoOutputs() {
     WindowInfo first;
     first.outputName = QStringLiteral("eDP-1");
@@ -167,6 +176,13 @@ class FakeScriptingAdaptor final : public QDBusAbstractAdaptor {
     int m_loadedQueries = 0;
 };
 
+class AgentOwner final : public QObject, public QDBusContext {
+    Q_OBJECT
+
+  public:
+    explicit AgentOwner(QObject* parent = nullptr) : QObject(parent) {}
+};
+
 } // namespace
 
 class WindowProtocolTest final : public QObject {
@@ -193,6 +209,9 @@ class WindowProtocolTest final : public QObject {
     void windowIdentityFieldsRoundTrip();
     void pushStateEmitsWindowEventWithoutCompleting();
     void pushStateRejectsMalformedEvents();
+    void oversizedPushPayloadsAreRejected();
+    void dbusPushFromOwnUidIsAccepted();
+    void peerUidIsComparedWithProcessUid();
     void outputResolutionPrefersIdentityThenIndex();
     void restoreTargetsCarryOutputIdentity();
     void unavailableMonitorIsNeverSuccess();
@@ -869,6 +888,96 @@ void WindowProtocolTest::pushStateRejectsMalformedEvents() {
     bad[QStringLiteral("window")] = QJsonObject();
     protocol.handleStateMessage(bad);
     QCOMPARE(events, 0);
+}
+
+void WindowProtocolTest::oversizedPushPayloadsAreRejected() {
+    WindowProtocolSession protocol(3000);
+    bool completed = false;
+    BackendResult result;
+    protocol.execute(sampleCommand(CommandKind::List), [&completed, &result](BackendResult value) {
+        completed = true;
+        result = value;
+    });
+    QList<QPair<WindowInfo, bool>> events;
+    QObject::connect(
+        &protocol, &WindowProtocolSession::windowEvents, &protocol,
+        [&events](const WindowInfo& info, bool added) { events.append(qMakePair(info, added)); });
+
+    KWinAgentAdaptor adaptor(&protocol, nullptr);
+    const QByteArray response =
+        QJsonDocument(responseFor(QStringLiteral("req-1"), CapabilityStatus::Supported))
+            .toJson(QJsonDocument::Compact);
+    const QString oversized = paddedJson(response, kMaxPayloadBytes + 1);
+    QCOMPARE(oversized.toUtf8().size(), kMaxPayloadBytes + 1);
+    adaptor.PushResult(QStringLiteral("req-1"), oversized);
+    QVERIFY(!completed);
+    QCOMPARE(protocol.pendingCount(), 1);
+
+    const WindowInfo window = richWindow();
+    const QByteArray event =
+        QJsonDocument(stateEvent(QStringLiteral("event-1"), QStringLiteral("windowAdded"), window))
+            .toJson(QJsonDocument::Compact);
+    adaptor.PushState(QStringLiteral("event-1"), paddedJson(event, kMaxPayloadBytes + 1));
+    QCOMPARE(events.size(), 0);
+
+    // Limite exacto: o payload ainda é aceite e processado.
+    adaptor.PushResult(QStringLiteral("req-1"), paddedJson(response, kMaxPayloadBytes));
+    QVERIFY(completed);
+    QCOMPARE(result.status, CapabilityStatus::Supported);
+    adaptor.PushState(QStringLiteral("event-1"), QString::fromUtf8(event));
+    QCOMPARE(events.size(), 1);
+    QVERIFY(events.first().second);
+    QCOMPARE(events.first().first.id, window.id);
+}
+
+void WindowProtocolTest::dbusPushFromOwnUidIsAccepted() {
+    auto bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected()) {
+        QSKIP("session bus indisponível");
+    }
+
+    // Elementos D-Bus não podem começar por dígito: prefixar o UUID com letra.
+    const QString suffix = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    const QString service = QStringLiteral("org.linuxcontext.test.Agent.a") + suffix;
+    const QString path = QStringLiteral("/linuxcontext/test");
+    WindowProtocolSession protocol(3000);
+    bool completed = false;
+    BackendResult result;
+    protocol.execute(sampleCommand(CommandKind::List), [&completed, &result](BackendResult value) {
+        completed = true;
+        result = value;
+    });
+    AgentOwner owner;
+    new KWinAgentAdaptor(&protocol, &owner);
+    QVERIFY(bus.registerObject(path, &owner));
+    QVERIFY(bus.registerService(service));
+
+    const QByteArray payload =
+        QJsonDocument(responseFor(QStringLiteral("req-1"), CapabilityStatus::Supported))
+            .toJson(QJsonDocument::Compact);
+    QDBusMessage call = QDBusMessage::createMethodCall(
+        service, path, QStringLiteral("org.linuxcontext.Agent1"), QStringLiteral("PushResult"));
+
+    call.setArguments({QStringLiteral("req-1"), paddedJson(payload, kMaxPayloadBytes + 1)});
+    const QDBusMessage oversized = bus.call(call, QDBus::Block, 3000);
+    QCOMPARE(oversized.type(), QDBusMessage::ErrorMessage);
+    QCOMPARE(oversized.errorName(), QStringLiteral("org.freedesktop.DBus.Error.InvalidArgs"));
+    QVERIFY(!completed);
+
+    call.setArguments({QStringLiteral("req-1"), QString::fromUtf8(payload)});
+    const QDBusMessage reply = bus.call(call, QDBus::Block, 3000);
+    QVERIFY2(reply.type() != QDBusMessage::ErrorMessage, qPrintable(reply.errorMessage()));
+    QVERIFY(completed);
+    QCOMPARE(result.status, CapabilityStatus::Supported);
+
+    bus.unregisterService(service);
+    bus.unregisterObject(path);
+}
+
+void WindowProtocolTest::peerUidIsComparedWithProcessUid() {
+    const auto ownUid = static_cast<uint>(::getuid());
+    QVERIFY(KWinAgentAdaptor::uidIsAllowed(ownUid));
+    QVERIFY(!KWinAgentAdaptor::uidIsAllowed(ownUid + 1));
 }
 
 void WindowProtocolTest::outputResolutionPrefersIdentityThenIndex() {
