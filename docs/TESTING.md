@@ -245,7 +245,7 @@ foram obtidas com o backend `screenshot2` do MCP `kwin-mcp`, com cobertura compl
 |---|---|
 | `docs/screenshots/p3-dark-main.png` | Tema escuro, janela principal com contexto de nome longo elidido, barra «Capacidades do compositor: Backend kwin-wayland pronto» e botões de acções/captura/reposição. Estado real do backend, não sucesso simulado. |
 | `docs/screenshots/p3-light-preferences.png` | Tema Light seleccionado em Preferências e aplicado à janela (fundo claro, texto escuro sem sobreposição), com densidade `Comfortable` e apresentação `List`. Após a captura, o tema foi reposto para `System`. |
-| `docs/screenshots/p3-light-150-scale.png` | `QT_SCALE_FACTOR=1.5`, tema claro, layout legível e sem clipping. A barra diz «Backend indisponível»: esta janela era uma **segunda instância simultânea** e o nome D-Bus `org.linuxcontext.Agent` é exclusivo. Isto é uma limitação conhecida, documentada — não é uma prova de restauro nem de multi-instância. |
+| `docs/screenshots/p3-light-150-scale.png` | `QT_SCALE_FACTOR=1.5`, tema claro, layout legível e sem clipping. A barra diz «Backend indisponível»: esta janela era uma **segunda instância simultânea** capturada **antes** da política de instância única da Fase 3.2. Hoje a segunda instância levanta a primeira via `Raise()` e termina com código 0 (ADR-0007). A imagem é histórica — não é prova de restauro nem do comportamento actual. |
 
 Verificação adicional repetida nesta task: com nenhuma instância a correr, o arranque de
 `build/dev/bin/linux-context` registou `org.linuxcontext.Agent` no barramento de sessão (confirmado
@@ -264,7 +264,8 @@ por `org.freedesktop.DBus.ListNames`) e o script v2 instalado em
       cobertura unitária; `outputName` tem cobertura real no KWin virtual.
 - [ ] Janelas GTK, XWayland, transitórias e maximizadas/minimizadas/fullscreen em sessão real.
 - [ ] Leitor de ecrã completo (apenas nomes/estados AT-SPI inspeccionados).
-- [ ] Segunda instância simultânea: «Backend indisponível» por exclusividade do nome D-Bus.
+- [x] Instância única com `org.linuxcontext.App.Raise()`: a segunda instância levanta a primeira e sai com código 0, sem «Backend indisponível» (Fase 3.2; ver secção final e ADR-0007).
+- [ ] Mudança de janela activa por `Raise()` em Wayland: o KWin pode recusar a transferência de foco; o garantido é sinal + `show`/`raise`.
 - [ ] Artefactos assinados, Flatpak, GitHub Actions e revisão formal de licenças de terceiros.
 
 ## Integração real fechar→reabrir→restaurar (2026-11-27, Fase 3.2)
@@ -359,3 +360,99 @@ Não verificado: dois monitores físicos, `outputSerial` não vazio, escala mist
 alteração da ordem numérica dos ecrãs, desconexão/reconexão e ciclo completo de
 restauro pela aplicação com layout multi-ecrã. O comando `session_stop` foi chamado
 e o KWin isolado removido no fim.
+
+## QA final da Fase 3.2 (Task 6, 2026-11-27)
+
+Comandos executados neste branch (`phase32-real-validation`, HEAD `25ee669`), com saídas reais —
+nada abaixo é extrapolado de uma execução anterior. Os quatro graus de evidência usados no
+relatório são `unit-tested`, `simulated backend`, `actual compositor verification` e
+`unverified`, definidos em `docs/decisions/ADR-0007-instance-and-hardening.md`.
+
+### Build e testes (grafo `unit-tested`)
+
+```text
+cmake --preset dev && cmake --build --preset dev && ctest --preset dev --output-on-failure
+  exit 0; 15/15 alvos aprovados; Total Test time (real) = 2.92 sec
+  1/15 appstreamtest, 2/15 workspace-repository, 3/15 workspace-list-model,
+  4/15 workspace-serializer, 5/15 schema-migrations, 6/15 activation-service,
+  7/15 window-protocol, 8/15 settings, 9/15 automation-engine, 10/15 plugin-registry,
+  11/15 desktop-environment, 12/15 window-identity, 13/15 window-matcher,
+  14/15 window-startup-tracker, 15/15 instance-controller
+cmake --preset release && cmake --build --preset release && ctest --preset release --output-on-failure
+  exit 0; 15/15 alvos aprovados; Total Test time (real) = 4.79 sec
+  build completo: [142/142] Linking CXX executable bin/tst_window_startup_tracker
+```
+
+Os testes da Fase 3.2 incluem: empate local com atribuição global única, grafos densos e
+simétricos com falha rápida, `Raise()` e conflito de nome, descarrego pelo caminho carregado,
+limite de 64 KiB, UID de peer (incluindo `NextCommand`), `0600` em SQLite/KConfig e o serviço de
+instância única. Cobertura adicional em sessão real está nas secções anteriores e no relatório da
+Task 6 do SDD.
+
+### Análise estática e validadores
+
+```text
+git clang-format --diff HEAD        -> exit 0; "no modified files to format"
+git diff --check                    -> exit 0
+clang-tidy -p /tmp/opencode/p32qa/compile-db --quiet --warnings-as-errors=  (20 ficheiros src/*.cpp)
+  exit 0; 174 diagnósticos "warning:", 0 erros
+  compile DB filtrada como no CI: removido -mno-direct-extern-access (96 entradas)
+clazy-standalone -p /tmp/opencode/p32qa/compile-db  (20 ficheiros src/*.cpp)
+  exit 0; 0 erros; 249 linhas de aviso (39 únicos), incluindo ruído conhecido
+  -Wunknown-warning-option (-Wlogical-op é flag GCC) e range-loop-detach preexistente
+/usr/lib/qt6/bin/qmllint -E src/qml/*.qml
+  exit 0; 0 erros de sintaxe; 469 avisos (467 unqualified, 1 missing-property,
+  1 Quick.layout-positioning). qmllint não está no PATH; o caminho real é /usr/lib/qt6/bin/qmllint
+appstreamcli validate --no-net org.linuxcontext.LinuxContext.metainfo.xml
+  exit 0; "✔ Validação bem sucedida: redundante: 1"
+desktop-file-validate org.linuxcontext.LinuxContext.desktop
+  exit 0; sem saída
+msgfmt --check --check-header -o /dev/null po/linux-context.pot
+  exit 0; 4 avisos de cabeçalho predefinido
+python3 JSON check (CMakePresets.json) -> OK
+clang-format --dry-run -Werror em todo o src  -> 74 violações preexistentes em 8 ficheiros
+  (estilo LLVM/Attach configurado vs código Allman antigo). Não reformatei: as linhas alteradas
+  estão limpas segundo git clang-format --diff HEAD.
+```
+
+`clang-tidy`/`clazy-standalone` analisaram apenas os 20 ficheiros `src/*.cpp` (o âmbito do CI),
+não `tests/*.cpp`. As contagens acima são da versão 23.1.5 das ferramentas LLVM instaladas nesta
+máquina; versões diferentes podem produzir números diferentes.
+
+### Verificação visual (capturas reais já guardadas)
+
+Sessão actual: `XDG_SESSION_TYPE=wayland`, `WAYLAND_DISPLAY=wayland-1`,
+`XDG_CURRENT_DESKTOP=KDE`; `kscreen-doctor -o` reporta um único ecrã físico `eDP-1`,
+1920x1080, `Scale: 1`. Reinspeccionei as capturas existentes em `docs/screenshots/` e
+`docs/evidence/`; **não** foram criadas capturas novas nesta task.
+
+| Captura | Verificação observada |
+|---|---|
+| `docs/screenshots/p3-dark-main.png` | Tema escuro: janela principal com «Backend kwin-wayland pronto», nome longo elidido, sem sobreposição; captura de ecrã completa a 100 %. |
+| `docs/screenshots/p3-light-preferences.png` | Tema `Light` aplicado em Preferências (fundo claro, texto escuro legível), densidade `Comfortable` e vista `List`; sem clipping. |
+| `docs/screenshots/p3-light-150-scale.png` | `QT_SCALE_FACTOR=1.5`: texto e botões legíveis e sem clipping. É uma imagem histórica de segunda instância anterior à política de `Raise()`; não representa o comportamento actual. |
+| `docs/screenshots/p32c-08-restore-success.png` | Ciclo real: caixa «Activação terminada» com `Disposição reposta: 5 janela(s) [backend: supported]` e Konsole/Dolphin nas posições restauradas, com novos IDs de janela. |
+| `docs/screenshots/p32a-04-restore-failed-dynamic-title.png` | Falha segura e explícita por título dinâmico, sem mover janelas. |
+| `docs/screenshots/p32e-10-ambiguous-same-app.png` | Falha segura por ambiguidade com duas janelas da mesma aplicação. |
+| `docs/evidence/p32-two-outputs-backend-ready.png` e `p32-two-outputs-after-move-by-name.png` | KWin **virtual** com dois ecrãs (workspace 2560x800): backend pronto e duas janelas reais, uma por ecrã, após movimento por `output.name`. |
+
+Escala disponível no ecrã físico: 100 % (observada nas capturas e `kscreen-doctor`); 150 % foi
+exercitado via `QT_SCALE_FACTOR=1.5`. 125 % e 200 % **não** foram exercitados. Temas claro e
+escuro foram verificados nas capturas reais; leitor de ecrã completo e navegação por teclado
+foram verificados apenas em parte (nomes/estados AT-SPI), como nas secções anteriores.
+
+### Evidência real e limitações da Fase 3.2
+
+- `actual compositor verification`: ciclo fechar→reabrir→restaurar em sessão live com janelas
+  lançadas apenas pelo procedimento (`docs/INTEGRATION_PROCEDURE.md`, logs e capturas em
+  `docs/screenshots/`); `Raise()` chegou ao handler QML via `busctl`, e o `dbus-monitor` capturou
+  `unloadScript(<caminho completo>)` no shutdown limpo, sem afectar scripts alheios (relatórios
+  das Tasks 2 e 4).
+- `actual compositor verification` com fonte de comandos simulada: KWin virtual com dois ecrãs,
+  script v2 e janelas reais; o cliente Python apenas substitui a origem dos comandos
+  (`docs/evidence/p32-two-outputs-final-geometry.log`). Monitores físicos não foram usados.
+- `unverified`: UID estrangeiro real num chamado D-Bus (sem `CAP_SETUID`), janela activa após
+  `Raise()` (política de foco do KWin), dois monitores físicos, escala mista, ordem numérica dos
+  ecrãs, desconexão/reconexão, GTK/XWayland/transitórias e execução de Flatpak/CI.
+- A disposição de cada achado de segurança, incluindo os que permanecem aceites ou não
+  verificados, está em `docs/SECURITY_AUDIT.md` (secção «Disposição final dos riscos residuais»).

@@ -43,9 +43,15 @@ Coordena casos de utilização. `ActivationService` valida o contexto, calcula o
 pede confirmação quando necessário e executa acções através de interfaces. Para janelas,
 `WindowMatcher::match()` é uma função pura e determinística que pontua selectores contra janelas
 observadas (`None`/`Weak`/`Probable`/`High`/`Exact`); só `High`/`Exact` autorizam movimento e
-empates no melhor nível são ambíguos. `WindowStartupTracker` espera por janelas esperadas usando
-`listWindows` e eventos `windowAdded`/`windowRemoved`, com progresso, timeout e cancelamento —
-sem bloquear a thread GUI e com guardas contra callbacks após destruição.
+empates no melhor nível são ambíguos. O matching usa agora uma **atribuição global um-para-um**
+sobre arestas `Exact`/`High`: dois óptimos com o mesmo perfil são `ambiguous` e nada é movido;
+`Weak`/`Probable` nunca entram no grafo. O contrato público continua a ser um `WindowMatch` por
+selector, na ordem de entrada, para preservar progresso e restauro tudo-ou-nada
+(`docs/decisions/ADR-0007-instance-and-hardening.md`). `WindowStartupTracker` espera por janelas
+esperadas usando `listWindows` e eventos `windowAdded`/`windowRemoved`, com progresso, timeout e
+cancelamento — sem bloquear a thread GUI e com guardas contra callbacks após destruição.
+`InstanceController` aplica a instância única (`org.linuxcontext.App.Raise()`) antes da
+inicialização do backend e emite `raiseRequested` para a apresentação.
 
 ### Ports / interfaces
 
@@ -53,7 +59,7 @@ Contratos como `ApplicationLauncher`, `WindowManagerBackend`, `VirtualDesktopBac
 
 ### Infrastructure
 
-Implementações concretas: SQLite, descoberta de aplicações `.desktop`, D-Bus, KWin Script, XDG Desktop Portal e integrações futuras.
+Implementações concretas: SQLite, descoberta de aplicações `.desktop`, D-Bus, KWin Script, XDG Desktop Portal e integrações futuras. O agente D-Bus verifica o UID do chamador em `NextCommand`/`PushState`/`PushResult` e rejeita payloads com mais de 64 KiB antes de os analisar; SQLite/KConfig recebem `0600` explícito. O script KWin permanece `0644` porque o compositor o lê; falhas de aplicação de permissões são avisadas.
 
 ### Presentation
 
@@ -128,7 +134,16 @@ O sistema de plugins deve ser acrescentado apenas depois de estabilizar os contr
 Domain, Application, Presentation e Infrastructure estão implementados: `Workspace` com
 `iconName`, `accentColor`, `tags`, `favorite`, `archived`, `sortOrder` e `updatedAt`; `Database`
 com migrações versionadas em transacção (`schema_migrations`, agora até à versão 4);
-`ActivationService`, `WindowMatcher`, `WindowStartupTracker`, serialização de esquema 2,
-repositório SQLite e backend KWin v2. O QML continua dedicado à apresentação: o estado do backend
-e o progresso do restauro chegam por propriedades expostas por C++, sem regras de negócio em QML.
-Limitações reais e validação em sessão estão em `docs/capability-matrix.md` e `docs/TESTING.md`.
+`ActivationService`, `WindowMatcher` com atribuição global, `WindowStartupTracker`,
+`InstanceController`, serialização de esquema 2, repositório SQLite e backend KWin v2. No shutdown
+limpo, `main.cpp` desregista os serviços e descarrega o script pelo caminho completo usado no
+carregamento, sem afectar scripts alheios. O QML continua dedicado à apresentação: o estado do
+backend, o progresso do restauro e `raiseRequested` chegam por propriedades/sinais expostos por
+C++, sem regras de negócio em QML.
+
+A evidência é mantida em quatro graus distintos — `unit-tested`, `simulated backend`,
+`actual compositor verification` e `unverified` — definidos em
+`docs/decisions/ADR-0007-instance-and-hardening.md` e aplicados em
+`docs/capability-matrix.md`. O ciclo real fechar→reabrir→restaurar correu em Plasma Wayland com
+um ecrã físico; a sondagem de dois ecrãs correu num KWin **virtual** real. Limitações e comandos
+em `docs/TESTING.md` e `docs/SECURITY_AUDIT.md`.
