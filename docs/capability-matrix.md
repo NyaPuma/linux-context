@@ -1,7 +1,8 @@
 # Matriz de capacidades — KDE Plasma 6 / Wayland
 
-Estado verificado em 2026-11-26 numa sessão real: KWin 6.8.3, Qt 6.12.1, Plasma Wayland,
-1 ecrã (`eDP-1`, 1920x1080, escala 1), 1 área de trabalho virtual.
+Estado verificado em 2026-11-27 numa sessão real: KWin 6.8.3, Qt 6.12.1, Plasma Wayland,
+1 ecrã (`eDP-1`, 1920x1080, escala 1), 1 área de trabalho virtual. A Fase 3.1 elevou o protocolo
+para a versão 2; a matriz continua limitada ao que foi realmente exercitado nessa sessão.
 
 ## Matriz por compositor detectado
 
@@ -11,7 +12,7 @@ um IPC qualquer.
 
 | Compositor detectado | Backend validado | Capacidades anunciadas | Apresentação na interface |
 |---|---|---|---|
-| `PlasmaWayland` | Sim — KWin Script `org.linuxcontext.kwin.v1` | As cinco capacidades abaixo, em interseção com as declaradas pelo backend | Estado real da sondagem D-Bus |
+| `PlasmaWayland` | Sim — KWin Script `org.linuxcontext.kwin.v2` | As cinco capacidades abaixo, em interseção com as declaradas pelo backend | Estado real da sondagem D-Bus |
 | `PlasmaX11` | Não | Nenhuma | «sem backend validado — capacidades por validar» |
 | `GnomeWayland` | Não | Nenhuma | «sem backend validado — capacidades por validar» |
 | `Sway` | Não | Nenhuma | «sem backend validado — capacidades por validar» |
@@ -25,17 +26,29 @@ e, quando uma capacidade não foi exercitada em sessão múltipla, o limite est�
 
 ## Protocolo
 
-- Nome/versão: `org.linuxcontext.kwin.v1`, versão `1`. Qualquer outra versão é recusada.
+- Nome/versão: `org.linuxcontext.kwin.v2`, versão `2`. A versão 1 é recusada nos dois lados
+  (sem degrade silencioso); o script e o agente têm de ser actualizados em conjunto.
 - Transporte: barramento D-Bus de sessão (sempre local). A aplicação expõe
   `org.linuxcontext.Agent`, objecto `/linuxcontext`, interface `org.linuxcontext.Agent1`:
   - `NextCommand() -> s`: devolve o próximo comando JSON (ou `""`).
-  - `PushResult(id, json)` e `PushState(id, json)` (ambos `ss`): recebem resultados do script.
+  - `PushResult(id, json)` (`ss`): **conclui** pedidos.
+  - `PushState(id, json)` (`ss`): publica apenas eventos de estado
+    `{"kind":"windowAdded"|"windowRemoved","window":{...}}`; o agente encaminha-os para o
+    acompanhamento de arranque, nunca para a conclusão de comandos. Eventos malformados são
+    rejeitados.
+- Cada `WindowInfo` v2 inclui `internalId`, `caption`, `appId`, `desktopFileName`,
+  `resourceClass`, `resourceName`, `windowRole`, `normalWindow`, `transient`, `pid`, `geometry`,
+  `desktop`, `screen`, `output.name` e `output.serialNumber` (campos limitados por tamanho).
+- Cada `WindowTarget` de `restore`/`move` pode transportar `outputName` e `outputSerial` além do
+  índice legado. O script resolve o ecrã por `serialNumber` ou `name` primeiro; se o alvo não
+  existir, devolve `unavailable` com o nome/serial em falta e não move a janela.
 - Comandos: `list`, `capture`, `restore`, `move`, `switchDesktop`, com `id`, `protocol`,
   `version` e `payload` validados nos dois lados.
 - Resultados: `ok`, `unsupported`, `unavailable`, `permission-required`, `failed`, `timeout`.
   `timeout` é exposto à aplicação como `Failed`, nunca como sucesso.
-- Timeout de pedido: 3 s. Janelas desaparecidas ou não movíveis produzem `Failed` com os IDs
-  explicitos na mensagem; nunca se reporta sucesso parcial como sucesso completo.
+- Timeout de pedido: 3 s. O restauro com selectores persistentes acrescenta uma espera central
+  de 20 s (configurável) com progresso `matched/total` e cancelamento; se algum selector ficar em
+  falta, fraco, provável ou ambíguo, **nenhuma** janela é movida.
 - Todo o comando enviado é revalidado pelo mesmo validador antes de entrar na fila; um comando
   inválido devolve `Failed` sem chegar ao script. O script exige `targets` como lista (máx. 256),
   coordenadas finitas e largura/altura positivas.
@@ -44,9 +57,10 @@ e, quando uma capacidade não foi exercitada em sessão múltipla, o limite est�
   com os IDs em falta se as janelas nunca aparecerem.
 - O script é instalado por utilizador em `$XDG_DATA_HOME/kwin/scripts/linux-context/`
   (`metadata.json` + `contents/code/main.js`), sem root, recusa symlinks. Não executa comandos externos:
-  usa apenas `callDBus`, `workspace.stackingOrder`, `window.internalId`, `frameGeometry`,
-  `output.name` (via índice de `workspace.screens`), `desktops`, `moveable`, `resizeable`,
-  `sendClientToScreen` e `setCurrentDesktopForScreen`.
+  usa apenas `callDBus`, `workspace.stackingOrder`, a API documentada de `window`
+  (`internalId`, `desktopFileName`, `resourceClass`, `resourceName`, `windowRole`, `caption`,
+  `normalWindow`, `transient`, `pid`, `frameGeometry`, `desktops`, `moveable`, `resizeable`),
+  `output.name`/`output.serialNumber`, `sendClientToScreen` e `setCurrentDesktopForScreen`.
 
 ## Capacidades
 
@@ -56,10 +70,14 @@ e, quando uma capacidade não foi exercitada em sessão múltipla, o limite est�
 | `MoveResizeWindows` | `Supported` por janela | `move` com a geometria actual de uma janela Dolphin devolveu `ok` | `moveable === false` ou `resizeable === false` (ex.: painéis Plasmashell) devolve `Failed` com `immutableWindows`; não é ignorado |
 | `SwitchVirtualDesktop` | `Supported` | `switchDesktop(0, ecrã actual)` devolveu `ok` | Sessão de teste tem apenas 1 desktop; troca entre vários desktops não foi exercitada |
 | `MoveWindowBetweenDesktops` | `Supported` por API; não verificado em sessão múltipla | Script usa `window.desktops = [workspace.desktops[i]]` | Índice de desktop é posicional e pode mudar se a topologia virtual mudar; sessão de teste tem 1 desktop |
-| `IdentifyDisplays` | `Supported` | Janelas reportaram `screen = 0`, correspondente a `eDP-1` | É devolvido apenas o índice; nomes e mapeamento multi-monitor não são persistidos |
+| `IdentifyDisplays` | `Supported` para o ecrã actual | Janelas reportaram `screen = 0`, correspondente a `eDP-1`; a v2 captura também `output.name`/`serialNumber` | Índice legado ainda é usado como fallback; mapeamento com dois ecrãs, scale misto e mudança de topologia **não** foram validados |
 
 - `desktop` e `screen` de cada janela são opcionais no formato exportado (compatível com exports
   antigos) e reaplicados por janela no restauro; valores inválidos falham em vez de serem ignorados.
+- O esquema 2 acrescenta `selector` por janela. Layouts antigos (esquema 1) são migrados na
+  importação e pela migração SQLite 4; quando todas as regras só têm `legacyWindowId`, o restauro
+  mantém o caminho directo original. Confiança: `Exact`/`High` movem; `Weak`/`Probable`/ambíguo
+  bloqueiam. Ver `docs/decisions/ADR-0006-window-identity.md`.
 
 ## Estados explícitos
 
@@ -77,10 +95,18 @@ e, quando uma capacidade não foi exercitada em sessão múltipla, o limite est�
   universal para isso.
 - A captura guarda geometria da moldura (`frameGeometry`), não o estado completo (minimizada,
   ecrã inteiro, maximização, actividades ou estado de tiling).
-- Alterações de escala/topologia entre captura e restauro não são reconciliadas: os índices de
-  ecrã/desktop são reinterpretados no momento do restauro e podem não corresponder ao layout original.
+- Alterações de escala/topologia entre captura e restauro não são reconciliadas: a v2 prefere
+  serial/nome do ecrã, mas os índices de ecrã/desktop ainda são fallback e podem não corresponder
+  ao layout original. Não há validação em sessão com dois ecrãs.
 - Janelas XWayland, diálogos transitórios, GTK e aplicações Qt não foram todas exercitadas; a matriz
-  acima não afirma compatibilidade para esses casos.
+  acima não afirma compatibilidade para esses casos. O matcher exclui janelas transitórias e não
+  normais em vez de arriscar movê-las.
+- O nome D-Bus `org.linuxcontext.Agent` é exclusivo por sessão: uma **segunda instância**
+  simultânea não o consegue registar e mostra «Backend indisponível». A captura
+  `p3-light-150-scale.png` mostra exactamente esse estado; não é uma prova de restauro nem de
+  suporte multi-instância. A primeira instância continua funcional.
+- A sonda ao vivo de 2026-11-27 confirmou o registo de `org.linuxcontext.Agent` e o script v2
+  instalado ao nível do utilizador, com «Backend kwin-wayland pronto» na primeira instância.
 - O script pode permanecer carregado no KWin se o agente terminar abruptamente; nesse caso faz
   polling de `NextCommand` sem efeito. Pode ser descarregado com
   `org.kde.kwin.Scripting.unloadScript`.

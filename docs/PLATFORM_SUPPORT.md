@@ -6,7 +6,7 @@ Linux é a única plataforma-alvo, mas não existe uma API universal de gestão 
 
 | Ambiente | Prioridade | Abordagem | Estado |
 |---|---:|---|---|
-| KDE Plasma 6 / Wayland | 1 | KWin Script + protocolo `org.linuxcontext.kwin.v1` + D-Bus de sessão | Backend validado em sessão real; capacidades em `docs/capability-matrix.md` |
+| KDE Plasma 6 / Wayland | 1 | KWin Script + protocolo `org.linuxcontext.kwin.v2` + D-Bus de sessão | Backend validado em sessão real; capacidades em `docs/capability-matrix.md` |
 | KDE Plasma / X11 | 2 | APIs KDE/X11 existentes, se justificadas | Detectável; sem backend validado (por validar) |
 | GNOME / Wayland | 3 | Extensão GNOME e APIs/portais suportados | Detectável; sem prova de conceito (por validar) |
 | Sway | 4 | IPC do Sway | Detectável; sem prova de conceito (por validar) |
@@ -70,7 +70,16 @@ Não assumir que a aplicação consegue enumerar ou posicionar janelas de outras
 
 ## KDE Plasma
 
-O KWin dispõe de scripting API para manipulação de janelas. O backend usa um script pequeno, versionado (`org.linuxcontext.kwin.v1`), instalado ao nível do utilizador em `$XDG_DATA_HOME/kwin/scripts/linux-context/` e carregado por `org.kde.kwin.Scripting`. O script valida `protocol`, `version`, `id` e payloads, usa apenas `callDBus` e a API documentada, e não executa comandos externos. A aplicação expõe o agente D-Bus apenas no barramento de sessão. Ver `docs/capability-matrix.md` para o que foi realmente verificado.
+O KWin dispõe de scripting API para manipulação de janelas. O backend usa um script pequeno, versionado (`org.linuxcontext.kwin.v2`), instalado ao nível do utilizador em `$XDG_DATA_HOME/kwin/scripts/linux-context/` e carregado por `org.kde.kwin.Scripting`. O script valida `protocol`, `version`, `id` e payloads, usa apenas `callDBus` e a API documentada, e não executa comandos externos. A aplicação expõe o agente D-Bus apenas no barramento de sessão.
+
+A v2 publica atributos de identidade por janela e eventos `windowAdded`/`windowRemoved` num canal
+de estado separado dos resultados. O restauro usa selectores persistentes e recusa-se a mover
+janelas com correspondência fraca ou ambígua. Ver `docs/decisions/ADR-0006-window-identity.md` e
+`docs/capability-matrix.md` para o que foi realmente verificado.
+
+**Limitações concretas:** o nome do agente é exclusivo por sessão (uma segunda instância mostra
+«Backend indisponível»); multi-monitor, escala mista e janelas GTK/XWayland/transitórias não foram
+validados. Nada disto é anunciado como suporte.
 
 ## GNOME e wlroots
 

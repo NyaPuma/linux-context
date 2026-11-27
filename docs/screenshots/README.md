@@ -1,7 +1,8 @@
 # Capturas de validação visual
 
 Este directório guarda capturas da interface em sessão **Plasma Wayland real**
-(KWin 6.8.3, ecrã `eDP-1` 1920x1080), recolhidas em 2026-11-26.
+(KWin 6.8.3, ecrã `eDP-1` 1920x1080), recolhidas em 2026-11-26 e, para as capturas `p3-*`,
+em 2026-11-27 durante a validação da Fase 3.1.
 
 | Ficheiro | Estado verificado |
 |---|---|
@@ -10,6 +11,9 @@ Este directório guarda capturas da interface em sessão **Plasma Wayland real**
 | `dark-preview-empty.png` | Tema escuro, contexto sem acções: estado vazio explícito na pré-visualização. |
 | `light-main.png` | Tema claro (`BreezeLight` através de `XDG_CONFIG_HOME` isolado), lista com ícone, cor de destaque e etiquetas. |
 | `light-scaled-150.png` | Tema claro com `QT_SCALE_FACTOR=1.5`: sem clipping ou sobreposição, texto longo elidido correctamente. |
+| `p3-dark-main.png` | Fase 3.1, tema escuro: janela principal com «Backend kwin-wayland pronto», contexto de nome longo elidido e acções de janela disponíveis. |
+| `p3-light-preferences.png` | Fase 3.1, tema `Light` seleccionado em Preferências e aplicado sem sobreposição; o tema foi reposto para `System` depois da captura. |
+| `p3-light-150-scale.png` | Fase 3.1, `QT_SCALE_FACTOR=1.5`, layout legível e sem clipping. Mostra «Backend indisponível» porque era uma **segunda instância** e o nome D-Bus do agente é exclusivo — limitação conhecida, não sucesso de restauro. |
 
 ## Como foram obtidas
 
@@ -35,5 +39,8 @@ XDG_CONFIG_HOME=/tmp/lc-light-config ./build/dev/bin/linux-context
 
 Escala 150 %: acrescentar `QT_SCALE_FACTOR=1.5` ao comando anterior.
 
-`qmllint` não está instalado neste ambiente; a sintaxe QML foi validada pelo
-`qmlcachegen` executado durante `cmake --build --preset dev` e pela execução real.
+`qmllint` e `qmlcachegen` não estão no `PATH`, mas existem em `/usr/lib/qt6/bin/qmllint` e
+`/usr/lib/qt6/qmlcachegen`. Em 2026-11-27, `qmllint -E src/qml/*.qml` terminou com 0 erros de
+sintaxe (avisos de `unqualified access` para propriedades injectadas por C++), o `qmlcachegen`
+correu durante `cmake --build --preset dev/release` e a interface foi executada em Wayland real.
+Ver `docs/TESTING.md` para os resultados completos e limitações.
