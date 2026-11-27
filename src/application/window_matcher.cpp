@@ -49,6 +49,37 @@ constexpr int kWorkBudget = 1000000;
     return !persisted.isEmpty() && persisted == live;
 }
 
+// A rule needs an app identity plus at least one distinguishing criterion.
+[[nodiscard]] bool hasUserRuleIdentity(const UserMatchRule& rule) {
+    const bool hasApp = !rule.desktopFileName.isEmpty() || !rule.resourceClass.isEmpty();
+    const bool hasDetail = !rule.windowRole.isEmpty() || !rule.normalizedTitle.isEmpty();
+    return hasApp && hasDetail;
+}
+
+// Every non-empty criterion is exact; no wildcards, no partial matches.
+[[nodiscard]] bool userRuleMatches(const UserMatchRule& rule, const WindowInfo& window) {
+    if (!rule.desktopFileName.isEmpty() && rule.desktopFileName != window.desktopFileName) {
+        return false;
+    }
+    if (!rule.resourceClass.isEmpty() && rule.resourceClass != window.resourceClass) {
+        return false;
+    }
+    if (!rule.outputName.isEmpty() && rule.outputName != window.outputName) {
+        return false;
+    }
+    if (!rule.windowRole.isEmpty() && rule.windowRole != window.windowRole) {
+        return false;
+    }
+    if (!rule.normalizedTitle.isEmpty() && rule.normalizedTitle != normalizeTitle(window.title)) {
+        return false;
+    }
+    return true;
+}
+
+[[nodiscard]] QString userRuleReason(const QString& id) {
+    return id.isEmpty() ? QStringLiteral("user-rule") : QStringLiteral("user-rule:%1").arg(id);
+}
+
 [[nodiscard]] Scoring score(const WindowSelector& selector, const WindowInfo& window,
                             int ordinalInGroup) {
     if (equalNonEmpty(selector.legacyWindowId, window.id)) {
@@ -159,7 +190,15 @@ constexpr int kWorkBudget = 1000000;
 
 } // namespace
 
-QList<WindowMatch> match(const QList<WindowSelector>& selectors, const QList<WindowInfo>& windows) {
+QList<WindowMatch> match(const QList<WindowSelector>& selectors, const QList<WindowInfo>& windows,
+                         const QList<UserMatchRule>& userRules) {
+    QHash<QString, const UserMatchRule*> rulesById;
+    for (const UserMatchRule& rule : userRules) {
+        if (rule.enabled && hasUserRuleIdentity(rule)) {
+            rulesById.insert(rule.id, &rule);
+        }
+    }
+
     // Ordinal is the position inside the per-app group of the live stacking order.
     QList<int> ordinals(windows.size(), -1);
     QHash<QString, int> nextOrdinal;
@@ -178,6 +217,22 @@ QList<WindowMatch> match(const QList<WindowSelector>& selectors, const QList<Win
     candidatesByRule.reserve(selectors.size());
     for (int ruleIndex = 0; ruleIndex < selectors.size(); ++ruleIndex) {
         const WindowSelector& selector = selectors.at(ruleIndex);
+        const UserMatchRule* userRule =
+            selector.userRuleId.isEmpty() ? nullptr : rulesById.value(selector.userRuleId, nullptr);
+        int ruleWindow = -1;
+        if (userRule != nullptr) {
+            for (int i = 0; i < windows.size(); ++i) {
+                if (!eligible(windows.at(i)) || !userRuleMatches(*userRule, windows.at(i))) {
+                    continue;
+                }
+                if (ruleWindow >= 0) {
+                    ruleWindow = -1; // several candidates: the rule produces no edge
+                    break;
+                }
+                ruleWindow = i;
+            }
+        }
+
         QList<Candidate> candidates;
         bool appPresent = false;
         for (int i = 0; i < windows.size(); ++i) {
@@ -190,6 +245,18 @@ QList<WindowMatch> match(const QList<WindowSelector>& selectors, const QList<Win
             const Scoring scoring = score(selector, windows.at(i), ordinals.at(i));
             if (scoring.confidence != MatchConfidence::None) {
                 candidates.append({i, scoring.confidence, scoring.reason});
+            }
+            if (ruleWindow != i) {
+                continue;
+            }
+            const QString reason = userRuleReason(selector.userRuleId);
+            if (scoring.confidence == MatchConfidence::Exact) {
+                continue; // legacy identity keeps its Exact rank and reason
+            }
+            if (scoring.confidence == MatchConfidence::High) {
+                candidates.last().reason = reason;
+            } else {
+                candidates.append({i, MatchConfidence::High, reason});
             }
         }
         candidatesByRule.append(candidates);
