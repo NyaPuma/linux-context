@@ -17,6 +17,12 @@ ativado (`enable_accessibility=true`) e `dbus-monitor` disponível. Nesta máqui
 de ecrã do `grim` falham (`compositor doesn't support the screen capture protocol`); usar
 a ferramenta `screenshot` do `kwin-mcp` (backend `screenshot2`).
 
+Todos os artefactos temporários usados na execução real ficaram em `/tmp/opencode/`.
+Definir `P32_TMP=/tmp/opencode` antes de seguir os passos; os comandos abaixo usam
+`$P32_TMP`. Exemplo real: log D-Bus do ciclo C em `$P32_TMP/p32-dbus-cycleC.log`, com o PID
+do monitor em `$P32_TMP/p32-dbus-cycleC.pid`; o registo auditável da geometria final está em
+`docs/screenshots/p32c-final-geometry.log`.
+
 ## 2. Regras de segurança (obrigatórias)
 
 1. **Nunca** fechar, mover ou redimensionar janelas pré-existentes. Antes de lançar qualquer
@@ -82,7 +88,7 @@ a ferramenta `screenshot` do `kwin-mcp` (backend `screenshot2`).
 6. **Iniciar a observação de eventos antes de fechar**:
 
    ```bash
-   nohup dbus-monitor --session > /tmp/p32-dbus.log 2>&1 & echo $! > /tmp/p32-dbus.pid
+   nohup dbus-monitor --session > "$P32_TMP/p32-dbus-cycleC.log" 2>&1 & echo $! > "$P32_TMP/p32-dbus-cycleC.pid"
    ```
 
    Fechar **apenas** os dois PIDs do passo 4 (`kill -TERM`). Confirmar com
@@ -95,7 +101,7 @@ a ferramenta `screenshot` do `kwin-mcp` (backend `screenshot2`).
 
 8. **Observar e guardar evidência**:
 
-   - eventos reais do compositor: `grep -A2 'member=PushState' /tmp/p32-dbus.log` —
+   - eventos reais do compositor: `grep -A2 'member=PushState' "$P32_TMP/p32-dbus-cycleC.log"` —
      procurar `"kind":"windowAdded"` com os novos IDs, captions, PIDs e geometria inicial;
    - janelas vivas e geometria final: `window_geometry` (comparar com as geometrias do
      passo 4);
@@ -130,7 +136,7 @@ a ferramenta `screenshot` do `kwin-mcp` (backend `screenshot2`).
     ```
 
     Confirmar que só restam as janelas da baseline; `session_stop`; parar o `dbus-monitor`
-    (`kill $(cat /tmp/p32-dbus.pid)`). Se o processo da aplicação foi terminado com sinal,
+    (`kill $(cat "$P32_TMP/p32-dbus-cycleC.pid")`). Se o processo da aplicação foi terminado com sinal,
     o script KWin pode ficar carregado (`isScriptLoaded` = true); isso não afeta o
     compositor e o próximo arranque reutiliza o script.
 
