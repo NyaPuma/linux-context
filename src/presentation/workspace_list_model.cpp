@@ -186,8 +186,13 @@ bool readWindowRule(const QVariant& value, WindowRule* rule, QString* error) {
     }
     rule->windowId = object.value(QStringLiteral("windowId")).toString();
     const QVariant selector = object.value(QStringLiteral("selector"));
-    if (selector.isValid() && !readSelector(selector.toMap(), &rule->selector, error)) {
-        return false;
+    if (selector.isValid()) {
+        if (selector.typeId() != QMetaType::QVariantMap) {
+            return rejectRule(error, QStringLiteral("O selector da regra tem de ser um objecto."));
+        }
+        if (!readSelector(selector.toMap(), &rule->selector, error)) {
+            return false;
+        }
     }
     return readIntField(object, QStringLiteral("x"), std::numeric_limits<int>::min(), &rule->x,
                         error) &&
@@ -658,9 +663,9 @@ bool WorkspaceListModel::saveProfile(const QString& workspaceId, const QVariantM
     return true;
 }
 
-bool WorkspaceListModel::removeProfile(const QString& id) {
+bool WorkspaceListModel::removeProfile(const QString& workspaceId, const QString& id) {
     QString error;
-    if (!m_repository->removeProfile(id, &error)) {
+    if (!m_repository->removeProfile(workspaceId, id, &error)) {
         setErrorMessage(error);
         return false;
     }
@@ -712,9 +717,9 @@ bool WorkspaceListModel::saveUserRule(const QString& workspaceId, const QVariant
     return true;
 }
 
-bool WorkspaceListModel::removeUserRule(const QString& id) {
+bool WorkspaceListModel::removeUserRule(const QString& workspaceId, const QString& id) {
     QString error;
-    if (!m_repository->removeUserRule(id, &error)) {
+    if (!m_repository->removeUserRule(workspaceId, id, &error)) {
         setErrorMessage(error);
         return false;
     }
@@ -788,13 +793,15 @@ bool WorkspaceListModel::exportWorkspaceToFile(const QString& id, const QUrl& fi
     const QList<LaunchEntry> entries = m_repository->launchEntries(id, &error);
     const std::optional<WindowLayout> layout = m_repository->windowLayout(id, &error);
     const QList<Automation> automations = m_repository->automations(id, &error);
+    const QList<LayoutProfile> profiles = m_repository->profiles(id, &error);
+    const QList<UserMatchRule> userRules = m_repository->userRules(id, &error);
     if (!error.isEmpty()) {
         setErrorMessage(error);
         return false;
     }
 
-    const QJsonObject object =
-        WorkspaceSerializer::exportWorkspace(m_workspaces.at(row), entries, layout, automations);
+    const QJsonObject object = WorkspaceSerializer::exportWorkspace(
+        m_workspaces.at(row), entries, layout, automations, profiles, userRules);
     const QByteArray data = QJsonDocument(object).toJson(QJsonDocument::Indented);
 
     QSaveFile file(path);

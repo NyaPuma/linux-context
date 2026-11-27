@@ -134,7 +134,8 @@ QList<UserMatchRule> sampleUserRules() {
 
 QByteArray sampleExport() {
     return QJsonDocument(WorkspaceSerializer::exportWorkspace(sampleWorkspace(), sampleEntries(),
-                                                              sampleLayout(), sampleAutomations()))
+                                                              sampleLayout(), sampleAutomations(),
+                                                              {}, {}))
         .toJson(QJsonDocument::Compact);
 }
 
@@ -364,7 +365,7 @@ void WorkspaceSerializerTest::windowRulePlacementRoundTrips() {
     layout.windows = {rule};
     const QByteArray data =
         QJsonDocument(WorkspaceSerializer::exportWorkspace(sampleWorkspace(), sampleEntries(),
-                                                           layout, sampleAutomations()))
+                                                           layout, sampleAutomations(), {}, {}))
             .toJson(QJsonDocument::Compact);
 
     QString error;
@@ -696,7 +697,7 @@ void WorkspaceSerializerTest::exportsSchema3WithSelectorsAndRoundTrips() {
 
     const QByteArray reexported =
         QJsonDocument(WorkspaceSerializer::exportWorkspace(sampleWorkspace(), sampleEntries(),
-                                                           stored, sampleAutomations()))
+                                                           stored, sampleAutomations(), {}, {}))
             .toJson(QJsonDocument::Compact);
     QVERIFY2(WorkspaceSerializer::validate(reexported, &error), qPrintable(error));
     QCOMPARE(rootObject(reexported), root);

@@ -596,6 +596,7 @@ void ActivationService::captureProfileForWorkspace(const QString& workspaceId,
                 break;
             }
         }
+        const bool replacingRules = !profile.id.isEmpty() && !profile.rules.isEmpty();
         if (profile.id.isEmpty()) {
             profile.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
             profile.name = target->name;
@@ -609,6 +610,11 @@ void ActivationService::captureProfileForWorkspace(const QString& workspaceId,
         profile.width = target->width;
         profile.height = target->height;
         profile.scalePercent = static_cast<int>(std::lround(target->scale * 100.0));
+        if (replacingRules) {
+            appendLayoutStatus(
+                QStringLiteral("Perfil '%1': regras existentes substituídas pela recaptura.")
+                    .arg(profile.name));
+        }
         profile.rules = rules;
         if (!m_repository->saveProfile(profile, &error)) {
             appendLayoutStatus(

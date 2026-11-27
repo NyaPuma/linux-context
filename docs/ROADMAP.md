@@ -77,19 +77,29 @@ As entradas `.desktop` são analisadas sem shell: `Exec` com metacharacteres, sh
       perfil aplicado ao restauro; `unit-tested`, sem troca real entre vários desktops).
 - [x] Detecção de layouts incompatíveis e modo de recuperação (`LayoutCompatibility::check()` falha
       fechada antes de mover janelas; `restoreWorkspaceLayoutForProfile()` para repetir após edição;
-      `unit-tested`).
+      `unit-tested`). O editor liga agora o botão **Restaurar este perfil** a esse invokable.
+- [x] Exportação/importação preserva perfis e regras (`exportWorkspaceToFile` carrega ambos do
+      repositório e passa-os explicitamente ao serializer sem valores por omissão; teste de
+      round-trip ao nível do modelo — `unit-tested`).
+- [x] Editor liga `userRuleId` nas regras de janela e a remoção de perfis/regras guardados; a
+      remoção é limitada ao workspace da chamada (`unit-tested`; nova interação ainda não
+      revalidada por AT-SPI em Wayland real).
 
 **Estado:** implementada e fechada em 2026-11-27 (Tasks 1-6, commits `086efb4..b024551` e fecho de
 documentação/QA). Exportação `schemaVersion: 3` (`profiles`/`matchRules`; importa 1/2/3) e migração
 SQLite 5 transaccional com FK apenas para `workspaces`. QA final: dev **16/16** e release **16/16**,
-análise estática e validadores limpos (comandos e saídas reais em `docs/TESTING.md`). Decisões e
-limites em `docs/decisions/ADR-0008-layout-rules.md`.
+análise estática e validadores limpos (comandos e saídas reais em `docs/TESTING.md`). A fix wave
+final corrigiu a exportação de perfis/regras, ligou `userRuleId`, restauro e remoção no editor e
+endureceu a remoção por workspace; 16/16 continuam verdes. Decisões e limites em
+`docs/decisions/ADR-0008-layout-rules.md`.
 
 Ainda **por verificar / por fazer** (não marcado como concluído): `listDisplays` contra KWin real,
 dois monitores físicos, escala mista, janelas GTK/XWayland/transitórias com perfis, troca real
-entre vários desktops, botão para apagar perfis/regras na interface (o C++ existe, o QML não liga),
-gravação composta transaccional em `saveLayoutDraft` (risco de escrita parcial) e campos com paleta
-escura no tema `Light`. Nenhum destes é apresentado como suporte validado.
+entre vários desktops, revalidação por AT-SPI em Wayland real dos botões novos (restauro/remoção e
+campo `userRuleId`), gravação composta transaccional em `saveLayoutDraft` (risco de escrita parcial)
+e campos com paleta escura no tema `Light`. Nenhum destes é apresentado como suporte validado.
+Uma recaptura substitui as regras do perfil corrente e agora reporta isso em `layoutStatus`
+(não há flag `userEdited`).
 
 **Saída:** layouts reutilizáveis e configuráveis, com persistência versionada e falha explícita;
 próxima fase recomendada: validação real multi-monitor/escala mista e endurecimento da edição,

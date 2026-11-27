@@ -58,11 +58,11 @@ class WorkspaceRepository final {
     [[nodiscard]] QList<LayoutProfile> profiles(const QString& workspaceId,
                                                 QString* error = nullptr) const;
     bool saveProfile(const LayoutProfile& profile, QString* error = nullptr);
-    bool removeProfile(const QString& id, QString* error = nullptr);
+    bool removeProfile(const QString& workspaceId, const QString& id, QString* error = nullptr);
     [[nodiscard]] QList<UserMatchRule> userRules(const QString& workspaceId,
                                                  QString* error = nullptr) const;
     bool saveUserRule(const UserMatchRule& rule, QString* error = nullptr);
-    bool removeUserRule(const QString& id, QString* error = nullptr);
+    bool removeUserRule(const QString& workspaceId, const QString& id, QString* error = nullptr);
 
   private:
     [[nodiscard]] QList<Workspace> readWorkspaces(bool includeArchived, QString* error) const;

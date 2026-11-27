@@ -68,10 +68,10 @@ class WorkspaceListModel final : public QAbstractListModel {
     Q_INVOKABLE bool removeLaunchEntry(const QString& id);
     Q_INVOKABLE QVariantList profiles(const QString& workspaceId);
     Q_INVOKABLE bool saveProfile(const QString& workspaceId, const QVariantMap& value);
-    Q_INVOKABLE bool removeProfile(const QString& id);
+    Q_INVOKABLE bool removeProfile(const QString& workspaceId, const QString& id);
     Q_INVOKABLE QVariantList userRules(const QString& workspaceId);
     Q_INVOKABLE bool saveUserRule(const QString& workspaceId, const QVariantMap& value);
-    Q_INVOKABLE bool removeUserRule(const QString& id);
+    Q_INVOKABLE bool removeUserRule(const QString& workspaceId, const QString& id);
     Q_INVOKABLE bool validateLayoutDraft(const QVariantList& profiles,
                                          const QVariantList& userRules);
     Q_INVOKABLE bool saveLayoutDraft(const QString& workspaceId, const QVariantList& profiles,

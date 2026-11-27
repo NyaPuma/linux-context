@@ -1,4 +1,5 @@
 #include "application/activation_service.h"
+#include "application/window_matcher.h"
 #include "application/workspace_serializer.h"
 #include "domain/ports/application_launcher.h"
 #include "domain/ports/window_manager_backend.h"
@@ -431,6 +432,7 @@ class ActivationServiceTest final : public QObject {
     void desktopCountIsAuthoritativeAtRestore();
     void zeroRuleProfileIsANoOp();
     void userRulesArePassedToMatcher();
+    void savedUserRuleIdIsConsumedByMatcher();
     void automaticActivationUsesOnlyAutoSelection();
 };
 
@@ -1453,7 +1455,7 @@ void ActivationServiceTest::schema1ImportRestoresViaLegacyIdentity() {
     WindowLayout layout;
     layout.id = QStringLiteral("layout-import");
     layout.windows = {ruleFor(QStringLiteral("old-id"), {})};
-    QJsonObject root = WorkspaceSerializer::exportWorkspace(workspace, {}, layout, {});
+    QJsonObject root = WorkspaceSerializer::exportWorkspace(workspace, {}, layout, {}, {}, {});
     root.insert(QStringLiteral("schemaVersion"), 1);
     QJsonObject importedWorkspace = root.value(QStringLiteral("workspace")).toObject();
     importedWorkspace.remove(QStringLiteral("profiles"));
@@ -1632,6 +1634,8 @@ void ActivationServiceTest::captureUpdatesCurrentProfileWithoutDeletingOthers() 
     captured.geometry = QRect(50, 60, 1000, 720);
     fixture.backend.completeCapture({CapabilityStatus::Supported, {}, {captured}});
     fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
+    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("substituídas pela recaptura")),
+             qPrintable(fixture.service.layoutStatus()));
 
     profiles = fixture.repository.profiles(fixture.workspaceId, &error);
     QCOMPARE(profiles.size(), 2);
@@ -1854,6 +1858,40 @@ void ActivationServiceTest::userRulesArePassedToMatcher() {
     fixture.backend.deliverList({live});
     QCOMPARE(fixture.backend.restoreCount, 1);
     QCOMPARE(fixture.backend.restoredLayout.windows.first().windowId, QStringLiteral("w-1"));
+}
+
+void ActivationServiceTest::savedUserRuleIdIsConsumedByMatcher() {
+    RestoreFixture fixture;
+    QString error;
+    WindowSelector selector;
+    selector.userRuleId = QStringLiteral("regra-1");
+    QVERIFY2(fixture.repository.saveProfile(
+                 profileFor(QStringLiteral("ligacao"), QStringLiteral("serial-1"),
+                            ruleFor(QStringLiteral("old-id"), selector), true),
+                 &error),
+             qPrintable(error));
+    UserMatchRule userRule;
+    userRule.id = QStringLiteral("regra-1");
+    userRule.workspaceId = fixture.workspaceId;
+    userRule.desktopFileName = kTestApp;
+    userRule.resourceClass = kTestApp;
+    userRule.windowRole = QStringLiteral("mainWindow");
+    QVERIFY2(fixture.repository.saveUserRule(userRule, &error), qPrintable(error));
+
+    const QList<LayoutProfile> stored = fixture.repository.profiles(fixture.workspaceId, &error);
+    QCOMPARE(stored.size(), 1);
+    QCOMPARE(stored.constFirst().rules.constFirst().selector.userRuleId, QStringLiteral("regra-1"));
+    const QList<UserMatchRule> rules = fixture.repository.userRules(fixture.workspaceId, &error);
+
+    const WindowInfo window =
+        liveWindow(QStringLiteral("w-1"), kTestApp, QStringLiteral("mainWindow"),
+                   QStringLiteral("One — Kate"), QStringLiteral("eDP-1"));
+    const QList<WindowMatch> matches =
+        WindowMatcher::match({stored.constFirst().rules.constFirst().selector}, {window}, rules);
+    QCOMPARE(matches.size(), 1);
+    QCOMPARE(matches.constFirst().confidence, MatchConfidence::High);
+    QCOMPARE(matches.constFirst().matchedWindowId, QStringLiteral("w-1"));
+    QCOMPARE(matches.constFirst().reason, QStringLiteral("user-rule:regra-1"));
 }
 
 void ActivationServiceTest::automaticActivationUsesOnlyAutoSelection() {

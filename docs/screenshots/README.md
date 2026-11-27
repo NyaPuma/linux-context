@@ -1,8 +1,9 @@
 # Capturas de validação visual
 
 Este directório guarda capturas da interface em sessão **Plasma Wayland real**
-(KWin 6.8.3, ecrã `eDP-1` 1920x1080), recolhidas em 2026-11-26 e, para as capturas `p3-*`,
-em 2026-11-27 durante a validação da Fase 3.1.
+(KWin 6.8.3, ecrã `eDP-1` 1920x1080), recolhidas em 2026-11-26; as capturas `p3-*` em
+2026-11-27 durante a validação da Fase 3.1 e as capturas `task5-*` em 2026-11-27 durante a
+validação da Fase 4.
 
 | Ficheiro | Estado verificado |
 |---|---|
@@ -26,11 +27,12 @@ foi capturada; a imagem `task5-editor-success-dark.png` mostra apenas a validaç
 ## Como foram obtidas
 
 `grim` falha nesta sessão com `compositor doesn't support the screen capture protocol`.
-As capturas foram obtidas com o backend `screenshot2` do MCP `kwin-mcp`
-(`session_connect` → `screenshot`), que funciona nesta sessão e devolve coordenadas
-lógicas. As capturas `dark-*`, `light-*` e `light-scaled-150.png` são recortes da janela da
-aplicação; as capturas `p3-*` são capturas completas do ecrã (1920x1080), com o ambiente de
-trabalho à volta da janela. Nenhuma das imagens é uma prova de restauro de janelas.
+As capturas `dark-*`, `light-*`, `light-scaled-150.png` e `p3-*` foram obtidas com o backend
+`screenshot2` do MCP `kwin-mcp` (`session_connect` → `screenshot`), que funciona nesta sessão e
+devolve coordenadas lógicas. As capturas `task5-*` (Fase 4) foram obtidas com `spectacle` — ver
+secção abaixo —, não com `screenshot2`. As capturas `dark-*`, `light-*` e `light-scaled-150.png`
+são recortes da janela da aplicação; as capturas `p3-*` são capturas completas do ecrã (1920x1080),
+com o ambiente de trabalho à volta da janela. Nenhuma das imagens é uma prova de restauro de janelas.
 
 Para repetir sem alterar a sessão do utilizador:
 

@@ -472,7 +472,8 @@ evidência continuam a ser `unit-tested`, `simulated backend`, `actual composito
 ```text
 cmake --preset dev && cmake --build --preset dev -j 4 && ctest --preset dev --output-on-failure
   exit 0; -- Configuring done (1.0s); -- Generating done (0.2s)
-  build completo: [151/151] Linking CXX executable bin/linux-context
+  build dev: ninja: no work to do. (o "[151/151] Linking CXX executable bin/linux-context"
+    aparece no build release, não no dev; ver release.log em /tmp/opencode/phase4qa/)
   100% tests passed out of 16; Total Test time (real) =   3.88 sec
     1/16 appstreamtest, 2/16 workspace-repository, 3/16 workspace-list-model,
     4/16 workspace-serializer, 5/16 schema-migrations, 6/16 activation-service,
@@ -502,8 +503,9 @@ clang-tidy -p /tmp/opencode/phase4qa/compile-db --quiet --warnings-as-errors=
   exit 0; 204 avisos, 0 erros; maioria de estilo pré-existente (trailing comma,
   complexidade cognitiva, conversões implícitas em loops, parâmetros por valor)
 clazy-standalone -p /tmp/opencode/phase4qa/compile-db (mesmos 21 ficheiros)
-  exit 0; 0 erros; 118 linhas de aviso, incluindo o ruído conhecido de
-  -Wunknown-warning-option (-Wlogical-op é flag GCC) e avisos pré-existentes
+  exit 0; 0 erros; 304 linhas com "warning:" no total, das quais 118 são ruído de
+  -Wunknown-warning-option (-Wlogical-op é flag GCC) e 186 avisos clazy pré-existentes
+  (a contagem antiga de 118 era só o ruído, não o total)
 /usr/lib/qt6/bin/qmllint -E src/qml/*.qml
   exit 0; 0 erros de sintaxe; 587 avisos (585 unqualified, 1 missing-property em
   Main.qml:52, 1 Quick.layout-positioning em Main.qml:230); 115 dos avisos
@@ -559,10 +561,12 @@ SQLite na Task 5, mas não capturada).
 - `actual compositor verification`: apenas a interface do editor em Wayland real (capturas
   `task5-*`) e, das fases anteriores, o ciclo legado e o KWin virtual de dois ecrãs.
 - `unverified`: `listDisplays` em KWin real, restauro por perfil no compositor, dois monitores
-  físicos, escala mista, GTK/XWayland/transitórias com perfis, troca real entre desktops, remoção
-  de perfis/regras na interface e o estado «Disposição guardada.» em captura.
+  físicos, escala mista, GTK/XWayland/transitórias com perfis, troca real entre desktops, os botões
+  novos (restauro/remoção e campo `userRuleId`) revalidados por AT-SPI em Wayland real e o estado
+  «Disposição guardada.» em captura.
 
-Limitações funcionais registadas em ADR-0008: não há botão que apague perfis/regras guardados
-(embora o C++ tenha `removeProfile`/`removeUserRule`); `saveLayoutDraft` não é transaccional e pode
-deixar escrita parcial; no tema `Light` os campos mantêm a paleta escura. Nada disto é anunciado
-como concluído.
+Limitações funcionais registadas em ADR-0008: os botões de remoção e o restauro por perfil estão
+ligados em C++/QML e têm cobertura `unit-tested`, mas a sua interação não foi revalidada por AT-SPI
+em Wayland real; `saveLayoutDraft` não é transaccional e pode deixar escrita parcial; uma recaptura
+substitui as regras do perfil corrente e reporta isso em `layoutStatus`; no tema `Light` os campos
+mantêm a paleta escura. Nada disto é anunciado como concluído.

@@ -26,7 +26,7 @@
 | Matching / restauro | Atribuição global um-para-um com só `High`/`Exact` a mover janelas; tudo-ou-nada; timeout e cancelamento | Ambiguidade residua em títulos dinâmicos sem papel de janela; dois monitores físicos por validar |
 | Plugins | Apenas metadados declarativos; confiança explícita; manifestos até 256 KiB | Confiança ligada ao ID, não ao conteúdo |
 | Dados locais | SQLite/KConfig do utilizador; sem rede; `0600` explícito em SQLite, `-wal`, `-shm` e KConfig após `sync()` | `-wal`/`-shm` recriados depois dependem do `umask`; directório partilhado com outros UIDs fora do controlo da aplicação; script KWin `0644` por necessidade do compositor |
-| Perfis/regras (Fase 4) | Validação em C++, `safeRuleText`, igualdade exacta, compatibilidade falha fechada, FK só para `workspaces` | `saveLayoutDraft` não transaccional (escrita parcial); `userRuleId` em selector não passa por `safeRuleText` (só etiqueta); razão `user-rule:<id>` é contrato de facto; remoção não ligada na UI |
+| Perfis/regras (Fase 4) | Validação em C++, `safeRuleText`, igualdade exacta, compatibilidade falha fechada, FK só para `workspaces`; remoção ligada na UI e limitada ao workspace | `saveLayoutDraft` não transaccional (escrita parcial); `userRuleId` em selector não passa por `safeRuleText` (é id de ligação validado em C++); razão `user-rule:<id>` é contrato de facto; botões novos não revalidados por AT-SPI |
 
 Não há código de plugin nativo, telemetria, sincronização remota, conta, `sudo` ou serviço root.
 
@@ -260,11 +260,13 @@ FK apenas para `workspaces` e `ON DELETE CASCADE`, em transacção com rollback.
   transacção: uma falha de SQLite a meio pode deixar escrita parcial. Aceite nesta iteração; a
   correcção passa por uma transacção no repositório com rollback.
 - Em `validSelector()`/`WindowSelectorJson`, `userRuleId` é verificado apenas como string de
-  tamanho limitado, não por `safeRuleText`. Na prática é uma etiqueta copiada para o motivo da
-  correspondência; não é executada, não é chave de confiança e não altera o scoring.
-- `WorkspaceRepository::removeProfile()`/`removeUserRule()` existem, mas o editor não liga botões
-  a esses invokables: não há caminho na interface para apagar perfis/regras guardados. Não é uma
-  protecção de segurança — é uma limitação UX que impede a limpeza de dados pelo utilizador.
+  tamanho limitado, não por `safeRuleText`. Na prática é um id de ligação copiado para o motivo da
+  correspondência; não é executado, não é chave de confiança e a regra apontada é validada em C++
+  antes de gerar aresta.
+- `WorkspaceRepository::removeProfile()`/`removeUserRule()` são agora ligados por botões no editor
+  e recebem `workspaceId`: a cláusula `WHERE id = :id AND workspace_id = :workspace_id` impede que
+  um id válido de outro contexto apague dados. A interação dos botões não foi revalidada por AT-SPI
+  em Wayland real após esta alteração (`unverified`).
 - `listDisplays` e o restauro por perfil não foram corridos num KWin real; a prova actual é
   `unit-tested` (16/16) mais a interface em Wayland real. Dois monitores físicos, escala mista,
   GTK/XWayland/transitórias e a troca real entre desktops permanecem `unverified`.
@@ -383,7 +385,7 @@ significa evidência observada; `Aceite` é uma decisão de MVP, não uma confir
 | 3.3 | `saveLayoutDraft` não transaccional | Aceite / Risco conhecido | Validação completa antes da escrita (`editorDraftValidationAndWorkspaceIsolation`); escrita em chamadas separadas pode deixar perfis/regras parciais se SQLite falhar a meio. Transacção no repositório é o upgrade (ADR-0008). |
 | 3.3 | `userRuleId` em selector sem `safeRuleText` | Aceite / Verificado como etiqueta | `validSelector()` só verifica tipo/tamanho; o valor é ecoado no motivo `user-rule:<id>` e nunca executa nem pontua. Consumidores devem usar `startsWith`. |
 | 3.3 | Motivo `user-rule:<id>` como contrato de facto | Aceite / Documentado | Testes de reason no matcher; ADR-0008 e `docs/ARCHITECTURE.md` registam o formato e a exigência de `startsWith`. |
-| 3.3 | Remoção de perfis/regras não ligada na UI | Aceite (Fase 4) / Não verificado (UI) | C++ `removeProfile`/`removeUserRule` existe; o editor não oferece botão. Sem limpeza de dados persistidos pela interface; não se finge funcionalidade. |
+| 3.3 | Remoção de perfis/regras na UI | Corrigido na fix wave / Não verificado (UI) | O editor liga `removeProfile`/`removeUserRule` com `workspaceId` na cláusula SQL; cobertura `unit-tested` (`editorDraftValidationAndWorkspaceIsolation`), sem revalidação AT-SPI em Wayland real. |
 | 3.3 | `listDisplays`, restauro por perfil, dois monitores físicos, escala mista, GTK/XWayland | Não verificado (`unverified`) | `ctest` 16/16 em dev e release + `node --check`; interface do editor em Wayland real. Nenhuma prova de compositor para inventário/perfis; ver `docs/capability-matrix.md`. |
 | 3.3 | Campos escuros no tema `Light` | Diferido (UX) | `task5-editor-light.png` mostra a limitação pré-existente do estilo KDE; a validação C++ não é afectada. |
 

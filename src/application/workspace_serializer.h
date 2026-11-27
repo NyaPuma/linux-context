@@ -18,9 +18,8 @@ class WorkspaceSerializer final {
   public:
     static QJsonObject exportWorkspace(const Workspace& workspace, QList<LaunchEntry> launchEntries,
                                        std::optional<WindowLayout> windowLayout,
-                                       QList<Automation> automations,
-                                       QList<LayoutProfile> profiles = {},
-                                       QList<UserMatchRule> userRules = {});
+                                       QList<Automation> automations, QList<LayoutProfile> profiles,
+                                       QList<UserMatchRule> userRules);
     static bool validIconName(const QString& value);
     static bool validAccentColor(const QString& value);
     static bool validate(const QByteArray& data, QString* error = nullptr);
