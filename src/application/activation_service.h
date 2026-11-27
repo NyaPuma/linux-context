@@ -1,7 +1,9 @@
 #pragma once
 
+#include "domain/layout_profile.h"
 #include "domain/ports/application_launcher.h"
 #include "domain/ports/window_manager_backend.h"
+#include "domain/user_match_rule.h"
 #include "infrastructure/desktop_environment.h"
 #include "infrastructure/workspace_repository.h"
 
@@ -56,6 +58,8 @@ class ActivationService final : public QObject {
     Q_INVOKABLE void refreshBackendStatus();
     Q_INVOKABLE void captureWorkspaceLayout(const QString& workspaceId);
     Q_INVOKABLE void restoreWorkspaceLayout(const QString& workspaceId);
+    Q_INVOKABLE void restoreWorkspaceLayoutForProfile(const QString& workspaceId,
+                                                      const QString& profileId);
     void setCompositor(Compositor compositor);
 
   Q_SIGNALS:
@@ -72,9 +76,16 @@ class ActivationService final : public QObject {
     [[nodiscard]] LaunchResult openTarget(const LaunchEntry& entry) const;
     [[nodiscard]] QString layoutBackendError(Capability capability) const;
     void setLayoutStatus(const QString& status);
+    void appendLayoutStatus(const QString& text);
     void setLayoutProgress(const QString& progress);
     void stopRestoreTracking(bool reportCancellation);
     void restoreLayoutForWorkspace(const QString& workspaceId, bool appendResult);
+    void restoreProfileWorkspace(const QString& workspaceId, const QString& profileId,
+                                 bool appendResult);
+    void applyLayoutRestore(const WindowLayout& layout, const QList<UserMatchRule>& userRules,
+                            const std::function<void(const QString&)>& report);
+    void captureProfileForWorkspace(const QString& workspaceId, const QList<WindowRule>& rules,
+                                    const QString& outputSerial, const QString& outputName);
     void applyRestoredLayout(const WindowLayout& layout,
                              const std::function<void(const QString&)>& report);
     void handleResult(int index, LaunchResult result);

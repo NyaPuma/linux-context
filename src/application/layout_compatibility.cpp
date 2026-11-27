@@ -9,6 +9,19 @@ void addIssue(LayoutCompatibilityResult& result, CompatibilityReason reason,
     result.issues.append({reason, message});
 }
 
+[[nodiscard]] bool inventoryHasOutput(const QList<DisplayInfo>& displays, const QString& serial,
+                                      const QString& name) {
+    for (const DisplayInfo& display : displays) {
+        if (!serial.isEmpty() && display.serialNumber == serial) {
+            return true;
+        }
+        if (serial.isEmpty() && !name.isEmpty() && display.name == name) {
+            return true;
+        }
+    }
+    return false;
+}
+
 } // namespace
 
 bool LayoutCompatibilityResult::hasReason(CompatibilityReason reason) const {
@@ -30,6 +43,10 @@ LayoutCompatibilityResult check(const LayoutProfile& profile, const QList<Displa
     if (displays.isEmpty()) {
         addIssue(result, CompatibilityReason::Unknown,
                  QStringLiteral("inventário de ecrãs indisponível"));
+        return result;
+    }
+    if (profile.rules.isEmpty()) {
+        addIssue(result, CompatibilityReason::NoRules, QStringLiteral("perfil sem regras"));
         return result;
     }
 
@@ -85,6 +102,14 @@ LayoutCompatibilityResult check(const LayoutProfile& profile, const QList<Displa
     }
 
     for (const WindowRule& rule : profile.rules) {
+        const QString& ruleSerial = rule.selector.outputSerial;
+        const QString& ruleName = rule.selector.outputName;
+        if ((!ruleSerial.isEmpty() || !ruleName.isEmpty()) &&
+            !inventoryHasOutput(displays, ruleSerial, ruleName)) {
+            addIssue(result, CompatibilityReason::MissingRuleOutput,
+                     QStringLiteral("monitor da regra %1 ausente: %2")
+                         .arg(rule.windowId, ruleSerial.isEmpty() ? ruleName : ruleSerial));
+        }
         if (rule.desktop < -1 || rule.desktop >= desktopCount) {
             addIssue(result, CompatibilityReason::DesktopOutOfRange,
                      QStringLiteral("desktop %1 fora do intervalo (0..%2)")

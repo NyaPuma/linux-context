@@ -10,6 +10,7 @@
 #include <QStringList>
 #include <QUrl>
 #include <QVariantList>
+#include <QVariantMap>
 
 class WorkspaceListModel final : public QAbstractListModel {
     Q_OBJECT
@@ -36,7 +37,8 @@ class WorkspaceListModel final : public QAbstractListModel {
     explicit WorkspaceListModel(WorkspaceRepository* repository, QObject* parent = nullptr);
 
     [[nodiscard]] int rowCount(const QModelIndex& parent = QModelIndex()) const override;
-    [[nodiscard]] QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
+    [[nodiscard]] QVariant data(const QModelIndex& index,
+                                int role = Qt::DisplayRole) const override;
     [[nodiscard]] QHash<int, QByteArray> roleNames() const override;
 
     [[nodiscard]] int count() const;
@@ -64,12 +66,18 @@ class WorkspaceListModel final : public QAbstractListModel {
                                        const QString& workingDirectory, const QString& type,
                                        int sortOrder);
     Q_INVOKABLE bool removeLaunchEntry(const QString& id);
+    Q_INVOKABLE QVariantList profiles(const QString& workspaceId);
+    Q_INVOKABLE bool saveProfile(const QString& workspaceId, const QVariantMap& value);
+    Q_INVOKABLE bool removeProfile(const QString& id);
+    Q_INVOKABLE QVariantList userRules(const QString& workspaceId);
+    Q_INVOKABLE bool saveUserRule(const QString& workspaceId, const QVariantMap& value);
+    Q_INVOKABLE bool removeUserRule(const QString& id);
     Q_INVOKABLE void setSearchFilter(const QString& text);
     Q_INVOKABLE bool exportWorkspaceToFile(const QString& id, const QUrl& fileUrl);
     Q_INVOKABLE bool importWorkspaceFromFile(const QUrl& fileUrl);
     Q_INVOKABLE void clearError();
 
-Q_SIGNALS:
+  Q_SIGNALS:
     void countChanged();
     void errorMessageChanged();
     void statusMessageChanged();
