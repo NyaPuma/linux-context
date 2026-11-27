@@ -4,6 +4,9 @@
 #include <KConfig>
 #include <KConfigGroup>
 #include <QColor>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QPalette>
 #include <QSignalSpy>
@@ -20,6 +23,7 @@ class SettingsTest final : public QObject {
     void modelExposesPropertiesAndInvokables();
     void shortcutIsValidated();
     void systemThemeRestoresCapturedPalette();
+    void configFilesArePrivateAfterSync();
 };
 
 void SettingsTest::defaultsAreSafe() {
@@ -166,6 +170,32 @@ void SettingsTest::systemThemeRestoresCapturedPalette() {
 
     QVERIFY(darkWindow != distinctiveColor);
     QCOMPARE(restoredWindow, distinctiveColor);
+}
+
+void SettingsTest::configFilesArePrivateAfterSync() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+    const QFile::Permissions ownerOnly =
+        QFile::ReadOwner | QFile::WriteOwner | QFile::ReadUser | QFile::WriteUser;
+
+    const QString absolutePath = temporaryDirectory.filePath(QStringLiteral("settings.rc"));
+    KConfig config(absolutePath, KConfig::SimpleConfig);
+    Settings settings(&config);
+    settings.setTheme(Settings::Theme::Dark);
+    QVERIFY(QFileInfo::exists(absolutePath));
+    QCOMPARE(QFileInfo(absolutePath).permissions(), ownerOnly);
+
+    // O agente usa um nome relativo resolvido por QStandardPaths; cobrimos também esse caso.
+    const QByteArray oldConfigHome = qgetenv("XDG_CONFIG_HOME");
+    qputenv("XDG_CONFIG_HOME", temporaryDirectory.path().toUtf8());
+    KConfig named(QStringLiteral("linuxcontextrc"), KConfig::SimpleConfig);
+    Settings namedSettings(&named);
+    namedSettings.setDensity(Settings::Density::Compact);
+    const QString resolved =
+        QDir(temporaryDirectory.path()).filePath(QStringLiteral("linuxcontextrc"));
+    QVERIFY(QFileInfo::exists(resolved));
+    QCOMPARE(QFileInfo(resolved).permissions(), ownerOnly);
+    qputenv("XDG_CONFIG_HOME", oldConfigHome);
 }
 
 QTEST_MAIN(SettingsTest)

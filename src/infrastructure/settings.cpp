@@ -1,5 +1,7 @@
 #include "settings.h"
 
+#include "infrastructure/file_permissions.h"
+
 #include <KConfig>
 #include <KConfigGroup>
 #include <QKeySequence>
@@ -56,6 +58,8 @@ KConfigGroup Settings::group() const {
 void Settings::persist(const char* key, const QString& value) {
     group().writeEntry(key, value);
     m_config->sync();
+    FilePermissions::restrictToOwner(
+        FilePermissions::configFilePath(m_config->name(), m_config->locationType()));
     Q_EMIT changed();
 }
 

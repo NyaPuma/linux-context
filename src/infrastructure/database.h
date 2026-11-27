@@ -19,6 +19,7 @@ public:
 
 private:
   [[nodiscard]] bool runMigration(int version, QString* error);
+  void restrictFilePermissions();
 
   QString m_path;
   QString m_connectionName;

@@ -1,5 +1,7 @@
 #include "plugin_registry.h"
 
+#include "infrastructure/file_permissions.h"
+
 #include <KConfig>
 #include <KConfigGroup>
 #include <QDebug>
@@ -19,6 +21,11 @@ constexpr qint64 kMaxManifestBytes = 256 * 1024;
 KConfigGroup stateGroup(KConfig* config, const QString& id) {
     KConfigGroup pluginsGroup(config, QLatin1String(kPluginsGroup));
     return KConfigGroup(&pluginsGroup, id);
+}
+
+void restrictConfigPermissions(const KConfig* config) {
+    FilePermissions::restrictToOwner(
+        FilePermissions::configFilePath(config->name(), config->locationType()));
 }
 
 } // namespace
@@ -135,6 +142,7 @@ void PluginRegistry::trust(const QString& id) {
     group.writeEntry(kTrustedKey, true);
     group.writeEntry(kEnabledKey, false); // confiar nunca activa automaticamente
     m_config->sync();
+    restrictConfigPermissions(m_config);
     Q_EMIT changed();
 }
 
@@ -146,6 +154,7 @@ void PluginRegistry::untrust(const QString& id) {
     group.writeEntry(kTrustedKey, false);
     group.writeEntry(kEnabledKey, false);
     m_config->sync();
+    restrictConfigPermissions(m_config);
     Q_EMIT changed();
 }
 
@@ -160,5 +169,6 @@ void PluginRegistry::setEnabled(const QString& id, bool enabled) {
     }
     group.writeEntry(kEnabledKey, enabled);
     m_config->sync();
+    restrictConfigPermissions(m_config);
     Q_EMIT changed();
 }
