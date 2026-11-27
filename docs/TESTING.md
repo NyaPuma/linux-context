@@ -163,3 +163,104 @@ disponível localmente (`ModuleNotFoundError`), pelo que os ficheiros YAML não 
 parser nesta máquina; GitHub Actions, build Flatpak, assinatura de artefactos e revisão de licenças
 de terceiros não foram executados (exigem ambiente, decisão ou credenciais). As fases 7-8 da
 roadmap mantêm-se em aberto.
+
+## Fase 3.1 — restauro fiável de janelas (2026-11-27)
+
+### 14 casos de aceitação
+
+Os casos abaixo são executados por testes C++ com backend falso e compositor simulado, de forma
+determinística. O comportamento em sessão KWin real foi verificado separadamente (secção seguinte);
+**não** se afirma que cada um dos 14 casos foi repetido com janelas reais relançadas.
+
+| # | Caso de aceitação | Teste(s) | Resultado |
+|---:|---|---|---|
+| 1 | Restaurar uma janela depois de a instância anterior ter sido fechada | `tst_activation_service.cpp::restoreAfterOriginalWindowClosed` | PASS |
+| 2 | Restaurar depois de a aplicação ter sido relançada | `tst_activation_service.cpp::restoreAfterApplicationRelaunched` | PASS |
+| 3 | Restaurar várias janelas da mesma aplicação | `tst_activation_service.cpp::restoreSeveralWindowsOfSameApp`; `tst_window_matcher.cpp::sameAppDistinctRolesMatchDeterministically` | PASS |
+| 4 | Lidar com títulos dinâmicos | `tst_activation_service.cpp::restoreWithDynamicTitleUsesStableRole`; `tst_window_matcher.cpp::titleKeyWithDifferentTitleScoresProbable` | PASS |
+| 5 | Resolver correspondências determinísticas | `tst_activation_service.cpp::matchingIsDeterministic`; `tst_window_matcher.cpp::identityTripleScoresHigh`, `uniqueNormalizedTitleScoresHigh`, `ordinalNeverPromotesToHigh`, `normalizeTitleNfkcCasefoldTrimAndCollapse` | PASS |
+| 6 | Recusar correspondências ambíguas com segurança | `tst_activation_service.cpp::ambiguousMatchIsRejectedWithoutMovingWindows`, `weakAndProbableMatchesDoNotMoveWindows`; `tst_window_matcher.cpp::tieAtBestLevelIsAmbiguous`, `ordinalNeverPromotesToHigh`; `tst_window_startup_tracker.cpp::allOrNothingWhenSelectorMissing` | PASS |
+| 7 | Reportar aplicação em falta | `tst_activation_service.cpp::missingApplicationIsReportedExplicitly`; `tst_window_matcher.cpp::missingApplicationReturnsNoneWithReason` | PASS |
+| 8 | Reportar janela em falta | `tst_activation_service.cpp::missingWindowIsReportedExplicitly`; `tst_window_protocol.cpp::missingWindowIsNeverSuccess`; `tst_window_startup_tracker.cpp::timeoutReportsMissingSelector` | PASS |
+| 9 | Lidar com arranque tardio da aplicação | `tst_activation_service.cpp::lateWindowStartIsTrackedWithoutBlocking`; `tst_window_startup_tracker.cpp::delayedWindowArrivesViaEvent`, `eventBeforeListSnapshotIsKept`, `removalBeforeListSnapshotIsHonoured` | PASS |
+| 10 | Cancelar o restauro enquanto se espera | `tst_activation_service.cpp::cancelStopsSequence`, `cancelWhileWaitingClearsReasonAndProgress`; `tst_window_startup_tracker.cpp::cancelIgnoresLateCallbacks` | PASS |
+| 11 | Lidar com monitor que já não existe | `tst_activation_service.cpp::missingMonitorIsReportedExplicitly`; `tst_window_protocol.cpp::unavailableMonitorIsNeverSuccess`, `outputResolutionPrefersIdentityThenIndex`, `restoreTargetsCarryOutputIdentity` | PASS |
+| 12 | Importar exports antigos de esquema 1 | `tst_workspace_serializer.cpp::importsSchema1LegacyLayoutMigratingSelector`; `tst_activation_service.cpp::schema1ImportRestoresViaLegacyIdentity`; `tst_workspace_serializer.cpp::exportsSchema2WithSelectorsAndRoundTrips` | PASS |
+| 13 | Validar migração e rollback de SQLite | `tst_activation_service.cpp::migration4AddsSelectorsAndRollsBack`; `tst_schema_migrations.cpp::migration4RollsBackOnFailure`, `migratesLegacyLayoutToV4WithoutDataLoss` | PASS |
+| 14 | Preservar comportamento actual quando a instância original existe | `tst_activation_service.cpp::originalInstanceKeepsLegacyBehaviour`; `tst_window_matcher.cpp::legacyWindowIdWinsExactly` | PASS |
+
+Protecções adicionais v2 verificadas nos mesmos alvos: `v2EnvelopeIsUsed`, `v1EnvelopeIsRejected`,
+`versionMismatchIsRejected`, `pushStateEmitsWindowEventWithoutCompleting`,
+`pushStateRejectsMalformedEvents`, `destroyedTrackerIgnoresWindowEvents`,
+`rejectsUnknownSelectorKeysAndWrongTypes`, `rejectsFutureSchemaVersionWithActionableMessage`,
+`allUnavailableMonitorsAreReported`, `reentrantRestoreDoesNotReportPreviousCancellation`.
+A atomicidade do script KWin é exercitada à parte por
+`node tests/js/kwin-restore-atomicity.cjs` (workspace/callDBus simulados; não é um alvo CTest).
+
+### Comandos e resultados reais (2026-11-27)
+
+```text
+cmake --preset dev && cmake --build --preset dev && ctest --preset dev --output-on-failure
+   14/14 aprovados (appstreamtest, workspace-repository, workspace-list-model,
+   workspace-serializer, schema-migrations, activation-service, window-protocol,
+   settings, automation-engine, plugin-registry, desktop-environment,
+   window-identity, window-matcher, window-startup-tracker)
+   Total Test time (real) = 2.56 sec
+cmake --preset release && cmake --build --preset release && ctest --preset release --output-on-failure
+   14/14 aprovados; build completo de 136 passos; Total Test time (real) = 4.46 sec
+git clang-format --diff HEAD                  -> "no modified files to format"
+clang-tidy -p /tmp/opencode/compile-db --quiet --warnings-as-errors=   (19 ficheiros src/*.cpp)
+   154 avisos, 0 erros; compile DB filtrada para remover -mno-direct-extern-access, como no CI
+   (novos: window_matcher.cpp: complexidade cognitiva 30; window_startup_tracker.cpp: 2 avisos
+   performance-unnecessary-value-param — nenhum erro)
+clazy-standalone -p /tmp/opencode/compile-db (19 ficheiros src/*.cpp)
+   0 erros; avisos conhecidos (range-loop-detach, qgetenv, empty-qstringliteral, etc.)
+   A primeira tentativa com --quiet falhou (opção não suportada); repetida sem essa opção.
+qmllint 6.12.1 (/usr/lib/qt6/bin/qmllint, não estava no PATH) -E src/qml/*.qml
+   0 erros de sintaxe; 468 avisos (466 unqualified access de propriedades injectadas por
+   QQmlContext, 1 missing-property, 1 Quick.layout-positioning) — exit 0
+qmlcachegen (/usr/lib/qt6/qmlcachegen, via Qt6 QmlTools no CMake)
+   cache gerada para Main.qml, Preferences.qml, LaunchEditor.qml, AutomationEditor.qml e
+   Plugins.qml nos presets dev e release; build sem erros
+appstreamcli validate --no-net ...metainfo.xml  -> "Validação bem sucedida: redundante: 1"
+desktop-file-validate ...desktop                 -> sem saída (exit 0)
+msgfmt --check --check-header -o /dev/null ...pot -> exit 0, 4 avisos de cabeçalho predefinido
+python3 JSON check (CMakePresets.json)          -> OK
+```
+
+`qmllint` e `qmlcachegen` não estão no `PATH`, mas existem em `/usr/lib/qt6/bin/qmllint` e
+`/usr/lib/qt6/qmlcachegen`; a afirmação antiga de que `qmllint` não estava instalado estava
+desactualizada. `qmllint -E` não conhece as propriedades injectadas em C++, daí o volume de
+avisos `unqualified`; a validação definitiva é a compilação de cache e a execução real.
+`flatpak-builder`, GitHub Actions e assinatura de artefactos continuam fora do âmbito local.
+
+### Evidência visual em Plasma Wayland real
+
+Sessão nativa `XDG_SESSION_TYPE=wayland`, `WAYLAND_DISPLAY=wayland-1`,
+`XDG_CURRENT_DESKTOP=KDE`, KWin 6.8.3. O executável usado foi `build/dev/bin/linux-context`.
+`grim` falha nesta sessão (`compositor doesn't support the screen capture protocol`); as capturas
+foram obtidas com o backend `screenshot2` do MCP `kwin-mcp`, com cobertura completa.
+
+| Captura | O que mostra |
+|---|---|
+| `docs/screenshots/p3-dark-main.png` | Tema escuro, janela principal com contexto de nome longo elidido, barra «Capacidades do compositor: Backend kwin-wayland pronto» e botões de acções/captura/reposição. Estado real do backend, não sucesso simulado. |
+| `docs/screenshots/p3-light-preferences.png` | Tema Light seleccionado em Preferências e aplicado à janela (fundo claro, texto escuro sem sobreposição), com densidade `Comfortable` e apresentação `List`. Após a captura, o tema foi reposto para `System`. |
+| `docs/screenshots/p3-light-150-scale.png` | `QT_SCALE_FACTOR=1.5`, tema claro, layout legível e sem clipping. A barra diz «Backend indisponível»: esta janela era uma **segunda instância simultânea** e o nome D-Bus `org.linuxcontext.Agent` é exclusivo. Isto é uma limitação conhecida, documentada — não é uma prova de restauro nem de multi-instância. |
+
+Verificação adicional repetida nesta task: com nenhuma instância a correr, o arranque de
+`build/dev/bin/linux-context` registou `org.linuxcontext.Agent` no barramento de sessão (confirmado
+por `org.freedesktop.DBus.ListNames`) e o script v2 instalado em
+`$XDG_DATA_HOME/kwin/scripts/linux-context/contents/code/main.js` contém
+`const PROTOCOL = "org.linuxcontext.kwin.v2"` / `const VERSION = 2`. O processo foi terminado no fim.
+
+### Limitações não verificadas
+
+- [ ] Restauro real com aplicação fechada e relançada **no compositor** (os casos 1-14 são
+      determinísticos com backend falso; a integração real cobre o estado do backend e a UI).
+- [ ] Sessão com dois monitores, escala mista, mudança/desconexão de ecrã e várias áreas de
+      trabalho virtuais: `outputName`/`outputSerial` são transportados e testados por unidade,
+      mas a resolução real com dois ecrãs não foi exercitada.
+- [ ] Janelas GTK, XWayland, transitórias e maximizadas/minimizadas/fullscreen em sessão real.
+- [ ] Leitor de ecrã completo (apenas nomes/estados AT-SPI inspeccionados).
+- [ ] Segunda instância simultânea: «Backend indisponível» por exclusividade do nome D-Bus.
+- [ ] Artefactos assinados, Flatpak, GitHub Actions e revisão formal de licenças de terceiros.

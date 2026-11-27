@@ -22,9 +22,18 @@ struct WindowInfo final {
     QString id;
     QString appId;
     QString title;
+    QString desktopFileName;
+    QString resourceClass;
+    QString resourceName;
+    QString windowRole;
     QRect geometry;
     int desktop = -1;
     int screen = -1;
+    bool normalWindow = true;
+    bool transient = false;
+    int pid = -1;
+    QString outputName;
+    QString outputSerial;
 };
 
 struct BackendResult final {
@@ -52,6 +61,8 @@ class WindowManagerBackend {
     }
 
     virtual void listWindows(std::function<void(BackendResult)> callback) = 0;
+    // Ciclo de vida de janelas: por omissão o backend não publica eventos.
+    virtual void subscribeWindowEvents(std::function<void(WindowInfo, bool)>) {}
     virtual void captureLayout(std::function<void(BackendResult)> callback) = 0;
     virtual void restoreLayout(const WindowLayout& layout,
                                std::function<void(BackendResult)> callback) = 0;

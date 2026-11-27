@@ -205,6 +205,15 @@ Kirigami.ApplicationWindow {
                 Accessible.name: text
             }
 
+            Controls.Label {
+                Layout.fillWidth: true
+                visible: activationService.layoutProgress.length > 0
+                text: activationService.layoutProgress
+                color: Kirigami.Theme.disabledTextColor
+                wrapMode: Text.WordWrap
+                Accessible.name: text
+            }
+
             Controls.Frame {
                 Layout.fillWidth: true
                 visible: capabilitiesToggle.checked

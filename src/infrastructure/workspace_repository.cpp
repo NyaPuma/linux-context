@@ -1,5 +1,7 @@
 #include "workspace_repository.h"
 
+#include "domain/window_selector_json.h"
+
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -25,15 +27,13 @@ QString nonNull(const QString& value) {
     return value.isNull() ? QStringLiteral("") : value;
 }
 
-QString tagsToJson(const QStringList& tags)
-{
+QString tagsToJson(const QStringList& tags) {
     QJsonArray array = QJsonArray::fromStringList(tags);
     QJsonDocument document(array);
     return QString::fromUtf8(document.toJson(QJsonDocument::JsonFormat::Compact));
 }
 
-QStringList tagsFromJson(const QString& json)
-{
+QStringList tagsFromJson(const QString& json) {
     const QJsonDocument document = QJsonDocument::fromJson(json.toUtf8());
     const QJsonArray array = document.array();
     QStringList tags;
@@ -52,6 +52,7 @@ QString windowsToJson(const QList<WindowRule>& windows) {
     for (const WindowRule& rule : windows) {
         QJsonObject object;
         object.insert(QStringLiteral("windowId"), rule.windowId);
+        object.insert(QStringLiteral("selector"), WindowSelectorJson::toJson(rule.selector));
         object.insert(QStringLiteral("x"), rule.x);
         object.insert(QStringLiteral("y"), rule.y);
         object.insert(QStringLiteral("width"), rule.width);
@@ -86,6 +87,12 @@ QList<WindowRule> windowsFromJson(const QString& json) {
         const QJsonObject object = value.toObject();
         WindowRule rule;
         rule.windowId = object.value(QStringLiteral("windowId")).toString();
+        const QJsonValue selector = object.value(QStringLiteral("selector"));
+        rule.selector = selector.isObject() ? WindowSelectorJson::fromJson(selector.toObject())
+                                            : WindowSelector();
+        if (rule.selector.legacyWindowId.isEmpty()) {
+            rule.selector.legacyWindowId = rule.windowId;
+        }
         rule.x = static_cast<int>(object.value(QStringLiteral("x")).toInteger());
         rule.y = static_cast<int>(object.value(QStringLiteral("y")).toInteger());
         rule.width = static_cast<int>(object.value(QStringLiteral("width")).toInteger());
@@ -130,26 +137,18 @@ Workspace workspaceFromQuery(const QSqlQuery& query) {
 } // namespace
 
 WorkspaceRepository::WorkspaceRepository(QString databasePath)
-    : m_database(new Database(databasePath))
-    , m_ownedDatabase(true)
-{
-}
+    : m_database(new Database(databasePath)), m_ownedDatabase(true) {}
 
 WorkspaceRepository::WorkspaceRepository(Database* database)
-    : m_database(database)
-    , m_ownedDatabase(false)
-{
-}
+    : m_database(database), m_ownedDatabase(false) {}
 
-WorkspaceRepository::~WorkspaceRepository()
-{
+WorkspaceRepository::~WorkspaceRepository() {
     if (m_ownedDatabase) {
         delete m_database;
     }
 }
 
-bool WorkspaceRepository::initialize(QString* error)
-{
+bool WorkspaceRepository::initialize(QString* error) {
     if (m_initialized) {
         return true;
     }
@@ -209,12 +208,8 @@ QList<Workspace> WorkspaceRepository::search(const QString& text, bool includeAr
     return matches;
 }
 
-std::optional<Workspace> WorkspaceRepository::create(
-    const QString& name,
-    const QString& description,
-    QString* error
-)
-{
+std::optional<Workspace> WorkspaceRepository::create(const QString& name,
+                                                     const QString& description, QString* error) {
     if (!m_initialized) {
         setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
         return std::nullopt;
@@ -444,8 +439,7 @@ bool WorkspaceRepository::reorder(const QStringList& ids, QString* error) {
     return true;
 }
 
-bool WorkspaceRepository::remove(const QString& id, QString* error)
-{
+bool WorkspaceRepository::remove(const QString& id, QString* error) {
     if (!m_initialized) {
         setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
         return false;
@@ -543,8 +537,9 @@ bool WorkspaceRepository::insertLaunchEntry(const LaunchEntry& entry, const QStr
 bool WorkspaceRepository::insertWindowLayout(const WindowLayout& layout, const QString& workspaceId,
                                              QString* error) const {
     QSqlQuery query(m_database->database());
-    query.prepare(QStringLiteral("INSERT INTO window_layouts (id, workspace_id, name, windows) "
-                                 "VALUES (:id, :workspace_id, :name, :windows)"));
+    query.prepare(QStringLiteral("INSERT INTO window_layouts (id, workspace_id, name, windows, "
+                                 "identity_version) "
+                                 "VALUES (:id, :workspace_id, :name, :windows, 1)"));
     query.bindValue(QStringLiteral(":id"), layout.id);
     query.bindValue(QStringLiteral(":workspace_id"), workspaceId);
     query.bindValue(QStringLiteral(":name"), nonNull(layout.name));
@@ -783,8 +778,7 @@ bool WorkspaceRepository::saveAutomation(const Automation& automation, QString* 
     return true;
 }
 
-void WorkspaceRepository::setError(QString* target, const QString& message) const
-{
+void WorkspaceRepository::setError(QString* target, const QString& message) const {
     if (target != nullptr) {
         *target = message;
     }

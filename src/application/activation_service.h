@@ -11,6 +11,8 @@
 #include <QVariantList>
 #include <functional>
 
+class WindowStartupTracker;
+
 class ActivationService final : public QObject {
     Q_OBJECT
     Q_PROPERTY(QStringList previewList READ previewList NOTIFY previewListChanged)
@@ -24,6 +26,7 @@ class ActivationService final : public QObject {
     Q_PROPERTY(
         QVariantList backendCapabilities READ backendCapabilities NOTIFY backendStatusChanged)
     Q_PROPERTY(QString layoutStatus READ layoutStatus NOTIFY layoutStatusChanged)
+    Q_PROPERTY(QString layoutProgress READ layoutProgress NOTIFY layoutProgressChanged)
 
   public:
     explicit ActivationService(WorkspaceRepository* repository, ApplicationLauncher* launcher,
@@ -42,6 +45,10 @@ class ActivationService final : public QObject {
     [[nodiscard]] QString backendMessage() const;
     [[nodiscard]] QVariantList backendCapabilities() const;
     [[nodiscard]] QString layoutStatus() const;
+    [[nodiscard]] QString layoutProgress() const;
+
+    // Test seam deliberado: encurta a espera nos testes sem alterar o valor de produção (20 s).
+    void setRestoreTimeoutMs(int timeoutMs);
 
     Q_INVOKABLE void showPreview(const QString& workspaceId);
     Q_INVOKABLE void activateWorkspace(const QString& workspaceId);
@@ -58,13 +65,18 @@ class ActivationService final : public QObject {
     void activeChanged();
     void backendStatusChanged();
     void layoutStatusChanged();
+    void layoutProgressChanged();
 
   private:
     [[nodiscard]] QStringList previewLines(const QString& workspaceId, bool* error) const;
     [[nodiscard]] LaunchResult openTarget(const LaunchEntry& entry) const;
     [[nodiscard]] QString layoutBackendError(Capability capability) const;
     void setLayoutStatus(const QString& status);
+    void setLayoutProgress(const QString& progress);
+    void stopRestoreTracking(bool reportCancellation);
     void restoreLayoutForWorkspace(const QString& workspaceId, bool appendResult);
+    void applyRestoredLayout(const WindowLayout& layout,
+                             const std::function<void(const QString&)>& report);
     void handleResult(int index, LaunchResult result);
     void activateNext();
     void setActive(bool value);
@@ -74,11 +86,13 @@ class ActivationService final : public QObject {
     WorkspaceRepository* m_repository = nullptr;
     ApplicationLauncher* m_launcher = nullptr;
     WindowManagerBackend* m_backend = nullptr;
+    WindowStartupTracker* m_restoreTracker = nullptr;
     QList<LaunchEntry> m_entries;
     QStringList m_previewList;
     QStringList m_resultList;
     QString m_previewStatus = QStringLiteral("empty");
     QString m_layoutStatus;
+    QString m_layoutProgress;
     QString m_currentWorkspaceId;
     QString m_backendId;
     Compositor m_compositor = Compositor::Unknown;
@@ -87,6 +101,8 @@ class ActivationService final : public QObject {
     QVariantList m_backendCapabilities;
     std::function<void(LaunchResult, int)> m_callback;
     int m_index = 0;
+    int m_restoreTimeoutMs = 20000;
     bool m_active = false;
     bool m_cancelled = false;
+    bool m_restorePending = false;
 };

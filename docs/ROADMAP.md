@@ -44,17 +44,19 @@ As entradas `.desktop` são analisadas sem shell: `Exec` com metacharacteres, sh
 
 ## Fase 3 — KDE Plasma 6 / Wayland
 
-- [x] Definir protocolo entre o serviço principal e o KWin Script (`org.linuxcontext.kwin.v1`, ADR-0004).
+- [x] Definir protocolo entre o serviço principal e o KWin Script (`org.linuxcontext.kwin.v1`, ADR-0004; substituído pela v2 na Fase 3.1, ADR-0006).
 - [x] Instalar/actualizar o script por utilizador sem privilégios de root.
 - [x] Enumerar janelas com IDs estáveis durante a sessão (`window.internalId`).
 - [x] Capturar geometria da moldura, ecrã, desktop e permissões de movimento/redimensionamento.
 - [x] Repor posições com tolerância a janelas que abrem mais tarde (janelas ausentes são reportadas, não simuladas).
 - [x] Detectar janelas que não podem ser movidas/redimensionadas e devolver `Failed` explícito.
 - [x] Botões de captura/reposição na interface e reposição automática no fim da activação, com estado do backend explícito e recusa segura quando o backend não está validado.
+- [x] Restauro fiável por selectores persistentes: espera limitada com progresso/cancelamento, correspondência determinística e falha explícita antes de mover janelas (Fase 3.1, Tasks 1-6).
+- [x] Documentação (ADR-0006), 14 casos de aceitação com testes e verificação completa dev/release, análise estática, validadores e capturas em sessão Wayland real (Fase 3.1, Task 7).
 - [ ] Testar com aplicações Qt, GTK, XWayland e janelas transitórias.
 - [ ] Tratar alterações na topologia de monitores e no escalonamento.
 
-**Estado:** backend, protocolo, instalador, matriz de capacidades e prova em sessão real concluídos (KWin 6.8.3); os dois últimos pontos permanecem em aberto e estão documentados como limitações em `docs/capability-matrix.md`. Na Task 13, os botões de captura/reposição deixaram de abrir o diálogo modal de resultados: o estado real passa a ficar visível apenas no rótulo acessível `activationService.layoutStatus`, sem alterar a activação.
+**Estado:** backend, protocolo v2, instalador, matriz de capacidades e prova em sessão real concluídos (KWin 6.8.3, `build/dev/bin/linux-context` com «Backend kwin-wayland pronto»); os dois últimos pontos permanecem em aberto e estão documentados como limitações em `docs/capability-matrix.md`. Na Task 13, os botões de captura/reposição deixaram de abrir o diálogo modal de resultados: o estado real passa a ficar visível apenas no rótulo acessível `activationService.layoutStatus`, sem alterar a activação. A Fase 3.1 acrescenta o protocolo v2, selectores persistidos (migração 4, esquema 2) e restauro tudo-ou-nada; o rótulo `activationService.layoutProgress` mostra o progresso da espera. O comando de restauro transporta o nome/serial do ecrã capturado e a resposta do script identifica monitores indisponíveis de forma explícita; não é feita qualquer afirmação de suporte multi-monitor sem sessão com dois ecrãs. Em 2026-11-27: dev 14/14 (2,56 s), release 14/14 (4,46 s), `git clang-format --diff HEAD` limpo, clang-tidy 0 erros, clazy 0 erros, qmllint 0 erros de sintaxe, validadores de metainfo/.desktop sem erros; capturas `p3-dark-main.png`, `p3-light-preferences.png` e `p3-light-150-scale.png` em `docs/screenshots/`. Uma segunda instância simultânea reporta «Backend indisponível» porque o nome D-Bus do agente é exclusivo — limitação conhecida, documentada, não um sucesso.
 
 ## Fase 4 — layouts e regras
 
@@ -63,6 +65,10 @@ As entradas `.desktop` são analisadas sem shell: `Exec` com metacharacteres, sh
 - [ ] Regras por classe/app ID e título, com critérios explícitos.
 - [ ] Mapeamento de janelas para áreas de trabalho virtuais.
 - [ ] Detecção de layouts incompatíveis e modo de recuperação.
+
+**Estado:** não iniciada. A Fase 3.1 preparou o terreno sem a iniciar: `WindowSelector` já guarda
+`outputName`/`outputSerial` e reserva `userRuleId`, e o esquema 2 já transporta selectores, mas
+não existe editor visual, perfil, regra de utilizador com lógica, nem validação em dois ecrãs.
 
 **Saída:** layouts reutilizáveis e configuráveis.
 

@@ -107,12 +107,22 @@ add_executable(tst_activation_service
     tst_activation_service.cpp
     ../src/application/activation_service.cpp
     ../src/application/activation_service.h
+    ../src/application/window_matcher.cpp
+    ../src/application/window_matcher.h
+    ../src/application/window_startup_tracker.cpp
+    ../src/application/window_startup_tracker.h
+    ../src/application/workspace_serializer.cpp
+    ../src/application/workspace_serializer.h
+    ../src/domain/window_identity.h
+    ../src/domain/window_layout.h
     ../src/infrastructure/compositor_backends.cpp
     ../src/infrastructure/compositor_backends.h
     ../src/infrastructure/desktop_environment.h
     ../src/domain/ports/application_launcher.h
     ../src/infrastructure/process_launcher.cpp
     ../src/infrastructure/process_launcher.h
+    ../src/infrastructure/window_protocol.cpp
+    ../src/infrastructure/window_protocol.h
     ../src/infrastructure/xdg_desktop_entry.cpp
     ../src/infrastructure/xdg_desktop_entry.h
     ../src/infrastructure/workspace_repository.cpp
@@ -271,3 +281,72 @@ target_link_libraries(tst_desktop_environment
 
 add_test(NAME desktop-environment COMMAND tst_desktop_environment)
 set_tests_properties(desktop-environment PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+add_executable(tst_window_identity
+    tst_window_identity.cpp
+    ../src/domain/window_identity.h
+    ../src/domain/ports/window_manager_backend.h
+    ../src/domain/window_layout.h
+)
+
+target_include_directories(tst_window_identity
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src
+)
+
+target_link_libraries(tst_window_identity
+    PRIVATE
+        Qt6::Core
+        Qt6::Test
+)
+
+add_test(NAME window-identity COMMAND tst_window_identity)
+set_tests_properties(window-identity PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+add_executable(tst_window_matcher
+    tst_window_matcher.cpp
+    ../src/application/window_matcher.cpp
+    ../src/application/window_matcher.h
+    ../src/domain/window_identity.h
+    ../src/domain/ports/window_manager_backend.h
+    ../src/domain/window_layout.h
+)
+
+target_include_directories(tst_window_matcher
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src
+)
+
+target_link_libraries(tst_window_matcher
+    PRIVATE
+        Qt6::Core
+        Qt6::Test
+)
+
+add_test(NAME window-matcher COMMAND tst_window_matcher)
+set_tests_properties(window-matcher PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+add_executable(tst_window_startup_tracker
+    tst_window_startup_tracker.cpp
+    ../src/application/window_startup_tracker.cpp
+    ../src/application/window_startup_tracker.h
+    ../src/application/window_matcher.cpp
+    ../src/application/window_matcher.h
+    ../src/domain/window_identity.h
+    ../src/domain/ports/window_manager_backend.h
+    ../src/domain/window_layout.h
+)
+
+target_include_directories(tst_window_startup_tracker
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src
+)
+
+target_link_libraries(tst_window_startup_tracker
+    PRIVATE
+        Qt6::Core
+        Qt6::Test
+)
+
+add_test(NAME window-startup-tracker COMMAND tst_window_startup_tracker)
+set_tests_properties(window-startup-tracker PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

@@ -13,6 +13,7 @@
 #include <QRegularExpression>
 #include <QTimer>
 #include <QUuid>
+#include <optional>
 
 namespace {
 
@@ -91,24 +92,41 @@ bool copyResource(const QString& source, const QString& target, QString* error) 
 KWinAgentAdaptor::KWinAgentAdaptor(WindowProtocolSession* protocol, QObject* parent)
     : QDBusAbstractAdaptor(parent), m_protocol(protocol) {}
 
+namespace {
+
+std::optional<QJsonObject> payloadFromJson(const QString& requestId, const QString& payloadJson) {
+    QJsonParseError parseError;
+    const QJsonDocument document = QJsonDocument::fromJson(payloadJson.toUtf8(), &parseError);
+    if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
+        return std::nullopt;
+    }
+    QJsonObject payload = document.object();
+    if (payload.value(QStringLiteral("id")).toString() != requestId) {
+        return std::nullopt;
+    }
+    return payload;
+}
+
+} // namespace
+
 void KWinAgentAdaptor::push(const QString& requestId, const QString& payloadJson) {
     if (m_protocol == nullptr || requestId.isEmpty()) {
         return;
     }
-    QJsonParseError parseError;
-    const QJsonDocument document = QJsonDocument::fromJson(payloadJson.toUtf8(), &parseError);
-    if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
-        return;
+    const std::optional<QJsonObject> payload = payloadFromJson(requestId, payloadJson);
+    if (payload.has_value()) {
+        m_protocol->handleMessage(*payload);
     }
-    const QJsonObject payload = document.object();
-    if (payload.value(QStringLiteral("id")).toString() != requestId) {
-        return;
-    }
-    m_protocol->handleMessage(payload);
 }
 
 void KWinAgentAdaptor::PushState(const QString& requestId, const QString& payloadJson) {
-    push(requestId, payloadJson);
+    if (m_protocol == nullptr || requestId.isEmpty()) {
+        return;
+    }
+    const std::optional<QJsonObject> payload = payloadFromJson(requestId, payloadJson);
+    if (payload.has_value()) {
+        m_protocol->handleStateMessage(*payload);
+    }
 }
 
 void KWinAgentAdaptor::PushResult(const QString& requestId, const QString& payloadJson) {
@@ -222,6 +240,12 @@ void KWinWindowBackend::initialize(std::function<void(CapabilityStatus)> callbac
             }
 
             m_protocol = std::make_unique<WindowProtocolSession>(3000, this);
+            connect(m_protocol.get(), &WindowProtocolSession::windowEvents, this,
+                    [this](const WindowInfo& info, bool added) {
+                        if (m_windowEventCallback) {
+                            m_windowEventCallback(info, added);
+                        }
+                    });
             new KWinAgentAdaptor(m_protocol.get(), this);
             auto bus = QDBusConnection::sessionBus();
             if (!bus.registerObject(QStringLiteral("/linuxcontext"), this) ||
@@ -308,6 +332,10 @@ void KWinWindowBackend::listWindows(std::function<void(BackendResult)> callback)
         std::move(callback));
 }
 
+void KWinWindowBackend::subscribeWindowEvents(std::function<void(WindowInfo, bool)> callback) {
+    m_windowEventCallback = std::move(callback);
+}
+
 void KWinWindowBackend::captureLayout(std::function<void(BackendResult)> callback) {
     run(Capability::EnumerateWindows, WindowProtocol::CommandKind::Capture, {}, -1, -1,
         std::move(callback));
@@ -316,9 +344,9 @@ void KWinWindowBackend::captureLayout(std::function<void(BackendResult)> callbac
 void KWinWindowBackend::restoreLayout(const WindowLayout& layout,
                                       std::function<void(BackendResult)> callback) {
     QList<WindowProtocol::WindowTarget> targets;
+    targets.reserve(layout.windows.size());
     for (const WindowRule& rule : layout.windows) {
-        targets.append({rule.windowId, QRect(rule.x, rule.y, rule.width, rule.height), rule.desktop,
-                        rule.screen});
+        targets.append(WindowProtocol::targetFromRule(rule));
     }
     run(Capability::MoveResizeWindows, WindowProtocol::CommandKind::Restore, targets, -1, -1,
         std::move(callback));
@@ -339,6 +367,7 @@ void KWinWindowBackend::switchDesktop(int desktop, int screen,
 }
 
 void KWinWindowBackend::shutdown() {
+    m_windowEventCallback = {};
     if (m_protocol) {
         m_protocol->cancelPending(QStringLiteral("backend terminado"));
     }
