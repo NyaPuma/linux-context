@@ -61,7 +61,9 @@ fechar janelas do utilizador, e documentar procedimento + evidência.
 Contexto importado com `workingDirectory` = worktree nas duas entradas. Após novo ciclo,
 Dolphin continuou a abrir `Pasta Pessoal`: o launched processes herda `PWD=/home/puma` da app
 (`/proc/<pid>/environ`), e o Dolphin usa `PWD` em vez do cwd real. Mesma falha explícita do
-ciclo A. Evidência: `p32b-05-import-dialog.png`.
+ciclo A. Evidência: `p32b-05-import-dialog.png`; a leitura de `/proc/<pid>/environ` não foi
+guardada na execução original, mas foi repetida e registada no replay em
+`docs/screenshots/p32c-final-geometry.log`.
 
 ## Ciclo C — sucesso real com títulos estáveis
 
@@ -80,7 +82,10 @@ ciclo A. Evidência: `p32b-05-import-dialog.png`.
 - Estado: **`Disposição reposta: 5 janela(s) [backend: supported]`**, tanto no rótulo da página
   como na caixa "Resultados da activação".
 - Geometria final observada por `window_geometry`: Konsole `(80,80 740x560)`, Dolphin
-  `(1000,420 760x520)` — **igual à capturada**, apesar dos IDs serem novos.
+  `(1000,420 760x520)` — **igual à capturada**, apesar dos IDs serem novos. Na execução
+  original esta observação só estava no terminal; o replay de 2026-11-27 16:03–16:07 UTC
+  guardou baseline/captura/final com timestamps em
+  `docs/screenshots/p32c-final-geometry.log`.
 - Capturas: `p32c-06-stable-layout-captured.png`, `p32c-07-preview-confirm.png`,
   `p32c-08-restore-success.png`.
 
@@ -121,7 +126,14 @@ tudo-ou-nada e que `Weak`/`Probable`/empates não movem janelas. Evidência:
 `p32b-05-import-dialog.png`, `p32c-06-stable-layout-captured.png`,
 `p32c-07-preview-confirm.png`, `p32c-08-restore-success.png`,
 `p32d-09-missing-application.png`, `p32e-10-ambiguous-same-app.png`,
-`p32-cycleA-windowevents.log`, `p32-cycleC-windowevents.log`.
+`p32-cycleA-windowevents.log`, `p32-cycleC-windowevents.log`,
+`p32c-final-geometry.log` (replay com baseline/final e timestamps).
+
+Nem toda a observação da execução original produziu um ficheiro: por exemplo, a saída de
+terminal do `window_geometry`, os IDs completos em texto livre e o `/proc/<pid>/environ`
+do ciclo B não foram guardados nessa execução. O replay acima voltou a medir a geometria e
+o `environ`, e esses resultados estão no `p32c-final-geometry.log`; as capturas e os logs
+D-Bus filtrados continuam a ser a evidência dos eventos do compositor.
 
 ## Falhas, armadilhas e limitações encontradas
 
@@ -142,12 +154,56 @@ tudo-ou-nada e que `Weak`/`Probable`/empates não movem janelas. Evidência:
 - Não foi exercitado: arranque tardio real, dois monitores, escala mista, XWayland/GTK,
   janelas transitórias/maximizadas/minimizadas/fullscreen e leitor de ecrã completo.
 - A captura inclui as janelas pré-existentes do utilizador; a restauração tenta repor a
-  geometria que já tinham. Não se observou qualquer mudança nelas, mas isto é uma limitação
-  do desenho atual (não há filtro por contexto na captura).
+  geometria que já tinham. `p32c-final-geometry.log` regista os mesmos IDs/captions/frames
+  antes e depois do replay (sem mudança observada), mas isto é uma limitação do desenho
+  atual (não há filtro por contexto na captura).
 
 ## Limpeza
 
-Todos os PIDs lançados pelo procedimento foram terminados: 36715/36716, 36993/36994,
-37271 (app), 37471/37473, 37621/37624, 37909/37911, 38252/38254, 38621/38623, 38844/38845.
-`session_stop` desligou a sessão live; as duas janelas pré-existentes permaneceram intactas.
-Nenhum diretório de dados do utilizador foi alterado (a app correu com XDG isolado).
+Todos os PIDs lançados pelo procedimento foram terminados: 36611 (primeira instância da
+aplicação, reiniciada antes de 37271 — visível no log A como `org.linuxcontext.LinuxContext`,
+omissa na lista original), 36715/36716, 36993/36994, 37271 (app), 37471/37473, 37621/37624,
+37909/37911, 38252/38254, 38621/38623, 38844/38845. `session_stop` desligou a sessão live;
+as duas janelas pré-existentes permaneceram intactas. Nenhum diretório de dados do utilizador
+foi alterado (a app correu com XDG isolado).
+
+No replay da correcção (16:03–16:07 UTC) foram terminados apenas 39551 (app), 39624/39652
+(primeiras janelas do procedimento) e 39767/39770 (janelas relançadas), além do `dbus-monitor`
+39725; o `window_geometry` final mostrou exclusivamente as duas janelas pré-existentes.
+
+## Fix round 1 (2026-11-27, 16:03–16:07 UTC)
+
+Finding do revisor (Medium, verbatim): «the successful cycle C claims exact final geometry
+`(80,80 740x560)` / `(1000,420 760x520)` and that no pre-existing window changed, but the
+committed evidence only has D-Bus logs with INITIAL geometry from windowAdded and screenshots.
+There is no saved `window_geometry` output for baseline and final state.»
+
+1. **Live replay executado.** `session_connect(enable_accessibility=true, keep_screenshots=true)`
+   ligou ao Plasma Wayland real (KWin 6.8.3, `wayland-1`, D-Bus `unix:path=/run/user/1000/bus`).
+   Baseline `window_geometry` às 16:03:40Z: chromium `{8129af29…}` e OpenCode `{a9e42604…}`,
+   ambos `0,0 1920x1034`. Foram lançados apenas os nossos PIDs: app 39551, Konsole 39624,
+   Dolphin 39652. O contexto `Integracao P32 Final` (já importado em `/tmp/opencode/`) foi
+   usado: "Capturar janelas" → `Disposição guardada: 5 janela(s) [backend: supported]` às
+   16:05:21Z; `kill -TERM 39624 39652` às 16:05:31Z; "Activar contexto" → "Executar acções"
+   às 16:05:50Z; `window_geometry` final às 16:05:59Z e 16:06:23Z. Capturado e final são
+   `(80,80 740x560)` / `(1000,420 760x520)`, com IDs novos `{ee18fe11…}`/`{185aa98b…}` e
+   PIDs novos 39767/39770; as duas janelas pré-existentes mantiveram ID, caption e frame.
+   `windowAdded`/`windowRemoved` reais também foram observados (6+6 eventos, 3 por janela).
+   Todos os comandos, saídas e timestamps estão em
+   `docs/screenshots/p32c-final-geometry.log`. Limpeza: apenas 39551/39624/39652/39767/39770
+   e o monitor D-Bus 39725 foram terminados; `session_stop` às 16:07:23Z.
+2. **PID accounting:** 36611 acrescentado à lista de limpeza e identificado como a primeira
+   instância da aplicação no ciclo A (visível no log D-Bus como `org.linuxcontext.LinuxContext`,
+   reiniciada antes de 37271).
+3. **`recompilado`:** `docs/TESTING.md` agora diz explicitamente que o binário já estava
+   actualizado e que `cmake --build --preset dev` devolveu `ninja: no work to do`.
+4. **Caminhos de log:** `docs/INTEGRATION_PROCEDURE.md` define `P32_TMP=/tmp/opencode` e usa
+   `$P32_TMP/p32-dbus-cycleC.log` e `$P32_TMP/p32-dbus-cycleC.pid` em todos os passos.
+5. **Cobertura de evidência:** `docs/TESTING.md` e este relatório deixaram de afirmar que toda
+   a saída foi guardada. O `environ` dos processos relançados foi lido de novo e registado no
+   log do replay; os IDs completos e a saída de terminal da execução original não têm ficheiro
+   próprio, e isso está declarado.
+
+Concerns restantes: o replay reutilizou um contexto já importado (não repetiu a importação via
+UI); a geometria foi medida com `window_geometry`, não por comparação pixel a pixel; e o
+comportamento com dois ecrãs/arranque tardio continua sem verificação real.

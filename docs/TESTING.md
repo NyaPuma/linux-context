@@ -269,7 +269,8 @@ por `org.freedesktop.DBus.ListNames`) e o script v2 instalado em
 ## Integração real fechar→reabrir→restaurar (2026-11-27, Fase 3.2)
 
 Procedimento reproduzível: `docs/INTEGRATION_PROCEDURE.md`. Sessão **live** Plasma Wayland,
-KWin 6.8.3, ecrã 1920x1080, `build/dev/bin/linux-context` recompilado antes da execução.
+KWin 6.8.3, ecrã 1920x1080. O binário `build/dev/bin/linux-context` já estava actualizado:
+`cmake --build --preset dev` devolveu `ninja: no work to do` (sem recompilação).
 Dados da aplicação isolados em `/tmp/opencode/lc-integration-{data,config}`; janelas
 pré-existentes do utilizador (Chromium `{8129af29-d1b2-48e5-9a3f-15621d79a7be}` e OpenCode
 `{a9e42604-82a8-40d8-929b-e35863f54991}`, ambas `0,0 1920x1034`) **não foram fechadas,
@@ -288,7 +289,7 @@ por ID, pelo que o efeito é idempotente.
 |---|---|---|---|
 | A | Contexto criado pela UI com duas entradas `.desktop`; Konsole `{195acdf4…}` e Dolphin `{b4eb7a5c…}` movidos para `(80,80 740x560)` e `(1000,420 760x520)`; disposição de 5 janelas capturada; apenas PIDs 36715/36716 fechados | Apps relançados com novos IDs `{605a32cd…}`/`{0661644b…}`; Konsole manteve o título, Dolphin passou de `linux-context-starter — Dolphin` para `Pasta Pessoal — Dolphin`. Estado: `Falha ao repor janelas: tempo esgotado (20000 ms): janelas em falta: org.kde.dolphin (linux-context-starter — dolphin)`. Nenhuma janela movida. | `p32a-01…` a `p32a-04…`, log A |
 | B | Contexto importado com `workingDirectory` no Dolphin | Dolphin ignorou a pasta de trabalho (usa `PWD=/home/puma`) e abriu `Pasta Pessoal`; mesma falha explícita do ciclo A. | `p32b-05-import-dialog.png` |
-| C | Contexto importado com argumento `/tmp/opencode/linux-context-starter` no Dolphin; títulos estáveis | **Sucesso real**: novos IDs `{8597db2a…}` (Konsole, PID 38252) e `{c4f5f77b…}` (Dolphin, PID 38254); `windowAdded` observado no D-Bus; estado `Disposição reposta: 5 janela(s) [backend: supported]`; geometria final exactamente `(80,80 740x560)` e `(1000,420 760x520)`. | `p32c-06…`, `p32c-07…`, `p32c-08…`, log C |
+| C | Contexto importado com argumento `/tmp/opencode/linux-context-starter` no Dolphin; títulos estáveis | **Sucesso real**: novos IDs `{8597db2a…}` (Konsole, PID 38252) e `{c4f5f77b…}` (Dolphin, PID 38254); `windowAdded` observado no D-Bus; estado `Disposição reposta: 5 janela(s) [backend: supported]`; geometria final exactamente `(80,80 740x560)` e `(1000,420 760x520)`. A geometria capturada/final e a inalterabilidade das janelas pré-existentes foram revalidadas num replay do ciclo a 2026-11-27 16:03–16:07 UTC. | `p32c-06…`, `p32c-07…`, `p32c-08…`, log C, `p32c-final-geometry.log` (replay com `window_geometry` baseline/final e timestamps) |
 | D | Contexto importado com `org.kde.nao-existe.desktop` (sem disposição) | `Aplicação em falta: Aplicação não encontrada: org.kde.nao-existe.desktop` e `Falha ao repor janelas: não existe disposição guardada.` | `p32d-09-missing-application.png` |
 | E | Duas janelas Konsole do mesmo app com título idêntico, em `(120,120 600x400)` e `(800,200 600x400)` | Após fecho e relançamento, nova geometria `(660,317 600x400)` / `(700,339 600x400)` — **não restaurada**. Estado: `Falha ao repor janelas: tempo esgotado (20000 ms) … (Correspondência ambígua: org.kde.konsole …)`. Comportamento tudo-ou-nada confirmado no compositor. | `p32e-10-ambiguous-same-app.png` |
 
@@ -299,12 +300,17 @@ Não exercitado em sessão real: **arranque tardio** (as aplicações apareceram
 caso continua coberto por `tst_window_startup_tracker.cpp`), múltiplos ecrãs/áreas de trabalho,
 GTK/XWayland e leitor de ecrã completo.
 
-Comandos principais (TODOS executados, saída nos ficheiros de evidência):
-`session_connect(enable_accessibility=true)`, `launch_app`, `window_geometry`,
-`window_set_geometry`, `find_ui_elements`/`accessibility_tree`, `invoke_ui_action`,
-`mouse_click`, `screenshot`, `dbus-monitor --session`, `kill -TERM <PID do procedimento>`,
-`session_stop`. Limpeza final: apenas os PIDs lançados pelo procedimento foram terminados;
-`window_geometry` posterior mostrou exclusivamente as duas janelas pré-existentes originais.
+Comandos principais executados: `session_connect(enable_accessibility=true)`, `launch_app`,
+`window_geometry`, `window_set_geometry`, `find_ui_elements`/`accessibility_tree`,
+`invoke_ui_action`, `mouse_click`, `screenshot`, `dbus-monitor --session`,
+`kill -TERM <PID do procedimento>`, `session_stop`. Nem toda a saída de terminal da execução
+original foi guardada em ficheiro — por exemplo os IDs completos em texto livre e o
+`/proc/<pid>/environ` usado para explicar o `workingDirectory` do Dolphin. As capturas e os
+logs D-Bus filtrados estão em `docs/screenshots/`; o replay auditável com timestamps e
+`window_geometry` baseline/final (assim como o `environ` dos processos relançados) está em
+`docs/screenshots/p32c-final-geometry.log`. Limpeza final: apenas os PIDs lançados pelo
+procedimento foram terminados; `window_geometry` posterior mostrou exclusivamente as duas
+janelas pré-existentes originais.
 
 Limitações operacionais observadas (não presumidas): diálogos Qt Quick reportam rects AT-SPI
 deslocados (usar coordenadas da captura para clicar "Fechar"); um diálogo de ficheiro pode
