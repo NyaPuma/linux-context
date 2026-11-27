@@ -28,12 +28,14 @@ function sendResult(id, status, message, extra) {
         message: String(message || "").substring(0, 1024),
         windows: [],
         missingWindows: [],
-        immutableWindows: []
+        immutableWindows: [],
+        unavailableMonitors: []
     };
     if (extra) {
         if (extra.windows) result.windows = extra.windows;
         if (extra.missingWindows) result.missingWindows = extra.missingWindows;
         if (extra.immutableWindows) result.immutableWindows = extra.immutableWindows;
+        if (extra.unavailableMonitors) result.unavailableMonitors = extra.unavailableMonitors;
     }
     callDBus(SERVICE, OBJECT_PATH, INTERFACE, "PushResult", String(id), JSON.stringify(result),
              function () {});
@@ -233,8 +235,8 @@ function handle(command) {
         }
         const applied = applyTargets(targets, payload);
         if (applied.unavailableMonitors && applied.unavailableMonitors.length > 0) {
-            sendResult(command.id, "unavailable",
-                       "monitor alvo não existe: " + applied.unavailableMonitors.join(", "));
+            sendResult(command.id, "unavailable", "",
+                       {unavailableMonitors: applied.unavailableMonitors});
             return;
         }
         const partial = applied.missingWindows.length > 0 || applied.immutableWindows.length > 0;

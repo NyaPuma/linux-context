@@ -342,6 +342,10 @@ QJsonObject toJson(const Result& result) {
     for (const QString& id : result.immutableWindows) {
         immutable.append(id);
     }
+    QJsonArray unavailable;
+    for (const QString& monitor : result.unavailableMonitors) {
+        unavailable.append(monitor);
+    }
 
     QJsonObject json;
     json.insert(QStringLiteral("protocol"), kName);
@@ -352,6 +356,7 @@ QJsonObject toJson(const Result& result) {
     json.insert(QStringLiteral("windows"), windows);
     json.insert(QStringLiteral("missingWindows"), missing);
     json.insert(QStringLiteral("immutableWindows"), immutable);
+    json.insert(QStringLiteral("unavailableMonitors"), unavailable);
     return json;
 }
 
@@ -397,6 +402,12 @@ std::optional<Result> resultFromJson(const QJsonObject& json, QString* error) {
     if (error != nullptr && !error->isEmpty()) {
         return std::nullopt;
     }
+    result.unavailableMonitors =
+        stringListFromJson(json.value(QStringLiteral("unavailableMonitors")), error,
+                           QStringLiteral("unavailableMonitors"));
+    if (error != nullptr && !error->isEmpty()) {
+        return std::nullopt;
+    }
     for (const QJsonValue& value : windowsValue.toArray()) {
         const std::optional<WindowInfo> window = windowFromJson(value.toObject(), error);
         if (!window.has_value()) {
@@ -426,10 +437,29 @@ BackendResult toBackendResult(const Result& result) {
                                result.immutableWindows.join(QStringLiteral(", "));
         }
     }
+    if (!result.unavailableMonitors.isEmpty()) {
+        backend.status = CapabilityStatus::Unavailable;
+        const QString detail = QStringLiteral("monitor alvo não existe: %1")
+                                   .arg(result.unavailableMonitors.join(QStringLiteral(", ")));
+        if (!backend.message.contains(result.unavailableMonitors.first())) {
+            backend.message = backend.message.isEmpty()
+                                  ? detail
+                                  : backend.message + QStringLiteral("; ") + detail;
+        }
+    }
     if (backend.message.isEmpty()) {
         backend.message = statusName(backend.status);
     }
     return backend;
+}
+
+WindowTarget targetFromRule(const WindowRule& rule) {
+    return WindowTarget{.windowId = rule.windowId,
+                        .geometry = QRect(rule.x, rule.y, rule.width, rule.height),
+                        .desktop = rule.desktop,
+                        .screen = rule.screen,
+                        .outputName = rule.selector.outputName,
+                        .outputSerial = rule.selector.outputSerial};
 }
 
 int resolveOutputIndex(const QList<WindowInfo>& outputs, const WindowTarget& target) {

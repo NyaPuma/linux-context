@@ -222,8 +222,10 @@ void WindowStartupTrackerTest::timeoutReportsMissingSelector() {
 
     QTRY_VERIFY_WITH_TIMEOUT(observer.finishCount == 1, 1000);
     QVERIFY(!observer.success);
-    QVERIFY2(observer.message.contains(QStringLiteral("0x-missing")), qPrintable(observer.message));
+    QVERIFY2(observer.message.contains(QStringLiteral("never opened")),
+             qPrintable(observer.message));
     QVERIFY2(observer.message.contains(kMissingApp), qPrintable(observer.message));
+    QVERIFY(!observer.message.contains(QStringLiteral("0x-missing")));
     QCOMPARE(observer.matches.size(), 1);
     QCOMPARE(observer.matches.first().confidence, MatchConfidence::None);
     QVERIFY(!observer.matches.first().reason.isEmpty());
