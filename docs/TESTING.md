@@ -179,11 +179,11 @@ determinística. O comportamento em sessão KWin real foi verificado separadamen
 | 3 | Restaurar várias janelas da mesma aplicação | `tst_activation_service.cpp::restoreSeveralWindowsOfSameApp`; `tst_window_matcher.cpp::sameAppDistinctRolesMatchDeterministically` | PASS |
 | 4 | Lidar com títulos dinâmicos | `tst_activation_service.cpp::restoreWithDynamicTitleUsesStableRole`; `tst_window_matcher.cpp::titleKeyWithDifferentTitleScoresProbable` | PASS |
 | 5 | Resolver correspondências determinísticas | `tst_activation_service.cpp::matchingIsDeterministic`; `tst_window_matcher.cpp::identityTripleScoresHigh`, `uniqueNormalizedTitleScoresHigh`, `ordinalNeverPromotesToHigh`, `normalizeTitleNfkcCasefoldTrimAndCollapse` | PASS |
-| 6 | Recusar correspondências ambíguas com segurança | `tst_activation_service.cpp::ambiguousMatchIsRejectedWithoutMovingWindows`; `tst_window_matcher.cpp::tieAtBestLevelIsAmbiguous`; `tst_window_startup_tracker.cpp::allOrNothingWhenSelectorMissing` | PASS |
+| 6 | Recusar correspondências ambíguas com segurança | `tst_activation_service.cpp::ambiguousMatchIsRejectedWithoutMovingWindows`, `weakAndProbableMatchesDoNotMoveWindows`; `tst_window_matcher.cpp::tieAtBestLevelIsAmbiguous`, `ordinalNeverPromotesToHigh`; `tst_window_startup_tracker.cpp::allOrNothingWhenSelectorMissing` | PASS |
 | 7 | Reportar aplicação em falta | `tst_activation_service.cpp::missingApplicationIsReportedExplicitly`; `tst_window_matcher.cpp::missingApplicationReturnsNoneWithReason` | PASS |
 | 8 | Reportar janela em falta | `tst_activation_service.cpp::missingWindowIsReportedExplicitly`; `tst_window_protocol.cpp::missingWindowIsNeverSuccess`; `tst_window_startup_tracker.cpp::timeoutReportsMissingSelector` | PASS |
 | 9 | Lidar com arranque tardio da aplicação | `tst_activation_service.cpp::lateWindowStartIsTrackedWithoutBlocking`; `tst_window_startup_tracker.cpp::delayedWindowArrivesViaEvent`, `eventBeforeListSnapshotIsKept`, `removalBeforeListSnapshotIsHonoured` | PASS |
-| 10 | Cancelar o restauro enquanto se espera | `tst_activation_service.cpp::cancel`, `cancelWhileWaitingClearsReasonAndProgress`; `tst_window_startup_tracker.cpp::cancelIgnoresLateCallbacks` | PASS |
+| 10 | Cancelar o restauro enquanto se espera | `tst_activation_service.cpp::cancelStopsSequence`, `cancelWhileWaitingClearsReasonAndProgress`; `tst_window_startup_tracker.cpp::cancelIgnoresLateCallbacks` | PASS |
 | 11 | Lidar com monitor que já não existe | `tst_activation_service.cpp::missingMonitorIsReportedExplicitly`; `tst_window_protocol.cpp::unavailableMonitorIsNeverSuccess`, `outputResolutionPrefersIdentityThenIndex`, `restoreTargetsCarryOutputIdentity` | PASS |
 | 12 | Importar exports antigos de esquema 1 | `tst_workspace_serializer.cpp::importsSchema1LegacyLayoutMigratingSelector`; `tst_activation_service.cpp::schema1ImportRestoresViaLegacyIdentity`; `tst_workspace_serializer.cpp::exportsSchema2WithSelectorsAndRoundTrips` | PASS |
 | 13 | Validar migração e rollback de SQLite | `tst_activation_service.cpp::migration4AddsSelectorsAndRollsBack`; `tst_schema_migrations.cpp::migration4RollsBackOnFailure`, `migratesLegacyLayoutToV4WithoutDataLoss` | PASS |
@@ -192,7 +192,10 @@ determinística. O comportamento em sessão KWin real foi verificado separadamen
 Protecções adicionais v2 verificadas nos mesmos alvos: `v2EnvelopeIsUsed`, `v1EnvelopeIsRejected`,
 `versionMismatchIsRejected`, `pushStateEmitsWindowEventWithoutCompleting`,
 `pushStateRejectsMalformedEvents`, `destroyedTrackerIgnoresWindowEvents`,
-`rejectsUnknownSelectorKeysAndWrongTypes` e `rejectsFutureSchemaVersionWithActionableMessage`.
+`rejectsUnknownSelectorKeysAndWrongTypes`, `rejectsFutureSchemaVersionWithActionableMessage`,
+`allUnavailableMonitorsAreReported`, `reentrantRestoreDoesNotReportPreviousCancellation`.
+A atomicidade do script KWin é exercitada à parte por
+`node tests/js/kwin-restore-atomicity.cjs` (workspace/callDBus simulados; não é um alvo CTest).
 
 ### Comandos e resultados reais (2026-11-27)
 

@@ -35,7 +35,7 @@ A escolha é explicada em `docs/TOOLING_AND_MCP.md` e nas decisões em `docs/dec
 
 ## Estado do protótipo
 
-- [x] Estrutura CMake/ECM/KF6 e 11 alvos CTest aprovados.
+- [x] Estrutura CMake/ECM/KF6 e 14 alvos CTest aprovados.
 - [x] Interface Kirigami completa (gestão, acções do contexto, preferências, automatizações, plugins).
 - [x] Modelo de lista ligado a QML.
 - [x] Repositório SQLite com migrações transaccionais.
@@ -43,7 +43,7 @@ A escolha é explicada em `docs/TOOLING_AND_MCP.md` e nas decisões em `docs/dec
 - [x] Editor das acções do contexto (aplicações `.desktop`, ficheiros e URLs) com pré-visualização dos comandos resolvidos.
 - [x] Importação/exportação JSON com esquema versionado (esquema 2, aceita 1) e validação.
 - [x] Lançamento seguro de aplicações `.desktop`, ficheiros e URLs, com pré-visualização e confirmação.
-- [x] Captura/restauro de janelas no Plasma Wayland (KWin 6.8.3, sessão real), com identificadores persistentes, protocolo v2 e falha explícita antes de mover janelas ambíguas.
+- [x] Captura/restauro de janelas no Plasma Wayland (KWin 6.8.3, sessão real para o backend e a interface). Identificadores persistentes, protocolo v2 e recusa de mover janelas ambíguas foram validados com backend falso — não houve relançamento real de aplicações no compositor.
 - [x] Migração SQLite 4 e restauro tudo-ou-nada com espera limitada, progresso e cancelamento.
 - [x] Detecção local do compositor com matriz de capacidades explícita.
 - [x] Personalização (tema, densidade, vista, confirmação, atalho app-local) guardada em KConfig.
