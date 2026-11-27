@@ -61,6 +61,8 @@ add_executable(tst_workspace_serializer
     ../src/domain/workspace.h
     ../src/domain/launch_entry.h
     ../src/domain/window_layout.h
+    ../src/domain/layout_profile.h
+    ../src/domain/user_match_rule.h
     ../src/domain/automation.h
 )
 
@@ -86,6 +88,9 @@ add_executable(tst_schema_migrations
     ../src/infrastructure/database.h
     ../src/infrastructure/database.cpp
     ../src/domain/workspace.h
+    ../src/domain/window_layout.h
+    ../src/domain/layout_profile.h
+    ../src/domain/user_match_rule.h
 )
 
 target_include_directories(tst_schema_migrations

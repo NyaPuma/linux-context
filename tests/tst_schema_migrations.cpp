@@ -1,9 +1,13 @@
+#include "domain/layout_profile.h"
+#include "domain/user_match_rule.h"
+#include "domain/window_layout.h"
 #include "infrastructure/database.h"
 #include "infrastructure/workspace_repository.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMap>
 #include <QSqlDatabase>
 #include <QSqlError>
 #include <QSqlQuery>
@@ -94,8 +98,9 @@ QJsonArray legacyWindows() {
     return QJsonArray{first, second};
 }
 
-// Cria uma base de dados já no esquema 3, com um layout legado guardado.
-void createV3LayoutDatabase(const QString& databasePath, bool blockRewrite = false) {
+// Cria uma base de dados já no esquema 3 ou 4, com um layout legado guardado.
+void createV3LayoutDatabase(const QString& databasePath, bool blockRewrite = false, bool v4 = false,
+                            bool blockMigration5 = false) {
     const QString connection = QStringLiteral("test-v3-layout");
     {
         QSqlDatabase database = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connection);
@@ -126,9 +131,13 @@ void createV3LayoutDatabase(const QString& databasePath, bool blockRewrite = fal
                 QFAIL(qPrintable(query.lastError().text()));
             }
         }
+        if (v4 && !query.exec(QStringLiteral("ALTER TABLE window_layouts ADD COLUMN "
+                                             "identity_version INTEGER NOT NULL DEFAULT 0"))) {
+            QFAIL(qPrintable(query.lastError().text()));
+        }
         query.prepare(QStringLiteral("INSERT INTO schema_migrations (version, applied_at) "
                                      "VALUES (:version, '2024-01-01T00:00:00.000Z')"));
-        for (int version : {1, 2, 3}) {
+        for (int version : (v4 ? QList<int>{1, 2, 3, 4} : QList<int>{1, 2, 3})) {
             query.bindValue(QStringLiteral(":version"), version);
             if (!query.exec()) {
                 QFAIL(qPrintable(query.lastError().text()));
@@ -144,6 +153,15 @@ void createV3LayoutDatabase(const QString& databasePath, bool blockRewrite = fal
             QStringLiteral(":windows"),
             QString::fromUtf8(QJsonDocument(legacyWindows()).toJson(QJsonDocument::Compact)));
         if (!query.exec()) {
+            QFAIL(qPrintable(query.lastError().text()));
+        }
+        if (v4 && !query.exec(QStringLiteral("UPDATE window_layouts SET identity_version = 1"))) {
+            QFAIL(qPrintable(query.lastError().text()));
+        }
+        if (blockMigration5 &&
+            !query.exec(QStringLiteral(
+                "CREATE TRIGGER block_migration5 BEFORE INSERT ON schema_migrations "
+                "WHEN NEW.version = 5 BEGIN SELECT RAISE(ABORT, 'migração 5 bloqueada'); END"))) {
             QFAIL(qPrintable(query.lastError().text()));
         }
         if (blockRewrite &&
@@ -190,6 +208,26 @@ bool columnExists(QSqlDatabase database, const QString& table, const QString& co
     return false;
 }
 
+QMap<QString, QString> columnTypes(QSqlDatabase database, const QString& table) {
+    QMap<QString, QString> types;
+    QSqlQuery query(database);
+    if (!query.exec(QStringLiteral("PRAGMA table_info(") + table + QStringLiteral(")"))) {
+        return types;
+    }
+    while (query.next()) {
+        types.insert(query.value(1).toString(), query.value(2).toString());
+    }
+    return types;
+}
+
+int rowCount(QSqlDatabase database, const QString& table) {
+    QSqlQuery query(database);
+    if (!query.exec(QStringLiteral("SELECT COUNT(*) FROM ") + table) || !query.next()) {
+        return -1;
+    }
+    return query.value(0).toInt();
+}
+
 void createBlockedMigrationDatabase(const QString& databasePath) {
     const QString connection = QStringLiteral("test-blocked-migration");
     {
@@ -228,6 +266,10 @@ class SchemaMigrationsTest final : public QObject {
     void migrationFailureReportsRealCause();
     void migratesLegacyLayoutToV4WithoutDataLoss();
     void migration4RollsBackOnFailure();
+    void migration5CreatesProfileAndRuleTablesWithCascade();
+    void migration5PreservesV4Data();
+    void migration5RollsBackOnFailure();
+    void profilesSurviveWindowLayoutRecapture();
 };
 
 void SchemaMigrationsTest::migratesHandMadeV1DatabaseToV2WithoutDataLoss() {
@@ -240,7 +282,7 @@ void SchemaMigrationsTest::migratesHandMadeV1DatabaseToV2WithoutDataLoss() {
     QString error;
     QVERIFY2(database.initialize(&error), qPrintable(error));
 
-    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4}));
+    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5}));
 
     QSqlQuery query(database.database());
     QVERIFY(query.exec(
@@ -280,7 +322,7 @@ void SchemaMigrationsTest::migrationIsIdempotent() {
     QVERIFY2(database.initialize(&error), qPrintable(error));
     QVERIFY2(database.applyMigrations(&error), qPrintable(error));
 
-    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4}));
+    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5}));
     QCOMPARE(appliedAtStamps(database.database()), stampsBefore);
 
     QSqlQuery countQuery(database.database());
@@ -298,7 +340,7 @@ void SchemaMigrationsTest::freshDatabaseReceivesAllMigrations() {
     QVERIFY2(database.open(&error), qPrintable(error));
     QVERIFY2(database.applyMigrations(&error), qPrintable(error));
 
-    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4}));
+    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5}));
     QVERIFY(tableExists(database.database(), QStringLiteral("workspaces")));
     QVERIFY(tableExists(database.database(), QStringLiteral("schema_migrations")));
 
@@ -486,7 +528,7 @@ void SchemaMigrationsTest::migratesLegacyLayoutToV4WithoutDataLoss() {
     Database database(databasePath);
     QString error;
     QVERIFY2(database.initialize(&error), qPrintable(error));
-    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4}));
+    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5}));
     QVERIFY(columnExists(database.database(), QStringLiteral("window_layouts"),
                          QStringLiteral("identity_version")));
 
@@ -542,6 +584,206 @@ void SchemaMigrationsTest::migration4RollsBackOnFailure() {
     QVERIFY(!columnExists(database.database(), QStringLiteral("window_layouts"),
                           QStringLiteral("identity_version")));
     QCOMPARE(storedLegacyWindowsText(database.database()), originalJson);
+}
+
+void SchemaMigrationsTest::migration5CreatesProfileAndRuleTablesWithCascade() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+
+    Database database(temporaryDirectory.filePath(QStringLiteral("schema5.sqlite3")));
+    QString error;
+    QVERIFY2(database.initialize(&error), qPrintable(error));
+    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5}));
+    QVERIFY(tableExists(database.database(), QStringLiteral("layout_profiles")));
+    QVERIFY(tableExists(database.database(), QStringLiteral("match_rules")));
+
+    const QMap<QString, QString> profileTypes =
+        columnTypes(database.database(), QStringLiteral("layout_profiles"));
+    QCOMPARE(profileTypes.value(QStringLiteral("workspace_id")), QStringLiteral("TEXT"));
+    QCOMPARE(profileTypes.value(QStringLiteral("output_key")), QStringLiteral("TEXT"));
+    QCOMPARE(profileTypes.value(QStringLiteral("output_serial")), QStringLiteral("TEXT"));
+    QCOMPARE(profileTypes.value(QStringLiteral("width")), QStringLiteral("INTEGER"));
+    QCOMPARE(profileTypes.value(QStringLiteral("height")), QStringLiteral("INTEGER"));
+    QCOMPARE(profileTypes.value(QStringLiteral("scale_percent")), QStringLiteral("INTEGER"));
+    QCOMPARE(profileTypes.value(QStringLiteral("is_default")), QStringLiteral("INTEGER"));
+    QCOMPARE(profileTypes.value(QStringLiteral("rules")), QStringLiteral("TEXT"));
+
+    const QMap<QString, QString> ruleTypes =
+        columnTypes(database.database(), QStringLiteral("match_rules"));
+    QCOMPARE(ruleTypes.value(QStringLiteral("workspace_id")), QStringLiteral("TEXT"));
+    QCOMPARE(ruleTypes.value(QStringLiteral("resource_class")), QStringLiteral("TEXT"));
+    QCOMPARE(ruleTypes.value(QStringLiteral("normalized_title")), QStringLiteral("TEXT"));
+    QCOMPARE(ruleTypes.value(QStringLiteral("enabled")), QStringLiteral("INTEGER"));
+
+    for (const QString& table :
+         {QStringLiteral("layout_profiles"), QStringLiteral("match_rules")}) {
+        QSqlQuery query(database.database());
+        QVERIFY(
+            query.exec(QStringLiteral("PRAGMA foreign_key_list(") + table + QStringLiteral(")")));
+        QStringList foreignTables;
+        QStringList onDeletes;
+        while (query.next()) {
+            foreignTables.append(query.value(2).toString());
+            onDeletes.append(query.value(6).toString());
+        }
+        QCOMPARE(foreignTables, QStringList{QStringLiteral("workspaces")});
+        QCOMPARE(onDeletes, QStringList{QStringLiteral("CASCADE")});
+    }
+
+    QSqlQuery insert(database.database());
+    QVERIFY(insert.exec(QStringLiteral("INSERT INTO workspaces (id, name, created_at) VALUES "
+                                       "('ws1', 'Um', '2026-01-01T00:00:00.000Z')")));
+    QVERIFY(insert.exec(QStringLiteral(
+        "INSERT INTO layout_profiles (id, workspace_id, name, output_key, output_serial, width, "
+        "height, scale_percent, is_default, rules) VALUES "
+        "('p1', 'ws1', 'Perfil', 'eDP-1', 'SER-1', 1920, 1080, 125, 1, '[]')")));
+    QVERIFY(insert.exec(QStringLiteral(
+        "INSERT INTO match_rules (id, workspace_id, desktop_file_name, resource_class, "
+        "window_role, normalized_title, output_name, enabled) VALUES "
+        "('r1', 'ws1', 'org.kde.kate', 'kate', 'mainWindow', 'untitled kate', 'eDP-1', 1)")));
+
+    QVERIFY(insert.exec(QStringLiteral("DELETE FROM workspaces WHERE id = 'ws1'")));
+    QCOMPARE(rowCount(database.database(), QStringLiteral("layout_profiles")), 0);
+    QCOMPARE(rowCount(database.database(), QStringLiteral("match_rules")), 0);
+}
+
+void SchemaMigrationsTest::migration5PreservesV4Data() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+    const QString databasePath =
+        temporaryDirectory.filePath(QStringLiteral("v4-preserved.sqlite3"));
+    const QString originalJson =
+        QString::fromUtf8(QJsonDocument(legacyWindows()).toJson(QJsonDocument::Compact));
+    createV3LayoutDatabase(databasePath, false, true);
+
+    Database database(databasePath);
+    QString error;
+    QVERIFY2(database.initialize(&error), qPrintable(error));
+    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5}));
+    QVERIFY(columnExists(database.database(), QStringLiteral("window_layouts"),
+                         QStringLiteral("identity_version")));
+    QCOMPARE(storedLegacyWindowsText(database.database()), originalJson);
+
+    QSqlQuery query(database.database());
+    QVERIFY(query.exec(
+        QStringLiteral("SELECT identity_version FROM window_layouts WHERE id = 'legacy-layout'")));
+    QVERIFY(query.next());
+    QCOMPARE(query.value(0).toInt(), 1);
+
+    const QJsonArray windows = storedLegacyWindows(database.database());
+    QCOMPARE(windows.size(), 2);
+}
+
+void SchemaMigrationsTest::migration5RollsBackOnFailure() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+    const QString databasePath = temporaryDirectory.filePath(QStringLiteral("v5-blocked.sqlite3"));
+    const QString originalJson =
+        QString::fromUtf8(QJsonDocument(legacyWindows()).toJson(QJsonDocument::Compact));
+    createV3LayoutDatabase(databasePath, false, true, true);
+
+    Database database(databasePath);
+    QString error;
+    QVERIFY(!database.initialize(&error));
+    QVERIFY2(error.contains(QStringLiteral("migração 5 bloqueada")), qPrintable(error));
+    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4}));
+    QVERIFY(!tableExists(database.database(), QStringLiteral("layout_profiles")));
+    QVERIFY(!tableExists(database.database(), QStringLiteral("match_rules")));
+    QCOMPARE(storedLegacyWindowsText(database.database()), originalJson);
+}
+
+void SchemaMigrationsTest::profilesSurviveWindowLayoutRecapture() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+    Database database(temporaryDirectory.filePath(QStringLiteral("recapture.sqlite3")));
+    QString error;
+    QVERIFY2(database.initialize(&error), qPrintable(error));
+    WorkspaceRepository repository(&database);
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+
+    const auto first = repository.create(QStringLiteral("Primeiro"), QString(), &error);
+    QVERIFY2(first.has_value(), qPrintable(error));
+    const auto second = repository.create(QStringLiteral("Segundo"), QString(), &error);
+    QVERIFY2(second.has_value(), qPrintable(error));
+
+    WindowRule rule;
+    rule.windowId = QStringLiteral("janela-1");
+    rule.x = 10;
+    rule.y = 20;
+    rule.width = 800;
+    rule.height = 600;
+
+    LayoutProfile profileA;
+    profileA.id = QStringLiteral("perfil-a");
+    profileA.workspaceId = first->id;
+    profileA.name = QStringLiteral("Portátil");
+    profileA.outputKey = QStringLiteral("eDP-1");
+    profileA.outputSerial = QStringLiteral("SER-A");
+    profileA.width = 1920;
+    profileA.height = 1080;
+    profileA.scalePercent = 125;
+    profileA.isDefault = true;
+    profileA.rules = {rule};
+
+    LayoutProfile profileB = profileA;
+    profileB.id = QStringLiteral("perfil-b");
+    profileB.workspaceId = second->id;
+    profileB.name = QStringLiteral("Monitor");
+    profileB.outputKey = QStringLiteral("HDMI-1");
+    profileB.outputSerial = QStringLiteral("SER-B");
+    profileB.isDefault = false;
+
+    QVERIFY2(repository.saveProfile(profileA, &error), qPrintable(error));
+    QVERIFY2(repository.saveProfile(profileB, &error), qPrintable(error));
+
+    UserMatchRule userRuleA;
+    userRuleA.id = QStringLiteral("regra-a");
+    userRuleA.workspaceId = first->id;
+    userRuleA.desktopFileName = QStringLiteral("org.kde.kate");
+    userRuleA.resourceClass = QStringLiteral("kate");
+    userRuleA.windowRole = QStringLiteral("mainWindow");
+    userRuleA.normalizedTitle = QStringLiteral("untitled kate");
+    userRuleA.outputName = QStringLiteral("eDP-1");
+    userRuleA.enabled = true;
+
+    UserMatchRule userRuleB = userRuleA;
+    userRuleB.id = QStringLiteral("regra-b");
+    userRuleB.workspaceId = second->id;
+    userRuleB.resourceClass = QStringLiteral("konqueror");
+    userRuleB.enabled = false;
+
+    QVERIFY2(repository.saveUserRule(userRuleA, &error), qPrintable(error));
+    QVERIFY2(repository.saveUserRule(userRuleB, &error), qPrintable(error));
+
+    WindowLayout layout;
+    layout.id = QStringLiteral("layout-bruto");
+    layout.name = QStringLiteral("Captura");
+    layout.windows = {rule};
+    QVERIFY2(repository.saveWindowLayout(first->id, layout, &error), qPrintable(error));
+
+    const QList<LayoutProfile> keptA = repository.profiles(first->id, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(keptA.size(), 1);
+    QCOMPARE(keptA.first().id, profileA.id);
+    QCOMPARE(keptA.first().scalePercent, 125);
+    QCOMPARE(keptA.first().rules.size(), 1);
+    QCOMPARE(keptA.first().rules.first().width, 800);
+    QCOMPARE(repository.profiles(second->id, &error).size(), 1);
+    QCOMPARE(repository.userRules(first->id, &error).size(), 1);
+    QCOMPARE(repository.userRules(second->id, &error).size(), 1);
+
+    profileA.scalePercent = 150;
+    QVERIFY2(repository.saveProfile(profileA, &error), qPrintable(error));
+    QCOMPARE(repository.profiles(first->id, &error).size(), 1);
+    QCOMPARE(repository.profiles(first->id, &error).first().scalePercent, 150);
+
+    QVERIFY2(repository.removeProfile(profileA.id, &error), qPrintable(error));
+    QVERIFY(repository.profiles(first->id, &error).isEmpty());
+    QCOMPARE(repository.profiles(second->id, &error).size(), 1);
+
+    QVERIFY2(repository.removeUserRule(userRuleA.id, &error), qPrintable(error));
+    QVERIFY(repository.userRules(first->id, &error).isEmpty());
+    QCOMPARE(repository.userRules(second->id, &error).size(), 1);
 }
 
 QTEST_GUILESS_MAIN(SchemaMigrationsTest)
