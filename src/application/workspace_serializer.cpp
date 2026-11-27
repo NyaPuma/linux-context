@@ -189,7 +189,37 @@ bool validateEntry(const QJsonValue& value, QString* error) {
     return true;
 }
 
-bool validateLayout(const QJsonValue& value, QString* error) {
+bool validSelector(const QJsonValue& value, const QString& where, QString* error) {
+    if (!value.isObject()) {
+        return invalid(error, fieldError(where, QStringLiteral("'selector' deve ser um objecto")));
+    }
+    const QJsonObject selector = value.toObject();
+    static const QStringList stringKeys{
+        QStringLiteral("desktopFileName"), QStringLiteral("resourceClass"),
+        QStringLiteral("resourceName"),    QStringLiteral("windowRole"),
+        QStringLiteral("normalizedTitle"), QStringLiteral("titleKey"),
+        QStringLiteral("outputName"),      QStringLiteral("outputSerial"),
+        QStringLiteral("legacyWindowId"),  QStringLiteral("userRuleId")};
+    static const QStringList boolKeys{QStringLiteral("normalWindow"), QStringLiteral("transient")};
+    if (!knownKeysOnly(selector, stringKeys + boolKeys + QStringList{QStringLiteral("ordinal")},
+                       where, error)) {
+        return false;
+    }
+    for (const QString& key : stringKeys) {
+        if (selector.contains(key) && !isString(selector, key, where, error)) {
+            return false;
+        }
+    }
+    for (const QString& key : boolKeys) {
+        if (selector.contains(key) && !isBool(selector, key, where, error)) {
+            return false;
+        }
+    }
+    return !selector.contains(QStringLiteral("ordinal")) ||
+           isInteger(selector, QStringLiteral("ordinal"), where, error);
+}
+
+bool validateLayout(const QJsonValue& value, bool allowSelector, QString* error) {
     if (value.isNull()) {
         return true;
     }
@@ -217,9 +247,17 @@ bool validateLayout(const QJsonValue& value, QString* error) {
                                           QStringLiteral("height")};
         static const QStringList placementKeys{QStringLiteral("desktop"), QStringLiteral("screen")};
         // desktop/screen are optional so exports made before they existed stay importable.
-        if (!knownKeysOnly(rule, ruleKeys + placementKeys, where, error) ||
+        QStringList allowedKeys = ruleKeys + placementKeys;
+        if (allowSelector) {
+            allowedKeys.append(QStringLiteral("selector"));
+        }
+        if (!knownKeysOnly(rule, allowedKeys, where, error) ||
             !hasKeys(rule, ruleKeys, where, error) ||
             !isString(rule, QStringLiteral("windowId"), where, error)) {
+            return false;
+        }
+        if (rule.contains(QStringLiteral("selector")) &&
+            !validSelector(rule.value(QStringLiteral("selector")), where, error)) {
             return false;
         }
         for (const QString& key : {QStringLiteral("x"), QStringLiteral("y"),
@@ -324,11 +362,48 @@ QJsonObject exportEntry(const LaunchEntry& entry) {
     return object;
 }
 
+QJsonObject selectorToJson(const WindowSelector& selector) {
+    QJsonObject object;
+    object.insert(QStringLiteral("desktopFileName"), selector.desktopFileName);
+    object.insert(QStringLiteral("resourceClass"), selector.resourceClass);
+    object.insert(QStringLiteral("resourceName"), selector.resourceName);
+    object.insert(QStringLiteral("windowRole"), selector.windowRole);
+    object.insert(QStringLiteral("normalizedTitle"), selector.normalizedTitle);
+    object.insert(QStringLiteral("titleKey"), selector.titleKey);
+    object.insert(QStringLiteral("outputName"), selector.outputName);
+    object.insert(QStringLiteral("outputSerial"), selector.outputSerial);
+    object.insert(QStringLiteral("legacyWindowId"), selector.legacyWindowId);
+    object.insert(QStringLiteral("userRuleId"), selector.userRuleId);
+    object.insert(QStringLiteral("normalWindow"), selector.normalWindow);
+    object.insert(QStringLiteral("transient"), selector.transient);
+    object.insert(QStringLiteral("ordinal"), selector.ordinal);
+    return object;
+}
+
+WindowSelector selectorFromJson(const QJsonObject& object) {
+    WindowSelector selector;
+    selector.desktopFileName = object.value(QStringLiteral("desktopFileName")).toString();
+    selector.resourceClass = object.value(QStringLiteral("resourceClass")).toString();
+    selector.resourceName = object.value(QStringLiteral("resourceName")).toString();
+    selector.windowRole = object.value(QStringLiteral("windowRole")).toString();
+    selector.normalizedTitle = object.value(QStringLiteral("normalizedTitle")).toString();
+    selector.titleKey = object.value(QStringLiteral("titleKey")).toString();
+    selector.outputName = object.value(QStringLiteral("outputName")).toString();
+    selector.outputSerial = object.value(QStringLiteral("outputSerial")).toString();
+    selector.legacyWindowId = object.value(QStringLiteral("legacyWindowId")).toString();
+    selector.userRuleId = object.value(QStringLiteral("userRuleId")).toString();
+    selector.normalWindow = object.value(QStringLiteral("normalWindow")).toBool(true);
+    selector.transient = object.value(QStringLiteral("transient")).toBool(false);
+    selector.ordinal = object.value(QStringLiteral("ordinal")).toInt(-1);
+    return selector;
+}
+
 QJsonObject exportLayout(const WindowLayout& layout) {
     QJsonArray windows;
     for (const WindowRule& rule : layout.windows) {
         QJsonObject object;
         object.insert(QStringLiteral("windowId"), rule.windowId);
+        object.insert(QStringLiteral("selector"), selectorToJson(rule.selector));
         object.insert(QStringLiteral("x"), rule.x);
         object.insert(QStringLiteral("y"), rule.y);
         object.insert(QStringLiteral("width"), rule.width);
@@ -383,6 +458,13 @@ WindowLayout readLayout(const QJsonObject& object) {
         const QJsonObject window = value.toObject();
         WindowRule rule;
         rule.windowId = window.value(QStringLiteral("windowId")).toString();
+        const QJsonValue selector = window.value(QStringLiteral("selector"));
+        if (selector.isObject()) {
+            rule.selector = selectorFromJson(selector.toObject());
+        }
+        if (rule.selector.legacyWindowId.isEmpty()) {
+            rule.selector.legacyWindowId = rule.windowId;
+        }
         rule.x = static_cast<int>(window.value(QStringLiteral("x")).toInteger());
         rule.y = static_cast<int>(window.value(QStringLiteral("y")).toInteger());
         rule.width = static_cast<int>(window.value(QStringLiteral("width")).toInteger());
@@ -448,7 +530,7 @@ QJsonObject WorkspaceSerializer::exportWorkspace(const Workspace& workspace,
 
     QJsonObject root;
     root.insert(QStringLiteral("format"), QString::fromLatin1(formatIdentifier));
-    root.insert(QStringLiteral("schemaVersion"), 1);
+    root.insert(QStringLiteral("schemaVersion"), 2);
     root.insert(QStringLiteral("workspace"), stored);
     return root;
 }
@@ -474,9 +556,16 @@ bool WorkspaceSerializer::validate(const QByteArray& data, QString* error) {
         return invalid(error, QStringLiteral("Formato de ficheiro desconhecido."));
     }
     const QJsonValue version = root.value(QStringLiteral("schemaVersion"));
-    if (!isInteger(root, QStringLiteral("schemaVersion"), QStringLiteral("raiz"), error) ||
-        version.toInteger() != 1) {
-        return invalid(error, QStringLiteral("Versão de esquema não suportada."));
+    if (!isInteger(root, QStringLiteral("schemaVersion"), QStringLiteral("raiz"), error)) {
+        return false;
+    }
+    const int schemaVersion = static_cast<int>(version.toInteger());
+    if (schemaVersion != 1 && schemaVersion != 2) {
+        return invalid(error,
+                       QStringLiteral("Versão de esquema %1 não suportada. Esta aplicação suporta "
+                                      "apenas as versões 1 e 2; atualize a aplicação ou reexporte "
+                                      "o ficheiro com uma versão suportada.")
+                           .arg(schemaVersion));
     }
 
     const QJsonValue workspaceValue = root.value(QStringLiteral("workspace"));
@@ -521,7 +610,8 @@ bool WorkspaceSerializer::validate(const QByteArray& data, QString* error) {
         !isBool(workspace, QStringLiteral("archived"), QStringLiteral("workspace"), error) ||
         !isInteger(workspace, QStringLiteral("sortOrder"), QStringLiteral("workspace"), error) ||
         !isArray(workspace, QStringLiteral("launchEntries"), QStringLiteral("workspace"), error) ||
-        !validateLayout(workspace.value(QStringLiteral("windowLayout")), error) ||
+        !validateLayout(workspace.value(QStringLiteral("windowLayout")), schemaVersion == 2,
+                        error) ||
         !isArray(workspace, QStringLiteral("automations"), QStringLiteral("workspace"), error)) {
         return false;
     }

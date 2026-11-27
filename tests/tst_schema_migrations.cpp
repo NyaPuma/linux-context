@@ -1,6 +1,9 @@
 #include "infrastructure/database.h"
 #include "infrastructure/workspace_repository.h"
 
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QSqlDatabase>
 #include <QSqlError>
 #include <QSqlQuery>
@@ -68,6 +71,125 @@ void createHandMadeV1Database(const QString& databasePath) {
     QSqlDatabase::removeDatabase(kLegacyConnection);
 }
 
+QJsonArray legacyWindows() {
+    QJsonObject first;
+    first.insert(QStringLiteral("windowId"), QStringLiteral("0xabc"));
+    first.insert(QStringLiteral("x"), 10);
+    first.insert(QStringLiteral("y"), 20);
+    first.insert(QStringLiteral("width"), 800);
+    first.insert(QStringLiteral("height"), 600);
+    first.insert(QStringLiteral("desktop"), 1);
+    first.insert(QStringLiteral("screen"), 2);
+
+    QJsonObject second;
+    second.insert(QStringLiteral("windowId"), QStringLiteral("0xdef"));
+    second.insert(QStringLiteral("x"), 30);
+    second.insert(QStringLiteral("y"), 40);
+    second.insert(QStringLiteral("width"), 640);
+    second.insert(QStringLiteral("height"), 480);
+    second.insert(QStringLiteral("desktop"), -1);
+    second.insert(QStringLiteral("screen"), 0);
+    second.insert(QStringLiteral("extra"), QStringLiteral("preservado"));
+
+    return QJsonArray{first, second};
+}
+
+// Cria uma base de dados já no esquema 3, com um layout legado guardado.
+void createV3LayoutDatabase(const QString& databasePath, bool blockRewrite = false) {
+    const QString connection = QStringLiteral("test-v3-layout");
+    {
+        QSqlDatabase database = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connection);
+        database.setDatabaseName(databasePath);
+        if (!database.open()) {
+            QFAIL(qPrintable(database.lastError().text()));
+        }
+
+        QSqlQuery query(database);
+        const QStringList statements{
+            QStringLiteral("CREATE TABLE workspaces ("
+                           "id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, "
+                           "description TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, "
+                           "icon_name TEXT NOT NULL DEFAULT '', accent_color TEXT NOT NULL DEFAULT "
+                           "'', tags TEXT NOT NULL DEFAULT '[]', favorite INTEGER NOT NULL DEFAULT "
+                           "0, archived INTEGER NOT NULL DEFAULT 0, sort_order INTEGER NOT NULL "
+                           "DEFAULT 0, updated_at TEXT NOT NULL DEFAULT '')"),
+            QStringLiteral("CREATE TABLE window_layouts ("
+                           "id TEXT PRIMARY KEY NOT NULL, workspace_id TEXT NOT NULL, "
+                           "name TEXT NOT NULL DEFAULT '', windows TEXT NOT NULL DEFAULT '[]', "
+                           "FOREIGN KEY (workspace_id) REFERENCES workspaces (id) ON DELETE "
+                           "CASCADE)"),
+            QStringLiteral("CREATE TABLE schema_migrations ("
+                           "version INTEGER PRIMARY KEY, applied_at TEXT)"),
+        };
+        for (const QString& statement : statements) {
+            if (!query.exec(statement)) {
+                QFAIL(qPrintable(query.lastError().text()));
+            }
+        }
+        query.prepare(QStringLiteral("INSERT INTO schema_migrations (version, applied_at) "
+                                     "VALUES (:version, '2024-01-01T00:00:00.000Z')"));
+        for (int version : {1, 2, 3}) {
+            query.bindValue(QStringLiteral(":version"), version);
+            if (!query.exec()) {
+                QFAIL(qPrintable(query.lastError().text()));
+            }
+        }
+        if (!query.exec(QStringLiteral("INSERT INTO workspaces (id, name, created_at) VALUES "
+                                       "('legacy-id', 'Legado', '2024-01-02T03:04:05.000Z')"))) {
+            QFAIL(qPrintable(query.lastError().text()));
+        }
+        query.prepare(QStringLiteral("INSERT INTO window_layouts (id, workspace_id, name, windows) "
+                                     "VALUES ('legacy-layout', 'legacy-id', 'Antigo', :windows)"));
+        query.bindValue(
+            QStringLiteral(":windows"),
+            QString::fromUtf8(QJsonDocument(legacyWindows()).toJson(QJsonDocument::Compact)));
+        if (!query.exec()) {
+            QFAIL(qPrintable(query.lastError().text()));
+        }
+        if (blockRewrite &&
+            !query.exec(QStringLiteral(
+                "CREATE TRIGGER block_identity_rewrite BEFORE UPDATE ON window_layouts "
+                "BEGIN SELECT RAISE(ABORT, 'reescrita bloqueada'); END"))) {
+            QFAIL(qPrintable(query.lastError().text()));
+        }
+        database.close();
+    }
+    QSqlDatabase::removeDatabase(connection);
+}
+
+QJsonArray storedLegacyWindows(QSqlDatabase database) {
+    QSqlQuery query(database);
+    if (!query.exec(QStringLiteral("SELECT windows FROM window_layouts "
+                                   "WHERE id = 'legacy-layout'")) ||
+        !query.next()) {
+        return {};
+    }
+    return QJsonDocument::fromJson(query.value(0).toString().toUtf8()).array();
+}
+
+QString storedLegacyWindowsText(QSqlDatabase database) {
+    QSqlQuery query(database);
+    if (!query.exec(QStringLiteral("SELECT windows FROM window_layouts "
+                                   "WHERE id = 'legacy-layout'")) ||
+        !query.next()) {
+        return {};
+    }
+    return query.value(0).toString();
+}
+
+bool columnExists(QSqlDatabase database, const QString& table, const QString& column) {
+    QSqlQuery query(database);
+    if (!query.exec(QStringLiteral("PRAGMA table_info(") + table + QStringLiteral(")"))) {
+        return false;
+    }
+    while (query.next()) {
+        if (query.value(1).toString() == column) {
+            return true;
+        }
+    }
+    return false;
+}
+
 void createBlockedMigrationDatabase(const QString& databasePath) {
     const QString connection = QStringLiteral("test-blocked-migration");
     {
@@ -104,6 +226,8 @@ class SchemaMigrationsTest final : public QObject {
     void opensNamedConnectionWithPragmasAndPath();
     void workspaceRepositoryUsesExtendedModelOnDatabase();
     void migrationFailureReportsRealCause();
+    void migratesLegacyLayoutToV4WithoutDataLoss();
+    void migration4RollsBackOnFailure();
 };
 
 void SchemaMigrationsTest::migratesHandMadeV1DatabaseToV2WithoutDataLoss() {
@@ -116,7 +240,7 @@ void SchemaMigrationsTest::migratesHandMadeV1DatabaseToV2WithoutDataLoss() {
     QString error;
     QVERIFY2(database.initialize(&error), qPrintable(error));
 
-    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3}));
+    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4}));
 
     QSqlQuery query(database.database());
     QVERIFY(query.exec(
@@ -156,7 +280,7 @@ void SchemaMigrationsTest::migrationIsIdempotent() {
     QVERIFY2(database.initialize(&error), qPrintable(error));
     QVERIFY2(database.applyMigrations(&error), qPrintable(error));
 
-    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3}));
+    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4}));
     QCOMPARE(appliedAtStamps(database.database()), stampsBefore);
 
     QSqlQuery countQuery(database.database());
@@ -174,7 +298,7 @@ void SchemaMigrationsTest::freshDatabaseReceivesAllMigrations() {
     QVERIFY2(database.open(&error), qPrintable(error));
     QVERIFY2(database.applyMigrations(&error), qPrintable(error));
 
-    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3}));
+    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4}));
     QVERIFY(tableExists(database.database(), QStringLiteral("workspaces")));
     QVERIFY(tableExists(database.database(), QStringLiteral("schema_migrations")));
 
@@ -348,6 +472,76 @@ void SchemaMigrationsTest::migrationFailureReportsRealCause() {
     QVERIFY(!database.initialize(&error));
     QVERIFY2(!error.isEmpty(), "a migração falhada tem de indicar o motivo");
     QVERIFY2(error.contains(QStringLiteral("migração bloqueada")), qPrintable(error));
+}
+
+void SchemaMigrationsTest::migratesLegacyLayoutToV4WithoutDataLoss() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+    const QString databasePath =
+        temporaryDirectory.filePath(QStringLiteral("legacy-layout.sqlite3"));
+    const QString originalJson =
+        QString::fromUtf8(QJsonDocument(legacyWindows()).toJson(QJsonDocument::Compact));
+    createV3LayoutDatabase(databasePath);
+
+    Database database(databasePath);
+    QString error;
+    QVERIFY2(database.initialize(&error), qPrintable(error));
+    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4}));
+    QVERIFY(columnExists(database.database(), QStringLiteral("window_layouts"),
+                         QStringLiteral("identity_version")));
+
+    QSqlQuery columnQuery(database.database());
+    QVERIFY(columnQuery.exec(QStringLiteral("PRAGMA table_info(window_layouts)")));
+    bool found = false;
+    while (columnQuery.next()) {
+        if (columnQuery.value(1).toString() == QStringLiteral("identity_version")) {
+            found = true;
+            QCOMPARE(columnQuery.value(2).toString(), QStringLiteral("INTEGER"));
+            QCOMPARE(columnQuery.value(3).toInt(), 1);
+            QCOMPARE(columnQuery.value(4).toString(), QStringLiteral("0"));
+        }
+    }
+    QVERIFY(found);
+
+    QSqlQuery versionQuery(database.database());
+    QVERIFY(versionQuery.exec(
+        QStringLiteral("SELECT identity_version FROM window_layouts WHERE id = 'legacy-layout'")));
+    QVERIFY(versionQuery.next());
+    QCOMPARE(versionQuery.value(0).toInt(), 1);
+
+    const QJsonArray windows = storedLegacyWindows(database.database());
+    const QJsonArray original = QJsonDocument::fromJson(originalJson.toUtf8()).array();
+    QCOMPARE(windows.size(), original.size());
+    for (qsizetype index = 0; index < windows.size(); ++index) {
+        const QJsonObject window = windows.at(index).toObject();
+        const QJsonObject before = original.at(index).toObject();
+        for (auto it = before.constBegin(); it != before.constEnd(); ++it) {
+            QCOMPARE(window.value(it.key()), it.value());
+        }
+        const QJsonObject selector = window.value(QStringLiteral("selector")).toObject();
+        QVERIFY(window.contains(QStringLiteral("selector")));
+        QCOMPARE(selector.value(QStringLiteral("legacyWindowId")).toString(),
+                 before.value(QStringLiteral("windowId")).toString());
+    }
+}
+
+void SchemaMigrationsTest::migration4RollsBackOnFailure() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+    const QString databasePath =
+        temporaryDirectory.filePath(QStringLiteral("blocked-identity.sqlite3"));
+    const QString originalJson =
+        QString::fromUtf8(QJsonDocument(legacyWindows()).toJson(QJsonDocument::Compact));
+    createV3LayoutDatabase(databasePath, true);
+
+    Database database(databasePath);
+    QString error;
+    QVERIFY(!database.initialize(&error));
+    QVERIFY2(error.contains(QStringLiteral("reescrita bloqueada")), qPrintable(error));
+    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3}));
+    QVERIFY(!columnExists(database.database(), QStringLiteral("window_layouts"),
+                          QStringLiteral("identity_version")));
+    QCOMPARE(storedLegacyWindowsText(database.database()), originalJson);
 }
 
 QTEST_GUILESS_MAIN(SchemaMigrationsTest)

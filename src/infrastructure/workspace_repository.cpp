@@ -47,11 +47,48 @@ QString objectArrayToJson(const QJsonArray& array) {
     return QString::fromUtf8(QJsonDocument(array).toJson(QJsonDocument::JsonFormat::Compact));
 }
 
+QJsonObject selectorToJson(const WindowSelector& selector) {
+    QJsonObject object;
+    object.insert(QStringLiteral("desktopFileName"), selector.desktopFileName);
+    object.insert(QStringLiteral("resourceClass"), selector.resourceClass);
+    object.insert(QStringLiteral("resourceName"), selector.resourceName);
+    object.insert(QStringLiteral("windowRole"), selector.windowRole);
+    object.insert(QStringLiteral("normalizedTitle"), selector.normalizedTitle);
+    object.insert(QStringLiteral("titleKey"), selector.titleKey);
+    object.insert(QStringLiteral("outputName"), selector.outputName);
+    object.insert(QStringLiteral("outputSerial"), selector.outputSerial);
+    object.insert(QStringLiteral("legacyWindowId"), selector.legacyWindowId);
+    object.insert(QStringLiteral("userRuleId"), selector.userRuleId);
+    object.insert(QStringLiteral("normalWindow"), selector.normalWindow);
+    object.insert(QStringLiteral("transient"), selector.transient);
+    object.insert(QStringLiteral("ordinal"), selector.ordinal);
+    return object;
+}
+
+WindowSelector selectorFromJson(const QJsonObject& object) {
+    WindowSelector selector;
+    selector.desktopFileName = object.value(QStringLiteral("desktopFileName")).toString();
+    selector.resourceClass = object.value(QStringLiteral("resourceClass")).toString();
+    selector.resourceName = object.value(QStringLiteral("resourceName")).toString();
+    selector.windowRole = object.value(QStringLiteral("windowRole")).toString();
+    selector.normalizedTitle = object.value(QStringLiteral("normalizedTitle")).toString();
+    selector.titleKey = object.value(QStringLiteral("titleKey")).toString();
+    selector.outputName = object.value(QStringLiteral("outputName")).toString();
+    selector.outputSerial = object.value(QStringLiteral("outputSerial")).toString();
+    selector.legacyWindowId = object.value(QStringLiteral("legacyWindowId")).toString();
+    selector.userRuleId = object.value(QStringLiteral("userRuleId")).toString();
+    selector.normalWindow = object.value(QStringLiteral("normalWindow")).toBool(true);
+    selector.transient = object.value(QStringLiteral("transient")).toBool(false);
+    selector.ordinal = object.value(QStringLiteral("ordinal")).toInt(-1);
+    return selector;
+}
+
 QString windowsToJson(const QList<WindowRule>& windows) {
     QJsonArray array;
     for (const WindowRule& rule : windows) {
         QJsonObject object;
         object.insert(QStringLiteral("windowId"), rule.windowId);
+        object.insert(QStringLiteral("selector"), selectorToJson(rule.selector));
         object.insert(QStringLiteral("x"), rule.x);
         object.insert(QStringLiteral("y"), rule.y);
         object.insert(QStringLiteral("width"), rule.width);
@@ -86,6 +123,12 @@ QList<WindowRule> windowsFromJson(const QString& json) {
         const QJsonObject object = value.toObject();
         WindowRule rule;
         rule.windowId = object.value(QStringLiteral("windowId")).toString();
+        const QJsonValue selector = object.value(QStringLiteral("selector"));
+        rule.selector =
+            selector.isObject() ? selectorFromJson(selector.toObject()) : WindowSelector();
+        if (rule.selector.legacyWindowId.isEmpty()) {
+            rule.selector.legacyWindowId = rule.windowId;
+        }
         rule.x = static_cast<int>(object.value(QStringLiteral("x")).toInteger());
         rule.y = static_cast<int>(object.value(QStringLiteral("y")).toInteger());
         rule.width = static_cast<int>(object.value(QStringLiteral("width")).toInteger());
@@ -543,8 +586,9 @@ bool WorkspaceRepository::insertLaunchEntry(const LaunchEntry& entry, const QStr
 bool WorkspaceRepository::insertWindowLayout(const WindowLayout& layout, const QString& workspaceId,
                                              QString* error) const {
     QSqlQuery query(m_database->database());
-    query.prepare(QStringLiteral("INSERT INTO window_layouts (id, workspace_id, name, windows) "
-                                 "VALUES (:id, :workspace_id, :name, :windows)"));
+    query.prepare(QStringLiteral("INSERT INTO window_layouts (id, workspace_id, name, windows, "
+                                 "identity_version) "
+                                 "VALUES (:id, :workspace_id, :name, :windows, 1)"));
     query.bindValue(QStringLiteral(":id"), layout.id);
     query.bindValue(QStringLiteral(":workspace_id"), workspaceId);
     query.bindValue(QStringLiteral(":name"), nonNull(layout.name));
