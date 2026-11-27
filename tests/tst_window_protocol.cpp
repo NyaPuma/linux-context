@@ -183,6 +183,34 @@ class AgentOwner final : public QObject, public QDBusContext {
     explicit AgentOwner(QObject* parent = nullptr) : QObject(parent) {}
 };
 
+class StubBackend final : public WindowManagerBackend {
+  public:
+    [[nodiscard]] QString backendId() const override {
+        return QStringLiteral("stub");
+    }
+    [[nodiscard]] QSet<Capability> capabilities() const override {
+        return {};
+    }
+    void listWindows(std::function<void(BackendResult)> callback) override {
+        callback({CapabilityStatus::Unavailable, {}, {}});
+    }
+    void captureLayout(std::function<void(BackendResult)> callback) override {
+        callback({CapabilityStatus::Unavailable, {}, {}});
+    }
+    void restoreLayout(const WindowLayout&, std::function<void(BackendResult)> callback) override {
+        callback({CapabilityStatus::Unavailable, {}, {}});
+    }
+};
+
+DisplayInfo sampleDisplay() {
+    return DisplayInfo{.name = QStringLiteral("eDP-1"),
+                       .serialNumber = QStringLiteral("serial-1"),
+                       .width = 1920,
+                       .height = 1080,
+                       .scale = 1.25,
+                       .desktopCount = 2};
+}
+
 } // namespace
 
 class WindowProtocolTest final : public QObject {
@@ -218,6 +246,11 @@ class WindowProtocolTest final : public QObject {
     void unavailableMonitorIsNeverSuccess();
     void allUnavailableMonitorsAreReported();
     void unloadUsesLoadedScriptPath();
+    void listDisplaysCommandRoundTrip();
+    void displayPayloadsAreValidated();
+    void staleScriptNeverInventsDisplays();
+    void listDisplaysDefaultIsUnavailable();
+    void scriptUsesDocumentedDisplayApi();
 };
 
 void WindowProtocolTest::commandRoundTrip() {
@@ -367,6 +400,16 @@ void WindowProtocolTest::unsupportedCapabilityIsExplicit() {
     });
     QVERIFY(done);
     QCOMPARE(result.status, CapabilityStatus::Unsupported);
+
+    done = false;
+    result = {};
+    backend.listDisplays([&done, &result](BackendResult value) {
+        done = true;
+        result = value;
+    });
+    QVERIFY(done);
+    QCOMPARE(result.status, CapabilityStatus::Unsupported);
+    QVERIFY(result.displays.isEmpty());
 
     qputenv("XDG_CURRENT_DESKTOP", oldDesktop);
     qputenv("XDG_SESSION_TYPE", oldSession);
@@ -1150,6 +1193,171 @@ void WindowProtocolTest::unloadUsesLoadedScriptPath() {
     QVERIFY(!scripting->loaded());
 
     bus.unregisterService(service);
+}
+
+void WindowProtocolTest::listDisplaysCommandRoundTrip() {
+    Command command;
+    command.id = QStringLiteral("req-displays");
+    command.kind = CommandKind::ListDisplays;
+
+    const QJsonObject json = toJson(command);
+    QCOMPARE(json.value(QStringLiteral("command")).toString(), QStringLiteral("listDisplays"));
+    QCOMPARE(commandKindFromString(QStringLiteral("listDisplays")), CommandKind::ListDisplays);
+    QVERIFY(!commandKindFromString(QStringLiteral("exec")).has_value());
+
+    QString error;
+    const std::optional<Command> decodedCommand = commandFromJson(json, &error);
+    QVERIFY2(decodedCommand.has_value(), qPrintable(error));
+    QCOMPARE(decodedCommand->kind, CommandKind::ListDisplays);
+
+    QJsonObject invalidVersion = json;
+    invalidVersion[QStringLiteral("version")] = kVersion + 1;
+    QVERIFY(!commandFromJson(invalidVersion, &error));
+    QVERIFY(error.contains(QStringLiteral("version"), Qt::CaseInsensitive));
+
+    Result result;
+    result.id = command.id;
+    result.status = CapabilityStatus::Supported;
+    result.displays = {sampleDisplay()};
+
+    const QJsonObject response = toJson(result);
+    const QJsonArray displays = response.value(QStringLiteral("displays")).toArray();
+    QCOMPARE(displays.size(), 1);
+    const QJsonObject item = displays.at(0).toObject();
+    QCOMPARE(item.size(), 6);
+    QCOMPARE(item.value(QStringLiteral("name")).toString(), QStringLiteral("eDP-1"));
+    QCOMPARE(item.value(QStringLiteral("serialNumber")).toString(), QStringLiteral("serial-1"));
+    QCOMPARE(item.value(QStringLiteral("width")).toInt(), 1920);
+    QCOMPARE(item.value(QStringLiteral("height")).toInt(), 1080);
+    QCOMPARE(item.value(QStringLiteral("scale")).toDouble(), 1.25);
+    QCOMPARE(item.value(QStringLiteral("desktopCount")).toInt(), 2);
+
+    const std::optional<Result> decodedResult = resultFromJson(response, &error);
+    QVERIFY2(decodedResult.has_value(), qPrintable(error));
+    QCOMPARE(decodedResult->displays.size(), 1);
+    QCOMPARE(decodedResult->displays.first().name, sampleDisplay().name);
+    QCOMPARE(decodedResult->displays.first().serialNumber, sampleDisplay().serialNumber);
+    QCOMPARE(decodedResult->displays.first().width, 1920);
+    QCOMPARE(decodedResult->displays.first().height, 1080);
+    QCOMPARE(decodedResult->displays.first().scale, 1.25);
+    QCOMPARE(decodedResult->displays.first().desktopCount, 2);
+
+    const BackendResult backend = toBackendResult(*decodedResult);
+    QCOMPARE(backend.status, CapabilityStatus::Supported);
+    QCOMPARE(backend.displays.size(), 1);
+    QCOMPARE(backend.displays.first().serialNumber, QStringLiteral("serial-1"));
+}
+
+void WindowProtocolTest::displayPayloadsAreValidated() {
+    Result result;
+    result.id = QStringLiteral("req-displays");
+    result.status = CapabilityStatus::Supported;
+    result.displays = {sampleDisplay()};
+    const QJsonObject response = toJson(result);
+    const QJsonObject item = response.value(QStringLiteral("displays")).toArray().at(0).toObject();
+
+    const auto withDisplays = [&response](const QJsonValue& value) {
+        QJsonObject changed = response;
+        changed.insert(QStringLiteral("displays"), value);
+        return changed;
+    };
+
+    QString error;
+    QVERIFY2(resultFromJson(response, &error).has_value(), qPrintable(error));
+
+    QVERIFY(!resultFromJson(withDisplays(QJsonObject()), &error));
+    QVERIFY(!resultFromJson(withDisplays(QJsonArray{QJsonObject()}), &error));
+
+    QJsonObject bad = item;
+    bad[QStringLiteral("width")] = 0;
+    QVERIFY(!resultFromJson(withDisplays(QJsonArray{bad}), &error));
+
+    bad = item;
+    bad[QStringLiteral("height")] = -1;
+    QVERIFY(!resultFromJson(withDisplays(QJsonArray{bad}), &error));
+
+    bad = item;
+    bad[QStringLiteral("scale")] = 0;
+    QVERIFY(!resultFromJson(withDisplays(QJsonArray{bad}), &error));
+
+    bad = item;
+    bad[QStringLiteral("name")] = 42;
+    QVERIFY(!resultFromJson(withDisplays(QJsonArray{bad}), &error));
+
+    bad = item;
+    bad[QStringLiteral("name")] = QString(257, QLatin1Char('x'));
+    QVERIFY(!resultFromJson(withDisplays(QJsonArray{bad}), &error));
+
+    bad = item;
+    bad[QStringLiteral("desktopCount")] = -1;
+    QVERIFY(!resultFromJson(withDisplays(QJsonArray{bad}), &error));
+
+    QJsonArray tooMany;
+    for (int i = 0; i <= 256; ++i) {
+        tooMany.append(item);
+    }
+    QVERIFY(!resultFromJson(withDisplays(tooMany), &error));
+
+    // Scripts anteriores ao inventário não enviam o campo; nenhum ecrã é inventado.
+    QJsonObject oldResponse = response;
+    oldResponse.remove(QStringLiteral("displays"));
+    const std::optional<Result> old = resultFromJson(oldResponse, &error);
+    QVERIFY2(old.has_value(), qPrintable(error));
+    QVERIFY(old->displays.isEmpty());
+}
+
+void WindowProtocolTest::staleScriptNeverInventsDisplays() {
+    WindowProtocolSession protocol(1000);
+    bool done = false;
+    BackendResult received;
+    Command command;
+    command.id = QStringLiteral("req-stale");
+    command.kind = CommandKind::ListDisplays;
+    protocol.execute(command, [&done, &received](BackendResult value) {
+        done = true;
+        received = std::move(value);
+    });
+    QVERIFY(!protocol.nextCommand().isEmpty());
+
+    Result stale;
+    stale.id = command.id;
+    stale.status = CapabilityStatus::Unsupported;
+    stale.message = QStringLiteral("unknown command");
+    stale.displays = {sampleDisplay()}; // resposta incoerente não é promovida a inventário
+    protocol.handleMessage(toJson(stale));
+
+    QVERIFY(done);
+    QCOMPARE(received.status, CapabilityStatus::Unsupported);
+    QVERIFY(received.message.contains(QStringLiteral("unknown command")));
+    QVERIFY(received.displays.isEmpty());
+    QCOMPARE(protocol.pendingCount(), 0);
+}
+
+void WindowProtocolTest::listDisplaysDefaultIsUnavailable() {
+    StubBackend backend;
+    bool done = false;
+    BackendResult result;
+    backend.listDisplays([&done, &result](BackendResult value) {
+        done = true;
+        result = std::move(value);
+    });
+    QVERIFY(done);
+    QCOMPARE(result.status, CapabilityStatus::Unavailable);
+    QVERIFY(result.displays.isEmpty());
+}
+
+void WindowProtocolTest::scriptUsesDocumentedDisplayApi() {
+    QFile script(QStringLiteral(":/org/linuxcontext/kwin/main.js"));
+    QVERIFY(script.open(QIODevice::ReadOnly));
+    const QByteArray source = script.readAll();
+    QVERIFY(source.contains("listDisplays"));
+    QVERIFY(source.contains("workspace.screens"));
+    QVERIFY(source.contains("output.geometry"));
+    QVERIFY(source.contains("output.devicePixelRatio"));
+    QVERIFY(source.contains("output.serialNumber"));
+    QVERIFY(source.contains("workspace.desktops.length"));
+    QVERIFY(source.contains("unknown command"));
+    QVERIFY(!source.contains("QProcess"));
 }
 
 QTEST_MAIN(WindowProtocolTest)

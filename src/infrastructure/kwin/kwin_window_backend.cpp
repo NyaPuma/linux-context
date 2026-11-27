@@ -395,6 +395,11 @@ void KWinWindowBackend::listWindows(std::function<void(BackendResult)> callback)
         std::move(callback));
 }
 
+void KWinWindowBackend::listDisplays(std::function<void(BackendResult)> callback) {
+    run(Capability::IdentifyDisplays, WindowProtocol::CommandKind::ListDisplays, {}, -1, -1,
+        std::move(callback));
+}
+
 void KWinWindowBackend::subscribeWindowEvents(std::function<void(WindowInfo, bool)> callback) {
     m_windowEventCallback = std::move(callback);
 }
