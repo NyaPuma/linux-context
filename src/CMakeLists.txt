@@ -11,6 +11,10 @@ target_sources(linux-context
         application/activation_service.cpp
         application/automation_engine.h
         application/automation_engine.cpp
+        application/window_matcher.h
+        application/window_matcher.cpp
+        application/window_startup_tracker.h
+        application/window_startup_tracker.cpp
         application/workspace_serializer.h
         application/workspace_serializer.cpp
         domain/workspace.h
