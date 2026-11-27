@@ -1402,6 +1402,8 @@ void ActivationServiceTest::schema1ImportRestoresViaLegacyIdentity() {
     QJsonObject root = WorkspaceSerializer::exportWorkspace(workspace, {}, layout, {});
     root.insert(QStringLiteral("schemaVersion"), 1);
     QJsonObject importedWorkspace = root.value(QStringLiteral("workspace")).toObject();
+    importedWorkspace.remove(QStringLiteral("profiles"));
+    importedWorkspace.remove(QStringLiteral("matchRules"));
     QJsonObject importedLayout = importedWorkspace.value(QStringLiteral("windowLayout")).toObject();
     QJsonArray windows = importedLayout.value(QStringLiteral("windows")).toArray();
     QJsonObject window = windows.at(0).toObject();

@@ -1,4 +1,6 @@
 #include "application/workspace_serializer.h"
+#include "domain/layout_profile.h"
+#include "domain/user_match_rule.h"
 #include "domain/window_identity.h"
 #include "infrastructure/database.h"
 #include "infrastructure/workspace_repository.h"
@@ -93,14 +95,90 @@ QList<Automation> sampleAutomations() {
     return {automation};
 }
 
+QList<LayoutProfile> sampleProfiles() {
+    WindowRule rule;
+    rule.windowId = QStringLiteral("janela-1");
+    rule.x = 10;
+    rule.y = 20;
+    rule.width = 800;
+    rule.height = 600;
+    rule.selector.desktopFileName = QStringLiteral("org.kde.kate");
+    rule.selector.outputName = QStringLiteral("eDP-1");
+
+    LayoutProfile profile;
+    profile.id = QStringLiteral("perfil-1");
+    profile.workspaceId = sampleWorkspace().id;
+    profile.name = QStringLiteral("Portátil");
+    profile.outputKey = QStringLiteral("eDP-1");
+    profile.outputSerial = QStringLiteral("serial-1");
+    profile.width = 1920;
+    profile.height = 1080;
+    profile.scalePercent = 125;
+    profile.isDefault = true;
+    profile.rules = {rule};
+    return {profile};
+}
+
+QList<UserMatchRule> sampleUserRules() {
+    UserMatchRule rule;
+    rule.id = QStringLiteral("regra-1");
+    rule.workspaceId = sampleWorkspace().id;
+    rule.desktopFileName = QStringLiteral("org.kde.kate");
+    rule.resourceClass = QStringLiteral("kate");
+    rule.windowRole = QStringLiteral("mainWindow");
+    rule.normalizedTitle = QStringLiteral("untitled kate");
+    rule.outputName = QStringLiteral("eDP-1");
+    rule.enabled = true;
+    return {rule};
+}
+
 QByteArray sampleExport() {
     return QJsonDocument(WorkspaceSerializer::exportWorkspace(sampleWorkspace(), sampleEntries(),
                                                               sampleLayout(), sampleAutomations()))
         .toJson(QJsonDocument::Compact);
 }
 
+QByteArray sampleSchema3Export() {
+    return QJsonDocument(WorkspaceSerializer::exportWorkspace(sampleWorkspace(), sampleEntries(),
+                                                              sampleLayout(), sampleAutomations(),
+                                                              sampleProfiles(), sampleUserRules()))
+        .toJson(QJsonDocument::Compact);
+}
+
+// Esquemas antigos não têm perfis nem regras; a importação preenche os valores por omissão.
+QJsonObject asLegacyRoot(const QJsonObject& root, int version) {
+    QJsonObject result = root;
+    result.insert(QStringLiteral("schemaVersion"), version);
+    QJsonObject workspace = result.value(QStringLiteral("workspace")).toObject();
+    workspace.remove(QStringLiteral("profiles"));
+    workspace.remove(QStringLiteral("matchRules"));
+    result.insert(QStringLiteral("workspace"), workspace);
+    return result;
+}
+
 QJsonObject rootObject(const QByteArray& data) {
     return QJsonDocument::fromJson(data).object();
+}
+
+QJsonObject withWorkspaceArrayField(const QJsonObject& root, const QString& arrayKey,
+                                    const QString& field, const QJsonValue& value) {
+    QJsonObject result = root;
+    QJsonObject workspace = result.value(QStringLiteral("workspace")).toObject();
+    QJsonArray items = workspace.value(arrayKey).toArray();
+    QJsonObject item = items.isEmpty() ? QJsonObject() : items.at(0).toObject();
+    if (value.isNull()) {
+        item.remove(field);
+    } else {
+        item.insert(field, value);
+    }
+    if (items.isEmpty()) {
+        items.append(item);
+    } else {
+        items.replace(0, item);
+    }
+    workspace.insert(arrayKey, items);
+    result.insert(QStringLiteral("workspace"), workspace);
+    return result;
 }
 
 QJsonObject withEntryField(const QJsonObject& root, const QString& field, const QJsonValue& value) {
@@ -222,10 +300,13 @@ class WorkspaceSerializerTest final : public QObject {
     void automationActionsRoundTripWithTargetAndDelay();
     void acceptsLegacyAutomationActions();
     void rejectsInvalidAutomationActionsAndAppearance();
-    void exportsSchema2WithSelectorsAndRoundTrips();
+    void exportsSchema3WithSelectorsAndRoundTrips();
     void importsSchema1LegacyLayoutMigratingSelector();
     void rejectsFutureSchemaVersionWithActionableMessage();
     void rejectsUnknownSelectorKeysAndWrongTypes();
+    void exportsSchema3WithProfilesAndRulesRoundTrip();
+    void importsOlderSchemasMigratingMissingProfilesAndRules();
+    void rejectsInvalidProfilesAndUserRules();
 };
 
 void WorkspaceSerializerTest::roundTripExportValidateImport() {
@@ -541,10 +622,10 @@ void WorkspaceSerializerTest::rejectsInvalidAutomationActionsAndAppearance() {
         &error));
 }
 
-void WorkspaceSerializerTest::exportsSchema2WithSelectorsAndRoundTrips() {
+void WorkspaceSerializerTest::exportsSchema3WithSelectorsAndRoundTrips() {
     const QByteArray data = sampleExport();
     const QJsonObject root = rootObject(data);
-    QCOMPARE(root.value(QStringLiteral("schemaVersion")).toInt(), 2);
+    QCOMPARE(root.value(QStringLiteral("schemaVersion")).toInt(), 3);
 
     const QJsonObject exportedSelector = root.value(QStringLiteral("workspace"))
                                              .toObject()
@@ -622,8 +703,7 @@ void WorkspaceSerializerTest::exportsSchema2WithSelectorsAndRoundTrips() {
 }
 
 void WorkspaceSerializerTest::importsSchema1LegacyLayoutMigratingSelector() {
-    QJsonObject root = rootObject(sampleExport());
-    root.insert(QStringLiteral("schemaVersion"), 1);
+    QJsonObject root = asLegacyRoot(rootObject(sampleExport()), 1);
     root = withWindowField(root, QStringLiteral("selector"), QJsonValue(QJsonValue::Null));
     const QByteArray legacy = QJsonDocument(root).toJson(QJsonDocument::Compact);
 
@@ -669,14 +749,14 @@ void WorkspaceSerializerTest::importsSchema1LegacyLayoutMigratingSelector() {
 }
 
 void WorkspaceSerializerTest::rejectsFutureSchemaVersionWithActionableMessage() {
-    QJsonObject root = rootObject(sampleExport());
-    root.insert(QStringLiteral("schemaVersion"), 3);
+    QJsonObject root = rootObject(sampleSchema3Export());
+    root.insert(QStringLiteral("schemaVersion"), 4);
     const QByteArray data = QJsonDocument(root).toJson(QJsonDocument::Compact);
 
     QString error;
     QVERIFY(!WorkspaceSerializer::validate(data, &error));
-    QVERIFY2(error.contains(QStringLiteral("3")), qPrintable(error));
-    QVERIFY2(error.contains(QStringLiteral("1 e 2")), qPrintable(error));
+    QVERIFY2(error.contains(QStringLiteral("4")), qPrintable(error));
+    QVERIFY2(error.contains(QStringLiteral("1, 2 e 3")), qPrintable(error));
     QVERIFY(!WorkspaceSerializer::importWorkspace(data, nullptr, &error).has_value());
     QVERIFY2(!error.isEmpty(), "a importação tem de explicar a rejeição");
 }
@@ -703,6 +783,180 @@ void WorkspaceSerializerTest::rejectsUnknownSelectorKeysAndWrongTypes() {
         QVERIFY(!WorkspaceSerializer::validate(QJsonDocument(object).toJson(), &error));
         QVERIFY2(!error.isEmpty(), "ordinal não inteiro tem de ser rejeitado");
     }
+}
+
+void WorkspaceSerializerTest::exportsSchema3WithProfilesAndRulesRoundTrip() {
+    const QByteArray data = sampleSchema3Export();
+    const QJsonObject root = rootObject(data);
+    QCOMPARE(root.value(QStringLiteral("schemaVersion")).toInt(), 3);
+
+    const QJsonObject workspace = root.value(QStringLiteral("workspace")).toObject();
+    const QJsonArray profileValues = workspace.value(QStringLiteral("profiles")).toArray();
+    QCOMPARE(profileValues.size(), 1);
+    const QJsonObject exportedProfile = profileValues.at(0).toObject();
+    const LayoutProfile expectedProfile = sampleProfiles().constFirst();
+    QCOMPARE(exportedProfile.value(QStringLiteral("id")).toString(), expectedProfile.id);
+    QCOMPARE(exportedProfile.value(QStringLiteral("workspaceId")).toString(),
+             expectedProfile.workspaceId);
+    QCOMPARE(exportedProfile.value(QStringLiteral("name")).toString(), expectedProfile.name);
+    QCOMPARE(exportedProfile.value(QStringLiteral("outputKey")).toString(),
+             expectedProfile.outputKey);
+    QCOMPARE(exportedProfile.value(QStringLiteral("outputSerial")).toString(),
+             expectedProfile.outputSerial);
+    QCOMPARE(exportedProfile.value(QStringLiteral("width")).toInt(), expectedProfile.width);
+    QCOMPARE(exportedProfile.value(QStringLiteral("height")).toInt(), expectedProfile.height);
+    QCOMPARE(exportedProfile.value(QStringLiteral("scalePercent")).toInt(),
+             expectedProfile.scalePercent);
+    QCOMPARE(exportedProfile.value(QStringLiteral("isDefault")).toBool(),
+             expectedProfile.isDefault);
+    QCOMPARE(exportedProfile.value(QStringLiteral("rules")).toArray().size(), 1);
+
+    const QJsonArray ruleValues = workspace.value(QStringLiteral("matchRules")).toArray();
+    QCOMPARE(ruleValues.size(), 1);
+    const QJsonObject exportedRule = ruleValues.at(0).toObject();
+    const UserMatchRule expectedRule = sampleUserRules().constFirst();
+    QCOMPARE(exportedRule.value(QStringLiteral("id")).toString(), expectedRule.id);
+    QCOMPARE(exportedRule.value(QStringLiteral("workspaceId")).toString(),
+             expectedRule.workspaceId);
+    QCOMPARE(exportedRule.value(QStringLiteral("desktopFileName")).toString(),
+             expectedRule.desktopFileName);
+    QCOMPARE(exportedRule.value(QStringLiteral("resourceClass")).toString(),
+             expectedRule.resourceClass);
+    QCOMPARE(exportedRule.value(QStringLiteral("windowRole")).toString(), expectedRule.windowRole);
+    QCOMPARE(exportedRule.value(QStringLiteral("normalizedTitle")).toString(),
+             expectedRule.normalizedTitle);
+    QCOMPARE(exportedRule.value(QStringLiteral("outputName")).toString(), expectedRule.outputName);
+    QCOMPARE(exportedRule.value(QStringLiteral("enabled")).toBool(), expectedRule.enabled);
+
+    QString error;
+    QVERIFY2(WorkspaceSerializer::validate(data, &error), qPrintable(error));
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    Database database(directory.filePath(QStringLiteral("test.sqlite3")));
+    WorkspaceRepository repository(&database);
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+    QVERIFY2(WorkspaceSerializer::importWorkspace(data, &repository, &error).has_value(),
+             qPrintable(error));
+
+    const QList<LayoutProfile> profiles = repository.profiles(sampleWorkspace().id, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(profiles.size(), 1);
+    QCOMPARE(profiles.first().id, expectedProfile.id);
+    QCOMPARE(profiles.first().workspaceId, expectedProfile.workspaceId);
+    QCOMPARE(profiles.first().name, expectedProfile.name);
+    QCOMPARE(profiles.first().outputKey, expectedProfile.outputKey);
+    QCOMPARE(profiles.first().outputSerial, expectedProfile.outputSerial);
+    QCOMPARE(profiles.first().width, expectedProfile.width);
+    QCOMPARE(profiles.first().height, expectedProfile.height);
+    QCOMPARE(profiles.first().scalePercent, expectedProfile.scalePercent);
+    QVERIFY(profiles.first().isDefault);
+    QCOMPARE(profiles.first().rules.size(), 1);
+    QCOMPARE(profiles.first().rules.first().windowId, expectedProfile.rules.first().windowId);
+    QCOMPARE(profiles.first().rules.first().selector.outputName,
+             expectedProfile.rules.first().selector.outputName);
+    QCOMPARE(profiles.first().rules.first().width, expectedProfile.rules.first().width);
+
+    const QList<UserMatchRule> rules = repository.userRules(sampleWorkspace().id, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(rules.size(), 1);
+    QCOMPARE(rules.first().id, expectedRule.id);
+    QCOMPARE(rules.first().workspaceId, expectedRule.workspaceId);
+    QCOMPARE(rules.first().desktopFileName, expectedRule.desktopFileName);
+    QCOMPARE(rules.first().resourceClass, expectedRule.resourceClass);
+    QCOMPARE(rules.first().windowRole, expectedRule.windowRole);
+    QCOMPARE(rules.first().normalizedTitle, expectedRule.normalizedTitle);
+    QCOMPARE(rules.first().outputName, expectedRule.outputName);
+    QVERIFY(rules.first().enabled);
+    QCOMPARE(tableRowCount(database, QStringLiteral("SELECT COUNT(*) FROM layout_profiles")), 1);
+    QCOMPARE(tableRowCount(database, QStringLiteral("SELECT COUNT(*) FROM match_rules")), 1);
+}
+
+void WorkspaceSerializerTest::importsOlderSchemasMigratingMissingProfilesAndRules() {
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    for (const int version : {1, 2}) {
+        QJsonObject root = asLegacyRoot(rootObject(sampleExport()), version);
+        if (version == 1) {
+            root = withWindowField(root, QStringLiteral("selector"), QJsonValue(QJsonValue::Null));
+        }
+        const QByteArray data = QJsonDocument(root).toJson(QJsonDocument::Compact);
+
+        QString error;
+        QVERIFY2(WorkspaceSerializer::validate(data, &error), qPrintable(error));
+        Database database(directory.filePath(QStringLiteral("legacy-%1.sqlite3").arg(version)));
+        WorkspaceRepository repository(&database);
+        QVERIFY2(repository.initialize(&error), qPrintable(error));
+        QVERIFY2(WorkspaceSerializer::importWorkspace(data, &repository, &error).has_value(),
+                 qPrintable(error));
+
+        QVERIFY(repository.profiles(sampleWorkspace().id, &error).isEmpty());
+        QVERIFY2(error.isEmpty(), qPrintable(error));
+        QVERIFY(repository.userRules(sampleWorkspace().id, &error).isEmpty());
+        QVERIFY2(error.isEmpty(), qPrintable(error));
+        const auto layout = repository.windowLayout(sampleWorkspace().id, &error);
+        QVERIFY2(layout.has_value(), qPrintable(error));
+        QCOMPARE(layout->windows.size(), 1);
+        QCOMPARE(layout->windows.first().selector.legacyWindowId, QStringLiteral("janela-1"));
+    }
+}
+
+void WorkspaceSerializerTest::rejectsInvalidProfilesAndUserRules() {
+    const QJsonObject base = rootObject(sampleSchema3Export());
+    QString error;
+    QVERIFY2(
+        WorkspaceSerializer::validate(QJsonDocument(base).toJson(QJsonDocument::Compact), &error),
+        qPrintable(error));
+
+    QList<QJsonObject> invalid;
+    invalid.append(withWorkspaceArrayField(base, QStringLiteral("profiles"),
+                                           QStringLiteral("unexpected"), true));
+    invalid.append(withWorkspaceArrayField(base, QStringLiteral("profiles"),
+                                           QStringLiteral("scalePercent"), QStringLiteral("125")));
+    invalid.append(withWorkspaceArrayField(base, QStringLiteral("profiles"),
+                                           QStringLiteral("scalePercent"), 1.5));
+    invalid.append(withWorkspaceArrayField(base, QStringLiteral("profiles"),
+                                           QStringLiteral("isDefault"), QStringLiteral("sim")));
+    invalid.append(withWorkspaceArrayField(base, QStringLiteral("profiles"),
+                                           QStringLiteral("width"), QStringLiteral("1920")));
+    invalid.append(
+        withWorkspaceArrayField(base, QStringLiteral("profiles"), QStringLiteral("rules"), true));
+    invalid.append(withWorkspaceArrayField(base, QStringLiteral("profiles"),
+                                           QStringLiteral("outputKey"), QJsonValue()));
+    invalid.append(withWorkspaceField(base, QStringLiteral("profiles"), 42));
+    invalid.append(withWorkspaceArrayField(base, QStringLiteral("matchRules"),
+                                           QStringLiteral("unexpected"), true));
+    invalid.append(withWorkspaceArrayField(base, QStringLiteral("matchRules"),
+                                           QStringLiteral("enabled"), QStringLiteral("sim")));
+    invalid.append(withWorkspaceArrayField(base, QStringLiteral("matchRules"),
+                                           QStringLiteral("normalizedTitle"),
+                                           QStringLiteral("foo; rm -rf /")));
+    invalid.append(withWorkspaceArrayField(base, QStringLiteral("matchRules"),
+                                           QStringLiteral("normalizedTitle"),
+                                           QStringLiteral("linha\noutra")));
+    invalid.append(withWorkspaceArrayField(base, QStringLiteral("matchRules"),
+                                           QStringLiteral("resourceClass"),
+                                           QStringLiteral("../fora")));
+    invalid.append(withWorkspaceArrayField(base, QStringLiteral("matchRules"),
+                                           QStringLiteral("outputName"), QString(300, u'a')));
+    invalid.append(
+        withWorkspaceField(base, QStringLiteral("matchRules"), QJsonValue(QJsonValue::Null)));
+
+    QJsonObject legacyWithProfiles = base;
+    legacyWithProfiles.insert(QStringLiteral("schemaVersion"), 2);
+    invalid.append(legacyWithProfiles);
+
+    for (const QJsonObject& object : invalid) {
+        QString failure;
+        QVERIFY(!WorkspaceSerializer::validate(QJsonDocument(object).toJson(QJsonDocument::Compact),
+                                               &failure));
+        QVERIFY2(!failure.isEmpty(), "each invalid field must report a reason");
+    }
+
+    const QJsonObject unknownKey = withWorkspaceArrayField(base, QStringLiteral("profiles"),
+                                                           QStringLiteral("unexpected"), true);
+    QVERIFY(!WorkspaceSerializer::validate(QJsonDocument(unknownKey).toJson(QJsonDocument::Compact),
+                                           &error));
+    QVERIFY2(error.contains(QStringLiteral("chave desconhecida")), qPrintable(error));
 }
 
 QTEST_GUILESS_MAIN(WorkspaceSerializerTest)

@@ -1,6 +1,8 @@
 #include "workspace_serializer.h"
 
 #include "domain/automation_action.h"
+#include "domain/layout_profile.h"
+#include "domain/user_match_rule.h"
 #include "domain/window_selector_json.h"
 #include "infrastructure/workspace_repository.h"
 
@@ -32,6 +34,7 @@ namespace {
 
 constexpr auto formatIdentifier = "org.linuxcontext.workspace";
 constexpr qsizetype maxImportBytes = 1'048'576;
+constexpr qsizetype maxRuleTextLength = 256;
 
 bool invalid(QString* error, const QString& message) {
     if (error != nullptr) {
@@ -220,6 +223,45 @@ bool validSelector(const QJsonValue& value, const QString& where, QString* error
            isInteger(selector, QStringLiteral("ordinal"), where, error);
 }
 
+bool validateWindowRule(const QJsonValue& value, const QString& where, bool allowSelector,
+                        QString* error) {
+    if (!value.isObject()) {
+        return invalid(error, fieldError(where, QStringLiteral("cada janela deve ser um objecto")));
+    }
+    const QJsonObject rule = value.toObject();
+    static const QStringList ruleKeys{QStringLiteral("windowId"), QStringLiteral("x"),
+                                      QStringLiteral("y"), QStringLiteral("width"),
+                                      QStringLiteral("height")};
+    static const QStringList placementKeys{QStringLiteral("desktop"), QStringLiteral("screen")};
+    // desktop/screen are optional so exports made before they existed stay importable.
+    QStringList allowedKeys = ruleKeys + placementKeys;
+    if (allowSelector) {
+        allowedKeys.append(QStringLiteral("selector"));
+    }
+    if (!knownKeysOnly(rule, allowedKeys, where, error) || !hasKeys(rule, ruleKeys, where, error) ||
+        !isString(rule, QStringLiteral("windowId"), where, error)) {
+        return false;
+    }
+    if (rule.contains(QStringLiteral("selector")) &&
+        !validSelector(rule.value(QStringLiteral("selector")), where, error)) {
+        return false;
+    }
+    for (const QString& key : {QStringLiteral("x"), QStringLiteral("y"), QStringLiteral("width"),
+                               QStringLiteral("height")}) {
+        if (!isInteger(rule, key, where, error)) {
+            return false;
+        }
+    }
+    for (const QString& key : placementKeys) {
+        if (rule.contains(key) &&
+            (!isInteger(rule, key, where, error) || rule.value(key).toInt() < -1)) {
+            return invalid(error,
+                           fieldError(where, QStringLiteral("'%1' fora do intervalo").arg(key)));
+        }
+    }
+    return true;
+}
+
 bool validateLayout(const QJsonValue& value, bool allowSelector, QString* error) {
     if (value.isNull()) {
         return true;
@@ -238,41 +280,8 @@ bool validateLayout(const QJsonValue& value, bool allowSelector, QString* error)
         return false;
     }
     for (const QJsonValue& window : layout.value(QStringLiteral("windows")).toArray()) {
-        if (!window.isObject()) {
-            return invalid(error,
-                           fieldError(where, QStringLiteral("cada janela deve ser um objecto")));
-        }
-        const QJsonObject rule = window.toObject();
-        static const QStringList ruleKeys{QStringLiteral("windowId"), QStringLiteral("x"),
-                                          QStringLiteral("y"), QStringLiteral("width"),
-                                          QStringLiteral("height")};
-        static const QStringList placementKeys{QStringLiteral("desktop"), QStringLiteral("screen")};
-        // desktop/screen are optional so exports made before they existed stay importable.
-        QStringList allowedKeys = ruleKeys + placementKeys;
-        if (allowSelector) {
-            allowedKeys.append(QStringLiteral("selector"));
-        }
-        if (!knownKeysOnly(rule, allowedKeys, where, error) ||
-            !hasKeys(rule, ruleKeys, where, error) ||
-            !isString(rule, QStringLiteral("windowId"), where, error)) {
+        if (!validateWindowRule(window, where, allowSelector, error)) {
             return false;
-        }
-        if (rule.contains(QStringLiteral("selector")) &&
-            !validSelector(rule.value(QStringLiteral("selector")), where, error)) {
-            return false;
-        }
-        for (const QString& key : {QStringLiteral("x"), QStringLiteral("y"),
-                                   QStringLiteral("width"), QStringLiteral("height")}) {
-            if (!isInteger(rule, key, where, error)) {
-                return false;
-            }
-        }
-        for (const QString& key : placementKeys) {
-            if (rule.contains(key) &&
-                (!isInteger(rule, key, where, error) || rule.value(key).toInt() < -1)) {
-                return invalid(
-                    error, fieldError(where, QStringLiteral("'%1' fora do intervalo").arg(key)));
-            }
         }
     }
     return true;
@@ -351,6 +360,91 @@ bool validateAutomation(const QJsonValue& value, QString* error) {
     return true;
 }
 
+bool safeRuleText(const QString& value) {
+    return value.size() <= maxRuleTextLength && !value.contains(u'\n') && !value.contains(u'\r') &&
+           !value.contains(QStringLiteral("..")) && !value.contains(u';') &&
+           !value.contains(u'|') && !value.contains(u'`') && !value.contains(QStringLiteral("$("));
+}
+
+bool validateProfile(const QJsonValue& value, QString* error) {
+    const QString where = QStringLiteral("profiles");
+    if (!value.isObject()) {
+        return invalid(error, fieldError(where, QStringLiteral("cada perfil deve ser um objecto")));
+    }
+    const QJsonObject profile = value.toObject();
+    static const QStringList keys{QStringLiteral("id"),           QStringLiteral("workspaceId"),
+                                  QStringLiteral("name"),         QStringLiteral("outputKey"),
+                                  QStringLiteral("outputSerial"), QStringLiteral("width"),
+                                  QStringLiteral("height"),       QStringLiteral("scalePercent"),
+                                  QStringLiteral("isDefault"),    QStringLiteral("rules")};
+    if (!exactKeys(profile, keys, where, error)) {
+        return false;
+    }
+    for (const QString& key :
+         {QStringLiteral("id"), QStringLiteral("workspaceId"), QStringLiteral("name"),
+          QStringLiteral("outputKey"), QStringLiteral("outputSerial")}) {
+        if (!isString(profile, key, where, error) || !safeRuleText(profile.value(key).toString())) {
+            return invalid(error, fieldError(where, QStringLiteral("'%1' inválido").arg(key)));
+        }
+    }
+    if (profile.value(QStringLiteral("id")).toString().isEmpty() ||
+        profile.value(QStringLiteral("workspaceId")).toString().isEmpty()) {
+        return invalid(error, fieldError(where, QStringLiteral("falta o identificador")));
+    }
+    for (const QString& key : {QStringLiteral("width"), QStringLiteral("height")}) {
+        if (!isInteger(profile, key, where, error) || profile.value(key).toInt() < 0) {
+            return invalid(error, fieldError(where, QStringLiteral("'%1' inválido").arg(key)));
+        }
+    }
+    if (!isInteger(profile, QStringLiteral("scalePercent"), where, error) ||
+        profile.value(QStringLiteral("scalePercent")).toInt() < 1 ||
+        profile.value(QStringLiteral("scalePercent")).toInt() > 1000) {
+        return invalid(error, fieldError(where, QStringLiteral("'scalePercent' inválido")));
+    }
+    if (!isBool(profile, QStringLiteral("isDefault"), where, error) ||
+        !isArray(profile, QStringLiteral("rules"), where, error)) {
+        return false;
+    }
+    for (const QJsonValue& rule : profile.value(QStringLiteral("rules")).toArray()) {
+        if (!validateWindowRule(rule, where, true, error)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool validateUserRule(const QJsonValue& value, QString* error) {
+    const QString where = QStringLiteral("matchRules");
+    if (!value.isObject()) {
+        return invalid(error, fieldError(where, QStringLiteral("cada regra deve ser um objecto")));
+    }
+    const QJsonObject rule = value.toObject();
+    static const QStringList keys{QStringLiteral("id"),
+                                  QStringLiteral("workspaceId"),
+                                  QStringLiteral("desktopFileName"),
+                                  QStringLiteral("resourceClass"),
+                                  QStringLiteral("windowRole"),
+                                  QStringLiteral("normalizedTitle"),
+                                  QStringLiteral("outputName"),
+                                  QStringLiteral("enabled")};
+    if (!exactKeys(rule, keys, where, error)) {
+        return false;
+    }
+    for (const QString& key : keys) {
+        if (key == QStringLiteral("enabled")) {
+            continue;
+        }
+        if (!isString(rule, key, where, error) || !safeRuleText(rule.value(key).toString())) {
+            return invalid(error, fieldError(where, QStringLiteral("'%1' inválido").arg(key)));
+        }
+    }
+    if (rule.value(QStringLiteral("id")).toString().isEmpty() ||
+        rule.value(QStringLiteral("workspaceId")).toString().isEmpty()) {
+        return invalid(error, fieldError(where, QStringLiteral("falta o identificador")));
+    }
+    return isBool(rule, QStringLiteral("enabled"), where, error);
+}
+
 QJsonObject exportEntry(const LaunchEntry& entry) {
     QJsonObject object;
     object.insert(QStringLiteral("id"), entry.id);
@@ -363,19 +457,23 @@ QJsonObject exportEntry(const LaunchEntry& entry) {
     return object;
 }
 
+QJsonObject exportWindow(const WindowRule& rule) {
+    QJsonObject object;
+    object.insert(QStringLiteral("windowId"), rule.windowId);
+    object.insert(QStringLiteral("selector"), WindowSelectorJson::toJson(rule.selector));
+    object.insert(QStringLiteral("x"), rule.x);
+    object.insert(QStringLiteral("y"), rule.y);
+    object.insert(QStringLiteral("width"), rule.width);
+    object.insert(QStringLiteral("height"), rule.height);
+    object.insert(QStringLiteral("desktop"), rule.desktop);
+    object.insert(QStringLiteral("screen"), rule.screen);
+    return object;
+}
+
 QJsonObject exportLayout(const WindowLayout& layout) {
     QJsonArray windows;
     for (const WindowRule& rule : layout.windows) {
-        QJsonObject object;
-        object.insert(QStringLiteral("windowId"), rule.windowId);
-        object.insert(QStringLiteral("selector"), WindowSelectorJson::toJson(rule.selector));
-        object.insert(QStringLiteral("x"), rule.x);
-        object.insert(QStringLiteral("y"), rule.y);
-        object.insert(QStringLiteral("width"), rule.width);
-        object.insert(QStringLiteral("height"), rule.height);
-        object.insert(QStringLiteral("desktop"), rule.desktop);
-        object.insert(QStringLiteral("screen"), rule.screen);
-        windows.append(object);
+        windows.append(exportWindow(rule));
     }
     QJsonObject object;
     object.insert(QStringLiteral("id"), layout.id);
@@ -403,6 +501,38 @@ QJsonObject exportAutomation(const Automation& automation) {
     return object;
 }
 
+QJsonObject exportProfile(const LayoutProfile& profile) {
+    QJsonArray rules;
+    for (const WindowRule& rule : profile.rules) {
+        rules.append(exportWindow(rule));
+    }
+    QJsonObject object;
+    object.insert(QStringLiteral("id"), profile.id);
+    object.insert(QStringLiteral("workspaceId"), profile.workspaceId);
+    object.insert(QStringLiteral("name"), profile.name);
+    object.insert(QStringLiteral("outputKey"), profile.outputKey);
+    object.insert(QStringLiteral("outputSerial"), profile.outputSerial);
+    object.insert(QStringLiteral("width"), profile.width);
+    object.insert(QStringLiteral("height"), profile.height);
+    object.insert(QStringLiteral("scalePercent"), profile.scalePercent);
+    object.insert(QStringLiteral("isDefault"), profile.isDefault);
+    object.insert(QStringLiteral("rules"), rules);
+    return object;
+}
+
+QJsonObject exportUserRule(const UserMatchRule& rule) {
+    QJsonObject object;
+    object.insert(QStringLiteral("id"), rule.id);
+    object.insert(QStringLiteral("workspaceId"), rule.workspaceId);
+    object.insert(QStringLiteral("desktopFileName"), rule.desktopFileName);
+    object.insert(QStringLiteral("resourceClass"), rule.resourceClass);
+    object.insert(QStringLiteral("windowRole"), rule.windowRole);
+    object.insert(QStringLiteral("normalizedTitle"), rule.normalizedTitle);
+    object.insert(QStringLiteral("outputName"), rule.outputName);
+    object.insert(QStringLiteral("enabled"), rule.enabled);
+    return object;
+}
+
 LaunchEntry readEntry(const QJsonObject& object) {
     LaunchEntry entry;
     entry.id = object.value(QStringLiteral("id")).toString();
@@ -415,30 +545,64 @@ LaunchEntry readEntry(const QJsonObject& object) {
     return entry;
 }
 
+WindowRule readWindow(const QJsonObject& window) {
+    WindowRule rule;
+    rule.windowId = window.value(QStringLiteral("windowId")).toString();
+    const QJsonValue selector = window.value(QStringLiteral("selector"));
+    if (selector.isObject()) {
+        rule.selector = WindowSelectorJson::fromJson(selector.toObject());
+    }
+    if (rule.selector.legacyWindowId.isEmpty()) {
+        rule.selector.legacyWindowId = rule.windowId;
+    }
+    rule.x = static_cast<int>(window.value(QStringLiteral("x")).toInteger());
+    rule.y = static_cast<int>(window.value(QStringLiteral("y")).toInteger());
+    rule.width = static_cast<int>(window.value(QStringLiteral("width")).toInteger());
+    rule.height = static_cast<int>(window.value(QStringLiteral("height")).toInteger());
+    rule.desktop = static_cast<int>(window.value(QStringLiteral("desktop")).toInteger(-1));
+    rule.screen = static_cast<int>(window.value(QStringLiteral("screen")).toInteger(-1));
+    return rule;
+}
+
 WindowLayout readLayout(const QJsonObject& object) {
     WindowLayout layout;
     layout.id = object.value(QStringLiteral("id")).toString();
     layout.name = object.value(QStringLiteral("name")).toString();
     for (const QJsonValue& value : object.value(QStringLiteral("windows")).toArray()) {
-        const QJsonObject window = value.toObject();
-        WindowRule rule;
-        rule.windowId = window.value(QStringLiteral("windowId")).toString();
-        const QJsonValue selector = window.value(QStringLiteral("selector"));
-        if (selector.isObject()) {
-            rule.selector = WindowSelectorJson::fromJson(selector.toObject());
-        }
-        if (rule.selector.legacyWindowId.isEmpty()) {
-            rule.selector.legacyWindowId = rule.windowId;
-        }
-        rule.x = static_cast<int>(window.value(QStringLiteral("x")).toInteger());
-        rule.y = static_cast<int>(window.value(QStringLiteral("y")).toInteger());
-        rule.width = static_cast<int>(window.value(QStringLiteral("width")).toInteger());
-        rule.height = static_cast<int>(window.value(QStringLiteral("height")).toInteger());
-        rule.desktop = static_cast<int>(window.value(QStringLiteral("desktop")).toInteger(-1));
-        rule.screen = static_cast<int>(window.value(QStringLiteral("screen")).toInteger(-1));
-        layout.windows.append(rule);
+        layout.windows.append(readWindow(value.toObject()));
     }
     return layout;
+}
+
+LayoutProfile readProfile(const QJsonObject& object) {
+    LayoutProfile profile;
+    profile.id = object.value(QStringLiteral("id")).toString();
+    profile.workspaceId = object.value(QStringLiteral("workspaceId")).toString();
+    profile.name = object.value(QStringLiteral("name")).toString();
+    profile.outputKey = object.value(QStringLiteral("outputKey")).toString();
+    profile.outputSerial = object.value(QStringLiteral("outputSerial")).toString();
+    profile.width = static_cast<int>(object.value(QStringLiteral("width")).toInteger());
+    profile.height = static_cast<int>(object.value(QStringLiteral("height")).toInteger());
+    profile.scalePercent =
+        static_cast<int>(object.value(QStringLiteral("scalePercent")).toInteger(100));
+    profile.isDefault = object.value(QStringLiteral("isDefault")).toBool();
+    for (const QJsonValue& value : object.value(QStringLiteral("rules")).toArray()) {
+        profile.rules.append(readWindow(value.toObject()));
+    }
+    return profile;
+}
+
+UserMatchRule readUserRule(const QJsonObject& object) {
+    UserMatchRule rule;
+    rule.id = object.value(QStringLiteral("id")).toString();
+    rule.workspaceId = object.value(QStringLiteral("workspaceId")).toString();
+    rule.desktopFileName = object.value(QStringLiteral("desktopFileName")).toString();
+    rule.resourceClass = object.value(QStringLiteral("resourceClass")).toString();
+    rule.windowRole = object.value(QStringLiteral("windowRole")).toString();
+    rule.normalizedTitle = object.value(QStringLiteral("normalizedTitle")).toString();
+    rule.outputName = object.value(QStringLiteral("outputName")).toString();
+    rule.enabled = object.value(QStringLiteral("enabled")).toBool();
+    return rule;
 }
 
 Automation readAutomation(const QJsonObject& object) {
@@ -464,7 +628,9 @@ Automation readAutomation(const QJsonObject& object) {
 QJsonObject WorkspaceSerializer::exportWorkspace(const Workspace& workspace,
                                                  QList<LaunchEntry> launchEntries,
                                                  std::optional<WindowLayout> windowLayout,
-                                                 QList<Automation> automations) {
+                                                 QList<Automation> automations,
+                                                 QList<LayoutProfile> profiles,
+                                                 QList<UserMatchRule> userRules) {
     QJsonObject stored;
     stored.insert(QStringLiteral("id"), workspace.id);
     stored.insert(QStringLiteral("name"), workspace.name);
@@ -493,9 +659,21 @@ QJsonObject WorkspaceSerializer::exportWorkspace(const Workspace& workspace,
     }
     stored.insert(QStringLiteral("automations"), automationValues);
 
+    QJsonArray profileValues;
+    for (const LayoutProfile& profile : profiles) {
+        profileValues.append(exportProfile(profile));
+    }
+    stored.insert(QStringLiteral("profiles"), profileValues);
+
+    QJsonArray userRuleValues;
+    for (const UserMatchRule& rule : userRules) {
+        userRuleValues.append(exportUserRule(rule));
+    }
+    stored.insert(QStringLiteral("matchRules"), userRuleValues);
+
     QJsonObject root;
     root.insert(QStringLiteral("format"), QString::fromLatin1(formatIdentifier));
-    root.insert(QStringLiteral("schemaVersion"), 2);
+    root.insert(QStringLiteral("schemaVersion"), 3);
     root.insert(QStringLiteral("workspace"), stored);
     return root;
 }
@@ -525,12 +703,12 @@ bool WorkspaceSerializer::validate(const QByteArray& data, QString* error) {
         return false;
     }
     const int schemaVersion = static_cast<int>(version.toInteger());
-    if (schemaVersion != 1 && schemaVersion != 2) {
-        return invalid(error,
-                       QStringLiteral("Versão de esquema %1 não suportada. Esta aplicação suporta "
-                                      "apenas as versões 1 e 2; atualize a aplicação ou reexporte "
-                                      "o ficheiro com uma versão suportada.")
-                           .arg(schemaVersion));
+    if (schemaVersion < 1 || schemaVersion > 3) {
+        return invalid(
+            error, QStringLiteral("Versão de esquema %1 não suportada. Esta aplicação suporta "
+                                  "apenas as versões 1, 2 e 3; atualize a aplicação ou reexporte "
+                                  "o ficheiro com uma versão suportada.")
+                       .arg(schemaVersion));
     }
 
     const QJsonValue workspaceValue = root.value(QStringLiteral("workspace"));
@@ -538,13 +716,17 @@ bool WorkspaceSerializer::validate(const QByteArray& data, QString* error) {
         return invalid(error, QStringLiteral("O campo 'workspace' deve ser um objecto."));
     }
     const QJsonObject workspace = workspaceValue.toObject();
-    static const QStringList keys{QStringLiteral("id"),           QStringLiteral("name"),
-                                  QStringLiteral("description"),  QStringLiteral("createdAt"),
-                                  QStringLiteral("updatedAt"),    QStringLiteral("iconName"),
-                                  QStringLiteral("accentColor"),  QStringLiteral("tags"),
-                                  QStringLiteral("favorite"),     QStringLiteral("archived"),
-                                  QStringLiteral("sortOrder"),    QStringLiteral("launchEntries"),
-                                  QStringLiteral("windowLayout"), QStringLiteral("automations")};
+    QStringList keys{QStringLiteral("id"),           QStringLiteral("name"),
+                     QStringLiteral("description"),  QStringLiteral("createdAt"),
+                     QStringLiteral("updatedAt"),    QStringLiteral("iconName"),
+                     QStringLiteral("accentColor"),  QStringLiteral("tags"),
+                     QStringLiteral("favorite"),     QStringLiteral("archived"),
+                     QStringLiteral("sortOrder"),    QStringLiteral("launchEntries"),
+                     QStringLiteral("windowLayout"), QStringLiteral("automations")};
+    if (schemaVersion == 3) {
+        keys.append(QStringLiteral("profiles"));
+        keys.append(QStringLiteral("matchRules"));
+    }
     if (!exactKeys(workspace, keys, QStringLiteral("workspace"), error)) {
         return false;
     }
@@ -575,7 +757,7 @@ bool WorkspaceSerializer::validate(const QByteArray& data, QString* error) {
         !isBool(workspace, QStringLiteral("archived"), QStringLiteral("workspace"), error) ||
         !isInteger(workspace, QStringLiteral("sortOrder"), QStringLiteral("workspace"), error) ||
         !isArray(workspace, QStringLiteral("launchEntries"), QStringLiteral("workspace"), error) ||
-        !validateLayout(workspace.value(QStringLiteral("windowLayout")), schemaVersion == 2,
+        !validateLayout(workspace.value(QStringLiteral("windowLayout")), schemaVersion >= 2,
                         error) ||
         !isArray(workspace, QStringLiteral("automations"), QStringLiteral("workspace"), error)) {
         return false;
@@ -588,6 +770,22 @@ bool WorkspaceSerializer::validate(const QByteArray& data, QString* error) {
     for (const QJsonValue& value : workspace.value(QStringLiteral("automations")).toArray()) {
         if (!validateAutomation(value, error)) {
             return false;
+        }
+    }
+    if (schemaVersion == 3) {
+        if (!isArray(workspace, QStringLiteral("profiles"), QStringLiteral("workspace"), error) ||
+            !isArray(workspace, QStringLiteral("matchRules"), QStringLiteral("workspace"), error)) {
+            return false;
+        }
+        for (const QJsonValue& value : workspace.value(QStringLiteral("profiles")).toArray()) {
+            if (!validateProfile(value, error)) {
+                return false;
+            }
+        }
+        for (const QJsonValue& value : workspace.value(QStringLiteral("matchRules")).toArray()) {
+            if (!validateUserRule(value, error)) {
+                return false;
+            }
         }
     }
     return true;
@@ -642,7 +840,24 @@ std::optional<Workspace> WorkspaceSerializer::importWorkspace(const QByteArray& 
         automations.append(readAutomation(value.toObject()));
     }
 
-    if (!repository->importWorkspaceData(result, entries, layout, automations, error)) {
+    QList<LayoutProfile> profiles;
+    const QJsonValue profilesValue = workspace.value(QStringLiteral("profiles"));
+    if (profilesValue.isArray()) {
+        for (const QJsonValue& value : profilesValue.toArray()) {
+            profiles.append(readProfile(value.toObject()));
+        }
+    }
+
+    QList<UserMatchRule> userRules;
+    const QJsonValue rulesValue = workspace.value(QStringLiteral("matchRules"));
+    if (rulesValue.isArray()) {
+        for (const QJsonValue& value : rulesValue.toArray()) {
+            userRules.append(readUserRule(value.toObject()));
+        }
+    }
+
+    if (!repository->importWorkspaceData(result, entries, layout, automations, profiles, userRules,
+                                         error)) {
         return std::nullopt;
     }
     return result;

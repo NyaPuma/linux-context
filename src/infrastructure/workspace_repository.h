@@ -3,6 +3,8 @@
 #include "database.h"
 #include "domain/automation.h"
 #include "domain/launch_entry.h"
+#include "domain/layout_profile.h"
+#include "domain/user_match_rule.h"
 #include "domain/window_layout.h"
 #include "domain/workspace.h"
 
@@ -11,7 +13,7 @@
 #include <optional>
 
 class WorkspaceRepository final {
-public:
+  public:
     explicit WorkspaceRepository(QString databasePath);
     explicit WorkspaceRepository(Database* database);
     ~WorkspaceRepository();
@@ -24,11 +26,8 @@ public:
     [[nodiscard]] QList<Workspace> listAll(bool includeArchived, QString* error = nullptr) const;
     [[nodiscard]] QList<Workspace> search(const QString& text, bool includeArchived = false,
                                           QString* error = nullptr) const;
-    [[nodiscard]] std::optional<Workspace> create(
-        const QString& name,
-        const QString& description,
-        QString* error = nullptr
-    );
+    [[nodiscard]] std::optional<Workspace> create(const QString& name, const QString& description,
+                                                  QString* error = nullptr);
     bool update(const Workspace& workspace, QString* error = nullptr);
     [[nodiscard]] std::optional<Workspace> duplicate(const QString& id, QString* error = nullptr);
     bool setArchived(const QString& id, bool archived, QString* error = nullptr);
@@ -38,6 +37,11 @@ public:
     bool importWorkspaceData(const Workspace& workspace, const QList<LaunchEntry>& launchEntries,
                              const std::optional<WindowLayout>& windowLayout,
                              const QList<Automation>& automations, QString* error = nullptr);
+    bool importWorkspaceData(const Workspace& workspace, const QList<LaunchEntry>& launchEntries,
+                             const std::optional<WindowLayout>& windowLayout,
+                             const QList<Automation>& automations,
+                             const QList<LayoutProfile>& profiles,
+                             const QList<UserMatchRule>& userRules, QString* error = nullptr);
     [[nodiscard]] QList<LaunchEntry> launchEntries(const QString& workspaceId,
                                                    QString* error = nullptr) const;
     bool addLaunchEntry(const QString& workspaceId, const LaunchEntry& entry,
@@ -51,6 +55,14 @@ public:
     [[nodiscard]] QList<Automation> automations(const QString& workspaceId,
                                                 QString* error = nullptr) const;
     bool saveAutomation(const Automation& automation, QString* error = nullptr);
+    [[nodiscard]] QList<LayoutProfile> profiles(const QString& workspaceId,
+                                                QString* error = nullptr) const;
+    bool saveProfile(const LayoutProfile& profile, QString* error = nullptr);
+    bool removeProfile(const QString& id, QString* error = nullptr);
+    [[nodiscard]] QList<UserMatchRule> userRules(const QString& workspaceId,
+                                                 QString* error = nullptr) const;
+    bool saveUserRule(const UserMatchRule& rule, QString* error = nullptr);
+    bool removeUserRule(const QString& id, QString* error = nullptr);
 
   private:
     [[nodiscard]] QList<Workspace> readWorkspaces(bool includeArchived, QString* error) const;
@@ -61,6 +73,10 @@ public:
                             QString* error) const;
     bool insertAutomation(const Automation& automation, const QString& workspaceId,
                           QString* error) const;
+    bool insertProfile(const LayoutProfile& profile, const QString& workspaceId,
+                       QString* error) const;
+    bool insertUserRule(const UserMatchRule& rule, const QString& workspaceId,
+                        QString* error) const;
     bool setFlag(const QString& id, const QString& column, bool value, QString* error);
     void setError(QString* target, const QString& message) const;
 

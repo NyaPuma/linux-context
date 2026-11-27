@@ -24,6 +24,8 @@ target_sources(linux-context
         domain/launch_entry.h
         domain/ports/application_launcher.h
         domain/window_layout.h
+        domain/layout_profile.h
+        domain/user_match_rule.h
         domain/ports/window_manager_backend.h
         domain/automation.h
         domain/automation_action.h
