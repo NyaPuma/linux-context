@@ -34,6 +34,11 @@ class WindowMatcherTest final : public QObject {
     void ordinalNeverPromotesToHigh();
     void missingApplicationReturnsNoneWithReason();
     void sameAppDistinctRolesMatchDeterministically();
+    void globalUniqueAssignmentResolvesLocalHighTie();
+    void overlappingSelectorsWithThreeWindowsAreGloballyUnique();
+    void duplicateOptimalAssignmentsAreAmbiguous();
+    void weakAndProbableEdgesAreNeverPromoted();
+    void legacyExactEdgeSurvivesGlobalAssignment();
 };
 
 void WindowMatcherTest::legacyWindowIdWinsExactly() {
@@ -249,6 +254,167 @@ void WindowMatcherTest::sameAppDistinctRolesMatchDeterministically() {
         QCOMPARE(repeat.at(i).confidence, matches.at(i).confidence);
         QCOMPARE(repeat.at(i).reason, matches.at(i).reason);
     }
+}
+
+void WindowMatcherTest::globalUniqueAssignmentResolvesLocalHighTie() {
+    WindowSelector titleSelector = makeSelector(QStringLiteral("org.kde.kate"));
+    titleSelector.normalizedTitle = normalizeTitle(QStringLiteral("Untitled — Kate"));
+
+    WindowSelector roleSelector = makeSelector(QStringLiteral("org.kde.kate"));
+    roleSelector.windowRole = QStringLiteral("mainwindow");
+    roleSelector.resourceClass = QStringLiteral("kate");
+    roleSelector.resourceName = QStringLiteral("kate");
+    roleSelector.normalizedTitle = normalizeTitle(QStringLiteral("Other — Kate"));
+
+    WindowInfo first = makeWindow(QStringLiteral("w-1"), QStringLiteral("org.kde.kate"));
+    first.windowRole = QStringLiteral("mainwindow");
+    first.resourceClass = QStringLiteral("kate");
+    first.resourceName = QStringLiteral("kate");
+    first.title = QStringLiteral("Untitled — Kate");
+    WindowInfo second = makeWindow(QStringLiteral("w-2"), QStringLiteral("org.kde.kate"));
+    second.windowRole = QStringLiteral("document");
+    second.resourceClass = QStringLiteral("kate");
+    second.resourceName = QStringLiteral("kate");
+    second.title = QStringLiteral("Untitled — Kate");
+
+    const QList<WindowMatch> matches =
+        WindowMatcher::match({titleSelector, roleSelector}, {first, second});
+
+    QCOMPARE(matches.size(), 2);
+    QCOMPARE(matches.at(0).confidence, MatchConfidence::High);
+    QCOMPARE(matches.at(0).windowIndex, 1);
+    QCOMPARE(matches.at(0).matchedWindowId, QStringLiteral("w-2"));
+    QCOMPARE(matches.at(0).reason, QStringLiteral("app-normalized-title"));
+    QCOMPARE(matches.at(1).confidence, MatchConfidence::High);
+    QCOMPARE(matches.at(1).windowIndex, 0);
+    QCOMPARE(matches.at(1).matchedWindowId, QStringLiteral("w-1"));
+    QCOMPARE(matches.at(1).reason, QStringLiteral("identity-triple"));
+}
+
+void WindowMatcherTest::overlappingSelectorsWithThreeWindowsAreGloballyUnique() {
+    WindowSelector mainSelector = makeSelector(QStringLiteral("org.kde.kate"));
+    mainSelector.windowRole = QStringLiteral("mainwindow");
+    mainSelector.resourceClass = QStringLiteral("kate");
+    mainSelector.resourceName = QStringLiteral("kate");
+    mainSelector.normalizedTitle = normalizeTitle(QStringLiteral("Ignored — Kate"));
+
+    WindowSelector documentSelector = makeSelector(QStringLiteral("org.kde.kate"));
+    documentSelector.windowRole = QStringLiteral("document");
+    documentSelector.resourceClass = QStringLiteral("kate");
+    documentSelector.resourceName = QStringLiteral("kate");
+    documentSelector.normalizedTitle = normalizeTitle(QStringLiteral("Ignored — Kate"));
+
+    WindowSelector titleSelector = makeSelector(QStringLiteral("org.kde.kate"));
+    titleSelector.normalizedTitle = normalizeTitle(QStringLiteral("Gamma — Kate"));
+
+    WindowInfo gamma = makeWindow(QStringLiteral("w-gamma"), QStringLiteral("org.kde.kate"));
+    gamma.windowRole = QStringLiteral("mainwindow");
+    gamma.resourceClass = QStringLiteral("kate");
+    gamma.title = QStringLiteral("Gamma — Kate");
+    WindowInfo document = makeWindow(QStringLiteral("w-doc"), QStringLiteral("org.kde.kate"));
+    document.windowRole = QStringLiteral("document");
+    document.resourceClass = QStringLiteral("kate");
+    document.title = QStringLiteral("Beta — Kate");
+    WindowInfo other = makeWindow(QStringLiteral("w-other"), QStringLiteral("org.kde.kate"));
+    other.windowRole = QStringLiteral("mainwindow");
+    other.resourceClass = QStringLiteral("kate");
+    other.title = QStringLiteral("Alpha — Kate");
+
+    const QList<WindowSelector> selectors{mainSelector, documentSelector, titleSelector};
+    const QList<WindowMatch> matches = WindowMatcher::match(selectors, {gamma, document, other});
+
+    QCOMPARE(matches.size(), 3);
+    QCOMPARE(matches.at(0).windowIndex, 2);
+    QCOMPARE(matches.at(0).matchedWindowId, QStringLiteral("w-other"));
+    QCOMPARE(matches.at(1).windowIndex, 1);
+    QCOMPARE(matches.at(1).matchedWindowId, QStringLiteral("w-doc"));
+    QCOMPARE(matches.at(2).windowIndex, 0);
+    QCOMPARE(matches.at(2).matchedWindowId, QStringLiteral("w-gamma"));
+    for (const WindowMatch& match : matches) {
+        QCOMPARE(match.confidence, MatchConfidence::High);
+    }
+}
+
+void WindowMatcherTest::duplicateOptimalAssignmentsAreAmbiguous() {
+    WindowSelector first = makeSelector(QStringLiteral("org.kde.kate"));
+    first.windowRole = QStringLiteral("mainwindow");
+    first.resourceClass = QStringLiteral("kate");
+    WindowSelector second = first;
+    WindowSelector third = makeSelector(QStringLiteral("org.kde.kate"));
+    third.windowRole = QStringLiteral("mainwindow");
+    third.resourceClass = QStringLiteral("kate");
+
+    WindowInfo one = makeWindow(QStringLiteral("w-1"), QStringLiteral("org.kde.kate"));
+    one.windowRole = QStringLiteral("mainwindow");
+    one.resourceClass = QStringLiteral("kate");
+    WindowInfo two = makeWindow(QStringLiteral("w-2"), QStringLiteral("org.kde.kate"));
+    two.windowRole = QStringLiteral("mainwindow");
+    two.resourceClass = QStringLiteral("kate");
+
+    const QList<WindowMatch> matches = WindowMatcher::match({first, second, third}, {one, two});
+
+    QCOMPARE(matches.size(), 3);
+    for (int index = 0; index < 2; ++index) {
+        QCOMPARE(matches.at(index).confidence, MatchConfidence::None);
+        QCOMPARE(matches.at(index).reason, QStringLiteral("ambiguous"));
+        QCOMPARE(matches.at(index).windowIndex, -1);
+    }
+    QVERIFY(matches.at(2).matchedWindowId.isEmpty());
+}
+
+void WindowMatcherTest::weakAndProbableEdgesAreNeverPromoted() {
+    WindowSelector weakSelector;
+    weakSelector.normalizedTitle = normalizeTitle(QStringLiteral("Untitled — Kate"));
+
+    WindowSelector probableSelector = makeSelector(QStringLiteral("org.kde.kate"));
+    probableSelector.windowRole = QStringLiteral("mainwindow");
+    probableSelector.ordinal = 0;
+
+    WindowSelector strongSelector = makeSelector(QStringLiteral("org.kde.kate"));
+    strongSelector.normalizedTitle = normalizeTitle(QStringLiteral("Untitled — Kate"));
+
+    WindowInfo window = makeWindow(QStringLiteral("w-1"), QStringLiteral("org.kde.kate"));
+    window.windowRole = QStringLiteral("mainwindow");
+    window.title = QStringLiteral("Untitled — Kate");
+
+    const QList<WindowMatch> matches =
+        WindowMatcher::match({weakSelector, probableSelector, strongSelector}, {window});
+
+    QCOMPARE(matches.size(), 3);
+    for (int index = 0; index < 2; ++index) {
+        QCOMPARE(matches.at(index).confidence, MatchConfidence::None);
+        QVERIFY(matches.at(index).matchedWindowId.isEmpty());
+        QVERIFY(matches.at(index).reason != QStringLiteral("identity-triple"));
+        QVERIFY(matches.at(index).reason != QStringLiteral("app-normalized-title"));
+    }
+    QCOMPARE(matches.at(2).confidence, MatchConfidence::High);
+    QCOMPARE(matches.at(2).windowIndex, 0);
+    QCOMPARE(matches.at(2).reason, QStringLiteral("app-normalized-title"));
+}
+
+void WindowMatcherTest::legacyExactEdgeSurvivesGlobalAssignment() {
+    WindowSelector titleSelector = makeSelector(QStringLiteral("org.kde.kate"));
+    titleSelector.normalizedTitle = normalizeTitle(QStringLiteral("Untitled — Kate"));
+
+    WindowSelector legacySelector = makeSelector(QStringLiteral("org.kde.kate"));
+    legacySelector.legacyWindowId = QStringLiteral("w-2");
+    legacySelector.normalizedTitle = normalizeTitle(QStringLiteral("Other — Kate"));
+
+    WindowInfo first = makeWindow(QStringLiteral("w-1"), QStringLiteral("org.kde.kate"));
+    first.title = QStringLiteral("Untitled — Kate");
+    WindowInfo second = makeWindow(QStringLiteral("w-2"), QStringLiteral("org.kde.kate"));
+    second.title = QStringLiteral("Untitled — Kate");
+
+    const QList<WindowMatch> matches =
+        WindowMatcher::match({titleSelector, legacySelector}, {first, second});
+
+    QCOMPARE(matches.size(), 2);
+    QCOMPARE(matches.at(0).confidence, MatchConfidence::High);
+    QCOMPARE(matches.at(0).windowIndex, 0);
+    QCOMPARE(matches.at(1).confidence, MatchConfidence::Exact);
+    QCOMPARE(matches.at(1).windowIndex, 1);
+    QCOMPARE(matches.at(1).matchedWindowId, QStringLiteral("w-2"));
+    QCOMPARE(matches.at(1).reason, QStringLiteral("legacy-window-id"));
 }
 
 QTEST_APPLESS_MAIN(WindowMatcherTest)
