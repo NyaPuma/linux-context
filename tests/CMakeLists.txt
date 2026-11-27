@@ -271,3 +271,24 @@ target_link_libraries(tst_desktop_environment
 
 add_test(NAME desktop-environment COMMAND tst_desktop_environment)
 set_tests_properties(desktop-environment PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+add_executable(tst_window_identity
+    tst_window_identity.cpp
+    ../src/domain/window_identity.h
+    ../src/domain/ports/window_manager_backend.h
+    ../src/domain/window_layout.h
+)
+
+target_include_directories(tst_window_identity
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src
+)
+
+target_link_libraries(tst_window_identity
+    PRIVATE
+        Qt6::Core
+        Qt6::Test
+)
+
+add_test(NAME window-identity COMMAND tst_window_identity)
+set_tests_properties(window-identity PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

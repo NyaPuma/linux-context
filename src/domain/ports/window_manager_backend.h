@@ -22,9 +22,18 @@ struct WindowInfo final {
     QString id;
     QString appId;
     QString title;
+    QString desktopFileName;
+    QString resourceClass;
+    QString resourceName;
+    QString windowRole;
     QRect geometry;
     int desktop = -1;
     int screen = -1;
+    bool normalWindow = true;
+    bool transient = false;
+    int pid = -1;
+    QString outputName;
+    QString outputSerial;
 };
 
 struct BackendResult final {
