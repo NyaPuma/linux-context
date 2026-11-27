@@ -73,7 +73,7 @@ e, quando uma capacidade não foi exercitada em sessão múltipla, o limite est�
 | `MoveResizeWindows` | `Supported` por janela | `move` com a geometria actual de uma janela Dolphin devolveu `ok` | `moveable === false` ou `resizeable === false` (ex.: painéis Plasmashell) devolve `Failed` com `immutableWindows`; não é ignorado |
 | `SwitchVirtualDesktop` | `Supported` | `switchDesktop(0, ecrã actual)` devolveu `ok` | Sessão de teste tem apenas 1 desktop; troca entre vários desktops não foi exercitada |
 | `MoveWindowBetweenDesktops` | `Supported` por API; não verificado em sessão múltipla | Script usa `window.desktops = [workspace.desktops[i]]` | Índice de desktop é posicional e pode mudar se a topologia virtual mudar; sessão de teste tem 1 desktop |
-| `IdentifyDisplays` | `Supported` por `output.name` | Sessão real: `screen = 0` = `eDP-1`. KWin virtual com 2 ecrãs: `workspace.screens` devolveu `Virtual-0` (0,0 1280x800) e `Virtual-1` (1280,0 1280x800); `list` no script v2 reportou `screen`/`outputName` correctos por janela; `move` por nome e com nome ausente (`unavailable`) observados no compositor | `output.serialNumber` veio **vazio** nos ecrãs virtuais, pelo que matching por serial não foi verificado em execução; índice legado é fallback; escala mista, reordenação, desconexão e **monitores físicos** não foram validados |
+| `IdentifyDisplays` | `Supported` por `output.name` | Sessão real: `screen = 0` = `eDP-1`. KWin virtual com 2 ecrãs: `workspace.screens` devolveu `Virtual-0` (0,0 1280x800) e `Virtual-1` (1280,0 1280x800); `list` no script v2 reportou `screen`/`outputName` correctos por janela; `move` por nome com coordenadas dentro do outro ecrã e com nome ausente (`unavailable`) observados no compositor; reordenação espacial com `kscreen-doctor` e novo `move` por nome verificado (`p32-two-outputs-final-geometry.log`) | `output.serialNumber` veio **vazio** nos ecrãs virtuais, pelo que matching por serial não foi verificado em execução; índice legado é fallback; a reordenação trocou posições mas **não** a ordem numérica de `screen`; escala mista, desconexão e **monitores físicos** não foram validados |
 
 - `desktop` e `screen` de cada janela são opcionais no formato exportado (compatível com exports
   antigos) e reaplicados por janela no restauro; valores inválidos falham em vez de serem ignorados.
@@ -100,8 +100,8 @@ e, quando uma capacidade não foi exercitada em sessão múltipla, o limite est�
   ecrã inteiro, maximização, actividades ou estado de tiling).
 - Alterações de escala/topologia entre captura e restauro não são reconciliadas: a v2 prefere
   serial/nome do ecrã, mas os índices de ecrã/desktop ainda são fallback e podem não corresponder
-  ao layout original. Há validação real num KWin virtual com dois ecrãs (nome e geometria; ver
-  evidência), mas **não** com dois monitores físicos, escala mista ou reordenação/desconexão.
+  ao layout original. Há validação real num KWin virtual com dois ecrãs (nome, geometria e reordenação espacial; ver
+  evidência), mas **não** com dois monitores físicos, escala mista, alteração da ordem numérica dos ecrãs ou desconexão.
 - Janelas XWayland, diálogos transitórios, GTK e aplicações Qt não foram todas exercitadas; a matriz
   acima não afirma compatibilidade para esses casos. O matcher exclui janelas transitórias e não
   normais em vez de arriscar movê-las.
@@ -123,7 +123,7 @@ e, quando uma capacidade não foi exercitada em sessão múltipla, o limite est�
 |---|---|---|---|
 | Teste unitário | C++ com backend falso e compositor simulado (`ctest`) | Contratos, validação, tudo-ou-nada, monitor ausente por serial/nome | Comportamento do KWin real |
 | Simulação JS | `tests/js/kwin-restore-atomicity.cjs` com `workspace`/`callDBus` falsos | Lógica do `main.js` sem compositor | Geometria, `output.name` e D-Bus reais |
-| KWin virtual real | KWin 6.8.3 isolado, `--virtual --output-count 2`, script v2 real, janelas reais | Backend pronto, `workspace.screens`, `output.name` por janela, `move` por nome, `unavailable` com nome ausente (evidência em `docs/evidence/`) | Dois monitores físicos, escala mista, reordenação, desconexão, serial não vazio |
+| KWin virtual real | KWin 6.8.3 isolado, `--virtual --output-count 2`, script v2 real, janelas reais | Backend pronto, `workspace.screens`, `output.name` por janela, `move` por nome com coordenadas no outro ecrã, `unavailable` com nome ausente, reordenação espacial por `kscreen-doctor` (evidência em `docs/evidence/`) | Dois monitores físicos, escala mista, alteração da ordem numérica dos ecrãs, desconexão, serial não vazio |
 | Monitor físico | Sessão live do utilizador, 1 ecrã `eDP-1` | Ciclo real fechar→reabrir→restaurar e capacidades da matriz | Multi-monitor |
 
 O MCP `kwin-mcp` instalado não expõe `output_count` em `session_start` (o parâmetro é
