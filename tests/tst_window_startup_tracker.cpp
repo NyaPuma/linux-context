@@ -5,6 +5,7 @@
 #include <QLatin1String>
 #include <QPair>
 #include <QtTest>
+#include <memory>
 #include <utility>
 
 namespace {
@@ -63,11 +64,13 @@ class FakeBackend final : public WindowManagerBackend {
     }
     void emitAdded(const WindowInfo& window) {
         if (m_eventCallback) {
+            ++m_eventCallbackCalls;
             m_eventCallback(window, true);
         }
     }
     void emitRemoved(const QString& id) {
         if (m_eventCallback) {
+            ++m_eventCallbackCalls;
             WindowInfo window;
             window.id = id;
             m_eventCallback(window, false);
@@ -76,8 +79,12 @@ class FakeBackend final : public WindowManagerBackend {
     [[nodiscard]] int pendingListCalls() const {
         return m_listCallbacks.size();
     }
+    [[nodiscard]] int eventCallbackCalls() const {
+        return m_eventCallbackCalls;
+    }
 
   private:
+    int m_eventCallbackCalls = 0;
     QList<std::function<void(BackendResult)>> m_listCallbacks;
     std::function<void(WindowInfo, bool)> m_eventCallback;
 };
@@ -115,6 +122,7 @@ class WindowStartupTrackerTest final : public QObject {
     void removalBeforeListSnapshotIsHonoured();
     void timeoutReportsMissingSelector();
     void cancelIgnoresLateCallbacks();
+    void destroyedTrackerIgnoresWindowEvents();
     void progressIsMonotonic();
     void allOrNothingWhenSelectorMissing();
 };
@@ -255,6 +263,29 @@ void WindowStartupTrackerTest::cancelIgnoresLateCallbacks() {
     QCOMPARE(observer.finishCount, 2);
     QVERIFY(observer.success);
     QCOMPARE(observer.matches.first().matchedWindowId, QStringLiteral("w-dialog"));
+}
+
+void WindowStartupTrackerTest::destroyedTrackerIgnoresWindowEvents() {
+    FakeBackend backend;
+    auto tracker = std::make_unique<WindowStartupTracker>(&backend);
+    int finishCount = 0;
+    QObject::connect(
+        tracker.get(), &WindowStartupTracker::finished, tracker.get(),
+        [&finishCount](bool, const QString&, const QList<WindowMatch>&) { ++finishCount; });
+
+    const WindowSelector selector =
+        selectorFor(kApp, QStringLiteral("main"), QStringLiteral("Untitled — Kate"));
+    tracker->start({selector}, 500);
+    QCOMPARE(backend.pendingListCalls(), 1);
+    tracker.reset();
+
+    // O backend ainda tem o callback guardado; invocá-lo após a destruição é um no-op seguro.
+    backend.emitAdded(windowFor(QStringLiteral("w-after"), kApp, QStringLiteral("main"),
+                                QStringLiteral("Untitled — Kate")));
+    backend.deliverList({windowFor(QStringLiteral("w-after"), kApp, QStringLiteral("main"),
+                                   QStringLiteral("Untitled — Kate"))});
+    QCOMPARE(backend.eventCallbackCalls(), 1);
+    QCOMPARE(finishCount, 0);
 }
 
 void WindowStartupTrackerTest::progressIsMonotonic() {
