@@ -39,6 +39,7 @@ class WindowMatcherTest final : public QObject {
     void duplicateOptimalAssignmentsAreAmbiguous();
     void weakAndProbableEdgesAreNeverPromoted();
     void legacyExactEdgeSurvivesGlobalAssignment();
+    void denseGraphWithUniqueOptimumDoesNotBecomeAmbiguous();
 };
 
 void WindowMatcherTest::legacyWindowIdWinsExactly() {
@@ -415,6 +416,42 @@ void WindowMatcherTest::legacyExactEdgeSurvivesGlobalAssignment() {
     QCOMPARE(matches.at(1).windowIndex, 1);
     QCOMPARE(matches.at(1).matchedWindowId, QStringLiteral("w-2"));
     QCOMPARE(matches.at(1).reason, QStringLiteral("legacy-window-id"));
+}
+
+void WindowMatcherTest::denseGraphWithUniqueOptimumDoesNotBecomeAmbiguous() {
+    QList<WindowSelector> selectors;
+    QList<WindowInfo> windows;
+    for (int index = 0; index < 16; ++index) {
+        const QString id = QStringLiteral("w-%1").arg(index);
+        const QString role = QStringLiteral("role-%1").arg(index % 4);
+        const QString title = QStringLiteral("Title %1 — Kate").arg(index);
+
+        WindowSelector selector = makeSelector(QStringLiteral("org.kde.kate"));
+        selector.legacyWindowId = id;
+        selector.windowRole = role;
+        selector.resourceClass = QStringLiteral("kate");
+        selector.resourceName = QStringLiteral("kate");
+        selector.normalizedTitle = normalizeTitle(title);
+        selectors.append(selector);
+
+        WindowInfo window = makeWindow(id, QStringLiteral("org.kde.kate"));
+        window.windowRole = role;
+        window.resourceClass = QStringLiteral("kate");
+        window.resourceName = QStringLiteral("kate");
+        window.title = title;
+        windows.append(window);
+    }
+
+    const QList<WindowMatch> matches = WindowMatcher::match(selectors, windows);
+
+    QCOMPARE(matches.size(), 16);
+    for (int index = 0; index < 16; ++index) {
+        const QString id = QStringLiteral("w-%1").arg(index);
+        QCOMPARE(matches.at(index).confidence, MatchConfidence::Exact);
+        QCOMPARE(matches.at(index).windowIndex, index);
+        QCOMPARE(matches.at(index).matchedWindowId, id);
+        QCOMPARE(matches.at(index).reason, QStringLiteral("legacy-window-id"));
+    }
 }
 
 QTEST_APPLESS_MAIN(WindowMatcherTest)
