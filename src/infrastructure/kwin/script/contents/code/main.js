@@ -168,33 +168,39 @@ function resolveScreen(target, payload) {
 }
 
 function applyTargets(targets, payload) {
+    // Resolve everything first: a failed target must not leave earlier windows moved.
     const screens = [];
+    const windows = [];
     const unavailableMonitors = [];
+    const missingWindows = [];
+    const immutableWindows = [];
     for (const target of targets) {
         const screen = resolveScreen(target, payload);
+        screens.push(screen);
         if (screen < 0) {
             unavailableMonitors.push(bounded(target.outputSerial || target.outputName ||
                                                      targetIndex(target, "screen"), MAX_STRING));
         }
-        screens.push(screen);
-    }
-    if (unavailableMonitors.length > 0) {
-        return {unavailableMonitors: unavailableMonitors};
-    }
-
-    const missingWindows = [];
-    const immutableWindows = [];
-    for (let i = 0; i < targets.length; ++i) {
-        const target = targets[i];
         const window = findWindow(target.windowId);
+        windows.push(window);
         if (!window) {
             missingWindows.push(String(target.windowId));
-            continue;
-        }
-        if (!window.moveable || !window.resizeable) {
+        } else if (!window.moveable || !window.resizeable) {
             immutableWindows.push(String(target.windowId));
-            continue;
         }
+    }
+    if (unavailableMonitors.length > 0 || missingWindows.length > 0 ||
+        immutableWindows.length > 0) {
+        return {
+            unavailableMonitors: unavailableMonitors,
+            missingWindows: missingWindows,
+            immutableWindows: immutableWindows
+        };
+    }
+
+    for (let i = 0; i < targets.length; ++i) {
+        const target = targets[i];
+        const window = windows[i];
         window.frameGeometry = {
             x: target.x,
             y: target.y,
@@ -236,7 +242,9 @@ function handle(command) {
         const applied = applyTargets(targets, payload);
         if (applied.unavailableMonitors && applied.unavailableMonitors.length > 0) {
             sendResult(command.id, "unavailable", "",
-                       {unavailableMonitors: applied.unavailableMonitors});
+                       {unavailableMonitors: applied.unavailableMonitors,
+                        missingWindows: applied.missingWindows,
+                        immutableWindows: applied.immutableWindows});
             return;
         }
         const partial = applied.missingWindows.length > 0 || applied.immutableWindows.length > 0;
