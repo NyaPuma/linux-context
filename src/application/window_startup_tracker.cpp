@@ -83,12 +83,13 @@ void WindowStartupTracker::start(const QList<WindowSelector>& selectors, int tim
         finish(false, QStringLiteral("backend de janelas indisponível"), {});
         return;
     }
-    m_backend->subscribeWindowEvents([this, generation](WindowInfo info, bool added) {
-        if (m_active && generation == m_generation) {
-            onWindowEvent(info, added);
-        }
-    });
     QPointer<WindowStartupTracker> guard(this);
+    m_backend->subscribeWindowEvents([guard, this, generation](WindowInfo info, bool added) {
+        if (!guard || !m_active || generation != m_generation) {
+            return;
+        }
+        onWindowEvent(info, added);
+    });
     m_backend->listWindows([guard, this, generation](BackendResult result) {
         if (!guard || !m_active || generation != m_generation) {
             return;
