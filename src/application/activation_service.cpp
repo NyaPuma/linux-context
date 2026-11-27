@@ -1,14 +1,18 @@
 #include "activation_service.h"
 
+#include "application/window_startup_tracker.h"
+#include "domain/window_identity.h"
 #include "infrastructure/compositor_backends.h"
 #include "infrastructure/xdg_desktop_entry.h"
 
 #include <QDesktopServices>
 #include <QFileInfo>
+#include <QHash>
 #include <QTimer>
 #include <QUrl>
 #include <QUuid>
 #include <QVariantMap>
+#include <algorithm>
 
 namespace {
 
@@ -112,11 +116,77 @@ constexpr Capability kKnownCapabilities[] = {
     Capability::EnumerateWindows, Capability::MoveResizeWindows, Capability::SwitchVirtualDesktop,
     Capability::MoveWindowBetweenDesktops, Capability::IdentifyDisplays};
 
+[[nodiscard]] bool strongEnough(MatchConfidence confidence) {
+    return confidence == MatchConfidence::High || confidence == MatchConfidence::Exact;
+}
+
+// Um layout sem pistas estáveis usa apenas o windowId da sessão original.
+[[nodiscard]] bool legacyOnly(const WindowSelector& selector) {
+    return !selector.legacyWindowId.isEmpty() && selector.desktopFileName.isEmpty() &&
+           selector.resourceClass.isEmpty() && selector.resourceName.isEmpty() &&
+           selector.windowRole.isEmpty() && selector.normalizedTitle.isEmpty() &&
+           selector.titleKey.isEmpty() && selector.outputName.isEmpty() &&
+           selector.outputSerial.isEmpty();
+}
+
+[[nodiscard]] QString selectorLabel(const WindowSelector& selector, int index) {
+    if (!selector.legacyWindowId.isEmpty()) {
+        return selector.legacyWindowId;
+    }
+    if (!selector.normalizedTitle.isEmpty()) {
+        return selector.normalizedTitle;
+    }
+    if (!selector.windowRole.isEmpty()) {
+        return selector.windowRole;
+    }
+    return selector.desktopFileName.isEmpty() ? QString::number(index) : selector.desktopFileName;
+}
+
+void reportRestoreBackend(const WindowLayout& layout,
+                          const std::function<void(const QString&)>& report,
+                          const BackendResult& result) {
+    const QString status = backendStatusName(result.status);
+    if (result.status != CapabilityStatus::Supported) {
+        report(QStringLiteral("Falha ao repor janelas [backend: %1]: %2")
+                   .arg(status, result.message.isEmpty() ? QStringLiteral("sem detalhe do backend")
+                                                         : result.message));
+        return;
+    }
+    report(QStringLiteral("Disposição reposta: %1 janela(s) [backend: %2]")
+               .arg(layout.windows.size())
+               .arg(status));
+}
+
+[[nodiscard]] QString unresolvedDetail(const QString& message, const QList<WindowMatch>& matches,
+                                       const WindowLayout& layout) {
+    QStringList unresolved;
+    for (const WindowMatch& match : matches) {
+        if (strongEnough(match.confidence) || match.ruleIndex < 0 ||
+            match.ruleIndex >= layout.windows.size()) {
+            continue;
+        }
+        const WindowSelector& selector = layout.windows.at(match.ruleIndex).selector;
+        const QString label = selectorLabel(selector, match.ruleIndex);
+        if (match.reason == QStringLiteral("missing-application")) {
+            unresolved.append(
+                QStringLiteral("Aplicação em falta: %1")
+                    .arg(selector.desktopFileName.isEmpty() ? label : selector.desktopFileName));
+        } else if (match.reason == QStringLiteral("ambiguous")) {
+            unresolved.append(QStringLiteral("Correspondência ambígua: %1").arg(label));
+        } else {
+            unresolved.append(QStringLiteral("Janela em falta: %1").arg(label));
+        }
+    }
+    return unresolved.isEmpty() ? message
+                                : QStringLiteral("%1 (%2)").arg(message, unresolved.join(u';'));
+}
+
 } // namespace
 
 ActivationService::ActivationService(WorkspaceRepository* repository, ApplicationLauncher* launcher,
                                      WindowManagerBackend* backend, QObject* parent)
-    : QObject(parent), m_repository(repository), m_launcher(launcher), m_backend(backend) {}
+    : QObject(parent), m_repository(repository), m_launcher(launcher), m_backend(backend),
+      m_restoreTracker(new WindowStartupTracker(backend, this)) {}
 
 QStringList ActivationService::preview(const QString& workspaceId) const {
     return previewLines(workspaceId, nullptr);
@@ -356,9 +426,26 @@ void ActivationService::captureWorkspaceLayout(const QString& workspaceId) {
         layout.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
         layout.workspaceId = workspaceId;
         layout.name = QStringLiteral("Disposição capturada");
+        QHash<QString, int> nextOrdinal;
         for (const WindowInfo& info : result.windows) {
+            if (!info.normalWindow || info.transient || info.id.isEmpty()) {
+                continue;
+            }
             WindowRule rule;
             rule.windowId = info.id;
+            rule.selector.desktopFileName = info.desktopFileName;
+            rule.selector.resourceClass = info.resourceClass;
+            rule.selector.resourceName = info.resourceName;
+            rule.selector.windowRole = info.windowRole;
+            rule.selector.normalizedTitle = normalizeTitle(info.title);
+            rule.selector.titleKey = titleKeyFor(rule.selector.normalizedTitle);
+            rule.selector.outputName = info.outputName;
+            rule.selector.outputSerial = info.outputSerial;
+            rule.selector.legacyWindowId = info.id;
+            rule.selector.normalWindow = info.normalWindow;
+            rule.selector.transient = info.transient;
+            rule.selector.ordinal = nextOrdinal.value(info.desktopFileName, 0);
+            nextOrdinal.insert(info.desktopFileName, rule.selector.ordinal + 1);
             rule.x = info.geometry.x();
             rule.y = info.geometry.y();
             rule.width = info.geometry.width();
@@ -366,6 +453,12 @@ void ActivationService::captureWorkspaceLayout(const QString& workspaceId) {
             rule.desktop = info.desktop;
             rule.screen = info.screen;
             layout.windows.append(rule);
+        }
+        if (layout.windows.isEmpty()) {
+            setLayoutStatus(QStringLiteral("Falha ao capturar janelas [backend: %1]: "
+                                           "nenhuma janela normal observada")
+                                .arg(status));
+            return;
         }
 
         QString error;
@@ -385,6 +478,42 @@ void ActivationService::restoreWorkspaceLayout(const QString& workspaceId) {
     restoreLayoutForWorkspace(workspaceId, false);
 }
 
+void ActivationService::setRestoreTimeoutMs(int timeoutMs) {
+    m_restoreTimeoutMs = std::max(1, timeoutMs);
+}
+
+void ActivationService::setLayoutProgress(const QString& progress) {
+    if (m_layoutProgress == progress) {
+        return;
+    }
+    m_layoutProgress = progress;
+    Q_EMIT layoutProgressChanged();
+}
+
+QString ActivationService::layoutProgress() const {
+    return m_layoutProgress;
+}
+
+void ActivationService::stopRestoreTracking(bool reportCancellation) {
+    const bool wasPending = m_restorePending;
+    m_restorePending = false;
+    if (wasPending && reportCancellation) {
+        m_restoreTracker->cancel(); // Emite 'finished' com o motivo "cancelado".
+    }
+    m_restoreTracker->disconnect(this);
+    setLayoutProgress({});
+}
+
+void ActivationService::applyRestoredLayout(const WindowLayout& layout,
+                                            const std::function<void(const QString&)>& report) {
+    QPointer<ActivationService> guard(this);
+    m_backend->restoreLayout(layout, [guard, this, report, layout](const BackendResult& result) {
+        if (guard) {
+            reportRestoreBackend(layout, report, result);
+        }
+    });
+}
+
 void ActivationService::restoreLayoutForWorkspace(const QString& workspaceId, bool appendResult) {
     const auto report = [this, appendResult](const QString& message) {
         setLayoutStatus(message);
@@ -393,6 +522,9 @@ void ActivationService::restoreLayoutForWorkspace(const QString& workspaceId, bo
             Q_EMIT resultListChanged();
         }
     };
+
+    stopRestoreTracking(false);
+    setLayoutStatus({});
 
     const QString unavailable = layoutBackendError(Capability::MoveResizeWindows);
     if (!unavailable.isEmpty()) {
@@ -414,24 +546,58 @@ void ActivationService::restoreLayoutForWorkspace(const QString& workspaceId, bo
         report(QStringLiteral("Falha ao repor janelas: não existe disposição guardada."));
         return;
     }
+    if (layout->windows.isEmpty()) {
+        report(QStringLiteral("Falha ao repor janelas: não existem janelas guardadas."));
+        return;
+    }
 
-    QPointer<ActivationService> guard(this);
-    m_backend->restoreLayout(*layout, [guard, this, report, layout](BackendResult result) {
-        if (!guard) {
+    // Layouts antigos só conhecem o windowId: mantém-se o comportamento directo.
+    bool allLegacy = true;
+    QList<WindowSelector> selectors;
+    selectors.reserve(layout->windows.size());
+    for (const WindowRule& rule : layout->windows) {
+        if (!legacyOnly(rule.selector)) {
+            allLegacy = false;
+        }
+        selectors.append(rule.selector);
+    }
+    if (allLegacy) {
+        applyRestoredLayout(*layout, report);
+        return;
+    }
+
+    const auto onFinished = [this, report, layout](bool success, const QString& message,
+                                                   const QList<WindowMatch>& matches) {
+        m_restorePending = false;
+        setLayoutProgress({});
+        if (!success) {
+            report(QStringLiteral("Falha ao repor janelas: %1")
+                       .arg(message == QStringLiteral("cancelado")
+                                ? QStringLiteral("restauro cancelado")
+                                : unresolvedDetail(message, matches, *layout)));
             return;
         }
-        const QString status = backendStatusName(result.status);
-        if (result.status != CapabilityStatus::Supported) {
-            report(QStringLiteral("Falha ao repor janelas [backend: %1]: %2")
-                       .arg(status, result.message.isEmpty()
-                                        ? QStringLiteral("sem detalhe do backend")
-                                        : result.message));
-            return;
+        WindowLayout resolved = *layout;
+        for (const WindowMatch& match : matches) {
+            if (!strongEnough(match.confidence) || match.matchedWindowId.isEmpty() ||
+                match.ruleIndex < 0 || match.ruleIndex >= resolved.windows.size()) {
+                report(QStringLiteral("Falha ao repor janelas: correspondência incompleta."));
+                return;
+            }
+            WindowRule resolvedRule = resolved.windows.at(match.ruleIndex);
+            resolvedRule.windowId = match.matchedWindowId;
+            resolved.windows.replace(match.ruleIndex, resolvedRule);
         }
-        report(QStringLiteral("Disposição reposta: %1 janela(s) [backend: %2]")
-                   .arg(layout->windows.size())
-                   .arg(status));
-    });
+        applyRestoredLayout(resolved, report);
+    };
+
+    QObject::connect(
+        m_restoreTracker, &WindowStartupTracker::progress, this, [this](int matched, int total) {
+            setLayoutProgress(QStringLiteral("Janelas: %1/%2").arg(matched).arg(total));
+        });
+    QObject::connect(m_restoreTracker, &WindowStartupTracker::finished, this, onFinished);
+    m_restorePending = true;
+    m_restoreTracker->start(selectors, m_restoreTimeoutMs);
 }
 
 void ActivationService::refreshBackendStatus() {
@@ -492,6 +658,7 @@ void ActivationService::activateWorkspace(const QString& workspaceId) {
 }
 
 void ActivationService::cancelActivation() {
+    stopRestoreTracking(true);
     if (!m_active) {
         return;
     }

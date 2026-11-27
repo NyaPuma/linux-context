@@ -107,6 +107,14 @@ add_executable(tst_activation_service
     tst_activation_service.cpp
     ../src/application/activation_service.cpp
     ../src/application/activation_service.h
+    ../src/application/window_matcher.cpp
+    ../src/application/window_matcher.h
+    ../src/application/window_startup_tracker.cpp
+    ../src/application/window_startup_tracker.h
+    ../src/application/workspace_serializer.cpp
+    ../src/application/workspace_serializer.h
+    ../src/domain/window_identity.h
+    ../src/domain/window_layout.h
     ../src/infrastructure/compositor_backends.cpp
     ../src/infrastructure/compositor_backends.h
     ../src/infrastructure/desktop_environment.h
