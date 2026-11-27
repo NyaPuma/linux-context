@@ -240,6 +240,12 @@ void KWinWindowBackend::initialize(std::function<void(CapabilityStatus)> callbac
             }
 
             m_protocol = std::make_unique<WindowProtocolSession>(3000, this);
+            connect(m_protocol.get(), &WindowProtocolSession::windowEvents, this,
+                    [this](const WindowInfo& info, bool added) {
+                        if (m_windowEventCallback) {
+                            m_windowEventCallback(info, added);
+                        }
+                    });
             new KWinAgentAdaptor(m_protocol.get(), this);
             auto bus = QDBusConnection::sessionBus();
             if (!bus.registerObject(QStringLiteral("/linuxcontext"), this) ||
@@ -326,6 +332,10 @@ void KWinWindowBackend::listWindows(std::function<void(BackendResult)> callback)
         std::move(callback));
 }
 
+void KWinWindowBackend::subscribeWindowEvents(std::function<void(WindowInfo, bool)> callback) {
+    m_windowEventCallback = std::move(callback);
+}
+
 void KWinWindowBackend::captureLayout(std::function<void(BackendResult)> callback) {
     run(Capability::EnumerateWindows, WindowProtocol::CommandKind::Capture, {}, -1, -1,
         std::move(callback));
@@ -363,6 +373,7 @@ void KWinWindowBackend::switchDesktop(int desktop, int screen,
 }
 
 void KWinWindowBackend::shutdown() {
+    m_windowEventCallback = {};
     if (m_protocol) {
         m_protocol->cancelPending(QStringLiteral("backend terminado"));
     }
