@@ -2,9 +2,12 @@
 
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
+#include <QDBusContext>
+#include <QDBusError>
 #include <QDBusMessage>
 #include <QDBusPendingCall>
 #include <QDBusPendingCallWatcher>
+#include <QDBusReply>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -14,11 +17,14 @@
 #include <QTimer>
 #include <QUuid>
 #include <optional>
+#include <unistd.h>
+#include <utility>
 
 namespace {
 
 constexpr int kDbusTimeoutMs = 3000;
 constexpr qint64 kMaxScriptBytes = 65536;
+constexpr qsizetype kMaxPayloadBytes = 64 * 1024;
 
 void asyncCall(QObject* context, const QString& service, const QString& path,
                const QString& interface, const QString& method, const QVariantList& arguments,
@@ -89,8 +95,9 @@ bool copyResource(const QString& source, const QString& target, QString* error) 
 
 } // namespace
 
-KWinAgentAdaptor::KWinAgentAdaptor(WindowProtocolSession* protocol, QObject* parent)
-    : QDBusAbstractAdaptor(parent), m_protocol(protocol) {}
+KWinAgentAdaptor::KWinAgentAdaptor(WindowProtocolSession* protocol, QObject* parent,
+                                   std::optional<uint> allowedUid)
+    : QDBusAbstractAdaptor(parent), m_protocol(protocol), m_allowedUid(allowedUid) {}
 
 namespace {
 
@@ -109,8 +116,60 @@ std::optional<QJsonObject> payloadFromJson(const QString& requestId, const QStri
 
 } // namespace
 
+bool KWinAgentAdaptor::uidIsAllowed(uint uid) {
+    return uid == static_cast<uint>(::getuid());
+}
+
+bool KWinAgentAdaptor::peerIsAllowed() const {
+    // QDBusContext pertence ao objecto exportado, não ao adaptador (documentação Qt).
+    auto* context = dynamic_cast<QDBusContext*>(parent());
+    if (context == nullptr || !context->calledFromDBus()) {
+        return true; // chamada directa em processo
+    }
+    auto* iface = context->connection().interface();
+    const QString sender = context->message().service();
+    if (iface == nullptr) {
+        context->sendErrorReply(QDBusError::AccessDenied, QStringLiteral("sem interface D-Bus"));
+        return false;
+    }
+    const QDBusReply<QString> owner = iface->serviceOwner(sender);
+    if (!owner.isValid() || owner.value().isEmpty()) {
+        qWarning().noquote() << QStringLiteral("D-Bus: chamador sem proprietário: %1").arg(sender);
+        context->sendErrorReply(QDBusError::AccessDenied, QStringLiteral("chamador inválido"));
+        return false;
+    }
+    const QDBusReply<uint> uid = iface->serviceUid(owner.value());
+    const bool allowed = uid.isValid() && (m_allowedUid.has_value() ? uid.value() == *m_allowedUid
+                                                                    : uidIsAllowed(uid.value()));
+    if (!allowed) {
+        qWarning().noquote() << QStringLiteral("D-Bus: chamador recusado: %1 UID=%2")
+                                    .arg(sender, uid.isValid() ? QString::number(uid.value())
+                                                               : QStringLiteral("desconhecido"));
+        context->sendErrorReply(QDBusError::AccessDenied, QStringLiteral("UID diferente"));
+        return false;
+    }
+    return true;
+}
+
+bool KWinAgentAdaptor::canProcess(const QString& payloadJson) const {
+    if (!peerIsAllowed()) {
+        return false;
+    }
+    if (payloadJson.toUtf8().size() > kMaxPayloadBytes) {
+        qWarning().noquote() << QStringLiteral("Payload D-Bus recusado: %1 bytes (limite %2)")
+                                    .arg(payloadJson.toUtf8().size())
+                                    .arg(kMaxPayloadBytes);
+        auto* context = dynamic_cast<QDBusContext*>(parent());
+        if (context != nullptr && context->calledFromDBus()) {
+            context->sendErrorReply(QDBusError::InvalidArgs, QStringLiteral("payload >64 KiB"));
+        }
+        return false;
+    }
+    return true;
+}
+
 void KWinAgentAdaptor::push(const QString& requestId, const QString& payloadJson) {
-    if (m_protocol == nullptr || requestId.isEmpty()) {
+    if (m_protocol == nullptr || requestId.isEmpty() || !canProcess(payloadJson)) {
         return;
     }
     const std::optional<QJsonObject> payload = payloadFromJson(requestId, payloadJson);
@@ -120,7 +179,7 @@ void KWinAgentAdaptor::push(const QString& requestId, const QString& payloadJson
 }
 
 void KWinAgentAdaptor::PushState(const QString& requestId, const QString& payloadJson) {
-    if (m_protocol == nullptr || requestId.isEmpty()) {
+    if (m_protocol == nullptr || requestId.isEmpty() || !canProcess(payloadJson)) {
         return;
     }
     const std::optional<QJsonObject> payload = payloadFromJson(requestId, payloadJson);
@@ -134,7 +193,10 @@ void KWinAgentAdaptor::PushResult(const QString& requestId, const QString& paylo
 }
 
 QString KWinAgentAdaptor::NextCommand() const {
-    return m_protocol == nullptr ? QString{} : m_protocol->nextCommand();
+    if (!peerIsAllowed() || m_protocol == nullptr) {
+        return {};
+    }
+    return m_protocol->nextCommand();
 }
 
 KWinWindowBackend::KWinWindowBackend(QObject* parent) : QObject(parent) {}
@@ -258,6 +320,7 @@ void KWinWindowBackend::initialize(std::function<void(CapabilityStatus)> callbac
 
             const QString pluginPath =
                 QDir(scriptDirectory()).filePath(QStringLiteral("contents/code/main.js"));
+            m_scriptPath = pluginPath;
             asyncCall(
                 this, QStringLiteral("org.kde.KWin"), QStringLiteral("/Scripting"),
                 QStringLiteral("org.kde.kwin.Scripting"), QStringLiteral("isScriptLoaded"),
@@ -366,6 +429,42 @@ void KWinWindowBackend::switchDesktop(int desktop, int screen,
         screen, std::move(callback));
 }
 
+void KWinWindowBackend::unloadScript(const QString& scriptPath, const QString& service) {
+    if (scriptPath.isEmpty()) {
+        return;
+    }
+    auto bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected()) {
+        return;
+    }
+
+    // KWin usa o caminho completo como pluginName; "linux-context" não identifica o script.
+    auto unload = QDBusMessage::createMethodCall(service, QStringLiteral("/Scripting"),
+                                                 QStringLiteral("org.kde.kwin.Scripting"),
+                                                 QStringLiteral("unloadScript"));
+    unload.setArguments({scriptPath});
+    const QDBusMessage reply = bus.call(unload, QDBus::Block, kDbusTimeoutMs);
+    if (reply.type() == QDBusMessage::ErrorMessage) {
+        qWarning().noquote()
+            << QStringLiteral("Falha ao descarregar script KWin: %1").arg(reply.errorMessage());
+        return;
+    }
+
+    auto check = QDBusMessage::createMethodCall(service, QStringLiteral("/Scripting"),
+                                                QStringLiteral("org.kde.kwin.Scripting"),
+                                                QStringLiteral("isScriptLoaded"));
+    check.setArguments({scriptPath});
+    const QDBusMessage verify = bus.call(check, QDBus::Block, kDbusTimeoutMs);
+    if (verify.type() == QDBusMessage::ErrorMessage) {
+        qWarning().noquote()
+            << QStringLiteral("Falha ao verificar script KWin: %1").arg(verify.errorMessage());
+        return;
+    }
+    if (!verify.arguments().isEmpty() && verify.arguments().first().toBool()) {
+        qWarning().noquote() << QStringLiteral("Script KWin ainda carregado: %1").arg(scriptPath);
+    }
+}
+
 void KWinWindowBackend::shutdown() {
     m_windowEventCallback = {};
     if (m_protocol) {
@@ -377,6 +476,7 @@ void KWinWindowBackend::shutdown() {
     bus.unregisterService(QStringLiteral("org.linuxcontext.Agent"));
     m_protocol.reset();
     m_capabilities.clear();
+    unloadScript(std::exchange(m_scriptPath, QString{}));
 }
 
 #include "moc_kwin_window_backend.cpp"

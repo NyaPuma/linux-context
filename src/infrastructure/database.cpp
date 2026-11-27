@@ -1,5 +1,7 @@
 #include "database.h"
 
+#include "infrastructure/file_permissions.h"
+
 #include <QDir>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -99,7 +101,14 @@ bool Database::open(QString* error) {
         return false;
     }
 
+    restrictFilePermissions();
     return true;
+}
+
+void Database::restrictFilePermissions() {
+    FilePermissions::restrictToOwner(m_path);
+    FilePermissions::restrictToOwner(m_path + QStringLiteral("-wal"));
+    FilePermissions::restrictToOwner(m_path + QStringLiteral("-shm"));
 }
 
 bool Database::initialize(QString* error) {
@@ -175,6 +184,8 @@ bool Database::applyMigrations(QString* error) {
         return false;
     }
 
+    // As migrações criam os ficheiros -wal/-shm; reaplicar 0600 depois.
+    restrictFilePermissions();
     return true;
 }
 

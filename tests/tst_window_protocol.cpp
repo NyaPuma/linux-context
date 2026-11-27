@@ -2,6 +2,11 @@
 #include "infrastructure/kwin/kwin_window_backend.h"
 #include "infrastructure/window_protocol.h"
 
+#include <QDBusAbstractAdaptor>
+#include <QDBusConnection>
+#include <QDBusConnectionInterface>
+#include <QDBusContext>
+#include <QDBusMessage>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
@@ -11,12 +16,16 @@
 #include <QJsonValue>
 #include <QTemporaryDir>
 #include <QTimer>
+#include <QUuid>
 #include <QtTest>
+#include <unistd.h>
 #include <utility>
 
 using namespace WindowProtocol;
 
 namespace {
+
+constexpr qsizetype kMaxPayloadBytes = 64 * 1024;
 
 Command sampleCommand(CommandKind kind) {
     Command command;
@@ -111,6 +120,11 @@ QJsonObject stateEvent(const QString& id, const QString& kind, const WindowInfo&
     return event;
 }
 
+QString paddedJson(const QByteArray& json, qsizetype size) {
+    const QString base = QString::fromUtf8(json);
+    return base + QString(qMax<qsizetype>(0, size - base.size()), QLatin1Char(' '));
+}
+
 QList<WindowInfo> twoOutputs() {
     WindowInfo first;
     first.outputName = QStringLiteral("eDP-1");
@@ -122,6 +136,52 @@ QList<WindowInfo> twoOutputs() {
     second.screen = 1;
     return {first, second};
 }
+
+class FakeScriptingAdaptor final : public QDBusAbstractAdaptor {
+    Q_OBJECT
+    Q_CLASSINFO("D-Bus Interface", "org.kde.kwin.Scripting")
+
+  public:
+    explicit FakeScriptingAdaptor(QObject* parent) : QDBusAbstractAdaptor(parent) {}
+
+    void markLoaded(const QString& pluginName) {
+        m_pluginName = pluginName;
+        m_loaded = true;
+    }
+    [[nodiscard]] QString lastUnloaded() const {
+        return m_lastUnloaded;
+    }
+    [[nodiscard]] int loadedQueries() const {
+        return m_loadedQueries;
+    }
+    [[nodiscard]] bool loaded() const {
+        return m_loaded;
+    }
+
+  public Q_SLOTS:
+    bool unloadScript(const QString& pluginName) {
+        m_lastUnloaded = pluginName;
+        m_loaded = false;
+        return true;
+    }
+    bool isScriptLoaded(const QString& pluginName) {
+        ++m_loadedQueries;
+        return m_loaded && pluginName == m_pluginName;
+    }
+
+  private:
+    QString m_pluginName;
+    QString m_lastUnloaded;
+    bool m_loaded = false;
+    int m_loadedQueries = 0;
+};
+
+class AgentOwner final : public QObject, public QDBusContext {
+    Q_OBJECT
+
+  public:
+    explicit AgentOwner(QObject* parent = nullptr) : QObject(parent) {}
+};
 
 } // namespace
 
@@ -149,10 +209,15 @@ class WindowProtocolTest final : public QObject {
     void windowIdentityFieldsRoundTrip();
     void pushStateEmitsWindowEventWithoutCompleting();
     void pushStateRejectsMalformedEvents();
+    void oversizedPushPayloadsAreRejected();
+    void dbusPushFromOwnUidIsAccepted();
+    void peerUidIsComparedWithProcessUid();
+    void nextCommandChecksPeerUid();
     void outputResolutionPrefersIdentityThenIndex();
     void restoreTargetsCarryOutputIdentity();
     void unavailableMonitorIsNeverSuccess();
     void allUnavailableMonitorsAreReported();
+    void unloadUsesLoadedScriptPath();
 };
 
 void WindowProtocolTest::commandRoundTrip() {
@@ -826,6 +891,129 @@ void WindowProtocolTest::pushStateRejectsMalformedEvents() {
     QCOMPARE(events, 0);
 }
 
+void WindowProtocolTest::oversizedPushPayloadsAreRejected() {
+    WindowProtocolSession protocol(3000);
+    bool completed = false;
+    BackendResult result;
+    protocol.execute(sampleCommand(CommandKind::List), [&completed, &result](BackendResult value) {
+        completed = true;
+        result = value;
+    });
+    QList<QPair<WindowInfo, bool>> events;
+    QObject::connect(
+        &protocol, &WindowProtocolSession::windowEvents, &protocol,
+        [&events](const WindowInfo& info, bool added) { events.append(qMakePair(info, added)); });
+
+    KWinAgentAdaptor adaptor(&protocol, nullptr);
+    const QByteArray response =
+        QJsonDocument(responseFor(QStringLiteral("req-1"), CapabilityStatus::Supported))
+            .toJson(QJsonDocument::Compact);
+    const QString oversized = paddedJson(response, kMaxPayloadBytes + 1);
+    QCOMPARE(oversized.toUtf8().size(), kMaxPayloadBytes + 1);
+    adaptor.PushResult(QStringLiteral("req-1"), oversized);
+    QVERIFY(!completed);
+    QCOMPARE(protocol.pendingCount(), 1);
+
+    const WindowInfo window = richWindow();
+    const QByteArray event =
+        QJsonDocument(stateEvent(QStringLiteral("event-1"), QStringLiteral("windowAdded"), window))
+            .toJson(QJsonDocument::Compact);
+    adaptor.PushState(QStringLiteral("event-1"), paddedJson(event, kMaxPayloadBytes + 1));
+    QCOMPARE(events.size(), 0);
+
+    // Limite exacto: o payload ainda é aceite e processado.
+    adaptor.PushResult(QStringLiteral("req-1"), paddedJson(response, kMaxPayloadBytes));
+    QVERIFY(completed);
+    QCOMPARE(result.status, CapabilityStatus::Supported);
+    adaptor.PushState(QStringLiteral("event-1"), QString::fromUtf8(event));
+    QCOMPARE(events.size(), 1);
+    QVERIFY(events.first().second);
+    QCOMPARE(events.first().first.id, window.id);
+}
+
+void WindowProtocolTest::dbusPushFromOwnUidIsAccepted() {
+    auto bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected()) {
+        QSKIP("session bus indisponível");
+    }
+
+    // Elementos D-Bus não podem começar por dígito: prefixar o UUID com letra.
+    const QString suffix = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    const QString service = QStringLiteral("org.linuxcontext.test.Agent.a") + suffix;
+    const QString path = QStringLiteral("/linuxcontext/test");
+    WindowProtocolSession protocol(3000);
+    bool completed = false;
+    BackendResult result;
+    protocol.execute(sampleCommand(CommandKind::List), [&completed, &result](BackendResult value) {
+        completed = true;
+        result = value;
+    });
+    AgentOwner owner;
+    new KWinAgentAdaptor(&protocol, &owner);
+    QVERIFY(bus.registerObject(path, &owner));
+    QVERIFY(bus.registerService(service));
+
+    const QByteArray payload =
+        QJsonDocument(responseFor(QStringLiteral("req-1"), CapabilityStatus::Supported))
+            .toJson(QJsonDocument::Compact);
+    QDBusMessage call = QDBusMessage::createMethodCall(
+        service, path, QStringLiteral("org.linuxcontext.Agent1"), QStringLiteral("PushResult"));
+
+    call.setArguments({QStringLiteral("req-1"), paddedJson(payload, kMaxPayloadBytes + 1)});
+    const QDBusMessage oversized = bus.call(call, QDBus::Block, 3000);
+    QCOMPARE(oversized.type(), QDBusMessage::ErrorMessage);
+    QCOMPARE(oversized.errorName(), QStringLiteral("org.freedesktop.DBus.Error.InvalidArgs"));
+    QVERIFY(!completed);
+
+    call.setArguments({QStringLiteral("req-1"), QString::fromUtf8(payload)});
+    const QDBusMessage reply = bus.call(call, QDBus::Block, 3000);
+    QVERIFY2(reply.type() != QDBusMessage::ErrorMessage, qPrintable(reply.errorMessage()));
+    QVERIFY(completed);
+    QCOMPARE(result.status, CapabilityStatus::Supported);
+
+    bus.unregisterService(service);
+    bus.unregisterObject(path);
+}
+
+void WindowProtocolTest::peerUidIsComparedWithProcessUid() {
+    const auto ownUid = static_cast<uint>(::getuid());
+    QVERIFY(KWinAgentAdaptor::uidIsAllowed(ownUid));
+    QVERIFY(!KWinAgentAdaptor::uidIsAllowed(ownUid + 1));
+}
+
+void WindowProtocolTest::nextCommandChecksPeerUid() {
+    auto bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected()) {
+        QSKIP("session bus indisponível");
+    }
+
+    const QString suffix = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    const QString service = QStringLiteral("org.linuxcontext.test.Next.a") + suffix;
+    const QString path = QStringLiteral("/linuxcontext/next");
+    WindowProtocolSession protocol(3000);
+    protocol.execute(sampleCommand(CommandKind::List), [](BackendResult) {});
+
+    // UID esperado diferente do UID real: a chamada D-Bus tem de ser recusada sem esvaziar a fila.
+    AgentOwner owner;
+    new KWinAgentAdaptor(&protocol, &owner, static_cast<uint>(::getuid()) + 1);
+    QVERIFY(bus.registerObject(path, &owner));
+    QVERIFY(bus.registerService(service));
+
+    QDBusMessage call = QDBusMessage::createMethodCall(
+        service, path, QStringLiteral("org.linuxcontext.Agent1"), QStringLiteral("NextCommand"));
+    const QDBusMessage reply = bus.call(call, QDBus::Block, 3000);
+    QCOMPARE(reply.type(), QDBusMessage::ErrorMessage);
+    QCOMPARE(reply.errorName(), QStringLiteral("org.freedesktop.DBus.Error.AccessDenied"));
+
+    // Directo em processo: sem contexto D-Bus, a fila é consumida normalmente.
+    KWinAgentAdaptor direct(&protocol, nullptr);
+    QVERIFY(!direct.NextCommand().isEmpty());
+    QVERIFY(direct.NextCommand().isEmpty());
+
+    bus.unregisterService(service);
+    bus.unregisterObject(path);
+}
+
 void WindowProtocolTest::outputResolutionPrefersIdentityThenIndex() {
     const QList<WindowInfo> outputs = twoOutputs();
     WindowTarget target;
@@ -937,6 +1125,31 @@ void WindowProtocolTest::allUnavailableMonitorsAreReported() {
     QCOMPARE(backend.message.count(QStringLiteral("serial-1")), 1);
     QVERIFY2(backend.message.contains(QStringLiteral("HDMI-2")), qPrintable(backend.message));
     QCOMPARE(backend.message.count(QStringLiteral("monitor alvo não existe")), 1);
+}
+
+void WindowProtocolTest::unloadUsesLoadedScriptPath() {
+    auto bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected()) {
+        QSKIP("session bus indisponível");
+    }
+
+    const QString suffix = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    const QString service = QStringLiteral("org.linuxcontext.test.KWin.test") + suffix;
+    QObject owner;
+    auto* scripting = new FakeScriptingAdaptor(&owner);
+    const QString pluginPath = QStringLiteral("/tmp/linux-context-fake/contents/code/main.js");
+    scripting->markLoaded(pluginPath);
+    QVERIFY(bus.registerObject(QStringLiteral("/Scripting"), &owner));
+    QVERIFY(bus.registerService(service));
+
+    KWinWindowBackend backend;
+    backend.unloadScript(pluginPath, service);
+
+    QCOMPARE(scripting->lastUnloaded(), pluginPath);
+    QCOMPARE(scripting->loadedQueries(), 1);
+    QVERIFY(!scripting->loaded());
+
+    bus.unregisterService(service);
 }
 
 QTEST_MAIN(WindowProtocolTest)

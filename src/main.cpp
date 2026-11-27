@@ -1,5 +1,6 @@
 #include "application/activation_service.h"
 #include "application/automation_engine.h"
+#include "application/instance_controller.h"
 #include "infrastructure/automation_repository.h"
 #include "infrastructure/database.h"
 #include "infrastructure/desktop_environment.h"
@@ -39,6 +40,14 @@ int main(int argc, char* argv[])
         QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));
     }
 
+    // Guard antes de qualquer inicialização do backend: a segunda instância levanta a primeira
+    // e sai sem registar org.linuxcontext.Agent.
+    InstanceController instanceController(QStringLiteral("org.linuxcontext.App"), &app);
+    if (!instanceController.tryAcquire()) {
+        instanceController.requestRaise();
+        return 0;
+    }
+
     const QString dataDirectory = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     const QString databasePath = QDir(dataDirectory).filePath(QStringLiteral("linux-context.sqlite3"));
 
@@ -52,6 +61,8 @@ int main(int argc, char* argv[])
     WorkspaceListModel workspaceModel(&repository);
     ProcessLauncher launcher;
     KWinWindowBackend windowBackend;
+    QObject::connect(&app, &QCoreApplication::aboutToQuit, &windowBackend,
+                     [&windowBackend]() { windowBackend.shutdown(); });
     ActivationService activationService(&repository, &launcher, &windowBackend);
     activationService.setCompositor(DesktopEnvironment::detect());
     activationService.refreshBackendStatus();
@@ -87,6 +98,8 @@ int main(int argc, char* argv[])
 
     QQmlApplicationEngine engine;
     KLocalization::setupLocalizedContext(&engine);
+    engine.rootContext()->setContextProperty(QStringLiteral("instanceController"),
+                                             &instanceController);
     engine.rootContext()->setContextProperty(QStringLiteral("workspaceModel"), &workspaceModel);
     engine.rootContext()->setContextProperty(QStringLiteral("activationService"),
                                              &activationService);
@@ -100,5 +113,8 @@ int main(int argc, char* argv[])
         return 1;
     }
 
-    return app.exec();
+    const int exitCode = app.exec();
+
+    windowBackend.shutdown();
+    return exitCode;
 }

@@ -1,0 +1,114 @@
+# Fase 3.2 Task 5 — replay auditável da sessão KWin virtual com dois ecrãs
+# Escrito em 2026-11-27T16:31:13Z (UTC). Compositor real, ecrãs virtuais.
+# Sessão: dbus-run-session + kwin_wayland --virtual --no-lockscreen --output-count 2
+#          --width 1280 --height 800 --socket lc-2out
+# Ligação: kwin-mcp session_connect(dbus_address, wayland_display=/tmp/opencode/kwin2out/runtime/lc-2out)
+# Script KWin v2 real carregado em
+#   /home/puma/.local/share/kwin/scripts/linux-context/contents/code/main.js
+#   (loadScript -> 0, start(), isScriptLoaded -> true).
+# Apenas a origem dos comandos foi substituída: docs/evidence/p32-two-outputs-mock-agent.py
+#   executado com DBUS_SESSION_BUS_ADDRESS da sessão isolada e
+#   LC_WINDOW_ID={89c56561-9252-4914-8a7e-15e0c25af4e6} (janela inicialmente em Virtual-1).
+
+## Geometria dos ecrãs (wayland-info -i wl_output, antes da reordenação)
+
+interface: 'wl_output', version: 4, name: 64
+	name: Virtual-0
+	description: Virtual-0
+	x: 0, y: 0, scale: 1,
+	mode: width: 1280 px, height: 800 px, refresh: 60.000 Hz, flags: current
+interface: 'wl_output', version: 4, name: 65
+	name: Virtual-1
+	description: Virtual-1
+	x: 1280, y: 0, scale: 1,
+	mode: width: 1280 px, height: 800 px, refresh: 60.000 Hz, flags: current
+
+## Comandos e resultados do agente (saída integral, com timestamps UTC)
+
+2026-11-27T16:28:32Z AGENT_READY
+2026-11-27T16:28:33Z SENT probe-list-1
+2026-11-27T16:28:33Z RESULT probe-list-1 {"protocol":"org.linuxcontext.kwin.v2","version":2,"id":"probe-list-1","status":"ok","message":"","windows":[{"id":"{72850f56-8b73-4eb0-a118-0252d7725b8a}","appId":"org.kde.konsole","title":"phase32-real-validation : fish — Konsole","desktopFileName":"org.kde.konsole","resourceClass":"org.kde.konsole","resourceName":"konsole","windowRole":"","x":100,"y":100,"width":700,"height":500,"desktop":0,"screen":0,"normalWindow":true,"transient":false,"pid":42209,"outputName":"Virtual-0","outputSerial":"","moveable":true,"resizeable":true},{"id":"{89c56561-9252-4914-8a7e-15e0c25af4e6}","appId":"org.kde.konsole","title":"phase32-real-validation : fish — Konsole","desktopFileName":"org.kde.konsole","resourceClass":"org.kde.konsole","resourceName":"konsole","windowRole":"","x":1400,"y":100,"width":700,"height":500,"desktop":0,"screen":1,"normalWindow":true,"transient":false,"pid":42210,"outputName":"Virtual-1","outputSerial":"","moveable":true,"resizeable":true}],"missingWindows":[],"immutableWindows":[],"unavailableMonitors":[]}
+2026-11-27T16:28:34Z SENT probe-move-missing-monitor
+2026-11-27T16:28:34Z RESULT probe-move-missing-monitor {"protocol":"org.linuxcontext.kwin.v2","version":2,"id":"probe-move-missing-monitor","status":"unavailable","message":"","windows":[],"missingWindows":[],"immutableWindows":[],"unavailableMonitors":["Virtual-DOES-NOT-EXIST"]}
+2026-11-27T16:28:34Z SENT probe-move-by-name
+2026-11-27T16:28:34Z RESULT probe-move-by-name {"protocol":"org.linuxcontext.kwin.v2","version":2,"id":"probe-move-by-name","status":"ok","message":"","windows":[],"missingWindows":[],"immutableWindows":[],"unavailableMonitors":[]}
+2026-11-27T16:28:34Z SENT probe-list-final
+2026-11-27T16:28:34Z RESULT probe-list-final {"protocol":"org.linuxcontext.kwin.v2","version":2,"id":"probe-list-final","status":"ok","message":"","windows":[{"id":"{72850f56-8b73-4eb0-a118-0252d7725b8a}","appId":"org.kde.konsole","title":"phase32-real-validation : fish — Konsole","desktopFileName":"org.kde.konsole","resourceClass":"org.kde.konsole","resourceName":"konsole","windowRole":"","x":100,"y":100,"width":700,"height":500,"desktop":0,"screen":0,"normalWindow":true,"transient":false,"pid":42209,"outputName":"Virtual-0","outputSerial":"","moveable":true,"resizeable":true},{"id":"{89c56561-9252-4914-8a7e-15e0c25af4e6}","appId":"org.kde.konsole","title":"phase32-real-validation : fish — Konsole","desktopFileName":"org.kde.konsole","resourceClass":"org.kde.konsole","resourceName":"konsole","windowRole":"","x":120,"y":100,"width":640,"height":420,"desktop":0,"screen":0,"normalWindow":true,"transient":false,"pid":42210,"outputName":"Virtual-0","outputSerial":"","moveable":true,"resizeable":true}],"missingWindows":[],"immutableWindows":[],"unavailableMonitors":[]}
+
+## window_geometry (kwin-mcp, lido imediatamente depois do RESULT de probe-move-by-name)
+
+Saída integral do tool, sem edição:
+
+{"windows":[{"id":"{72850f56-8b73-4eb0-a118-0252d7725b8a}","app":"org.kde.konsole","caption":"phase32-real-validation : fish — Konsole","active":false,"frame":{"x":100,"y":100,"width":700,"height":500},"client":{"x":100,"y":136,"width":700,"height":464}},{"id":"{89c56561-9252-4914-8a7e-15e0c25af4e6}","app":"org.kde.konsole","caption":"phase32-real-validation : fish — Konsole","active":true,"frame":{"x":120,"y":100,"width":640,"height":420},"client":{"x":120,"y":136,"width":640,"height":384}}]}
+
+Leitura: o comando `move` pediu x=1400,y=100 (dentro de Virtual-1, que começa em
+x=1280) com outputName="Virtual-0". O `window_geometry` mostra a janela alvo
+`{89c56561…}` em (120,100 640x420) — dentro de Virtual-0 (0..1280) — e o
+`list-final` do próprio script v2 reporta `screen:0, outputName:"Virtual-0"`.
+O ecrã foi escolhido pelo NOME, não pelas coordenadas: se as coordenadas
+tivessem prevalecido, a janela teria ficado em x≈1400, em Virtual-1. A
+geometria final (120,100) resulta de `workspace.sendClientToScreen` preservar
+o desvio relativo da janela ao ecrã de origem (1400-1280=120). O teste negativo
+com `outputName="Virtual-DOES-NOT-EXIST"` continua a devolver `unavailable`
+com `unavailableMonitors=["Virtual-DOES-NOT-EXIST"]` e nenhuma janela movida.
+
+## Tentativa de reordenação dos ecrãs (safe, sem root nem alterações globais)
+
+1. `kwin_wayland --help | grep -i -E 'output|screen'` — só expõe `--output-count`,
+   `--width`, `--height`; não há opção de posição/ordem por ecrã.
+2. Introspecção D-Bus `org.kde.KWin /KWin` (org.freedesktop.DBus.Introspectable):
+   métodos `activeOutputName`, `reconfigure`, …; **nenhum método de reordenação**.
+3. `DBUS_SESSION_BUS_ADDRESS=<isolado> qdbus6 org.kde.KScreen /KScreen
+   org.kde.KScreen` → `Service 'org.kde.KScreen' does not exist.` (sem daemon
+   KScreen na sessão isolada).
+4. Script KWin temporário (`/tmp/opencode/kwin2out/probe-reorder.js`, carregado por
+   `loadScript`, sem tocar na config do utilizador) tentou
+   `workspace.screens[0].geometry = {x:1280,y:0,width:1280,height:800}` →
+   `TypeError: Cannot assign to read-only property "geometry"`.
+5. Segundo script temporário (`probe-reorder2.js`) tentou
+   `workspace.screenOrder = [screens[1], screens[0]]` →
+   `TypeError: Cannot assign to read-only property "screenOrder"`.
+6. **Sucesso**: `DBUS_SESSION_BUS_ADDRESS=<isolado> XDG_RUNTIME_DIR=/tmp/opencode/kwin2out/runtime
+   WAYLAND_DISPLAY=lc-2out kscreen-doctor output.Virtual-0.position.1280,0
+   output.Virtual-1.position.0,0` — exit 0, sem saída. Verificação com
+   `wayland-info -i wl_output` (2026-11-27T16:30Z):
+
+	name: Virtual-0
+	x: 1280, y: 0, scale: 1,
+	name: Virtual-1
+	x: 0, y: 0, scale: 1,
+
+   E o script de observação `probe-reorder3.js` reportou em
+   `journalctl --user`: `LCREORDER3 screens: 0=Virtual-0@1280,0 | 1=Virtual-1@0,0`
+   e `LCREORDER3 screenOrder: Virtual-0@1280,0 | Virtual-1@0,0`.
+
+   Portanto a **ordenação espacial** dos ecrãs mudou (troca de posições), mas o
+   **índice numérico** não trocou (`screen` permaneceu 0 para Virtual-0 e 1 para
+   Virtual-1). Esta é a parte da capacidade que continua por verificar.
+
+## Movimento por nome depois da reordenação
+
+Com as posições trocadas, um novo agente (`/tmp/opencode/kwin2out/mock_agent_post_reorder.py`)
+enviou x=100,y=100 (agora dentro de Virtual-1, que passou a x=0) com
+`outputName="Virtual-0"` (agora em x=1280). Resultados (UTC):
+
+2026-11-27T16:30:37Z AGENT_READY
+2026-11-27T16:30:38Z SENT probe-list-post-reorder
+2026-11-27T16:30:38Z RESULT probe-list-post-reorder {"protocol":"org.linuxcontext.kwin.v2","version":2,"id":"probe-list-post-reorder","status":"ok","message":"","windows":[{"id":"{72850f56-8b73-4eb0-a118-0252d7725b8a}","appId":"org.kde.konsole","title":"phase32-real-validation : fish — Konsole","desktopFileName":"org.kde.konsole","resourceClass":"org.kde.konsole","resourceName":"konsole","windowRole":"","x":1380,"y":100,"width":700,"height":500,"desktop":0,"screen":0,"normalWindow":true,"transient":false,"pid":42209,"outputName":"Virtual-0","outputSerial":"","moveable":true,"resizeable":true},{"id":"{89c56561-9252-4914-8a7e-15e0c25af4e6}","appId":"org.kde.konsole","title":"phase32-real-validation : fish — Konsole","desktopFileName":"org.kde.konsole","resourceClass":"org.kde.konsole","resourceName":"konsole","windowRole":"","x":1400,"y":100,"width":640,"height":420,"desktop":0,"screen":0,"normalWindow":true,"transient":false,"pid":42210,"outputName":"Virtual-0","outputSerial":"","moveable":true,"resizeable":true}],"missingWindows":[],"immutableWindows":[],"unavailableMonitors":[]}
+2026-11-27T16:30:38Z SENT probe-move-by-name-after-reorder
+2026-11-27T16:30:38Z RESULT probe-move-by-name-after-reorder {"protocol":"org.linuxcontext.kwin.v2","version":2,"id":"probe-move-by-name-after-reorder","status":"ok","message":"","windows":[],"missingWindows":[],"immutableWindows":[],"unavailableMonitors":[]}
+2026-11-27T16:30:38Z SENT probe-list-final-after-reorder
+2026-11-27T16:30:38Z RESULT probe-list-final-after-reorder {"protocol":"org.linuxcontext.kwin.v2","version":2,"id":"probe-list-final-after-reorder","status":"ok","message":"","windows":[{"id":"{72850f56-8b73-4eb0-a118-0252d7725b8a}","appId":"org.kde.konsole","title":"phase32-real-validation : fish — Konsole","desktopFileName":"org.kde.konsole","resourceClass":"org.kde.konsole","resourceName":"konsole","windowRole":"","x":1380,"y":100,"width":700,"height":500,"desktop":0,"screen":0,"normalWindow":true,"transient":false,"pid":42209,"outputName":"Virtual-0","outputSerial":"","moveable":true,"resizeable":true},{"id":"{89c56561-9252-4914-8a7e-15e0c25af4e6}","appId":"org.kde.konsole","title":"phase32-real-validation : fish — Konsole","desktopFileName":"org.kde.konsole","resourceClass":"org.kde.konsole","resourceName":"konsole","windowRole":"","x":1380,"y":100,"width":640,"height":420,"desktop":0,"screen":0,"normalWindow":true,"transient":false,"pid":42210,"outputName":"Virtual-0","outputSerial":"","moveable":true,"resizeable":true}],"missingWindows":[],"immutableWindows":[],"unavailableMonitors":[]}
+
+window_geometry após este movimento (saída integral do tool):
+
+{"windows":[{"id":"{72850f56-8b73-4eb0-a118-0252d7725b8a}","app":"org.kde.konsole","caption":"phase32-real-validation : fish — Konsole","active":false,"frame":{"x":1380,"y":100,"width":700,"height":500},"client":{"x":1380,"y":136,"width":700,"height":464}},{"id":"{89c56561-9252-4914-8a7e-15e0c25af4e6}","app":"org.kde.konsole","caption":"phase32-real-validation : fish — Konsole","active":true,"frame":{"x":1380,"y":100,"width":640,"height":420},"client":{"x":1380,"y":136,"width":640,"height":384}}]}
+
+Conclusão: o nome voltou a prevalecer sobre as coordenadas após a reordenação
+espacial. Não se provou alteração da ORDEM NUMÉRICA dos ecrãs (índices).
+`outputSerial` continua vazio no backend virtual, pelo que o matching por serial
+permanece só com cobertura unitária.
+
+Fim: `session_stop` (desligar), scripts temporários descarregados e KWin isolado
+terminado; nenhuma configuração do sistema foi alterada (a reordenação apply-se
+apenas à sessão isolada efémera).

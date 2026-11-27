@@ -350,3 +350,24 @@ target_link_libraries(tst_window_startup_tracker
 
 add_test(NAME window-startup-tracker COMMAND tst_window_startup_tracker)
 set_tests_properties(window-startup-tracker PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+add_executable(tst_instance_controller
+    tst_instance_controller.cpp
+    ../src/application/instance_controller.cpp
+    ../src/application/instance_controller.h
+)
+
+target_include_directories(tst_instance_controller
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src
+)
+
+target_link_libraries(tst_instance_controller
+    PRIVATE
+        Qt6::Core
+        Qt6::DBus
+        Qt6::Test
+)
+
+add_test(NAME instance-controller COMMAND tst_instance_controller)
+set_tests_properties(instance-controller PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

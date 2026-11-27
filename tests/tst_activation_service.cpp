@@ -364,6 +364,7 @@ class ActivationServiceTest final : public QObject {
     void restoreSeveralWindowsOfSameApp();
     void restoreWithDynamicTitleUsesStableRole();
     void matchingIsDeterministic();
+    void globalAssignmentResolvesLocalTieDuringRestore();
     void ambiguousMatchIsRejectedWithoutMovingWindows();
     void missingApplicationIsReportedExplicitly();
     void missingWindowIsReportedExplicitly();
@@ -1111,6 +1112,39 @@ void ActivationServiceTest::matchingIsDeterministic() {
     QCOMPARE(fixture.backend.restoredLayout.windows.at(1).windowId, QStringLiteral("w-beta"));
     fixture.backend.completeRestore({CapabilityStatus::Supported, {}, {}});
     QVERIFY(fixture.service.layoutStatus().startsWith(QStringLiteral("Disposição reposta")));
+}
+
+void ActivationServiceTest::globalAssignmentResolvesLocalTieDuringRestore() {
+    RestoreFixture fixture;
+    QString error;
+    WindowSelector titleSelector;
+    titleSelector.desktopFileName = kTestApp;
+    titleSelector.normalizedTitle = normalizeTitle(QStringLiteral("Untitled — Kate"));
+    titleSelector.titleKey = titleKeyFor(titleSelector.normalizedTitle);
+    titleSelector.legacyWindowId = QStringLiteral("old-title");
+    WindowSelector roleSelector =
+        identitySelector(kTestApp, QStringLiteral("mainWindow"), QStringLiteral("Other — Kate"),
+                         QStringLiteral("old-role"));
+    WindowLayout layout;
+    layout.id = QStringLiteral("layout-global-tie");
+    layout.windows = {ruleFor(QStringLiteral("old-title"), titleSelector),
+                      ruleFor(QStringLiteral("old-role"), roleSelector)};
+    QVERIFY2(fixture.seedLayout(layout, &error), qPrintable(error));
+
+    fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
+    fixture.backend.deliverList({
+        liveWindow(QStringLiteral("w-1"), kTestApp, QStringLiteral("mainWindow"),
+                   QStringLiteral("Untitled — Kate")),
+        liveWindow(QStringLiteral("w-2"), kTestApp, QStringLiteral("document"),
+                   QStringLiteral("Untitled — Kate")),
+    });
+
+    QCOMPARE(fixture.backend.restoreCount, 1);
+    QCOMPARE(fixture.backend.restoredLayout.windows.at(0).windowId, QStringLiteral("w-2"));
+    QCOMPARE(fixture.backend.restoredLayout.windows.at(1).windowId, QStringLiteral("w-1"));
+    fixture.backend.completeRestore({CapabilityStatus::Supported, {}, {}});
+    QVERIFY2(fixture.service.layoutStatus().startsWith(QStringLiteral("Disposição reposta")),
+             qPrintable(fixture.service.layoutStatus()));
 }
 
 void ActivationServiceTest::ambiguousMatchIsRejectedWithoutMovingWindows() {
