@@ -255,8 +255,9 @@ por `org.freedesktop.DBus.ListNames`) e o script v2 instalado em
 
 ### Limitações não verificadas
 
-- [ ] Restauro real com aplicação fechada e relançada **no compositor** (os casos 1-14 são
-      determinísticos com backend falso; a integração real cobre o estado do backend e a UI).
+- [x] Restauro real com aplicação fechada e relançada **no compositor** — ver secção
+      «Integração real fechar→reabrir→restaurar» abaixo (ciclo C: sucesso com evidência em
+      `docs/screenshots/p32c-08-restore-success.png`).
 - [ ] Sessão com dois monitores, escala mista, mudança/desconexão de ecrã e várias áreas de
       trabalho virtuais: `outputName`/`outputSerial` são transportados e testados por unidade,
       mas a resolução real com dois ecrãs não foi exercitada.
@@ -264,3 +265,51 @@ por `org.freedesktop.DBus.ListNames`) e o script v2 instalado em
 - [ ] Leitor de ecrã completo (apenas nomes/estados AT-SPI inspeccionados).
 - [ ] Segunda instância simultânea: «Backend indisponível» por exclusividade do nome D-Bus.
 - [ ] Artefactos assinados, Flatpak, GitHub Actions e revisão formal de licenças de terceiros.
+
+## Integração real fechar→reabrir→restaurar (2026-11-27, Fase 3.2)
+
+Procedimento reproduzível: `docs/INTEGRATION_PROCEDURE.md`. Sessão **live** Plasma Wayland,
+KWin 6.8.3, ecrã 1920x1080, `build/dev/bin/linux-context` recompilado antes da execução.
+Dados da aplicação isolados em `/tmp/opencode/lc-integration-{data,config}`; janelas
+pré-existentes do utilizador (Chromium `{8129af29-d1b2-48e5-9a3f-15621d79a7be}` e OpenCode
+`{a9e42604-82a8-40d8-929b-e35863f54991}`, ambas `0,0 1920x1034`) **não foram fechadas,
+movidas ou redimensionadas** — verificadas antes e depois. `grim` continua sem protocolo de
+captura; as imagens vieram do backend `screenshot2` do `kwin-mcp`.
+
+Eventos reais do compositor foram observados com
+`dbus-monitor --session` (filtro `interface=org.linuxcontext.Agent1; member=PushState`):
+os `windowAdded`/`windowRemoved` contêm `id`, `desktopFileName`, `title`, `pid` e geometria
+da janela. Os registos filtrados estão em `docs/screenshots/p32-cycleA-windowevents.log` e
+`docs/screenshots/p32-cycleC-windowevents.log`. Verificou-se que o script emite **três**
+eventos por janela (instâncias/ligações anteriores do script KWin); o protocolo faz `upsert`
+por ID, pelo que o efeito é idempotente.
+
+| Ciclo | Configuração | Resultado observado | Evidência |
+|---|---|---|---|
+| A | Contexto criado pela UI com duas entradas `.desktop`; Konsole `{195acdf4…}` e Dolphin `{b4eb7a5c…}` movidos para `(80,80 740x560)` e `(1000,420 760x520)`; disposição de 5 janelas capturada; apenas PIDs 36715/36716 fechados | Apps relançados com novos IDs `{605a32cd…}`/`{0661644b…}`; Konsole manteve o título, Dolphin passou de `linux-context-starter — Dolphin` para `Pasta Pessoal — Dolphin`. Estado: `Falha ao repor janelas: tempo esgotado (20000 ms): janelas em falta: org.kde.dolphin (linux-context-starter — dolphin)`. Nenhuma janela movida. | `p32a-01…` a `p32a-04…`, log A |
+| B | Contexto importado com `workingDirectory` no Dolphin | Dolphin ignorou a pasta de trabalho (usa `PWD=/home/puma`) e abriu `Pasta Pessoal`; mesma falha explícita do ciclo A. | `p32b-05-import-dialog.png` |
+| C | Contexto importado com argumento `/tmp/opencode/linux-context-starter` no Dolphin; títulos estáveis | **Sucesso real**: novos IDs `{8597db2a…}` (Konsole, PID 38252) e `{c4f5f77b…}` (Dolphin, PID 38254); `windowAdded` observado no D-Bus; estado `Disposição reposta: 5 janela(s) [backend: supported]`; geometria final exactamente `(80,80 740x560)` e `(1000,420 760x520)`. | `p32c-06…`, `p32c-07…`, `p32c-08…`, log C |
+| D | Contexto importado com `org.kde.nao-existe.desktop` (sem disposição) | `Aplicação em falta: Aplicação não encontrada: org.kde.nao-existe.desktop` e `Falha ao repor janelas: não existe disposição guardada.` | `p32d-09-missing-application.png` |
+| E | Duas janelas Konsole do mesmo app com título idêntico, em `(120,120 600x400)` e `(800,200 600x400)` | Após fecho e relançamento, nova geometria `(660,317 600x400)` / `(700,339 600x400)` — **não restaurada**. Estado: `Falha ao repor janelas: tempo esgotado (20000 ms) … (Correspondência ambígua: org.kde.konsole …)`. Comportamento tudo-ou-nada confirmado no compositor. | `p32e-10-ambiguous-same-app.png` |
+
+Casos de aceitação Fase 3.2 exercitados em sessão real: **janelas fechadas e relançadas (C)**,
+**título dinâmico (A/B/C)**, **aplicação em falta (D)**, **múltiplas janelas da mesma
+aplicação (E)** e **janelas pré-existentes durante captura/restauro (todos os ciclos)**.
+Não exercitado em sessão real: **arranque tardio** (as aplicações apareceram em < 1 s; o
+caso continua coberto por `tst_window_startup_tracker.cpp`), múltiplos ecrãs/áreas de trabalho,
+GTK/XWayland e leitor de ecrã completo.
+
+Comandos principais (TODOS executados, saída nos ficheiros de evidência):
+`session_connect(enable_accessibility=true)`, `launch_app`, `window_geometry`,
+`window_set_geometry`, `find_ui_elements`/`accessibility_tree`, `invoke_ui_action`,
+`mouse_click`, `screenshot`, `dbus-monitor --session`, `kill -TERM <PID do procedimento>`,
+`session_stop`. Limpeza final: apenas os PIDs lançados pelo procedimento foram terminados;
+`window_geometry` posterior mostrou exclusivamente as duas janelas pré-existentes originais.
+
+Limitações operacionais observadas (não presumidas): diálogos Qt Quick reportam rects AT-SPI
+deslocados (usar coordenadas da captura para clicar "Fechar"); um diálogo de ficheiro pode
+ficar aberto atrás da janela principal e bloquear cliques; `keyboard_type` trocou um `/`
+inicial por `-` e foi preciso `keyboard_type_unicode`; a captura inclui todas as janelas
+normais, incluindo as do utilizador, embora a restauração lhes atribua a geometria já
+existente (sem mudança observada); após `SIGTERM` da aplicação o script KWin permanece
+carregado (`isScriptLoaded` = true), pelo que os próximos arranques reutilizam a instância.
