@@ -378,6 +378,10 @@ class ActivationServiceTest final : public QObject {
     // Regressões da revisão final.
     void reentrantRestoreDoesNotReportPreviousCancellation();
     void weakAndProbableMatchesDoNotMoveWindows();
+
+    // Fase 4 — a etiqueta de regra do utilizador não é confiança por si só.
+    void userRuleIdLabelIsNotATrustSignal();
+    void legacyExactStillWorksWithUserRuleLabel();
 };
 
 void ActivationServiceTest::previewListsActionsInOrder() {
@@ -1480,6 +1484,51 @@ void ActivationServiceTest::originalInstanceKeepsLegacyBehaviour() {
     QCOMPARE(fixture.backend.restoreCount, 1);
     QCOMPARE(fixture.backend.restoredLayout.windows.first().windowId,
              QStringLiteral("janela-viva"));
+    fixture.backend.completeRestore({CapabilityStatus::Supported, {}, {}});
+    QVERIFY(fixture.service.layoutStatus().startsWith(QStringLiteral("Disposição reposta")));
+}
+
+void ActivationServiceTest::userRuleIdLabelIsNotATrustSignal() {
+    RestoreFixture fixture;
+    QString error;
+    WindowSelector selector;
+    selector.desktopFileName = kTestApp;
+    selector.normalizedTitle = normalizeTitle(QStringLiteral("Esperada — Kate"));
+    selector.userRuleId = QStringLiteral("regra-1"); // apenas etiqueta, sem regras fornecidas
+    WindowLayout layout;
+    layout.id = QStringLiteral("layout-label-only");
+    layout.windows = {ruleFor(QStringLiteral("old-id"), selector)};
+    QVERIFY2(fixture.seedLayout(layout, &error), qPrintable(error));
+
+    fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
+    fixture.backend.deliverList(
+        {liveWindow(QStringLiteral("w-1"), kTestApp, QStringLiteral("mainWindow"),
+                    QStringLiteral("Qualquer título"))});
+
+    QTRY_VERIFY_WITH_TIMEOUT(
+        fixture.service.layoutStatus().contains(QStringLiteral("Janela em falta")), 1000);
+    QCOMPARE(fixture.backend.restoreCount, 0);
+}
+
+void ActivationServiceTest::legacyExactStillWorksWithUserRuleLabel() {
+    RestoreFixture fixture;
+    QString error;
+    WindowSelector selector =
+        identitySelector(kTestApp, QStringLiteral("mainWindow"), QStringLiteral("Untitled — Kate"),
+                         QStringLiteral("old-id"));
+    selector.userRuleId = QStringLiteral("regra-1"); // etiqueta sem regra correspondente
+    WindowLayout layout;
+    layout.id = QStringLiteral("layout-label-legacy");
+    layout.windows = {ruleFor(QStringLiteral("old-id"), selector)};
+    QVERIFY2(fixture.seedLayout(layout, &error), qPrintable(error));
+
+    fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
+    fixture.backend.deliverList(
+        {liveWindow(QStringLiteral("new-id"), kTestApp, QStringLiteral("mainWindow"),
+                    QStringLiteral("Outro título"))});
+
+    QCOMPARE(fixture.backend.restoreCount, 1);
+    QCOMPARE(fixture.backend.restoredLayout.windows.first().windowId, QStringLiteral("new-id"));
     fixture.backend.completeRestore({CapabilityStatus::Supported, {}, {}});
     QVERIFY(fixture.service.layoutStatus().startsWith(QStringLiteral("Disposição reposta")));
 }
