@@ -13,6 +13,7 @@
 #include <QRegularExpression>
 #include <QTimer>
 #include <QUuid>
+#include <optional>
 
 namespace {
 
@@ -91,24 +92,41 @@ bool copyResource(const QString& source, const QString& target, QString* error) 
 KWinAgentAdaptor::KWinAgentAdaptor(WindowProtocolSession* protocol, QObject* parent)
     : QDBusAbstractAdaptor(parent), m_protocol(protocol) {}
 
+namespace {
+
+std::optional<QJsonObject> payloadFromJson(const QString& requestId, const QString& payloadJson) {
+    QJsonParseError parseError;
+    const QJsonDocument document = QJsonDocument::fromJson(payloadJson.toUtf8(), &parseError);
+    if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
+        return std::nullopt;
+    }
+    QJsonObject payload = document.object();
+    if (payload.value(QStringLiteral("id")).toString() != requestId) {
+        return std::nullopt;
+    }
+    return payload;
+}
+
+} // namespace
+
 void KWinAgentAdaptor::push(const QString& requestId, const QString& payloadJson) {
     if (m_protocol == nullptr || requestId.isEmpty()) {
         return;
     }
-    QJsonParseError parseError;
-    const QJsonDocument document = QJsonDocument::fromJson(payloadJson.toUtf8(), &parseError);
-    if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
-        return;
+    const std::optional<QJsonObject> payload = payloadFromJson(requestId, payloadJson);
+    if (payload.has_value()) {
+        m_protocol->handleMessage(*payload);
     }
-    const QJsonObject payload = document.object();
-    if (payload.value(QStringLiteral("id")).toString() != requestId) {
-        return;
-    }
-    m_protocol->handleMessage(payload);
 }
 
 void KWinAgentAdaptor::PushState(const QString& requestId, const QString& payloadJson) {
-    push(requestId, payloadJson);
+    if (m_protocol == nullptr || requestId.isEmpty()) {
+        return;
+    }
+    const std::optional<QJsonObject> payload = payloadFromJson(requestId, payloadJson);
+    if (payload.has_value()) {
+        m_protocol->handleStateMessage(*payload);
+    }
 }
 
 void KWinAgentAdaptor::PushResult(const QString& requestId, const QString& payloadJson) {
@@ -317,8 +335,14 @@ void KWinWindowBackend::restoreLayout(const WindowLayout& layout,
                                       std::function<void(BackendResult)> callback) {
     QList<WindowProtocol::WindowTarget> targets;
     for (const WindowRule& rule : layout.windows) {
-        targets.append({rule.windowId, QRect(rule.x, rule.y, rule.width, rule.height), rule.desktop,
-                        rule.screen});
+        targets.append(WindowProtocol::WindowTarget{
+            .windowId = rule.windowId,
+            .geometry = QRect(rule.x, rule.y, rule.width, rule.height),
+            .desktop = rule.desktop,
+            .screen = rule.screen,
+            .outputName = {},
+            .outputSerial = {},
+        });
     }
     run(Capability::MoveResizeWindows, WindowProtocol::CommandKind::Restore, targets, -1, -1,
         std::move(callback));
