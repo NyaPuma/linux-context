@@ -51,10 +51,11 @@ As entradas `.desktop` são analisadas sem shell: `Exec` com metacharacteres, sh
 - [x] Repor posições com tolerância a janelas que abrem mais tarde (janelas ausentes são reportadas, não simuladas).
 - [x] Detectar janelas que não podem ser movidas/redimensionadas e devolver `Failed` explícito.
 - [x] Botões de captura/reposição na interface e reposição automática no fim da activação, com estado do backend explícito e recusa segura quando o backend não está validado.
+- [x] Restauro fiável por selectores persistentes: espera limitada com progresso/cancelamento, correspondência determinística e falha explícita antes de mover janelas (Fase 3.1, Tasks 1-6).
 - [ ] Testar com aplicações Qt, GTK, XWayland e janelas transitórias.
 - [ ] Tratar alterações na topologia de monitores e no escalonamento.
 
-**Estado:** backend, protocolo, instalador, matriz de capacidades e prova em sessão real concluídos (KWin 6.8.3); os dois últimos pontos permanecem em aberto e estão documentados como limitações em `docs/capability-matrix.md`. Na Task 13, os botões de captura/reposição deixaram de abrir o diálogo modal de resultados: o estado real passa a ficar visível apenas no rótulo acessível `activationService.layoutStatus`, sem alterar a activação.
+**Estado:** backend, protocolo, instalador, matriz de capacidades e prova em sessão real concluídos (KWin 6.8.3); os dois últimos pontos permanecem em aberto e estão documentados como limitações em `docs/capability-matrix.md`. Na Task 13, os botões de captura/reposição deixaram de abrir o diálogo modal de resultados: o estado real passa a ficar visível apenas no rótulo acessível `activationService.layoutStatus`, sem alterar a activação. A Fase 3.1 acrescenta o protocolo v2, selectores persistidos e restauro tudo-ou-nada; o rótulo `activationService.layoutProgress` mostra o progresso da espera, e nenhuma afirmação de suporte multi-monitor é feita sem sessão com dois ecrãs.
 
 ## Fase 4 — layouts e regras
 

@@ -1,6 +1,9 @@
 #include "application/activation_service.h"
+#include "application/workspace_serializer.h"
 #include "domain/ports/application_launcher.h"
 #include "domain/ports/window_manager_backend.h"
+#include "domain/window_identity.h"
+#include "infrastructure/database.h"
 #include "infrastructure/desktop_environment.h"
 #include "infrastructure/process_launcher.h"
 #include "infrastructure/workspace_repository.h"
@@ -9,6 +12,13 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QRect>
+#include <QSqlDatabase>
+#include <QSqlError>
+#include <QSqlQuery>
 #include <QTemporaryDir>
 #include <QTimer>
 #include <QtTest>
@@ -60,7 +70,10 @@ class FakeWindowBackend final : public WindowManagerBackend {
         m_callback = std::move(callback);
     }
 
-    void listWindows(std::function<void(BackendResult)>) override {}
+    void listWindows(std::function<void(BackendResult)> callback) override {
+        ++listCount;
+        listCallback = std::move(callback);
+    }
     void captureLayout(std::function<void(BackendResult)> callback) override {
         ++captureCount;
         captureCallback = std::move(callback);
@@ -70,6 +83,29 @@ class FakeWindowBackend final : public WindowManagerBackend {
         ++restoreCount;
         restoredLayout = value;
         restoreCallback = std::move(callback);
+    }
+    void subscribeWindowEvents(std::function<void(WindowInfo, bool)> callback) override {
+        eventCallback = std::move(callback);
+    }
+
+    void deliverList(const QList<WindowInfo>& windows,
+                     CapabilityStatus status = CapabilityStatus::Supported,
+                     const QString& message = {}) {
+        if (listCallback) {
+            listCallback({status, message, windows});
+        }
+    }
+    void emitAdded(const WindowInfo& info) {
+        if (eventCallback) {
+            eventCallback(info, true);
+        }
+    }
+    void emitRemoved(const QString& id) {
+        if (eventCallback) {
+            WindowInfo info;
+            info.id = id;
+            eventCallback(info, false);
+        }
     }
 
     void completeCapture(BackendResult result) {
@@ -95,10 +131,13 @@ class FakeWindowBackend final : public WindowManagerBackend {
 
     QSet<Capability> m_capabilities;
     std::function<void(CapabilityStatus)> m_callback;
+    std::function<void(BackendResult)> listCallback;
     std::function<void(BackendResult)> captureCallback;
     std::function<void(BackendResult)> restoreCallback;
+    std::function<void(WindowInfo, bool)> eventCallback;
     WindowLayout restoredLayout;
     int initializeCount = 0;
+    int listCount = 0;
     int captureCount = 0;
     int restoreCount = 0;
 };
@@ -157,6 +196,143 @@ bool seed(WorkspaceRepository& repository, const QList<LaunchEntry>& entries, QS
     return repository.importWorkspaceData(workspace, entries, std::nullopt, {}, error);
 }
 
+constexpr QLatin1String kTestApp{"org.kde.kate"};
+constexpr QLatin1String kOtherApp{"org.kde.konqueror"};
+
+WindowSelector identitySelector(const QString& app, const QString& role, const QString& title,
+                                const QString& legacyId = {}) {
+    WindowSelector selector;
+    selector.desktopFileName = app;
+    selector.resourceClass = app;
+    selector.resourceName = app;
+    selector.windowRole = role;
+    selector.normalizedTitle = normalizeTitle(title);
+    selector.titleKey = titleKeyFor(selector.normalizedTitle);
+    selector.legacyWindowId = legacyId;
+    return selector;
+}
+
+WindowInfo liveWindow(const QString& id, const QString& app, const QString& role,
+                      const QString& title, const QString& output = {}) {
+    WindowInfo info;
+    info.id = id;
+    info.desktopFileName = app;
+    info.resourceClass = app;
+    info.resourceName = app;
+    info.windowRole = role;
+    info.title = title;
+    info.geometry = QRect(10, 20, 800, 600);
+    info.desktop = 1;
+    info.screen = 0;
+    info.outputName = output;
+    return info;
+}
+
+WindowRule ruleFor(const QString& id, const WindowSelector& selector) {
+    WindowRule rule;
+    rule.windowId = id;
+    rule.selector = selector;
+    rule.x = 10;
+    rule.y = 20;
+    rule.width = 800;
+    rule.height = 600;
+    rule.desktop = 1;
+    rule.screen = 0;
+    return rule;
+}
+
+// Banco falso, validado e com timeout curto para os casos de espera.
+class RestoreFixture final {
+  public:
+    RestoreFixture()
+        : repository(dir.filePath(QStringLiteral("restore.sqlite3"))),
+          service(&repository, &launcher, &backend) {
+        QString error;
+        QVERIFY2(repository.initialize(&error), qPrintable(error));
+        QVERIFY2(seed(repository, {}, &error), qPrintable(error));
+        backend.m_capabilities = {Capability::EnumerateWindows, Capability::MoveResizeWindows};
+        service.setCompositor(Compositor::PlasmaWayland);
+        service.refreshBackendStatus();
+        backend.complete(CapabilityStatus::Supported);
+        service.setRestoreTimeoutMs(40);
+    }
+
+    [[nodiscard]] bool seedLayout(const WindowLayout& layout, QString* error) {
+        return repository.saveWindowLayout(workspaceId, layout, error);
+    }
+
+    QTemporaryDir dir;
+    WorkspaceRepository repository;
+    FakeWindowBackend backend;
+    FakeLauncher launcher;
+    ActivationService service;
+    QString workspaceId = QStringLiteral("ws-1");
+};
+
+void createV3LayoutDatabase(const QString& path, bool blockRewrite) {
+    const QString connection = QStringLiteral("tst-activation-v3");
+    {
+        QSqlDatabase database = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connection);
+        database.setDatabaseName(path);
+        if (!database.open()) {
+            QFAIL(qPrintable(database.lastError().text()));
+        }
+        QSqlQuery query(database);
+        const QStringList statements{
+            QStringLiteral("CREATE TABLE workspaces (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT "
+                           "NULL, description TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, "
+                           "icon_name TEXT NOT NULL DEFAULT '', accent_color TEXT NOT NULL DEFAULT "
+                           "'', tags TEXT NOT NULL DEFAULT '[]', favorite INTEGER NOT NULL DEFAULT "
+                           "0, archived INTEGER NOT NULL DEFAULT 0, sort_order INTEGER NOT NULL "
+                           "DEFAULT 0, updated_at TEXT NOT NULL DEFAULT '')"),
+            QStringLiteral("CREATE TABLE window_layouts (id TEXT PRIMARY KEY NOT NULL, "
+                           "workspace_id TEXT NOT NULL, name TEXT NOT NULL DEFAULT '', windows "
+                           "TEXT NOT NULL DEFAULT '[]', FOREIGN KEY (workspace_id) REFERENCES "
+                           "workspaces (id) ON DELETE CASCADE)"),
+            QStringLiteral("CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, "
+                           "applied_at TEXT)")};
+        for (const QString& statement : statements) {
+            if (!query.exec(statement)) {
+                QFAIL(qPrintable(query.lastError().text()));
+            }
+        }
+        query.prepare(QStringLiteral("INSERT INTO schema_migrations (version, applied_at) VALUES "
+                                     "(:version, '2024-01-01T00:00:00.000Z')"));
+        for (int version : {1, 2, 3}) {
+            query.bindValue(QStringLiteral(":version"), version);
+            if (!query.exec()) {
+                QFAIL(qPrintable(query.lastError().text()));
+            }
+        }
+        if (!query.exec(QStringLiteral("INSERT INTO workspaces (id, name, created_at) VALUES "
+                                       "('legacy-id', 'Legado', '2024-01-02T03:04:05.000Z')"))) {
+            QFAIL(qPrintable(query.lastError().text()));
+        }
+        QJsonObject window;
+        window.insert(QStringLiteral("windowId"), QStringLiteral("0xabc"));
+        window.insert(QStringLiteral("x"), 10);
+        window.insert(QStringLiteral("y"), 20);
+        window.insert(QStringLiteral("width"), 800);
+        window.insert(QStringLiteral("height"), 600);
+        const QString json = QString::fromUtf8(
+            QJsonDocument(QJsonArray{QJsonValue(window)}).toJson(QJsonDocument::Compact));
+        query.prepare(QStringLiteral("INSERT INTO window_layouts (id, workspace_id, name, windows) "
+                                     "VALUES ('legacy-layout', 'legacy-id', 'Antigo', :windows)"));
+        query.bindValue(QStringLiteral(":windows"), json);
+        if (!query.exec()) {
+            QFAIL(qPrintable(query.lastError().text()));
+        }
+        if (blockRewrite &&
+            !query.exec(QStringLiteral(
+                "CREATE TRIGGER block_identity_rewrite BEFORE UPDATE ON window_layouts "
+                "BEGIN SELECT RAISE(ABORT, 'reescrita bloqueada'); END"))) {
+            QFAIL(qPrintable(query.lastError().text()));
+        }
+        database.close();
+    }
+    QSqlDatabase::removeDatabase(connection);
+}
+
 } // namespace
 
 class ActivationServiceTest final : public QObject {
@@ -180,6 +356,22 @@ class ActivationServiceTest final : public QObject {
     void activationRestoresLayoutWithExplicitBackendStatus();
     void flatpakRunAppIdAllowedButWrappersRejected();
     void processLauncherReportsFailedForMissingProgram();
+
+    // Fase 3.1 — 14 casos de aceitação.
+    void restoreAfterOriginalWindowClosed();
+    void restoreAfterApplicationRelaunched();
+    void restoreSeveralWindowsOfSameApp();
+    void restoreWithDynamicTitleUsesStableRole();
+    void matchingIsDeterministic();
+    void ambiguousMatchIsRejectedWithoutMovingWindows();
+    void missingApplicationIsReportedExplicitly();
+    void missingWindowIsReportedExplicitly();
+    void lateWindowStartIsTrackedWithoutBlocking();
+    void cancelWhileWaitingClearsReasonAndProgress();
+    void missingMonitorIsReportedExplicitly();
+    void schema1ImportRestoresViaLegacyIdentity();
+    void migration4AddsSelectorsAndRollsBack();
+    void originalInstanceKeepsLegacyBehaviour();
 };
 
 void ActivationServiceTest::previewListsActionsInOrder() {
@@ -769,6 +961,398 @@ void ActivationServiceTest::processLauncherReportsFailedForMissingProgram() {
                     });
     QTRY_VERIFY(called);
     QCOMPARE(status, LaunchStatus::Failed);
+}
+
+void ActivationServiceTest::restoreAfterOriginalWindowClosed() {
+    RestoreFixture fixture;
+    QString error;
+
+    fixture.service.captureWorkspaceLayout(fixture.workspaceId);
+    WindowInfo captured =
+        liveWindow(QStringLiteral("old-id"), kTestApp, QStringLiteral("mainWindow"),
+                   QStringLiteral("Untitled — Kate"), QStringLiteral("eDP-1"));
+    captured.outputSerial = QStringLiteral("serial-1");
+    fixture.backend.completeCapture({CapabilityStatus::Supported, {}, {captured}});
+    const auto stored = fixture.repository.windowLayout(fixture.workspaceId, &error);
+    QVERIFY2(stored.has_value(), qPrintable(error));
+    const WindowSelector& capturedSelector = stored->windows.first().selector;
+    QCOMPARE(capturedSelector.desktopFileName, kTestApp);
+    QCOMPARE(capturedSelector.resourceClass, kTestApp);
+    QCOMPARE(capturedSelector.windowRole, QStringLiteral("mainWindow"));
+    QCOMPARE(capturedSelector.normalizedTitle, normalizeTitle(QStringLiteral("Untitled — Kate")));
+    QCOMPARE(capturedSelector.titleKey,
+             titleKeyFor(normalizeTitle(QStringLiteral("Untitled — Kate"))));
+    QCOMPARE(capturedSelector.outputName, QStringLiteral("eDP-1"));
+    QCOMPARE(capturedSelector.outputSerial, QStringLiteral("serial-1"));
+    QCOMPARE(capturedSelector.legacyWindowId, QStringLiteral("old-id"));
+    QCOMPARE(capturedSelector.ordinal, 0);
+
+    fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
+    QCOMPARE(fixture.backend.listCount, 1);
+    fixture.backend.deliverList(
+        {liveWindow(QStringLiteral("new-id"), kTestApp, QStringLiteral("mainWindow"),
+                    QStringLiteral("Untitled — Kate"))});
+
+    QCOMPARE(fixture.backend.restoreCount, 1);
+    QCOMPARE(fixture.backend.restoredLayout.windows.first().windowId, QStringLiteral("new-id"));
+    QCOMPARE(fixture.backend.restoredLayout.windows.first().x, 10);
+    fixture.backend.completeRestore({CapabilityStatus::Supported, {}, {}});
+    QVERIFY2(fixture.service.layoutStatus().startsWith(QStringLiteral("Disposição reposta")),
+             qPrintable(fixture.service.layoutStatus()));
+}
+
+void ActivationServiceTest::restoreAfterApplicationRelaunched() {
+    RestoreFixture fixture;
+    QString error;
+    const WindowSelector selector =
+        identitySelector(kTestApp, QStringLiteral("mainWindow"), QStringLiteral("Untitled — Kate"),
+                         QStringLiteral("pid-antigo"));
+    WindowLayout layout;
+    layout.id = QStringLiteral("layout-relaunch");
+    layout.windows = {ruleFor(QStringLiteral("pid-antigo"), selector)};
+    QVERIFY2(fixture.seedLayout(layout, &error), qPrintable(error));
+
+    fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
+    WindowInfo relaunched =
+        liveWindow(QStringLiteral("pid-novo"), kTestApp, QStringLiteral("mainWindow"),
+                   QStringLiteral("Untitled — Kate"));
+    relaunched.pid = 4242; // PID nunca é chave de correspondência.
+    fixture.backend.deliverList({relaunched});
+
+    QCOMPARE(fixture.backend.restoreCount, 1);
+    QCOMPARE(fixture.backend.restoredLayout.windows.first().windowId, QStringLiteral("pid-novo"));
+    fixture.backend.completeRestore({CapabilityStatus::Supported, {}, {}});
+    QVERIFY2(fixture.service.layoutStatus().startsWith(QStringLiteral("Disposição reposta")),
+             qPrintable(fixture.service.layoutStatus()));
+}
+
+void ActivationServiceTest::restoreSeveralWindowsOfSameApp() {
+    RestoreFixture fixture;
+    QString error;
+    WindowRule mainRule =
+        ruleFor(QStringLiteral("old-main"),
+                identitySelector(kTestApp, QStringLiteral("mainWindow"),
+                                 QStringLiteral("One — Kate"), QStringLiteral("old-main")));
+    WindowRule documentRule =
+        ruleFor(QStringLiteral("old-doc"),
+                identitySelector(kTestApp, QStringLiteral("document"), QStringLiteral("Two — Kate"),
+                                 QStringLiteral("old-doc")));
+    documentRule.x = 100;
+    WindowLayout layout;
+    layout.id = QStringLiteral("layout-many");
+    layout.windows = {mainRule, documentRule};
+    QVERIFY2(fixture.seedLayout(layout, &error), qPrintable(error));
+
+    fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
+    fixture.backend.deliverList({
+        liveWindow(QStringLiteral("new-doc"), kTestApp, QStringLiteral("document"),
+                   QStringLiteral("Two — Kate")),
+        liveWindow(QStringLiteral("new-main"), kTestApp, QStringLiteral("mainWindow"),
+                   QStringLiteral("One — Kate")),
+    });
+
+    QCOMPARE(fixture.backend.restoreCount, 1);
+    QCOMPARE(fixture.backend.restoredLayout.windows.size(), 2);
+    QCOMPARE(fixture.backend.restoredLayout.windows.at(0).windowId, QStringLiteral("new-main"));
+    QCOMPARE(fixture.backend.restoredLayout.windows.at(1).windowId, QStringLiteral("new-doc"));
+    QCOMPARE(fixture.backend.restoredLayout.windows.at(1).x, 100);
+    fixture.backend.completeRestore({CapabilityStatus::Supported, {}, {}});
+    QVERIFY(fixture.service.layoutStatus().contains(QStringLiteral("2 janela(s)")));
+}
+
+void ActivationServiceTest::restoreWithDynamicTitleUsesStableRole() {
+    RestoreFixture fixture;
+    QString error;
+    WindowLayout layout;
+    layout.id = QStringLiteral("layout-dynamic");
+    layout.windows = {
+        ruleFor(QStringLiteral("old-id"),
+                identitySelector(kTestApp, QStringLiteral("mainWindow"),
+                                 QStringLiteral("Untitled — Kate"), QStringLiteral("old-id")))};
+    QVERIFY2(fixture.seedLayout(layout, &error), qPrintable(error));
+
+    fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
+    fixture.backend.deliverList(
+        {liveWindow(QStringLiteral("new-id"), kTestApp, QStringLiteral("mainWindow"),
+                    QStringLiteral("Untitled (2) — Kate"))});
+
+    QCOMPARE(fixture.backend.restoreCount, 1);
+    QCOMPARE(fixture.backend.restoredLayout.windows.first().windowId, QStringLiteral("new-id"));
+    fixture.backend.completeRestore({CapabilityStatus::Supported, {}, {}});
+    QVERIFY2(fixture.service.layoutStatus().startsWith(QStringLiteral("Disposição reposta")),
+             qPrintable(fixture.service.layoutStatus()));
+}
+
+void ActivationServiceTest::matchingIsDeterministic() {
+    RestoreFixture fixture;
+    QString error;
+    WindowLayout layout;
+    layout.id = QStringLiteral("layout-deterministic");
+    layout.windows = {
+        ruleFor(QStringLiteral("old-alpha"), identitySelector(kTestApp, {}, QStringLiteral("Alpha"),
+                                                              QStringLiteral("old-alpha"))),
+        ruleFor(QStringLiteral("old-beta"), identitySelector(kTestApp, {}, QStringLiteral("Beta"),
+                                                             QStringLiteral("old-beta")))};
+    QVERIFY2(fixture.seedLayout(layout, &error), qPrintable(error));
+
+    fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
+    fixture.backend.deliverList({
+        liveWindow(QStringLiteral("w-beta"), kTestApp, {}, QStringLiteral("Beta")),
+        liveWindow(QStringLiteral("w-alpha"), kTestApp, {}, QStringLiteral("Alpha")),
+    });
+
+    QCOMPARE(fixture.backend.restoreCount, 1);
+    QCOMPARE(fixture.backend.restoredLayout.windows.at(0).windowId, QStringLiteral("w-alpha"));
+    QCOMPARE(fixture.backend.restoredLayout.windows.at(1).windowId, QStringLiteral("w-beta"));
+    fixture.backend.completeRestore({CapabilityStatus::Supported, {}, {}});
+    QVERIFY(fixture.service.layoutStatus().startsWith(QStringLiteral("Disposição reposta")));
+}
+
+void ActivationServiceTest::ambiguousMatchIsRejectedWithoutMovingWindows() {
+    RestoreFixture fixture;
+    QString error;
+    WindowLayout layout;
+    layout.id = QStringLiteral("layout-ambiguous");
+    layout.windows = {
+        ruleFor(QStringLiteral("old-id"),
+                identitySelector(kTestApp, QStringLiteral("mainWindow"),
+                                 QStringLiteral("One — Kate"), QStringLiteral("old-id")))};
+    QVERIFY2(fixture.seedLayout(layout, &error), qPrintable(error));
+
+    fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
+    fixture.backend.deliverList({
+        liveWindow(QStringLiteral("w-1"), kTestApp, QStringLiteral("mainWindow"),
+                   QStringLiteral("One — Kate")),
+        liveWindow(QStringLiteral("w-2"), kTestApp, QStringLiteral("mainWindow"),
+                   QStringLiteral("Two — Kate")),
+    });
+
+    QTRY_VERIFY_WITH_TIMEOUT(fixture.service.layoutStatus().contains(QStringLiteral("ambígu")),
+                             1000);
+    QCOMPARE(fixture.backend.restoreCount, 0);
+    QCOMPARE(fixture.service.layoutProgress(), QString());
+}
+
+void ActivationServiceTest::missingApplicationIsReportedExplicitly() {
+    RestoreFixture fixture;
+    QString error;
+    WindowLayout layout;
+    layout.id = QStringLiteral("layout-no-app");
+    layout.windows = {
+        ruleFor(QStringLiteral("old-id"),
+                identitySelector(kTestApp, QStringLiteral("mainWindow"),
+                                 QStringLiteral("Untitled — Kate"), QStringLiteral("old-id")))};
+    QVERIFY2(fixture.seedLayout(layout, &error), qPrintable(error));
+
+    fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
+    fixture.backend.deliverList(
+        {liveWindow(QStringLiteral("w-other"), kOtherApp, QStringLiteral("mainWindow"),
+                    QStringLiteral("Untitled — Kate"))});
+
+    QTRY_VERIFY_WITH_TIMEOUT(
+        fixture.service.layoutStatus().contains(QStringLiteral("Aplicação em falta")), 1000);
+    QVERIFY2(fixture.service.layoutStatus().contains(kTestApp),
+             qPrintable(fixture.service.layoutStatus()));
+    QCOMPARE(fixture.backend.restoreCount, 0);
+}
+
+void ActivationServiceTest::missingWindowIsReportedExplicitly() {
+    RestoreFixture fixture;
+    QString error;
+    WindowLayout layout;
+    layout.id = QStringLiteral("layout-no-window");
+    layout.windows = {
+        ruleFor(QStringLiteral("old-id"),
+                identitySelector(kTestApp, QStringLiteral("mainWindow"),
+                                 QStringLiteral("Untitled — Kate"), QStringLiteral("old-id")))};
+    QVERIFY2(fixture.seedLayout(layout, &error), qPrintable(error));
+
+    fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
+    fixture.backend.deliverList(
+        {liveWindow(QStringLiteral("w-dialog"), kTestApp, QStringLiteral("dialog"),
+                    QStringLiteral("Outro documento — Kate"))});
+
+    QTRY_VERIFY_WITH_TIMEOUT(
+        fixture.service.layoutStatus().contains(QStringLiteral("Janela em falta")), 1000);
+    QCOMPARE(fixture.backend.restoreCount, 0);
+}
+
+void ActivationServiceTest::lateWindowStartIsTrackedWithoutBlocking() {
+    RestoreFixture fixture;
+    QString error;
+    WindowLayout layout;
+    layout.id = QStringLiteral("layout-late");
+    layout.windows = {
+        ruleFor(QStringLiteral("old-id"),
+                identitySelector(kTestApp, QStringLiteral("mainWindow"),
+                                 QStringLiteral("Late — Kate"), QStringLiteral("old-id")))};
+    QVERIFY2(fixture.seedLayout(layout, &error), qPrintable(error));
+
+    QSignalSpy progressSpy(&fixture.service, &ActivationService::layoutProgressChanged);
+    fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
+    fixture.backend.deliverList({});
+    QCOMPARE(fixture.service.layoutProgress(), QStringLiteral("Janelas: 0/1"));
+    QCOMPARE(fixture.backend.restoreCount, 0);
+
+    fixture.backend.emitAdded(liveWindow(QStringLiteral("w-late"), kTestApp,
+                                         QStringLiteral("mainWindow"),
+                                         QStringLiteral("Late — Kate")));
+
+    QCOMPARE(fixture.service.layoutProgress(), QString());
+    QVERIFY(progressSpy.count() >= 2);
+    QCOMPARE(fixture.backend.restoreCount, 1);
+    QCOMPARE(fixture.backend.restoredLayout.windows.first().windowId, QStringLiteral("w-late"));
+    fixture.backend.completeRestore({CapabilityStatus::Supported, {}, {}});
+    QVERIFY(fixture.service.layoutStatus().startsWith(QStringLiteral("Disposição reposta")));
+}
+
+void ActivationServiceTest::cancelWhileWaitingClearsReasonAndProgress() {
+    RestoreFixture fixture;
+    QString error;
+    WindowLayout layout;
+    layout.id = QStringLiteral("layout-cancel");
+    layout.windows = {
+        ruleFor(QStringLiteral("old-id"),
+                identitySelector(kTestApp, QStringLiteral("mainWindow"),
+                                 QStringLiteral("Late — Kate"), QStringLiteral("old-id")))};
+    QVERIFY2(fixture.seedLayout(layout, &error), qPrintable(error));
+
+    fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
+    fixture.backend.deliverList({});
+    QCOMPARE(fixture.service.layoutProgress(), QStringLiteral("Janelas: 0/1"));
+    fixture.service.cancelActivation();
+
+    QCOMPARE(fixture.service.layoutProgress(), QString());
+    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("cancelado")),
+             qPrintable(fixture.service.layoutStatus()));
+    fixture.backend.emitAdded(liveWindow(QStringLiteral("w-late"), kTestApp,
+                                         QStringLiteral("mainWindow"),
+                                         QStringLiteral("Late — Kate")));
+    QTest::qWait(80); // O timeout cancelado não pode reaparecer.
+    QCOMPARE(fixture.backend.restoreCount, 0);
+    QVERIFY(fixture.service.layoutStatus().contains(QStringLiteral("cancelado")));
+}
+
+void ActivationServiceTest::missingMonitorIsReportedExplicitly() {
+    RestoreFixture fixture;
+    QString error;
+    WindowSelector selector =
+        identitySelector(kTestApp, QStringLiteral("mainWindow"), QStringLiteral("Monitor — Kate"),
+                         QStringLiteral("old-id"));
+    selector.outputName = QStringLiteral("DP-2");
+    selector.outputSerial = QStringLiteral("serial-2");
+    WindowLayout layout;
+    layout.id = QStringLiteral("layout-monitor");
+    layout.windows = {ruleFor(QStringLiteral("old-id"), selector)};
+    QVERIFY2(fixture.seedLayout(layout, &error), qPrintable(error));
+
+    fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
+    fixture.backend.deliverList(
+        {liveWindow(QStringLiteral("w-1"), kTestApp, QStringLiteral("mainWindow"),
+                    QStringLiteral("Monitor — Kate"))});
+    QCOMPARE(fixture.backend.restoreCount, 1);
+    fixture.backend.completeRestore(
+        {CapabilityStatus::Unavailable, QStringLiteral("monitor DP-2 não existe"), {}});
+
+    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("unavailable")),
+             qPrintable(fixture.service.layoutStatus()));
+    QVERIFY(fixture.service.layoutStatus().contains(QStringLiteral("DP-2")));
+    QVERIFY(!fixture.service.layoutStatus().startsWith(QStringLiteral("Disposição reposta")));
+}
+
+void ActivationServiceTest::schema1ImportRestoresViaLegacyIdentity() {
+    RestoreFixture fixture;
+    const QString importedId = QStringLiteral("ws-imported");
+    Workspace workspace;
+    workspace.id = importedId;
+    workspace.name = QStringLiteral("Importado");
+    workspace.createdAt =
+        QDateTime::fromString(QStringLiteral("2026-01-02T03:04:05.000Z"), Qt::ISODateWithMs);
+    workspace.updatedAt = workspace.createdAt;
+    WindowLayout layout;
+    layout.id = QStringLiteral("layout-import");
+    layout.windows = {ruleFor(QStringLiteral("old-id"), {})};
+    QJsonObject root = WorkspaceSerializer::exportWorkspace(workspace, {}, layout, {});
+    root.insert(QStringLiteral("schemaVersion"), 1);
+    QJsonObject importedWorkspace = root.value(QStringLiteral("workspace")).toObject();
+    QJsonObject importedLayout = importedWorkspace.value(QStringLiteral("windowLayout")).toObject();
+    QJsonArray windows = importedLayout.value(QStringLiteral("windows")).toArray();
+    QJsonObject window = windows.at(0).toObject();
+    window.remove(QStringLiteral("selector"));
+    windows.replace(0, window);
+    importedLayout.insert(QStringLiteral("windows"), windows);
+    importedWorkspace.insert(QStringLiteral("windowLayout"), importedLayout);
+    root.insert(QStringLiteral("workspace"), importedWorkspace);
+    const QByteArray data = QJsonDocument(root).toJson(QJsonDocument::Compact);
+
+    QString error;
+    QVERIFY2(WorkspaceSerializer::validate(data, &error), qPrintable(error));
+    QVERIFY2(WorkspaceSerializer::importWorkspace(data, &fixture.repository, &error).has_value(),
+             qPrintable(error));
+    const auto stored = fixture.repository.windowLayout(importedId, &error);
+    QVERIFY2(stored.has_value(), qPrintable(error));
+    QCOMPARE(stored->windows.first().selector.legacyWindowId, QStringLiteral("old-id"));
+
+    fixture.service.restoreWorkspaceLayout(importedId);
+    fixture.backend.deliverList(
+        {liveWindow(QStringLiteral("old-id"), kTestApp, QStringLiteral("mainWindow"),
+                    QStringLiteral("Qualquer título"))});
+    QCOMPARE(fixture.backend.restoreCount, 1);
+    QCOMPARE(fixture.backend.restoredLayout.windows.first().windowId, QStringLiteral("old-id"));
+}
+
+void ActivationServiceTest::migration4AddsSelectorsAndRollsBack() {
+    QTemporaryDir migratedDirectory;
+    const QString migratedPath = migratedDirectory.filePath(QStringLiteral("migrated.sqlite3"));
+    createV3LayoutDatabase(migratedPath, false);
+    {
+        QString error;
+        Database database(migratedPath);
+        WorkspaceRepository repository(&database);
+        QVERIFY2(repository.initialize(&error), qPrintable(error));
+        const auto layout = repository.windowLayout(QStringLiteral("legacy-id"), &error);
+        QVERIFY2(layout.has_value(), qPrintable(error));
+        QCOMPARE(layout->windows.first().selector.legacyWindowId, QStringLiteral("0xabc"));
+        QCOMPARE(layout->windows.first().x, 10);
+        QSqlQuery query(database.database());
+        QVERIFY(query.exec(QStringLiteral("SELECT identity_version FROM window_layouts "
+                                          "WHERE id = 'legacy-layout'")));
+        QVERIFY(query.next());
+        QCOMPARE(query.value(0).toInt(), 1);
+    }
+
+    QTemporaryDir blockedDirectory;
+    const QString blockedPath = blockedDirectory.filePath(QStringLiteral("blocked.sqlite3"));
+    createV3LayoutDatabase(blockedPath, true);
+    {
+        QString error;
+        Database database(blockedPath);
+        QVERIFY(!database.initialize(&error));
+        QVERIFY2(error.contains(QStringLiteral("reescrita bloqueada")), qPrintable(error));
+        QSqlQuery query(database.database());
+        QVERIFY(query.exec(QStringLiteral("SELECT COUNT(*) FROM schema_migrations")));
+        QVERIFY(query.next());
+        QCOMPARE(query.value(0).toInt(), 3); // A migração 4 foi revertida.
+    }
+}
+
+void ActivationServiceTest::originalInstanceKeepsLegacyBehaviour() {
+    RestoreFixture fixture;
+    QString error;
+    WindowLayout layout;
+    layout.id = QStringLiteral("layout-legacy");
+    layout.windows = {ruleFor(QStringLiteral("janela-viva"), {})};
+    QVERIFY2(fixture.seedLayout(layout, &error), qPrintable(error));
+
+    fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
+
+    // Layouts sem identidade estável mantêm o caminho directo por windowId.
+    QCOMPARE(fixture.backend.listCount, 0);
+    QCOMPARE(fixture.backend.restoreCount, 1);
+    QCOMPARE(fixture.backend.restoredLayout.windows.first().windowId,
+             QStringLiteral("janela-viva"));
+    fixture.backend.completeRestore({CapabilityStatus::Supported, {}, {}});
+    QVERIFY(fixture.service.layoutStatus().startsWith(QStringLiteral("Disposição reposta")));
 }
 
 QTEST_MAIN(ActivationServiceTest)
