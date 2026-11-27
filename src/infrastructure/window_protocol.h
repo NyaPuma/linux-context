@@ -65,7 +65,8 @@ struct Result final {
 // The restore command must carry the captured output identity, not only the legacy index.
 [[nodiscard]] WindowTarget targetFromRule(const WindowRule& rule);
 
-// Resolve a monitor by stable output identity before falling back to a numeric index.
+// Helper de teste/protocolo: em produção quem resolve o ecrã é o script KWin (resolveScreen
+// em main.js); o backend C++ apenas transporta outputName/outputSerial.
 // Returns -1 when the named/serialised output does not exist (no silent fallback).
 [[nodiscard]] int resolveOutputIndex(const QList<WindowInfo>& outputs, const WindowTarget& target);
 

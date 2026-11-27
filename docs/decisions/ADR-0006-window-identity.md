@@ -77,7 +77,11 @@ existir, devolve `unavailable` com o nome/serial em falta e não move a janela. 
 
 - Migração SQLite 4: `ALTER TABLE window_layouts ADD COLUMN identity_version INTEGER NOT NULL
   DEFAULT 0`, reescrita transaccional dos JSON antigos para incluir `selector` com
-  `legacyWindowId`, e marcação `identity_version = 1`. Qualquer falha faz rollback.
+  `legacyWindowId`, e marcação `identity_version = 1`. Qualquer falha faz rollback. Assim, uma
+  única disposição corrompida aborta a migração de todas: optou-se por falhar em vez de ignorar
+  a linha e perder selectors recuperáveis apenas parcialmente. Recuperação por linha exigiria
+  uma nova decisão; o comportamento actual está coberto por
+  `tst_schema_migrations.cpp::migration4RollsBackOnFailure`.
 - Exportação `schemaVersion: 2` com `selector` por janela; importação aceita 1 (com migração do
   selector) e 2. Versões futuras são rejeitadas com mensagem accionável. Nada é descartado
   silenciosamente; chaves desconhecidas e tipos errados são recusados.

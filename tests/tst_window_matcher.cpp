@@ -162,26 +162,37 @@ void WindowMatcherTest::transientAndNonNormalWindowsAreExcluded() {
 
 void WindowMatcherTest::ordinalNeverPromotesToHigh() {
     WindowSelector selector = makeSelector(QStringLiteral("org.kde.kate"));
-    selector.normalizedTitle = normalizeTitle(QStringLiteral("Untitled — Kate"));
+    selector.windowRole = QStringLiteral("mainwindow");
 
+    // Títulos distintos evitam o ramo "app-normalized-title" (High); só a função/ordinal
+    // partilhada pode distinguir as janelas, e isso é no máximo Probable.
     WindowInfo first = makeWindow(QStringLiteral("w-1"), QStringLiteral("org.kde.kate"));
-    first.title = QStringLiteral("Untitled — Kate");
+    first.windowRole = QStringLiteral("mainwindow");
+    first.title = QStringLiteral("One — Kate");
     WindowInfo second = makeWindow(QStringLiteral("w-2"), QStringLiteral("org.kde.kate"));
-    second.title = QStringLiteral("Untitled — Kate");
+    second.windowRole = QStringLiteral("mainwindow");
+    second.title = QStringLiteral("Two — Kate");
 
-    selector.ordinal = -1; // missing
+    selector.ordinal = -1; // sem ordinal não há candidato
     QList<WindowMatch> matches = WindowMatcher::match({selector}, {first, second});
     QCOMPARE(matches.size(), 1);
     QCOMPARE(matches.at(0).confidence, MatchConfidence::None);
-    QCOMPARE(matches.at(0).reason, QStringLiteral("ambiguous"));
+    QCOMPARE(matches.at(0).reason, QStringLiteral("no-candidate"));
     QVERIFY(matches.at(0).matchedWindowId.isEmpty());
 
-    selector.ordinal = 0; // duplicated title across the group; ordinal cannot break the tie
+    selector.ordinal = 0;
     matches = WindowMatcher::match({selector}, {first, second});
     QCOMPARE(matches.size(), 1);
-    QCOMPARE(matches.at(0).confidence, MatchConfidence::None);
-    QCOMPARE(matches.at(0).reason, QStringLiteral("ambiguous"));
-    QVERIFY(matches.at(0).matchedWindowId.isEmpty());
+    QCOMPARE(matches.at(0).confidence, MatchConfidence::Probable);
+    QCOMPARE(matches.at(0).reason, QStringLiteral("role-ordinal"));
+    QCOMPARE(matches.at(0).matchedWindowId, QStringLiteral("w-1"));
+
+    selector.ordinal = 1;
+    matches = WindowMatcher::match({selector}, {first, second});
+    QCOMPARE(matches.size(), 1);
+    QCOMPARE(matches.at(0).confidence, MatchConfidence::Probable);
+    QCOMPARE(matches.at(0).reason, QStringLiteral("role-ordinal"));
+    QCOMPARE(matches.at(0).matchedWindowId, QStringLiteral("w-2"));
 }
 
 void WindowMatcherTest::missingApplicationReturnsNoneWithReason() {

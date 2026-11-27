@@ -18,6 +18,7 @@ target_sources(linux-context
         application/workspace_serializer.h
         application/workspace_serializer.cpp
         domain/workspace.h
+        domain/window_selector_json.h
         domain/launch_entry.h
         domain/ports/application_launcher.h
         domain/window_layout.h

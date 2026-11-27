@@ -1,5 +1,7 @@
 #include "workspace_repository.h"
 
+#include "domain/window_selector_json.h"
+
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -25,15 +27,13 @@ QString nonNull(const QString& value) {
     return value.isNull() ? QStringLiteral("") : value;
 }
 
-QString tagsToJson(const QStringList& tags)
-{
+QString tagsToJson(const QStringList& tags) {
     QJsonArray array = QJsonArray::fromStringList(tags);
     QJsonDocument document(array);
     return QString::fromUtf8(document.toJson(QJsonDocument::JsonFormat::Compact));
 }
 
-QStringList tagsFromJson(const QString& json)
-{
+QStringList tagsFromJson(const QString& json) {
     const QJsonDocument document = QJsonDocument::fromJson(json.toUtf8());
     const QJsonArray array = document.array();
     QStringList tags;
@@ -47,48 +47,12 @@ QString objectArrayToJson(const QJsonArray& array) {
     return QString::fromUtf8(QJsonDocument(array).toJson(QJsonDocument::JsonFormat::Compact));
 }
 
-QJsonObject selectorToJson(const WindowSelector& selector) {
-    QJsonObject object;
-    object.insert(QStringLiteral("desktopFileName"), selector.desktopFileName);
-    object.insert(QStringLiteral("resourceClass"), selector.resourceClass);
-    object.insert(QStringLiteral("resourceName"), selector.resourceName);
-    object.insert(QStringLiteral("windowRole"), selector.windowRole);
-    object.insert(QStringLiteral("normalizedTitle"), selector.normalizedTitle);
-    object.insert(QStringLiteral("titleKey"), selector.titleKey);
-    object.insert(QStringLiteral("outputName"), selector.outputName);
-    object.insert(QStringLiteral("outputSerial"), selector.outputSerial);
-    object.insert(QStringLiteral("legacyWindowId"), selector.legacyWindowId);
-    object.insert(QStringLiteral("userRuleId"), selector.userRuleId);
-    object.insert(QStringLiteral("normalWindow"), selector.normalWindow);
-    object.insert(QStringLiteral("transient"), selector.transient);
-    object.insert(QStringLiteral("ordinal"), selector.ordinal);
-    return object;
-}
-
-WindowSelector selectorFromJson(const QJsonObject& object) {
-    WindowSelector selector;
-    selector.desktopFileName = object.value(QStringLiteral("desktopFileName")).toString();
-    selector.resourceClass = object.value(QStringLiteral("resourceClass")).toString();
-    selector.resourceName = object.value(QStringLiteral("resourceName")).toString();
-    selector.windowRole = object.value(QStringLiteral("windowRole")).toString();
-    selector.normalizedTitle = object.value(QStringLiteral("normalizedTitle")).toString();
-    selector.titleKey = object.value(QStringLiteral("titleKey")).toString();
-    selector.outputName = object.value(QStringLiteral("outputName")).toString();
-    selector.outputSerial = object.value(QStringLiteral("outputSerial")).toString();
-    selector.legacyWindowId = object.value(QStringLiteral("legacyWindowId")).toString();
-    selector.userRuleId = object.value(QStringLiteral("userRuleId")).toString();
-    selector.normalWindow = object.value(QStringLiteral("normalWindow")).toBool(true);
-    selector.transient = object.value(QStringLiteral("transient")).toBool(false);
-    selector.ordinal = object.value(QStringLiteral("ordinal")).toInt(-1);
-    return selector;
-}
-
 QString windowsToJson(const QList<WindowRule>& windows) {
     QJsonArray array;
     for (const WindowRule& rule : windows) {
         QJsonObject object;
         object.insert(QStringLiteral("windowId"), rule.windowId);
-        object.insert(QStringLiteral("selector"), selectorToJson(rule.selector));
+        object.insert(QStringLiteral("selector"), WindowSelectorJson::toJson(rule.selector));
         object.insert(QStringLiteral("x"), rule.x);
         object.insert(QStringLiteral("y"), rule.y);
         object.insert(QStringLiteral("width"), rule.width);
@@ -124,8 +88,8 @@ QList<WindowRule> windowsFromJson(const QString& json) {
         WindowRule rule;
         rule.windowId = object.value(QStringLiteral("windowId")).toString();
         const QJsonValue selector = object.value(QStringLiteral("selector"));
-        rule.selector =
-            selector.isObject() ? selectorFromJson(selector.toObject()) : WindowSelector();
+        rule.selector = selector.isObject() ? WindowSelectorJson::fromJson(selector.toObject())
+                                            : WindowSelector();
         if (rule.selector.legacyWindowId.isEmpty()) {
             rule.selector.legacyWindowId = rule.windowId;
         }
@@ -173,26 +137,18 @@ Workspace workspaceFromQuery(const QSqlQuery& query) {
 } // namespace
 
 WorkspaceRepository::WorkspaceRepository(QString databasePath)
-    : m_database(new Database(databasePath))
-    , m_ownedDatabase(true)
-{
-}
+    : m_database(new Database(databasePath)), m_ownedDatabase(true) {}
 
 WorkspaceRepository::WorkspaceRepository(Database* database)
-    : m_database(database)
-    , m_ownedDatabase(false)
-{
-}
+    : m_database(database), m_ownedDatabase(false) {}
 
-WorkspaceRepository::~WorkspaceRepository()
-{
+WorkspaceRepository::~WorkspaceRepository() {
     if (m_ownedDatabase) {
         delete m_database;
     }
 }
 
-bool WorkspaceRepository::initialize(QString* error)
-{
+bool WorkspaceRepository::initialize(QString* error) {
     if (m_initialized) {
         return true;
     }
@@ -252,12 +208,8 @@ QList<Workspace> WorkspaceRepository::search(const QString& text, bool includeAr
     return matches;
 }
 
-std::optional<Workspace> WorkspaceRepository::create(
-    const QString& name,
-    const QString& description,
-    QString* error
-)
-{
+std::optional<Workspace> WorkspaceRepository::create(const QString& name,
+                                                     const QString& description, QString* error) {
     if (!m_initialized) {
         setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
         return std::nullopt;
@@ -487,8 +439,7 @@ bool WorkspaceRepository::reorder(const QStringList& ids, QString* error) {
     return true;
 }
 
-bool WorkspaceRepository::remove(const QString& id, QString* error)
-{
+bool WorkspaceRepository::remove(const QString& id, QString* error) {
     if (!m_initialized) {
         setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
         return false;
@@ -827,8 +778,7 @@ bool WorkspaceRepository::saveAutomation(const Automation& automation, QString* 
     return true;
 }
 
-void WorkspaceRepository::setError(QString* target, const QString& message) const
-{
+void WorkspaceRepository::setError(QString* target, const QString& message) const {
     if (target != nullptr) {
         *target = message;
     }

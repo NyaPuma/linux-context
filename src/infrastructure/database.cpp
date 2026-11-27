@@ -14,8 +14,7 @@
 
 namespace {
 
-QString utcTimestamp()
-{
+QString utcTimestamp() {
     return QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
 }
 
@@ -52,15 +51,11 @@ std::optional<QString> addLegacySelectors(const QString& json, QString* error) {
 } // namespace
 
 Database::Database(const QString& databasePath)
-    : m_path(databasePath)
-    , m_connectionName(
-          QStringLiteral("linux-context-%1").arg(QUuid::createUuid().toString(QUuid::WithoutBraces))
-      )
-{
-}
+    : m_path(databasePath),
+      m_connectionName(QStringLiteral("linux-context-%1")
+                           .arg(QUuid::createUuid().toString(QUuid::WithoutBraces))) {}
 
-Database::~Database()
-{
+Database::~Database() {
     if (m_database.isOpen()) {
         m_database.close();
     }
@@ -70,8 +65,7 @@ Database::~Database()
     }
 }
 
-bool Database::open(QString* error)
-{
+bool Database::open(QString* error) {
     const QFileInfo databaseInfo(m_path);
     if (!QDir().mkpath(databaseInfo.absolutePath())) {
         if (error != nullptr) {
@@ -108,8 +102,7 @@ bool Database::open(QString* error)
     return true;
 }
 
-bool Database::initialize(QString* error)
-{
+bool Database::initialize(QString* error) {
     if (m_initialized) {
         return true;
     }
@@ -123,8 +116,7 @@ bool Database::initialize(QString* error)
     return true;
 }
 
-bool Database::applyMigrations(QString* error)
-{
+bool Database::applyMigrations(QString* error) {
     if (!m_database.isOpen()) {
         if (error != nullptr) {
             *error = QStringLiteral("A base de dados não está aberta.");
@@ -242,6 +234,9 @@ bool Database::runMigration(int version, QString* error) {
         update.prepare(QStringLiteral("UPDATE window_layouts "
                                       "SET windows = :windows, identity_version = 1 "
                                       "WHERE id = :id"));
+        // Uma única disposição corrompida aborta a migração 4 inteira e a transacção
+        // reverte tudo: preferimos falhar a descartar linhas parcialmente reescritas.
+        // Recuperar por linha exigiria uma nova decisão sobre dados parcialmente recuperados.
         for (const LegacyRow& row : rows) {
             const std::optional<QString> rewritten = addLegacySelectors(row.windows, error);
             if (!rewritten.has_value()) {
@@ -316,12 +311,10 @@ bool Database::runMigration(int version, QString* error) {
            record();
 }
 
-QSqlDatabase Database::database() const
-{
+QSqlDatabase Database::database() const {
     return QSqlDatabase::database(m_connectionName);
 }
 
-QString Database::path() const
-{
+QString Database::path() const {
     return m_path;
 }

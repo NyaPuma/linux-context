@@ -152,6 +152,7 @@ class WindowProtocolTest final : public QObject {
     void outputResolutionPrefersIdentityThenIndex();
     void restoreTargetsCarryOutputIdentity();
     void unavailableMonitorIsNeverSuccess();
+    void allUnavailableMonitorsAreReported();
 };
 
 void WindowProtocolTest::commandRoundTrip() {
@@ -884,12 +885,13 @@ void WindowProtocolTest::unavailableMonitorIsNeverSuccess() {
     command.targets.first().outputName = QStringLiteral("HDMI-1");
     command.targets.first().outputSerial = QStringLiteral("serial-2");
 
-    // O script responde com o identificador estruturado do monitor ausente.
+    // O script responde com status "unavailable" e o identificador estruturado do monitor ausente.
     Result scriptResult;
     scriptResult.id = command.id;
-    scriptResult.status = CapabilityStatus::Supported;
+    scriptResult.status = CapabilityStatus::Unavailable;
     scriptResult.unavailableMonitors = {QStringLiteral("serial-2")};
     const QJsonObject response = toJson(scriptResult);
+    QCOMPARE(response.value(QStringLiteral("status")).toString(), QStringLiteral("unavailable"));
     QCOMPARE(response.value(QStringLiteral("unavailableMonitors")).toArray().at(0).toString(),
              QStringLiteral("serial-2"));
 
@@ -914,6 +916,27 @@ void WindowProtocolTest::unavailableMonitorIsNeverSuccess() {
     QVERIFY(received.message.contains(QStringLiteral("monitor alvo não existe")));
     QVERIFY(received.message.contains(QStringLiteral("serial-2")));
     QCOMPARE(protocol.pendingCount(), 0);
+}
+
+void WindowProtocolTest::allUnavailableMonitorsAreReported() {
+    Result result;
+    result.id = QStringLiteral("req-two-monitors");
+    result.status = CapabilityStatus::Unavailable;
+    result.unavailableMonitors = {QStringLiteral("serial-1"), QStringLiteral("HDMI-2")};
+
+    BackendResult backend = toBackendResult(result);
+    QCOMPARE(backend.status, CapabilityStatus::Unavailable);
+    QVERIFY2(backend.message.contains(QStringLiteral("serial-1")), qPrintable(backend.message));
+    QVERIFY2(backend.message.contains(QStringLiteral("HDMI-2")), qPrintable(backend.message));
+    QCOMPARE(backend.message.count(QStringLiteral("monitor alvo não existe")), 1);
+
+    // Um monitor já nomeado na mensagem não é duplicado, mas o segundo continua visível.
+    result.message = QStringLiteral("serial-1 desligado");
+    backend = toBackendResult(result);
+    QCOMPARE(backend.status, CapabilityStatus::Unavailable);
+    QCOMPARE(backend.message.count(QStringLiteral("serial-1")), 1);
+    QVERIFY2(backend.message.contains(QStringLiteral("HDMI-2")), qPrintable(backend.message));
+    QCOMPARE(backend.message.count(QStringLiteral("monitor alvo não existe")), 1);
 }
 
 QTEST_MAIN(WindowProtocolTest)
