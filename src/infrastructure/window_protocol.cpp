@@ -439,9 +439,15 @@ BackendResult toBackendResult(const Result& result) {
     }
     if (!result.unavailableMonitors.isEmpty()) {
         backend.status = CapabilityStatus::Unavailable;
-        const QString detail = QStringLiteral("monitor alvo não existe: %1")
-                                   .arg(result.unavailableMonitors.join(QStringLiteral(", ")));
-        if (!backend.message.contains(result.unavailableMonitors.first())) {
+        QStringList unnamed;
+        for (const QString& monitor : result.unavailableMonitors) {
+            if (!backend.message.contains(monitor)) {
+                unnamed.append(monitor);
+            }
+        }
+        if (!unnamed.isEmpty()) {
+            const QString detail = QStringLiteral("monitor alvo não existe: %1")
+                                       .arg(unnamed.join(QStringLiteral(", ")));
             backend.message = backend.message.isEmpty()
                                   ? detail
                                   : backend.message + QStringLiteral("; ") + detail;
@@ -462,6 +468,8 @@ WindowTarget targetFromRule(const WindowRule& rule) {
                         .outputSerial = rule.selector.outputSerial};
 }
 
+// Sem chamador em produção: o script KWin resolve saídas em applyTargets(); aqui serve
+// apenas para verificar a regra de precedência serial/nome > índice nos testes.
 int resolveOutputIndex(const QList<WindowInfo>& outputs, const WindowTarget& target) {
     if (!target.outputSerial.isEmpty()) {
         for (int i = 0; i < outputs.size(); ++i) {

@@ -509,6 +509,11 @@ void ActivationService::stopRestoreTracking(bool reportCancellation) {
         m_restoreTracker->cancel(); // Emite 'finished' com o motivo "cancelado".
     }
     m_restoreTracker->disconnect(this);
+    if (!reportCancellation) {
+        // start() cancelaria o ciclo anterior depois de ligar o novo 'finished':
+        // cancela agora, sem manipulador, para não falsificar um "restauro cancelado".
+        m_restoreTracker->cancel();
+    }
     setLayoutProgress({});
 }
 

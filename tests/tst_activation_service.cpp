@@ -373,6 +373,10 @@ class ActivationServiceTest final : public QObject {
     void schema1ImportRestoresViaLegacyIdentity();
     void migration4AddsSelectorsAndRollsBack();
     void originalInstanceKeepsLegacyBehaviour();
+
+    // Regressões da revisão final.
+    void reentrantRestoreDoesNotReportPreviousCancellation();
+    void weakAndProbableMatchesDoNotMoveWindows();
 };
 
 void ActivationServiceTest::previewListsActionsInOrder() {
@@ -1260,12 +1264,13 @@ void ActivationServiceTest::missingMonitorIsReportedExplicitly() {
     QCOMPARE(target.outputName, QStringLiteral("DP-2"));
     QCOMPARE(target.outputSerial, QStringLiteral("serial-2"));
 
-    // Consome a resposta real do script (identificador estruturado), não uma mensagem inventada.
+    // Consome a resposta real do script (status "unavailable" + identificador estruturado).
     WindowProtocol::Result scriptResult;
     scriptResult.id = QStringLiteral("req-monitor");
-    scriptResult.status = CapabilityStatus::Supported;
+    scriptResult.status = CapabilityStatus::Unavailable;
     scriptResult.unavailableMonitors = {QStringLiteral("serial-2")};
     const QJsonObject response = WindowProtocol::toJson(scriptResult);
+    QCOMPARE(response.value(QStringLiteral("status")).toString(), QStringLiteral("unavailable"));
     const std::optional<WindowProtocol::Result> parsed =
         WindowProtocol::resultFromJson(response, &error);
     QVERIFY2(parsed.has_value(), qPrintable(error));
@@ -1278,6 +1283,74 @@ void ActivationServiceTest::missingMonitorIsReportedExplicitly() {
     QVERIFY(fixture.service.layoutStatus().contains(QStringLiteral("monitor alvo não existe")));
     QVERIFY(fixture.service.layoutStatus().contains(QStringLiteral("serial-2")));
     QVERIFY(!fixture.service.layoutStatus().startsWith(QStringLiteral("Disposição reposta")));
+}
+
+void ActivationServiceTest::reentrantRestoreDoesNotReportPreviousCancellation() {
+    RestoreFixture fixture;
+    QString error;
+    WindowLayout layout;
+    layout.id = QStringLiteral("layout-reentrant");
+    layout.windows = {
+        ruleFor(QStringLiteral("old-id"),
+                identitySelector(kTestApp, QStringLiteral("mainWindow"),
+                                 QStringLiteral("Primeira — Kate"), QStringLiteral("old-id")))};
+    QVERIFY2(fixture.seedLayout(layout, &error), qPrintable(error));
+
+    fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
+    fixture.backend.deliverList({});
+    QCOMPARE(fixture.service.layoutProgress(), QStringLiteral("Janelas: 0/1"));
+
+    // O 'finished(false, "cancelado")' do tracker anterior não pode chegar ao novo pedido.
+    fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
+    QVERIFY2(!fixture.service.layoutStatus().contains(QStringLiteral("cancelado")),
+             qPrintable(fixture.service.layoutStatus()));
+    QVERIFY2(!fixture.service.layoutStatus().contains(QStringLiteral("Falha ao repor")),
+             qPrintable(fixture.service.layoutStatus()));
+    QCOMPARE(fixture.backend.restoreCount, 0);
+    QCOMPARE(fixture.backend.listCount, 2);
+
+    fixture.backend.deliverList(
+        {liveWindow(QStringLiteral("w-new"), kTestApp, QStringLiteral("mainWindow"),
+                    QStringLiteral("Primeira — Kate"))});
+    QCOMPARE(fixture.backend.restoreCount, 1);
+    fixture.backend.completeRestore({CapabilityStatus::Supported, {}, {}});
+    QVERIFY2(fixture.service.layoutStatus().startsWith(QStringLiteral("Disposição reposta")),
+             qPrintable(fixture.service.layoutStatus()));
+}
+
+void ActivationServiceTest::weakAndProbableMatchesDoNotMoveWindows() {
+    RestoreFixture fixture;
+    QString error;
+    WindowSelector probableSelector;
+    probableSelector.desktopFileName = kTestApp;
+    probableSelector.windowRole = QStringLiteral("mainWindow");
+    probableSelector.ordinal = 0;
+    WindowSelector weakSelector;
+    weakSelector.normalizedTitle = normalizeTitle(QStringLiteral("Weak title"));
+    weakSelector.titleKey = titleKeyFor(weakSelector.normalizedTitle);
+
+    WindowLayout layout;
+    layout.id = QStringLiteral("layout-weak-probable");
+    layout.windows = {ruleFor(QStringLiteral("old-probable"), probableSelector),
+                      ruleFor(QStringLiteral("old-weak"), weakSelector)};
+    QVERIFY2(fixture.seedLayout(layout, &error), qPrintable(error));
+
+    fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
+    fixture.backend.deliverList({
+        liveWindow(QStringLiteral("w-probable"), kTestApp, QStringLiteral("mainWindow"),
+                   QStringLiteral("Outro documento — Kate")),
+        liveWindow(QStringLiteral("w-weak"), kOtherApp, QStringLiteral("dialog"),
+                   QStringLiteral("Weak title")),
+    });
+
+    QTRY_VERIFY_WITH_TIMEOUT(
+        fixture.service.layoutStatus().contains(QStringLiteral("Janela em falta")), 1000);
+    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("mainWindow")),
+             qPrintable(fixture.service.layoutStatus()));
+    QVERIFY2(fixture.service.layoutStatus().contains(normalizeTitle(QStringLiteral("Weak title"))),
+             qPrintable(fixture.service.layoutStatus()));
+    QCOMPARE(fixture.backend.restoreCount, 0);
+    QCOMPARE(fixture.service.layoutProgress(), QString());
 }
 
 void ActivationServiceTest::schema1ImportRestoresViaLegacyIdentity() {
