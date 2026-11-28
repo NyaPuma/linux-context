@@ -18,7 +18,8 @@
   `unprovenCompositorsHaveNoCapabilities()`, que já percorria **todos** os valores de
   `Compositor`, incluindo Sway e Hyprland, e continua a exigir conjunto vazio.
 - `tests/CMakeLists.txt`: fontes GNOME ligadas ao alvo existente `tst_desktop_environment`.
-  Nenhum novo alvo CTest: o total mantém-se em **21**.
+  Nenhum novo alvo CTest: o total mantém-se em **21** — 20 testes C++ registados em
+  `tests/CMakeLists.txt` + `appstreamtest`, registado pelo ECM no `CMakeLists.txt` raiz.
 - `src/infrastructure/compositor_backends.cpp`: comentário a explicitar que os adaptadores
   de investigação não activam capacidades; comportamento inalterado (já devolvia `{}` para
   todos os não-Plasma).
@@ -37,7 +38,8 @@
   (`Cannot find source file: ../src/infrastructure/gnome/gnome_backend.cpp`).
 - `clang-format -i` nos quatro ficheiros C++ alterados; `git diff --check` limpo.
 - `cmake --build --preset dev -j 4`: limpo, sem avisos.
-- `ctest --preset dev`: **21/21 aprovados** em 15,51 s; `desktop-environment` aprovado e
+- `ctest --preset dev`: **21/21 aprovados** em 15,51 s (20 testes C++ + `appstreamtest` =
+  21 alvos CTest); `desktop-environment` aprovado e
   `gnomeBackendIsExplicitlyUnsupported()` com 3 `PASS` (init, slot, cleanup).
 - Nenhuma alteração a `main.cpp`, fábrica, KWin, QML, dependências ou roadmap.
 
