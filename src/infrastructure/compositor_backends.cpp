@@ -7,7 +7,8 @@ QSet<Capability> CompositorBackends::capabilities(Compositor compositor) {
         return {Capability::EnumerateWindows, Capability::MoveResizeWindows,
                 Capability::SwitchVirtualDesktop, Capability::MoveWindowBetweenDesktops,
                 Capability::IdentifyDisplays};
-    // Sem prova de conceito, nenhuma capacidade de janela é anunciada.
+    // Adaptadores de investigação (Sway/Hyprland somente leitura, GNOME Unsupported) não
+    // activam capacidades: sem prova de conceito, nenhuma capacidade de janela é anunciada.
     case Compositor::PlasmaX11:
     case Compositor::GnomeWayland:
     case Compositor::Sway:

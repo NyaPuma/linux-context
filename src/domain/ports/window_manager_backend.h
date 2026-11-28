@@ -59,6 +59,10 @@ class WindowManagerBackend {
 
     [[nodiscard]] virtual QString backendId() const = 0;
     [[nodiscard]] virtual QSet<Capability> capabilities() const = 0;
+    // Versão observada pelo backend; vazia quando ainda não foi sondada ou não é verificável.
+    [[nodiscard]] virtual QString backendVersion() const {
+        return {};
+    }
 
     // Um backend sem sondagem própria é reportado como indisponível, nunca como suportado.
     virtual void initialize(std::function<void(CapabilityStatus)> callback) {

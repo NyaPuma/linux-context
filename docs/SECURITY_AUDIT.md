@@ -13,6 +13,9 @@
   permissões por acção, repetição segura, migração 6 e esquema 4; decisões em ADR-0009.
   Acrescenta a Fase 6 neste branch (`8acd690..365dc65`): atalhos globais com `KF6::GlobalAccel`,
   menu de acções rápidas e ferramentas/exemplos declarativos de plugins; decisões em ADR-0010.
+  Acrescenta a Fase 7 neste worktree (`e331b39..2876ab4` + QA final): adaptadores de investigação
+  para Sway/i3 e Hyprland (IPC local) e um adaptador GNOME explicitamente `Unsupported`; decisões
+  em `docs/decisions/ADR-0011-portability.md`. Nenhum é registado em `main.cpp` e nenhum move janelas.
 - Método: revisão estática dirigida ao código, com verificação do comportamento em tempo de
   execução já registada nas fases anteriores (sessão Plasma Wayland real com KWin 6.8.3, incluindo
   KWin virtual com dois ecrãs) e nos testes automáticos (16/16 em dev e release na QA da Fase 4).
@@ -21,8 +24,10 @@
   (17/17 alvos em dev e release; `automation-engine` 32 casos e `automation-triggers` 12 casos)
   e o editor foi exercitado em Plasma Wayland real na Task 4; os gatilhos automáticos não foram
   observados a disparar no compositor.
-  **Não** foi feito fuzzing, teste de intrusão, revisão por terceiros nem execução de Flatpak/CI
-  nesta máquina. As afirmações abaixo distinguem "verificado" de "por fazer"; as secções de
+  A Fase 7 é `unit-tested` contra servidores IPC falsos (21/21 alvos em dev e release) e revista
+  estaticamente; **nenhuma** sessão Sway/Hyprland/GNOME real foi executada e nenhuma ausência de
+  D-Bus foi observada com barramento espião. **Não** foi feito fuzzing, teste de intrusão, revisão
+  por terceiros nem execução de Flatpak/CI nesta máquina. As afirmações abaixo distinguem "verificado" de "por fazer"; as secções de
   disposição final atribuem um estado a cada achado em aberto.
 
 ## Resumo
@@ -39,6 +44,8 @@
 | Automatização (Fase 5) | Dados orientados a dados (sem expressões), revalidação após substituição, condições por id, consentimento por revisão, permissões v1 *fail-closed*, repetição só de `Completed` com novo UUID, migração 6/esquema 4 transaccionais | Ids órfãos em registos legados recusados ao regravar; aviso de consentimento impreciso para automatização nova; `consentValid()` lê SQLite na thread da interface; `repeat()` não funciona após reinício do motor; `setDesktop` sem backend; gatilhos automáticos não observados no compositor |
 | Atalhos globais (Fase 6) | Sem atalho por omissão; registo explícito em Preferências; duplicados internos e sequências ocupadas recusados sem roubo; leitura após registo; activação apenas pelo diálogo de confirmação existente | Persistência depende do `kglobalacceld`; conflito real entre processos não provado (testado com `isGlobalShortcutAvailable` substituível); alteração no kcm não relecta em tempo real; regravar a mesma sequência é idempotente |
 | Acções rápidas (Fase 6) | Reutilizam invokables/diálogos existentes; remoção e activação mantêm confirmação; nomes acessíveis e foco por tab; nenhuma regra de negócio nova em QML | Tema escuro, escala 150 % e navegação por setas dentro do menu não exercitados; algumas observações AT-SPI sem artefacto cometido |
+| Adaptadores IPC (Fase 7) | Sway/Hyprland usam apenas sockets locais com caminho validado, payload ≤ 4 MiB, limites de nós/itens, timeout/cancelamento e JSON fail-closed; sem shell, `RUN_COMMAND` ou `dispatch`; IDs só de sessão | Sway `boundedInt()` trunca fracções e IDs inválidos abortam toda a listagem; workspaces/outputs Sway e Hyprland falham em vez de devolver inventário parcial; o chamador deve manter o adaptador vivo até os callbacks terminarem; servidor falso não é sessão real |
+| GNOME (Fase 7) | `Unsupported` síncrono em todas as operações, sem `QtDBus`, sem chamadas assíncronas | Nenhuma API de Shell ou D-Bus foi confirmada em sessão real; ausência de D-Bus provada por código/teste, não por spy |
 
 Não há código de plugin nativo, telemetria, sincronização remota, conta, `sudo` ou serviço root.
 
@@ -519,6 +526,38 @@ Comandos, saídas e capturas da QA final em `docs/TESTING.md`.
 | 5.2 | CLI `--validate` com `readAll()` sem limite | **Corrigido** | `PluginManifest::maxManifestBytes` partilhado com a descoberta; tamanho verificado antes da leitura e teste `validateRejectsOversizedManifest`. |
 | 5.2 | Rejeição de IDs duplicados não aplicada pela CLI | Documentado | Um ID duplicado só existe entre vários ficheiros; a CLI valida um de cada vez. A descoberta continua a rejeitar duplicados. |
 
+## Fase 7 — adaptadores de investigação (2026-11-28)
+
+Os adaptadores Sway/i3 e Hyprland ligam-se apenas a sockets locais cujo caminho é validado
+(`$SWAYSOCK` absoluto sem `..`; `$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket.sock`).
+Não há `QProcess`, `sh -c`, comandos de shell, `RUN_COMMAND` ou `dispatch`: `captureLayout()` e
+`restoreLayout()` devolvem `Unsupported`, mesmo quando devolvem janelas observadas como
+diagnóstico. O contrato de dados é tratado como não fiável: payload até 4 MiB, travessia limitada
+da árvore Sway (5000 nós, profundidade 32), até 2000 itens no Hyprland, timeouts de 1500 ms,
+fila de um pedido e fecho do socket por pedido. Um ID ilegível, versão inválida, JSON inválido ou
+tipo errado falham em vez de produzir inventário parcial.
+
+A identidade de janela nestes adaptadores é **apenas de sessão**: `container.id` (Sway) e
+`address` (Hyprland) viram strings para o `WindowInfo` corrente e nunca são gravados como chave
+persistida — o matching/restauro continuará a depender de `WindowSelector` quando e se uma POC
+autorizar capacidades. `resourceClass`/`resourceName` vêm de `class`/`instance` (Sway); o
+Hyprland não publica `instance`, pelo que `resourceName` é deliberadamente igual a `resourceClass`
+e não deve ser lido como dois sinais independentes. `desktopFileName` e números de série ficam
+vazios quando o IPC não os fornece.
+
+Carry-forwards da revisão, com disposição explícita:
+
+| Achado | Estado | Disposição |
+|---|---|---|
+| Sway `boundedInt()` usa `static_cast<int>` | Aceite / documentado | Componentes fraccionários de geometria e `num` são truncados; não há evidência de que o IPC devolva fracções. Upgrade: validar na POC e só então considerar arredondamento explícito. |
+| Sway IDs ausentes, não-numéricos, > 4096 caracteres ou fora de `[0, 2^53-1]` | Corrigido / fail-closed | `parseWindows()` devolve vazio e erro (`tudo-ou-nada`); nenhuma janela parcial é exposta (teste `rejectsUnsafeWindowIds`). |
+| Hyprland `resourceName == resourceClass` | Aceite / documentado | Único campo de classe disponível em `clients`; não é interpretado como identidade persistente. |
+| Hyprland parsing de workspaces | Corrigido / fail-closed | `countWorkspaces()` devolve `bool` + erro para JSON inválido, não-array, > 2000 itens ou elemento não-objecto; `listDisplays()` propaga `Failed`. |
+| Sway parsing de outputs/workspaces | Corrigido / fail-closed | `countWorkspaces()` devolve `bool` + erro; nomes de output e elementos inválidos falham; `listDisplays()` propaga `Failed` (testes `rejectsInvalidOutputsJson`/`rejectsInvalidWorkspacesJson`). |
+| GNOME sem verificação de D-Bus espião | `unverified` / documentado | Código sem `QtDBus` e teste que exige callbacks síncronos; nenhum barramento foi monitorizado e nenhuma extensão do Shell foi escrita. |
+| Nenhuma sessão real nos três compositores | `unverified` | Servidores `QLocalServer` falsos são `unit-tested`: provam protocolo e validação, não comportamento de compositor. Matriz global permanece vazia para não-Plasma. |
+| Task 3 sem `clang-tidy`/release | **Corrigido na Task 4** | Build release e `clang-tidy`/`clazy-standalone` com compile DB filtrada executados; 0 erros; saídas em `docs/TESTING.md`. |
+
 ## Conclusão
 
 Para o âmbito 0.1.0 (protótipo local, sem plugins nativos, sem rede), as barreiras principais
@@ -542,6 +581,8 @@ janelas GTK/XWayland/transitórias, um ponto de reaplicação de permissões par
 fechos da Fase 4 (gravação composta transaccional e `listDisplays` em KWin real) e os limites da
 Fase 5 (saneamento de ids órfãos, texto do aviso de consentimento, leitura síncrona em `consentValid()`
 e repetição após reinício do motor) e, na Fase 6, a prova de conflito real de atalho entre processos
-e a releitura de alterações do kcm. A próxima fase recomendada é a Fase 7 — outros ambientes
-Linux, apenas com provas de conceito reais por compositor — sem iniciar execução de plugins nativos
-sem uma nova decisão de segurança.
+e a releitura de alterações do kcm. A Fase 7 acrescentou apenas adaptadores de investigação com
+sockets locais validados, limites rígidos, falha explícita e IDs de sessão, sem movimento de janelas
+nem capacidades globais; os riscos próprios estão na secção da Fase 7 e em ADR-0011. A próxima fase
+recomendada é a Fase 8 (lançamento) **apenas após** provas de conceito reais por compositor — sem
+iniciar execução de plugins nativos sem uma nova decisão de segurança.
