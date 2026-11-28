@@ -67,8 +67,11 @@ void createHandMadeV1Database(const QString& databasePath) {
             QFAIL(qPrintable(query.lastError().text()));
         }
         if (!query.exec(QStringLiteral(
-                "INSERT INTO workspaces (id, name, description, created_at) VALUES ("
-                "'legacy-id', 'Legado', 'Descrição original', '2024-01-02T03:04:05.000Z')"))) {
+                "INSERT INTO workspaces (id, name, description, created_at) VALUES "
+                "('legacy-id', 'Legado', 'Descrição original', '2024-01-02T03:04:05.000Z'), "
+                "('segundo-id', 'Segundo espaço', '', '2024-02-03T04:05:06.000Z'), "
+                "('terceiro-id', 'Terceiro', 'Acentuação: São Paulo', "
+                "'2024-03-04T05:06:07.000Z')"))) {
             QFAIL(qPrintable(query.lastError().text()));
         }
         database.close();
@@ -101,7 +104,7 @@ QJsonArray legacyWindows() {
 
 // Cria uma base de dados já no esquema 3 ou 4, com um layout legado guardado.
 void createV3LayoutDatabase(const QString& databasePath, bool blockRewrite = false, bool v4 = false,
-                            bool blockMigration5 = false) {
+                            bool blockMigration5 = false, bool corruptLayout = false) {
     const QString connection = QStringLiteral("test-v3-layout");
     {
         QSqlDatabase database = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connection);
@@ -152,7 +155,9 @@ void createV3LayoutDatabase(const QString& databasePath, bool blockRewrite = fal
                                      "VALUES ('legacy-layout', 'legacy-id', 'Antigo', :windows)"));
         query.bindValue(
             QStringLiteral(":windows"),
-            QString::fromUtf8(QJsonDocument(legacyWindows()).toJson(QJsonDocument::Compact)));
+            corruptLayout
+                ? QStringLiteral("{ disposição corrompida")
+                : QString::fromUtf8(QJsonDocument(legacyWindows()).toJson(QJsonDocument::Compact)));
         if (!query.exec()) {
             QFAIL(qPrintable(query.lastError().text()));
         }
@@ -334,6 +339,8 @@ class SchemaMigrationsTest final : public QObject {
     void migration6CreatesAutomationTablesAndColumnsWithCascade();
     void migration6PreservesV5AutomationsAsLegacy();
     void migration6RollsBackOnFailure();
+    void upgradesRepresentativeV1DatabaseThroughV6();
+    void recoversFromCorruptLayoutRowWithRollback();
 };
 
 void SchemaMigrationsTest::migratesHandMadeV1DatabaseToV2WithoutDataLoss() {
@@ -971,6 +978,149 @@ void SchemaMigrationsTest::migration6RollsBackOnFailure() {
     QVERIFY(!columnExists(database.database(), QStringLiteral("automations"),
                           QStringLiteral("permissions_version")));
     QCOMPARE(rowCount(database.database(), QStringLiteral("automations")), 1);
+}
+
+void SchemaMigrationsTest::upgradesRepresentativeV1DatabaseThroughV6() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+    createHandMadeV1Database(temporaryDirectory.filePath(QStringLiteral("v1-to-v6.sqlite3")));
+
+    Database database(temporaryDirectory.filePath(QStringLiteral("v1-to-v6.sqlite3")));
+    QString error;
+    QVERIFY2(database.initialize(&error), qPrintable(error));
+    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6}));
+
+    struct ExpectedWorkspace {
+        QString id;
+        QString name;
+        QString description;
+        QString createdAt;
+    };
+    const QList<ExpectedWorkspace> expected{
+        {QStringLiteral("legacy-id"), QStringLiteral("Legado"),
+         QStringLiteral("Descrição original"), QStringLiteral("2024-01-02T03:04:05.000Z")},
+        {QStringLiteral("segundo-id"), QStringLiteral("Segundo espaço"), QString(),
+         QStringLiteral("2024-02-03T04:05:06.000Z")},
+        {QStringLiteral("terceiro-id"), QStringLiteral("Terceiro"),
+         QStringLiteral("Acentuação: São Paulo"), QStringLiteral("2024-03-04T05:06:07.000Z")},
+    };
+    QCOMPARE(rowCount(database.database(), QStringLiteral("workspaces")), expected.size());
+    for (const ExpectedWorkspace& row : expected) {
+        QSqlQuery query(database.database());
+        query.prepare(QStringLiteral("SELECT id, name, description, created_at, icon_name, "
+                                     "accent_color, tags, favorite, archived, sort_order, "
+                                     "updated_at FROM workspaces WHERE id = :id"));
+        query.bindValue(QStringLiteral(":id"), row.id);
+        QVERIFY(query.exec());
+        QVERIFY(query.next());
+        QCOMPARE(query.value(0).toString(), row.id);
+        QCOMPARE(query.value(1).toString(), row.name);
+        QCOMPARE(query.value(2).toString(), row.description);
+        QCOMPARE(query.value(3).toString(), row.createdAt);
+        QCOMPARE(query.value(4).toString(), QStringLiteral(""));
+        QCOMPARE(query.value(5).toString(), QStringLiteral(""));
+        QCOMPARE(query.value(6).toString(), QStringLiteral("[]"));
+        QCOMPARE(query.value(7).toInt(), 0);
+        QCOMPARE(query.value(8).toInt(), 0);
+        QCOMPARE(query.value(9).toInt(), 0);
+        QCOMPARE(query.value(10).toString(), QStringLiteral(""));
+    }
+
+    for (const QString& table :
+         {QStringLiteral("window_layouts"), QStringLiteral("layout_profiles"),
+          QStringLiteral("match_rules"), QStringLiteral("automation_variables"),
+          QStringLiteral("automation_conditions")}) {
+        QVERIFY2(tableExists(database.database(), table), qPrintable(table));
+    }
+
+    QSqlQuery identityInfo(database.database());
+    QVERIFY(identityInfo.exec(QStringLiteral("PRAGMA table_info(window_layouts)")));
+    bool saneIdentityVersion = false;
+    while (identityInfo.next()) {
+        if (identityInfo.value(1).toString() != QStringLiteral("identity_version")) {
+            continue;
+        }
+        saneIdentityVersion = identityInfo.value(2).toString() == QStringLiteral("INTEGER") &&
+                              identityInfo.value(3).toInt() == 1 &&
+                              identityInfo.value(4).toString() == QStringLiteral("0");
+    }
+    QVERIFY(saneIdentityVersion);
+
+    QSqlQuery insert(database.database());
+    QVERIFY(insert.exec(QStringLiteral("INSERT INTO window_layouts (id, workspace_id) VALUES "
+                                       "('layout-v1', 'legacy-id')")));
+    QVERIFY(insert.exec(QStringLiteral(
+        "INSERT INTO layout_profiles (id, workspace_id) VALUES ('perfil-v1', 'legacy-id')")));
+    QVERIFY(insert.exec(QStringLiteral(
+        "INSERT INTO match_rules (id, workspace_id) VALUES ('regra-v1', 'legacy-id')")));
+    QVERIFY(insert.exec(QStringLiteral("INSERT INTO automations (id, workspace_id, name) VALUES "
+                                       "('auto-v1', 'legacy-id', 'Nova')")));
+
+    QSqlQuery layout(database.database());
+    QVERIFY(layout.exec(QStringLiteral(
+        "SELECT windows, identity_version FROM window_layouts WHERE id = 'layout-v1'")));
+    QVERIFY(layout.next());
+    QCOMPARE(layout.value(0).toString(), QStringLiteral("[]"));
+    QCOMPARE(layout.value(1).toInt(), 0);
+
+    QSqlQuery profile(database.database());
+    QVERIFY(profile.exec(QStringLiteral(
+        "SELECT width, height, scale_percent, is_default, rules FROM layout_profiles "
+        "WHERE id = 'perfil-v1'")));
+    QVERIFY(profile.next());
+    QCOMPARE(profile.value(0).toInt(), 0);
+    QCOMPARE(profile.value(1).toInt(), 0);
+    QCOMPARE(profile.value(2).toInt(), 100);
+    QCOMPARE(profile.value(3).toInt(), 0);
+    QCOMPARE(profile.value(4).toString(), QStringLiteral("[]"));
+
+    QSqlQuery rule(database.database());
+    QVERIFY(rule.exec(QStringLiteral("SELECT resource_class, normalized_title, enabled "
+                                     "FROM match_rules WHERE id = 'regra-v1'")));
+    QVERIFY(rule.next());
+    QCOMPARE(rule.value(0).toString(), QStringLiteral(""));
+    QCOMPARE(rule.value(1).toString(), QStringLiteral(""));
+    QCOMPARE(rule.value(2).toInt(), 1);
+
+    QSqlQuery automation(database.database());
+    QVERIFY(automation.exec(
+        QStringLiteral("SELECT trigger_path, trigger_interval_ms, consent_given, consent_revision, "
+                       "consent_revision_at_grant, granted_permissions, permissions_version "
+                       "FROM automations WHERE id = 'auto-v1'")));
+    QVERIFY(automation.next());
+    QCOMPARE(automation.value(0).toString(), QStringLiteral(""));
+    QCOMPARE(automation.value(1).toInt(), 0);
+    QCOMPARE(automation.value(2).toInt(), 0);
+    QCOMPARE(automation.value(3).toInt(), 0);
+    QCOMPARE(automation.value(4).toInt(), -1);
+    QCOMPARE(automation.value(5).toString(), QStringLiteral("[]"));
+    QCOMPARE(automation.value(6).toInt(), 0);
+}
+
+void SchemaMigrationsTest::recoversFromCorruptLayoutRowWithRollback() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+    const QString databasePath =
+        temporaryDirectory.filePath(QStringLiteral("corrupt-layout.sqlite3"));
+    const QString corruptJson = QStringLiteral("{ disposição corrompida");
+    createV3LayoutDatabase(databasePath, false, false, false, true);
+
+    Database database(databasePath);
+    QString error;
+    QVERIFY(!database.initialize(&error));
+    QVERIFY2(error.contains(QStringLiteral("Migração 4: JSON inválido")), qPrintable(error));
+    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3}));
+    QVERIFY(!columnExists(database.database(), QStringLiteral("window_layouts"),
+                          QStringLiteral("identity_version")));
+    QCOMPARE(storedLegacyWindowsText(database.database()), corruptJson);
+
+    QSqlQuery query(database.database());
+    QVERIFY(query.exec(QStringLiteral("SELECT id, name, created_at FROM workspaces "
+                                      "WHERE id = 'legacy-id'")));
+    QVERIFY(query.next());
+    QCOMPARE(query.value(0).toString(), QStringLiteral("legacy-id"));
+    QCOMPARE(query.value(1).toString(), QStringLiteral("Legado"));
+    QCOMPARE(query.value(2).toString(), QStringLiteral("2024-01-02T03:04:05.000Z"));
 }
 
 QTEST_GUILESS_MAIN(SchemaMigrationsTest)
