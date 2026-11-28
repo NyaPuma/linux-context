@@ -7,6 +7,7 @@
 #include <QUrl>
 #include <QUuid>
 #include <QVariantMap>
+#include <algorithm>
 
 namespace {
 
@@ -21,10 +22,7 @@ bool hasShellCharacters(const QString& text) {
 
 AutomationEngine::AutomationEngine(WorkspaceRepository* repository, ApplicationLauncher* launcher,
                                    AutomationRepository* history, QObject* parent)
-    : QObject(parent)
-    , m_repository(repository)
-    , m_launcher(launcher)
-    , m_history(history) {
+    : QObject(parent), m_repository(repository), m_launcher(launcher), m_history(history) {
     if (m_history != nullptr) {
         m_runs = m_history->history();
         while (m_runs.size() > AutomationRepository::kMaxRuns) {
@@ -47,9 +45,9 @@ QString AutomationEngine::run(const Automation& automation, Callback callback, b
     Q_EMIT currentLogChanged();
 
     if (!automation.enabled) {
-        QTimer::singleShot(0, this,
-                           [this, runId] { finish(runId, QStringLiteral("Refused"),
-                                                  QStringLiteral("Automatização desactivada.")); });
+        QTimer::singleShot(0, this, [this, runId] {
+            finish(runId, QStringLiteral("Refused"), QStringLiteral("Automatização desactivada."));
+        });
         return runId;
     }
     const TriggerKind kind = triggerKindOf(automation.trigger);
@@ -96,13 +94,12 @@ QStringList AutomationEngine::currentLog() const {
 QVariantList AutomationEngine::runHistory() const {
     QVariantList result;
     for (const AutomationRun& run : m_runs) {
-        result.append(QVariantMap{{QStringLiteral("id"), run.id},
-                                  {QStringLiteral("startedAt"),
-                                   run.startedAt.toString(Qt::ISODateWithMs)},
-                                  {QStringLiteral("finishedAt"),
-                                   run.finishedAt.toString(Qt::ISODateWithMs)},
-                                  {QStringLiteral("status"), run.status},
-                                  {QStringLiteral("log"), run.log}});
+        result.append(
+            QVariantMap{{QStringLiteral("id"), run.id},
+                        {QStringLiteral("startedAt"), run.startedAt.toString(Qt::ISODateWithMs)},
+                        {QStringLiteral("finishedAt"), run.finishedAt.toString(Qt::ISODateWithMs)},
+                        {QStringLiteral("status"), run.status},
+                        {QStringLiteral("log"), run.log}});
     }
     return result;
 }
@@ -190,7 +187,7 @@ QString AutomationEngine::saveAutomation(const QString& workspaceId, const QStri
     }
 
     QStringList errors;
-    const QList<AutomationAction> actions = decodeActions(encodedActions, &errors);
+    QList<AutomationAction> actions = decodeActions(encodedActions, &errors);
     if (actions.isEmpty()) {
         errors.append(QStringLiteral("A automatização precisa de pelo menos uma acção."));
     }
@@ -215,13 +212,54 @@ QString AutomationEngine::saveAutomation(const QString& workspaceId, const QStri
         return {};
     }
 
+    const auto actionsDiffer = [](const QList<AutomationAction>& lhs,
+                                  const QList<AutomationAction>& rhs) {
+        if (lhs.size() != rhs.size()) {
+            return true;
+        }
+        for (qsizetype index = 0; index < lhs.size(); ++index) {
+            const AutomationAction& before = lhs.at(index);
+            const AutomationAction& after = rhs.at(index);
+            if (before.type != after.type || before.target != after.target ||
+                before.delayMs != after.delayMs || before.conditions != after.conditions ||
+                before.requiredPermissions != after.requiredPermissions ||
+                before.confirmBeforeRun != after.confirmBeforeRun) {
+                return true;
+            }
+        }
+        return false;
+    };
+
     Automation automation;
-    automation.id = id.isEmpty() ? QUuid::createUuid().toString(QUuid::WithoutBraces) : id;
+    if (id.isEmpty()) {
+        automation.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    } else {
+        const QList<Automation> stored = m_repository->automations(workspaceId);
+        const auto found = std::find_if(stored.cbegin(), stored.cend(),
+                                        [&id](const Automation& item) { return item.id == id; });
+        if (found == stored.cend()) {
+            setSaveError(QStringLiteral("A automatização indicada já não existe."));
+            return {};
+        }
+        automation = *found;
+        // O editor envia só tipo/destino/atraso; manter os ids evita revogar consentimento à toa.
+        for (qsizetype index = 0; index < qMin(actions.size(), automation.actions.size());
+             ++index) {
+            actions[index].id = automation.actions.at(index).id;
+        }
+    }
+    const QString newTrigger = trigger.trimmed().toLower();
+    const bool configChanged =
+        automation.trigger != newTrigger || actionsDiffer(automation.actions, actions);
     automation.workspaceId = workspaceId;
     automation.name = name.trimmed();
-    automation.trigger = trigger.trimmed().toLower();
-    automation.enabled = true;
+    automation.trigger = newTrigger;
     automation.actions = actions;
+    // Uma edição existente não apaga variáveis, condições, permissões nem consentimento.
+    if (!id.isEmpty() && configChanged) {
+        ++automation.consentRevision;
+        automation.consentRevisionAtGrant = -1;
+    }
 
     QString error;
     if (!m_repository->saveAutomation(automation, &error)) {
@@ -315,16 +353,16 @@ void AutomationEngine::executeNext(const QString& runId) {
             entry.workspaceId = pending.automation.workspaceId;
             entry.desktopId = action.target;
             entry.type = QStringLiteral("application");
-            m_launcher->launch(entry,
-                               [this, runId, target = action.target](const LaunchResult& result) {
-                const bool failed = result.status != LaunchStatus::Launched;
-                recordStep(runId,
-                           QStringLiteral("%1: %2 — %3")
-                               .arg(failed ? QStringLiteral("Falha") : QStringLiteral("launch"),
-                                    target, result.message),
-                           failed);
-                continueAfter(runId, 0);
-            });
+            m_launcher->launch(
+                entry, [this, runId, target = action.target](const LaunchResult& result) {
+                    const bool failed = result.status != LaunchStatus::Launched;
+                    recordStep(runId,
+                               QStringLiteral("%1: %2 — %3")
+                                   .arg(failed ? QStringLiteral("Falha") : QStringLiteral("launch"),
+                                        target, result.message),
+                               failed);
+                    continueAfter(runId, 0);
+                });
             return;
         }
         continueAfter(runId, 0);
@@ -333,11 +371,12 @@ void AutomationEngine::executeNext(const QString& runId) {
     if (action.type == QStringLiteral("openUrl")) {
         const QUrl url(action.target, QUrl::TolerantMode);
         const QString scheme = url.scheme();
-        const bool supported = scheme == QStringLiteral("http") || scheme == QStringLiteral("https") ||
-                               scheme == QStringLiteral("mailto") || scheme == QStringLiteral("file");
-        const bool validFile = scheme != QStringLiteral("file") ||
-                               (safeTarget(url.toLocalFile()) &&
-                                QFileInfo::exists(url.toLocalFile()));
+        const bool supported =
+            scheme == QStringLiteral("http") || scheme == QStringLiteral("https") ||
+            scheme == QStringLiteral("mailto") || scheme == QStringLiteral("file");
+        const bool validFile =
+            scheme != QStringLiteral("file") ||
+            (safeTarget(url.toLocalFile()) && QFileInfo::exists(url.toLocalFile()));
         if (!url.isValid() || !supported || !validFile) {
             recordStep(runId, QStringLiteral("Falha: URL não suportada ou inválida."), true);
         } else {
@@ -364,8 +403,7 @@ void AutomationEngine::executeNext(const QString& runId) {
         continueAfter(runId, 0);
         return;
     }
-    recordStep(runId,
-               QStringLiteral("Falha: acção desconhecida '%1'.").arg(action.type), true);
+    recordStep(runId, QStringLiteral("Falha: acção desconhecida '%1'.").arg(action.type), true);
     continueAfter(runId, 0);
 }
 
@@ -388,8 +426,7 @@ void AutomationEngine::recordStep(const QString& runId, const QString& line, boo
     }
 }
 
-void AutomationEngine::finish(const QString& runId, const QString& status,
-                              const QString& logLine) {
+void AutomationEngine::finish(const QString& runId, const QString& status, const QString& logLine) {
     if (!m_pending.contains(runId)) {
         return;
     }

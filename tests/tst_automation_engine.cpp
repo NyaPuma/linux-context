@@ -71,10 +71,10 @@ class AutomationEngineTest final : public QObject {
         QSignalSpy finished(&engine, &AutomationEngine::runFinished);
 
         (void)engine.run(automation(QStringLiteral("manual"),
-                              {action(QStringLiteral("delay"), {}, 30),
-                               action(QStringLiteral("launch"), QStringLiteral("app-1")),
-                               action(QStringLiteral("delay"), {}, 20),
-                               action(QStringLiteral("launch"), QStringLiteral("app-2"))}));
+                                    {action(QStringLiteral("delay"), {}, 30),
+                                     action(QStringLiteral("launch"), QStringLiteral("app-1")),
+                                     action(QStringLiteral("delay"), {}, 20),
+                                     action(QStringLiteral("launch"), QStringLiteral("app-2"))}));
 
         QTRY_COMPARE(finished.count(), 1);
         const AutomationRun run = finished.at(0).at(0).value<AutomationRun>();
@@ -84,8 +84,7 @@ class AutomationEngineTest final : public QObject {
         QVERIFY(run.log.at(1).contains(QStringLiteral("app-1")));
         QVERIFY(run.log.at(2).startsWith(QStringLiteral("delay:")));
         QVERIFY(run.log.at(3).contains(QStringLiteral("app-2")));
-        QCOMPARE(launcher.targets, (QStringList{QStringLiteral("app-1"),
-                                               QStringLiteral("app-2")}));
+        QCOMPARE(launcher.targets, (QStringList{QStringLiteral("app-1"), QStringLiteral("app-2")}));
         QVERIFY(!run.startedAt.isNull());
         QVERIFY(!run.finishedAt.isNull());
     }
@@ -103,9 +102,8 @@ class AutomationEngineTest final : public QObject {
         AutomationEngine engine(nullptr, &launcher, &history);
         QSignalSpy finished(&engine, &AutomationEngine::runFinished);
         const QString runId = engine.run(automation(
-            QStringLiteral("manual"),
-            {action(QStringLiteral("delay"), {}, 200),
-             action(QStringLiteral("launch"), QStringLiteral("app-3"))}));
+            QStringLiteral("manual"), {action(QStringLiteral("delay"), {}, 200),
+                                       action(QStringLiteral("launch"), QStringLiteral("app-3"))}));
         QVERIFY(!runId.isEmpty());
         QTimer::singleShot(10, &engine, [&engine, runId] { engine.cancel(runId); });
 
@@ -132,7 +130,7 @@ class AutomationEngineTest final : public QObject {
         QSignalSpy finished(&engine, &AutomationEngine::runFinished);
 
         (void)engine.run(automation(QStringLiteral("manual"),
-                              {action(QStringLiteral("rm -rf /"), QStringLiteral("app-4"))}));
+                                    {action(QStringLiteral("rm -rf /"), QStringLiteral("app-4"))}));
 
         QTRY_COMPARE(finished.count(), 1);
         const AutomationRun run = finished.at(0).at(0).value<AutomationRun>();
@@ -224,9 +222,8 @@ class AutomationEngineTest final : public QObject {
         QCOMPARE(stored.size(), AutomationRepository::kMaxRuns);
         QVERIFY(stored.at(0).id == lastId);
         QVERIFY(!stored.at(0).status.isEmpty());
-        QVERIFY(std::none_of(stored.cbegin(), stored.cend(), [&firstId](const AutomationRun& run) {
-            return run.id == firstId;
-        }));
+        QVERIFY(std::none_of(stored.cbegin(), stored.cend(),
+                             [&firstId](const AutomationRun& run) { return run.id == firstId; }));
     }
 
     void savesAndRunsSavedAutomation() {
@@ -304,6 +301,83 @@ class AutomationEngineTest final : public QObject {
                      .isEmpty());
         QVERIFY(engine.saveError().isEmpty());
         QCOMPARE(repository.automations(workspace->id, &error).size(), 1);
+    }
+
+    void editingPreservesLegacyAutomationConfiguration() {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        Database database(directory.filePath(QStringLiteral("engine.sqlite3")));
+        QString error;
+        QVERIFY2(database.initialize(&error), qPrintable(error));
+        WorkspaceRepository repository(&database);
+        QVERIFY2(repository.initialize(&error), qPrintable(error));
+        const auto workspace = repository.create(QStringLiteral("Preservação"), QString(), &error);
+        QVERIFY2(workspace.has_value(), qPrintable(error));
+
+        AutomationVariable variable;
+        variable.id = QStringLiteral("var-1");
+        variable.name = QStringLiteral("alvo");
+        variable.kind = AutomationVariableKind::Path;
+        variable.value = QStringLiteral("/home/user/alvo");
+        AutomationCondition condition;
+        condition.id = QStringLiteral("cond-1");
+        condition.variableName = QStringLiteral("alvo");
+        condition.op = AutomationConditionOp::IsSet;
+
+        Automation legacy;
+        legacy.id = QStringLiteral("legacy-id");
+        legacy.workspaceId = workspace->id;
+        legacy.name = QStringLiteral("Legada");
+        legacy.trigger = QStringLiteral("manual");
+        legacy.enabled = false;
+        legacy.actions = {action(QStringLiteral("delay"), QString(), 100)};
+        legacy.variables = {variable};
+        legacy.conditions = {condition};
+        legacy.grantedPermissions = {QStringLiteral("setDesktop")};
+        legacy.permissionsVersion = 0;
+        legacy.triggerPath = QStringLiteral("/home/user/entrada");
+        legacy.triggerIntervalMs = 60000;
+        legacy.consentGiven = true;
+        legacy.consentRevision = 5;
+        legacy.consentRevisionAtGrant = 5;
+        QVERIFY2(repository.saveAutomation(legacy, &error), qPrintable(error));
+
+        FakeLauncher launcher;
+        AutomationEngine engine(&repository, &launcher, nullptr);
+        const QString id =
+            engine.saveAutomation(workspace->id, legacy.id, QStringLiteral("Novo nome"),
+                                  QStringLiteral("manual"), {QStringLiteral("delay||100")});
+        QVERIFY2(!id.isEmpty(), qPrintable(engine.saveError()));
+        QCOMPARE(id, legacy.id);
+
+        const Automation edited = repository.automations(workspace->id, &error).constFirst();
+        QVERIFY2(error.isEmpty(), qPrintable(error));
+        QCOMPARE(edited.name, QStringLiteral("Novo nome"));
+        QVERIFY(!edited.enabled);
+        QCOMPARE(edited.permissionsVersion, 0);
+        QCOMPARE(edited.grantedPermissions, QStringList{QStringLiteral("setDesktop")});
+        QCOMPARE(edited.variables.size(), 1);
+        QCOMPARE(edited.variables.first().id, QStringLiteral("var-1"));
+        QCOMPARE(edited.conditions.size(), 1);
+        QCOMPARE(edited.conditions.first().id, QStringLiteral("cond-1"));
+        QCOMPARE(edited.triggerPath, legacy.triggerPath);
+        QCOMPARE(edited.triggerIntervalMs, 60000);
+        QVERIFY(edited.consentGiven);
+        QCOMPARE(edited.consentRevision, 5ULL);
+        QCOMPARE(edited.consentRevisionAtGrant, 5);
+        QCOMPARE(edited.actions.first().delayMs, 100);
+
+        const QString changedId =
+            engine.saveAutomation(workspace->id, legacy.id, QStringLiteral("Novo nome"),
+                                  QStringLiteral("sessionStart"), {QStringLiteral("delay||100")});
+        QVERIFY2(!changedId.isEmpty(), qPrintable(engine.saveError()));
+        const Automation changed = repository.automations(workspace->id, &error).constFirst();
+        QVERIFY2(error.isEmpty(), qPrintable(error));
+        QCOMPARE(changed.trigger, QStringLiteral("sessionstart"));
+        QCOMPARE(changed.consentRevision, 6ULL);
+        QCOMPARE(changed.consentRevisionAtGrant, -1);
+        QCOMPARE(changed.permissionsVersion, 0);
+        QCOMPARE(changed.variables.size(), 1);
     }
 };
 
