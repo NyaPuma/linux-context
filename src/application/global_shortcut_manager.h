@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QHash>
+#include <QList>
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -41,6 +42,10 @@ class GlobalShortcutManager : public QObject {
     [[nodiscard]] virtual bool isGlobalShortcutAvailable(const QKeySequence& sequence,
                                                          const QString& component) const;
     virtual bool registerShortcut(QAction* action, const QKeySequence& sequence);
+    // Costuras para testes sem daemon: leitura, restauro e remoção no KGlobalAccel.
+    [[nodiscard]] virtual QList<QKeySequence> storedShortcut(QAction* action) const;
+    virtual void autoloadShortcut(QAction* action);
+    virtual void removeStoredShortcuts(QAction* action);
 
   private:
     void removeAction(const QString& workspaceId);

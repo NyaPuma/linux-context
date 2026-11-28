@@ -168,12 +168,13 @@ Kirigami.ScrollablePage {
                             text: modelData.shortcut
                             placeholderText: i18n("Vazio desactiva")
                             onEditingFinished: {
-                                const accepted = text.length === 0
-                                                 ? settingsModel.clearGlobalShortcut(modelData.id)
-                                                 : settingsModel.setGlobalShortcut(modelData.id, text)
-                                if (!accepted) {
-                                    text = modelData.shortcut
+                                if (text.length === 0) {
+                                    settingsModel.clearGlobalShortcut(modelData.id)
+                                } else {
+                                    settingsModel.setGlobalShortcut(modelData.id, text)
                                 }
+                                // Mostrar sempre o valor que o daemon manteve, não o introduzido.
+                                text = modelData.shortcut
                             }
                             Accessible.name: i18n("Atalho global para %1", modelData.name)
                         }

@@ -5,7 +5,9 @@
 #include <QDBusInterface>
 #include <QDBusObjectPath>
 #include <QDBusReply>
+#include <QHash>
 #include <QKeySequence>
+#include <QList>
 #include <QScopeGuard>
 #include <QSignalSpy>
 #include <QUuid>
@@ -30,23 +32,44 @@ QString canonical(const QString& value) {
         .toString(QKeySequence::PortableText);
 }
 
-class ConflictingManager final : public GlobalShortcutManager {
+bool liveGlobalAccelAvailable() {
+    QDBusInterface bus(QStringLiteral("org.freedesktop.DBus"),
+                       QStringLiteral("/org/freedesktop/DBus"),
+                       QStringLiteral("org.freedesktop.DBus"));
+    const QDBusReply<QStringList> names = bus.call(QStringLiteral("ListNames"));
+    return names.isValid() && names.value().contains(QStringLiteral("org.kde.kglobalaccel"));
+}
+
+// Costura de registo/leitura em memória: os casos que não dependem do daemon correm sem ele.
+class SeamManager final : public GlobalShortcutManager {
   public:
-    bool externalConflict = true;
+    bool externalConflict = false;
+    bool keepsNothing = false;
 
   protected:
-    [[nodiscard]] bool isGlobalShortcutAvailable(const QKeySequence& keySequence,
-                                                 const QString& component) const override {
-        return !externalConflict &&
-               GlobalShortcutManager::isGlobalShortcutAvailable(keySequence, component);
+    [[nodiscard]] bool isGlobalShortcutAvailable(const QKeySequence&,
+                                                 const QString&) const override {
+        return !externalConflict;
     }
-};
+    bool registerShortcut(QAction* action, const QKeySequence& sequence) override {
+        if (!keepsNothing) {
+            store().insert(action->objectName(), {sequence});
+        }
+        return true;
+    }
+    [[nodiscard]] QList<QKeySequence> storedShortcut(QAction* action) const override {
+        return keepsNothing ? QList<QKeySequence>() : store().value(action->objectName());
+    }
+    void autoloadShortcut(QAction*) override {}
+    void removeStoredShortcuts(QAction* action) override {
+        store().remove(action->objectName());
+    }
 
-// Simula o daemon a devolver zero teclas após o registo.
-class EmptyKeptManager final : public GlobalShortcutManager {
-  protected:
-    bool registerShortcut(QAction* action, const QKeySequence&) override {
-        return GlobalShortcutManager::registerShortcut(action, QKeySequence());
+  private:
+    // Partilhado entre managers para simular a persistência do daemon entre arranques.
+    static QHash<QString, QList<QKeySequence>>& store() {
+        static QHash<QString, QList<QKeySequence>> sequences;
+        return sequences;
     }
 };
 
@@ -69,7 +92,7 @@ class GlobalShortcutsTest final : public QObject {
 };
 
 void GlobalShortcutsTest::registerReadChangeClear() {
-    GlobalShortcutManager manager;
+    SeamManager manager;
     const auto cleanup = qScopeGuard([&manager]() { manager.unregisterAll(); });
     const QString id = uniqueWorkspaceId();
     manager.sync({id});
@@ -93,7 +116,7 @@ void GlobalShortcutsTest::registerReadChangeClear() {
 }
 
 void GlobalShortcutsTest::duplicateInsideAppRejected() {
-    GlobalShortcutManager manager;
+    SeamManager manager;
     const auto cleanup = qScopeGuard([&manager]() { manager.unregisterAll(); });
     const QString first = uniqueWorkspaceId();
     const QString second = uniqueWorkspaceId();
@@ -110,7 +133,8 @@ void GlobalShortcutsTest::duplicateInsideAppRejected() {
 }
 
 void GlobalShortcutsTest::externalConflictRejected() {
-    ConflictingManager manager;
+    SeamManager manager;
+    manager.externalConflict = true;
     const auto cleanup = qScopeGuard([&manager]() { manager.unregisterAll(); });
     const QString id = uniqueWorkspaceId();
     manager.sync({id});
@@ -122,8 +146,7 @@ void GlobalShortcutsTest::externalConflictRejected() {
 }
 
 void GlobalShortcutsTest::unchangedSequenceIsNotAConflict() {
-    ConflictingManager manager;
-    manager.externalConflict = false;
+    SeamManager manager;
     const auto cleanup = qScopeGuard([&manager]() { manager.unregisterAll(); });
     const QString id = uniqueWorkspaceId();
     manager.sync({id});
@@ -137,7 +160,8 @@ void GlobalShortcutsTest::unchangedSequenceIsNotAConflict() {
 }
 
 void GlobalShortcutsTest::keptSequenceIsReadBack() {
-    EmptyKeptManager manager;
+    SeamManager manager;
+    manager.keepsNothing = true;
     const auto cleanup = qScopeGuard([&manager]() { manager.unregisterAll(); });
     const QString id = uniqueWorkspaceId();
     manager.sync({id});
@@ -148,7 +172,7 @@ void GlobalShortcutsTest::keptSequenceIsReadBack() {
 }
 
 void GlobalShortcutsTest::activationRequestedWithoutServiceCall() {
-    GlobalShortcutManager manager;
+    SeamManager manager;
     const QString id = uniqueWorkspaceId();
     manager.sync({id});
 
@@ -163,6 +187,9 @@ void GlobalShortcutsTest::activationRequestedWithoutServiceCall() {
 }
 
 void GlobalShortcutsTest::dbusDispatchRequestsActivation() {
+    if (!liveGlobalAccelAvailable()) {
+        QSKIP("Serviço org.kde.kglobalaccel ausente: o despacho D-Bus exige o daemon do KDE.");
+    }
     GlobalShortcutManager manager;
     const auto cleanup = qScopeGuard([&manager]() { manager.unregisterAll(); });
     const QString id = uniqueWorkspaceId();
@@ -189,6 +216,9 @@ void GlobalShortcutsTest::dbusDispatchRequestsActivation() {
 }
 
 void GlobalShortcutsTest::restoredShortcutPersistsWithoutConflict() {
+    if (!liveGlobalAccelAvailable()) {
+        QSKIP("Serviço org.kde.kglobalaccel ausente: a persistência real exige o daemon do KDE.");
+    }
     const QString id = uniqueWorkspaceId();
     const QString key = sequence(32);
     {
@@ -218,7 +248,7 @@ void GlobalShortcutsTest::syncRemovesMissingAndArchived() {
     const QString archived = uniqueWorkspaceId();
 
     {
-        GlobalShortcutManager manager;
+        SeamManager manager;
         manager.sync({kept, removed, archived});
         QVERIFY(manager.setShortcut(kept, sequence(25)));
         QVERIFY(manager.setShortcut(removed, sequence(26)));
@@ -235,7 +265,7 @@ void GlobalShortcutsTest::syncRemovesMissingAndArchived() {
     }
 
     {
-        GlobalShortcutManager manager;
+        SeamManager manager;
         const auto cleanup = qScopeGuard([&manager]() { manager.unregisterAll(); });
         manager.sync({kept, removed, archived});
         QCOMPARE(manager.shortcut(kept), canonical(sequence(25)));
@@ -245,7 +275,7 @@ void GlobalShortcutsTest::syncRemovesMissingAndArchived() {
 }
 
 void GlobalShortcutsTest::emptySequenceRejected() {
-    GlobalShortcutManager manager;
+    SeamManager manager;
     const auto cleanup = qScopeGuard([&manager]() { manager.unregisterAll(); });
     const QString id = uniqueWorkspaceId();
     manager.sync({id});
