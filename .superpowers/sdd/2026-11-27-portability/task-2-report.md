@@ -3,7 +3,7 @@
 ## Entrega
 
 - `src/infrastructure/hyprland/hyprland_backend.h/.cpp`: `HyprlandBackend final : QObject, WindowManagerBackend`.
-- `tests/tst_hyprland_backend.cpp`: 11 casos com `QLocalServer`/`QLocalSocket` falso; alvo `hyprland-backend` em `tests/CMakeLists.txt`.
+- `tests/tst_hyprland_backend.cpp`: 9 slots de teste com `QLocalServer`/`QLocalSocket` falso; alvo `hyprland-backend` em `tests/CMakeLists.txt` (o QtTest reportava 11 `PASS` incluindo `initTestCase`/`cleanupTestCase`).
 - Nenhuma alteração a `main.cpp`, fábrica, KWin, UI, dependências ou roadmap de suporte.
 
 ## Protocolo implementado
@@ -42,7 +42,7 @@ fechada após cada resposta.
 - Falha confirmada antes da implementação: configure/build com o teste novo e sem o cabeçalho
   falhou em `tests/CMakeLists.txt:525` (`Cannot find source file`).
 - `cmake --preset dev && cmake --build --preset dev -j 4`: limpo, sem avisos do compilador.
-- `ctest --preset dev`: **21/21** aprovados em 15,09 s (inclui `hyprland-backend` com 11 casos).
+- `ctest --preset dev`: **21/21** aprovados em 15,09 s (inclui `hyprland-backend` com 9 slots, 11 `PASS` com `initTestCase`/`cleanupTestCase`).
 - `clang-format -i` nos três ficheiros C++; `git diff --check` limpo.
 - `clang-tidy -p build/dev` não concluiu: o clang local rejeita `-mno-direct-extern-access` do
   compile DB gerado pelo GCC (erro de frontend, não do código). Avisos restantes são os mesmos
@@ -54,3 +54,31 @@ fechada após cada resposta.
   Hyprland real (não instalado nesta máquina). Nenhuma captura ou afirmação de suporte real.
 - Sem factory, wiring, movimentação de janelas, persistência de IDs ou shell. `serialNumber`
   vazio e nenhuma capacidade global anunciada até prova de conceito futura.
+
+## Fix round 1
+
+Achados da revisão (1 Medium, 4 Low) corrigidos:
+
+1. **Medium — `resourceName`:** `parseWindows()` passa a preencher `resourceClass` e
+   `resourceName` a partir de `class` (Hyprland não expõe `instance` como o Sway).
+   `mapsWindowsFromClients` afirma ambos para as duas janelas.
+2. **Low — limite de tamanho:** `rejectsOversizedPayload` envia 4 MiB + 1 byte (acima de
+   `kMaxPayloadBytes`) e afirma `lastError()` com `demasiado grande`, exercitando o ramo
+   exacto do limite em vez de um payload válido de 2 MiB.
+3. **Low — `countWorkspaces()` fail-closed:** passa a devolver `bool` e a preencher `error`
+   para JSON inválido, tipo não-array, array acima de 2000 itens e elemento não-objecto;
+   `listDisplays()` propaga `Failed`. Novo slot `rejectsInvalidWorkspaces` cobre o JSON
+   inválido e o array com 2001 workspaces (dentro do limite de bytes).
+4. **Low — falha de ligação:** o handler de `errorOccurred` considera também pedidos em
+   espera (`m_queue`), pelo que `ConnectionRefusedError`/`ServerNotFoundError` antes de
+   `connected()` devolvem de imediato `Hyprland IPC: <errorString>` em vez de esperar o
+   timeout com mensagem enganadora. Novo slot `surfacesConnectionFailures` remove o
+   socket do servidor falso e afirma que o erro não é `tempo limite`.
+5. **Low — contagem incorrecta:** a secção inicial passa a distinguir 9 slots de teste das
+   11 linhas `PASS` do QtTest (que incluem `initTestCase`/`cleanupTestCase`). Nenhum outro
+   documento repetia o número errado.
+
+Verificação do fix: `clang-format -i` nos ficheiros C++ alterados, `git diff --check` limpo,
+`cmake --build --preset dev -j 4` sem avisos e `ctest --preset dev` **21/21** aprovados
+em 15,58 s; `hyprland-backend` tem agora 11 slots (13 `PASS` incluindo init/cleanup).
+O grau de evidência mantém-se: servidor IPC falso, sem sessão Hyprland real.

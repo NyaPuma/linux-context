@@ -126,6 +126,8 @@ QList<WindowInfo> parseWindows(const QByteArray& payload, QString* error) {
             return {};
         }
         info.resourceClass = optionalText(client.value(QStringLiteral("class")));
+        // Hyprland expõe apenas "class" para a classe e o nome do recurso.
+        info.resourceName = info.resourceClass;
         info.appId = info.resourceClass;
         info.title = optionalText(client.value(QStringLiteral("title")));
         info.outputName = optionalText(client.value(QStringLiteral("monitorName")));
@@ -172,16 +174,22 @@ QList<DisplayInfo> parseDisplays(const QByteArray& payload, QString* error) {
     return displays;
 }
 
-void countWorkspaces(const QByteArray& payload, QList<DisplayInfo>& displays) {
+bool countWorkspaces(const QByteArray& payload, QList<DisplayInfo>& displays, QString* error) {
     QJsonParseError parseError;
     const QJsonDocument document = QJsonDocument::fromJson(payload, &parseError);
-    if (parseError.error != QJsonParseError::NoError || !document.isArray() ||
-        document.array().size() > kMaxItems) {
-        return;
+    if (parseError.error != QJsonParseError::NoError || !document.isArray()) {
+        setError(error, QStringLiteral("lista de workspaces Hyprland inválida"));
+        return false;
     }
-    for (const QJsonValue value : document.array()) {
+    const QJsonArray workspaces = document.array();
+    if (workspaces.size() > kMaxItems) {
+        setError(error, QStringLiteral("demasiadas workspaces Hyprland"));
+        return false;
+    }
+    for (const QJsonValue value : workspaces) {
         if (!value.isObject()) {
-            continue;
+            setError(error, QStringLiteral("workspace Hyprland inválida"));
+            return false;
         }
         const QString output = value.toObject().value(QStringLiteral("monitor")).toString();
         if (output.isEmpty()) {
@@ -193,6 +201,7 @@ void countWorkspaces(const QByteArray& payload, QList<DisplayInfo>& displays) {
             }
         }
     }
+    return true;
 }
 
 } // namespace
@@ -321,7 +330,8 @@ void HyprlandBackend::openSocket() {
                 if (error == QLocalSocket::PeerClosedError) {
                     return; // fim de fluxo normal: tratado em disconnected()
                 }
-                if (m_current.has_value()) {
+                // A ligação pode falhar antes de connected(): m_current ainda está vazio.
+                if (m_current.has_value() || !m_queue.isEmpty()) {
                     failAll(QStringLiteral("Hyprland IPC: %1").arg(m_socket->errorString()));
                 }
             });
@@ -456,7 +466,11 @@ void HyprlandBackend::listDisplays(std::function<void(BackendResult)> callback) 
                                   {}});
                         return;
                     }
-                    countWorkspaces(workspaces, displays);
+                    QString workspacesError;
+                    if (!countWorkspaces(workspaces, displays, &workspacesError)) {
+                        callback({CapabilityStatus::Failed, workspacesError, {}});
+                        return;
+                    }
                     callback({CapabilityStatus::Supported, {}, {}, displays});
                 });
     });
