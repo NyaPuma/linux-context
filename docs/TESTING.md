@@ -706,7 +706,7 @@ cmake --preset dev && cmake --build --preset dev -j 4 && ctest --preset dev --ou
   10/19 automation-engine, 11/19 plugin-registry, 12/19 desktop-environment,
   13/19 window-identity, 14/19 window-matcher, 15/19 window-startup-tracker,
   16/19 instance-controller, 17/19 automation-triggers,
-  18/19 global-shortcuts (11 casos), 19/19 plugin-tool
+  18/19 global-shortcuts (10 casos), 19/19 plugin-tool
 cmake --preset release && cmake --build --preset release -j 4 && ctest --preset release --output-on-failure
   exit 0; build completo [176/176]; 100% tests passed out of 19; Total Test time (real) =   6.76 sec
 ```
@@ -719,8 +719,11 @@ validação e remoção usam agora uma costura de registo/leitura em memória (`
 `autoloadShortcut` e `removeStoredShortcuts` são virtuais protegidos) e correm mesmo sem daemon;
 os dois casos que exigem o serviço real (`dbusDispatchRequestsActivation` e
 `restoredShortcutPersistsWithoutConflict`) detectam `org.kde.kglobalaccel` em
-`ListNames` e terminam com `QSKIP` quando o serviço não existe — 10 passam e 2 saltam
-(`dbus-run-session -- build/dev/bin/tst_global_shortcuts`: `Totals: 10 passed, 0 failed, 2 skipped`).
+`ListNames` e terminam com `QSKIP` quando o serviço não existe. O alvo tem 10 slots: sem daemon,
+8 passam e 2 saltam (`dbus-run-session -- build/dev/bin/tst_global_shortcuts`:
+`Totals: 10 passed, 0 failed, 2 skipped` — os `10 passed` incluem `initTestCase` e
+`cleanupTestCase`); com daemon, `Totals: 12 passed, 0 failed, 0 skipped` (10 slots + as duas
+entradas do harness).
 
 ### Formatação, análise estática e validadores
 
@@ -805,7 +808,7 @@ algumas dessas observações não têm artefacto cometido (detalhes no relatóri
   exit 124) — não é verificação visual nem prova de comportamento do compositor.
 - `unit-tested` com daemon vivo: persistência e despacho D-Bus de atalhos usam o `kglobalacceld`
   da sessão, sem Plasma Wayland. Sem o serviço `org.kde.kglobalaccel`, os dois casos reais são
-  `QSKIP` e os outros nove correm com a costura de registo em memória (incluindo conflito,
+  `QSKIP` e os outros oito casos correm com a costura de registo em memória (incluindo conflito,
   idempotência e validação).
 - `unverified`: conflito real com outra aplicação, alteração no kcm enquanto a app corre, tema
   escuro/escala 150 % e setas/Enter no menu, plugins executados, Fase 7 (outros compositores) e

@@ -113,7 +113,7 @@ pacote `kglobalaccel` já usado por `find_package(KF6 COMPONENTS GlobalAccel)`.
 | Achado | Alteração | Evidência de cobertura |
 |---|---|---|
 | **C1** — CI/README não instalavam `kglobalaccel` | `kglobalaccel` acrescentado à lista do job `build-test` em `.github/workflows/ci.yml` e ao `pacman -S` do README; nota em `docs/DEVELOPMENT_SETUP.md` e item em `docs/RELEASE_CHECKLIST.md` | `pacman -Qi kglobalaccel` → `Nome : kglobalaccel`, `Versão : 6.32.0-1.1`, `Grupos : kf6`; `pacman -Ql kglobalaccel \| grep cmake` → `KF6GlobalAccelConfig.cmake`. Configure/build/test locais continuam com exit 0 (o pacote já estava instalado; a correção é para máquina limpa/CI) |
-| **I1** — teste exigia daemon vivo | `storedShortcut`, `autoloadShortcut` e `removeStoredShortcuts` passaram a virtuals protegidos em `GlobalShortcutManager`; `tests/tst_global_shortcuts.cpp` usa uma costura `SeamManager` (registo/leitura em memória) para nove casos, e detecta `org.kde.kglobalaccel` em `ListNames` com `QSKIP` nos dois casos reais (despacho D-Bus e persistência). Documentado em `docs/TESTING.md` e `docs/RELEASE_CHECKLIST.md` | Com daemon: `ctest --preset dev` e release 19/19. Sem daemon: `dbus-run-session -- ctest --preset dev --output-on-failure` → 19/19 (`8.92 s`, os `QSKIP` não falham o alvo) e `ctest -V -R '^global-shortcuts$'` → `10 passed, 0 failed, 2 skipped`; conflito/idempotência/validação/remoção continuam `PASS` |
+| **I1** — teste exigia daemon vivo | `storedShortcut`, `autoloadShortcut` e `removeStoredShortcuts` passaram a virtuals protegidos em `GlobalShortcutManager`; `tests/tst_global_shortcuts.cpp` usa uma costura `SeamManager` (registo/leitura em memória) para oito casos (nove instâncias, porque `syncRemovesMissingAndArchived` cria dois managers), e detecta `org.kde.kglobalaccel` em `ListNames` com `QSKIP` nos dois casos reais (despacho D-Bus e persistência). Documentado em `docs/TESTING.md` e `docs/RELEASE_CHECKLIST.md` | O alvo tem **10 slots**: com daemon, `Totals: 12 passed` (10 slots + `initTestCase`/`cleanupTestCase`); sem daemon, 8 slots `PASS` e 2 `QSKIP`, com `Totals: 10 passed, 0 failed, 2 skipped` (de novo com as duas entradas do harness). `ctest --preset dev`/release mantêm 19/19 com e sem daemon; conflito/idempotência/validação/remoção continuam `PASS` |
 | **I2** — inflação de grau de evidência | Smoke de `timeout 8s` rebaixado para `smoke / sem erros de runtime` em `docs/capability-matrix.md`, `docs/TESTING.md`, `docs/decisions/ADR-0010-extensibility.md` e neste relatório; persistência passa a `unit-tested` com `kglobalacceld` vivo (sem Plasma Wayland) em `docs/SECURITY_AUDIT.md` e `docs/PLATFORM_SUPPORT.md`. `actual compositor verification` fica reservado ao menu/diálogos `task2-*.png` | `grep -rE 'arranque com atalhos\|persistência foi exercitada\|teste real de persistência\|foco por tab em Plasma Wayland real' --include='*.md' docs/ README.md` → nenhum resultado; tabela de graus de evidência actualizada com parágrafo explícito |
 | **Task 4 Low** — intervalo de código `8acd690..c5dda0a` | Corrigido para `8acd690..365dc65` em `docs/ROADMAP.md:149` e `docs/SECURITY_AUDIT.md:14` (o commit de QA também alterou código) | `grep -rn '8acd690\.\.c5dda0a' --include='*.md' docs/ README.md` → nenhum resultado |
 | **Task 4 Low** — relatório sobrestimava documentação de `applicationName` | O ponto «Carry-forwards da Task 1» agora diz que a limitação está em ADR-0010, SECURITY_AUDIT, ROADMAP e PLATFORM_SUPPORT, e **não** em TESTING | Revisão do texto e `grep applicationName` em `docs/` (ADR-0010:44, SECURITY_AUDIT:405/512/515, ROADMAP:164 e PLATFORM_SUPPORT:110) |
@@ -136,9 +136,13 @@ cmake --preset release && cmake --build --preset release -j 4 -> exit 0, [35/35]
 ctest --preset release --output-on-failure          -> exit 0, 100% tests passed out of 19, 8.99 s
 dbus-run-session -- ctest --preset dev --output-on-failure
   exit 0, 100% tests passed out of 19, 8.92 s
+grep -c '^void GlobalShortcutsTest::' tests/tst_global_shortcuts.cpp
+  10 slots (8 com SeamManager, 2 que exigem kglobalacceld)
+build/dev/bin/tst_global_shortcuts (com daemon)
+  Totals: 12 passed, 0 failed, 0 skipped = 10 slots + initTestCase + cleanupTestCase
 dbus-run-session -- ctest --preset dev -V -R '^global-shortcuts$'
-  PASS x10, SKIP x2 (dbusDispatchRequestsActivation, restoredShortcutPersistsWithoutConflict),
-  Totals: 10 passed, 0 failed, 2 skipped; alvo #18 Passed
+  8 slots PASS, 2 SKIP (dbusDispatchRequestsActivation, restoredShortcutPersistsWithoutConflict);
+  Totals: 10 passed, 0 failed, 2 skipped = 8 slots + initTestCase + cleanupTestCase; alvo #18 Passed
 clang-format --dry-run --Werror src/application/global_shortcut_manager.{h,cpp} tests/tst_global_shortcuts.cpp
   exit 0
 git clang-format --diff HEAD                        -> "clang-format did not modify any files"
