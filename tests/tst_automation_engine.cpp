@@ -256,6 +256,26 @@ class AutomationEngineTest final : public QObject {
             QStringLiteral("confirmação")));
     }
 
+    void setDesktopAsksOnceEvenWithGenericConfirmation() {
+        EngineFixture fixture;
+        fixture.engine.setCooldownMs(0);
+        int prompts = 0;
+        fixture.engine.setConfirmationCallback([&prompts](const QString&) {
+            ++prompts;
+            return true;
+        });
+        QSignalSpy finished(&fixture.engine, &AutomationEngine::runFinished);
+        Automation sequence = automation(
+            QStringLiteral("manual"), {action(QStringLiteral("setDesktop"), QStringLiteral("3"))});
+        sequence.actions.first().confirmBeforeRun = true;
+
+        (void)fixture.engine.run(sequence);
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 3000);
+        QCOMPARE(prompts, 1);
+        QVERIFY(finished.at(0).at(0).value<AutomationRun>().log.join(u' ').contains(
+            QStringLiteral("indisponível")));
+    }
+
     void historyIsPersistedAndBounded() {
         QTemporaryDir directory;
         QVERIFY(directory.isValid());
@@ -1078,6 +1098,52 @@ class AutomationEngineTest final : public QObject {
             draftMap(QStringLiteral("Temporizado"), QStringLiteral("timer"), 1000), actions));
         QVERIFY(!engine.saveError().isEmpty());
         QVERIFY(repository.automations(workspace->id, &error).isEmpty());
+    }
+
+    void draftValidationAcceptsPlaceholderConditionValue() {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        Database database(directory.filePath(QStringLiteral("engine.sqlite3")));
+        QString error;
+        QVERIFY2(database.initialize(&error), qPrintable(error));
+
+        AutomationEngine engine(nullptr, nullptr, nullptr);
+        QVariantMap draft =
+            draftMap(QStringLiteral("Condição com variável"), QStringLiteral("manual"));
+        draft.insert(QStringLiteral("variables"),
+                     QVariantList{QVariantMap{{QStringLiteral("name"), QStringLiteral("alvo")},
+                                              {QStringLiteral("kind"), QStringLiteral("Text")},
+                                              {QStringLiteral("value"), QStringLiteral("abc")}}});
+        const QVariantMap conditionValue =
+            QVariantMap{{QStringLiteral("id"), QStringLiteral("c-ph")},
+                        {QStringLiteral("variableName"), QStringLiteral("alvo")},
+                        {QStringLiteral("op"), QStringLiteral("Equals")},
+                        {QStringLiteral("value"), QStringLiteral("${alvo}")}};
+        draft.insert(QStringLiteral("conditions"), QVariantList{conditionValue});
+        AutomationAction encoded = action(QStringLiteral("launch"), QStringLiteral("app-ph"));
+        encoded.conditions = {QStringLiteral("c-ph")};
+
+        QVERIFY2(engine.validateAutomationDraft(draft, encode(encoded)),
+                 qPrintable(engine.saveError()));
+        QVERIFY(engine.saveError().isEmpty());
+
+        QVariantMap unsafe = conditionValue;
+        unsafe.insert(QStringLiteral("value"), QStringLiteral("abc; rm"));
+        QVariantMap invalid = draft;
+        invalid.insert(QStringLiteral("conditions"), QVariantList{unsafe});
+        QVERIFY(!engine.validateAutomationDraft(invalid, encode(encoded)));
+        QVERIFY(!engine.saveError().isEmpty());
+    }
+
+    void overlongEncodedActionIsRejected() {
+        AutomationEngine engine(nullptr, nullptr, nullptr);
+        const QVariantMap draft = draftMap(QStringLiteral("Acção longa"), QStringLiteral("manual"));
+        QVERIFY2(
+            engine.validateAutomationDraft(draft, QStringList{QStringLiteral("launch|app|0|||0")}),
+            qPrintable(engine.saveError()));
+        QVERIFY(!engine.validateAutomationDraft(
+            draft, QStringList{QStringLiteral("launch|app|0|||0|extra")}));
+        QVERIFY(engine.saveError().contains(QStringLiteral("Acção inválida")));
     }
 
     void draftSavePersistsConfigurationAndWorkspaceIsolation() {

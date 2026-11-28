@@ -424,6 +424,7 @@ class WorkspaceSerializerTest final : public QObject {
     void importsOlderSchemasMigratingMissingProfilesAndRules();
     void rejectsInvalidProfilesAndUserRules();
     void exportsSchema4WithVariablesConditionsAndPermissionsRoundTrip();
+    void schema4VariableTriggerPathRoundTrips();
     void importsOlderSchemasWithoutAutomationExtensions();
     void rejectsSchema5WithActionableMessage();
     void rejectsInvalidVariablesAndConditions();
@@ -1181,6 +1182,58 @@ void WorkspaceSerializerTest::exportsSchema4WithVariablesConditionsAndPermission
             .toJson(QJsonDocument::Compact);
     QVERIFY2(WorkspaceSerializer::validate(reexported, &error), qPrintable(error));
     QCOMPARE(rootObject(reexported), root);
+}
+
+void WorkspaceSerializerTest::schema4VariableTriggerPathRoundTrips() {
+    QList<Automation> automations = sampleAutomations();
+    Automation& automation = automations.first();
+    AutomationVariable folder;
+    folder.id = QStringLiteral("var-pasta");
+    folder.name = QStringLiteral("pasta");
+    folder.kind = AutomationVariableKind::Path;
+    folder.value = QDir::homePath();
+    automation.variables.append(folder);
+    automation.triggerPath = QStringLiteral("${pasta}/entrada.txt");
+
+    const QByteArray data =
+        QJsonDocument(WorkspaceSerializer::exportWorkspace(sampleWorkspace(), sampleEntries(),
+                                                           sampleLayout(), automations, {}, {}))
+            .toJson(QJsonDocument::Compact);
+    QCOMPARE(rootObject(data).value(QStringLiteral("schemaVersion")).toInt(), 4);
+    QString error;
+    QVERIFY2(WorkspaceSerializer::validate(data, &error), qPrintable(error));
+
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    Database database(directory.filePath(QStringLiteral("test.sqlite3")));
+    WorkspaceRepository repository(&database);
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+    const auto importedWorkspace = WorkspaceSerializer::importWorkspace(data, &repository, &error);
+    QVERIFY2(importedWorkspace.has_value(), qPrintable(error));
+    const QList<Automation> stored = repository.automations(importedWorkspace->id, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(stored.size(), 1);
+    QCOMPARE(stored.first().triggerPath, QStringLiteral("${pasta}/entrada.txt"));
+
+    const QByteArray reexported =
+        QJsonDocument(WorkspaceSerializer::exportWorkspace(sampleWorkspace(), sampleEntries(),
+                                                           sampleLayout(), stored, {}, {}))
+            .toJson(QJsonDocument::Compact);
+    QVERIFY2(WorkspaceSerializer::validate(reexported, &error), qPrintable(error));
+
+    QJsonObject unsafe = rootObject(data);
+    QJsonObject workspace = unsafe.value(QStringLiteral("workspace")).toObject();
+    QJsonArray automationValues = workspace.value(QStringLiteral("automations")).toArray();
+    QJsonObject triggerConfig =
+        automationValues.at(0).toObject().value(QStringLiteral("triggerConfig")).toObject();
+    triggerConfig.insert(QStringLiteral("path"), QStringLiteral("${pasta}/../../etc/passwd"));
+    QJsonObject unsafeAutomation = automationValues.at(0).toObject();
+    unsafeAutomation.insert(QStringLiteral("triggerConfig"), triggerConfig);
+    automationValues.replace(0, unsafeAutomation);
+    workspace.insert(QStringLiteral("automations"), automationValues);
+    unsafe.insert(QStringLiteral("workspace"), workspace);
+    QVERIFY(!WorkspaceSerializer::validate(QJsonDocument(unsafe).toJson(QJsonDocument::Compact),
+                                           &error));
 }
 
 void WorkspaceSerializerTest::importsOlderSchemasWithoutAutomationExtensions() {

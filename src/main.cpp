@@ -98,7 +98,7 @@ int main(int argc, char* argv[]) {
         [&settingsModel](const QString&) { return settingsModel.confirmBeforeActivate(); });
 
     AutomationTriggerDispatcher triggerDispatcher(&repository, &automationEngine);
-    triggerDispatcher.registerTriggers();
+    triggerDispatcher.registerTriggers(true); // arranque: dispara SessionStart uma vez
 
     QQmlApplicationEngine engine;
     KLocalization::setupLocalizedContext(&engine);

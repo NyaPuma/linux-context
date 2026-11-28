@@ -158,8 +158,9 @@ Kirigami.Page {
                                    ? i18n("Automatização guardada.")
                                    : i18n("Configuração alterada: consentimento revogado. Autoriza e guarda novamente.")
             editor.refreshSaved()
-            // Alterar gatilho/caminho/intervalo exige voltar a registar os observadores.
-            automationTriggers.registerTriggers()
+            // Alterar gatilho/caminho/intervalo exige voltar a registar os observadores,
+            // sem voltar a disparar SessionStart das automatizações já consentidas.
+            automationTriggers.registerTriggers(false)
         } else {
             editor.statusMessage = ""
         }
@@ -706,12 +707,18 @@ Kirigami.Page {
                 }
 
                 Controls.Button {
-                    text: i18n("Executar sequência")
+                    text: editor.savedId.length > 0 ? i18n("Executar guardada")
+                                                    : i18n("Executar sequência")
                     icon.name: "system-run"
                     enabled: workspaceModel.count > 0 && !automationEngine.running
                     onClicked: {
                         if (!editor.validateDraft()) {
                             editor.statusMessage = ""
+                            return
+                        }
+                        if (editor.savedId.length > 0) {
+                            editor.lastRunId = automationEngine.runSaved(
+                                editor.selectedWorkspaceId(), editor.savedId, consentCheck.checked)
                             return
                         }
                         editor.lastRunId = automationEngine.runDraft(editor.selectedWorkspaceId(),

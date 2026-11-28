@@ -1,5 +1,6 @@
 #include "workspace_serializer.h"
 
+#include "application/automation_path_guard.h"
 #include "domain/automation_action.h"
 #include "domain/automation_condition.h"
 #include "domain/automation_variable.h"
@@ -15,7 +16,6 @@
 #include <QJsonValue>
 #include <QRegularExpression>
 #include <QSet>
-#include <QStandardPaths>
 #include <cmath>
 #include <limits>
 
@@ -294,19 +294,10 @@ bool validateLayout(const QJsonValue& value, bool allowSelector, QString* error)
 
 bool safeRuleText(const QString& value); // Definida abaixo, usada também pelas novas secções.
 
-QStringList allowedPathRoots() {
-    QStringList roots{QDir::homePath()};
-    const QString data = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
-    if (!data.isEmpty()) {
-        roots.append(data);
-    }
-    return roots;
-}
-
-// Caminhos guardados podem conter ${nome}; o prefixo literal já tem de ficar dentro de uma raiz.
+// Caminhos guardados podem começar por ${nome}: substitui o placeholder por uma raiz permitida
+// antes de exigir caminho absoluto, tal como o motor faz com o valor real da variável.
 bool validStoredPath(const QString& value) {
-    if (value.isEmpty() || value.size() > maxRuleTextLength || !QDir::isAbsolutePath(value) ||
-        !safeRuleText(value)) {
+    if (value.isEmpty() || value.size() > maxRuleTextLength || !safeRuleText(value)) {
         return false;
     }
     static const QRegularExpression placeholder(
@@ -317,21 +308,12 @@ bool validStoredPath(const QString& value) {
     while (matches.hasNext()) {
         const QRegularExpressionMatch match = matches.next();
         resolved += value.mid(last, match.capturedStart() - last);
-        resolved += QStringLiteral("placeholder");
+        resolved += QDir::homePath();
         last = match.capturedEnd();
     }
     resolved += value.mid(last);
-    if (resolved.contains(QStringLiteral("${"))) {
-        return false;
-    }
-    const QString clean = QDir::cleanPath(resolved);
-    for (const QString& root : allowedPathRoots()) {
-        const QString cleanRoot = QDir::cleanPath(root);
-        if (clean == cleanRoot || clean.startsWith(cleanRoot + QStringLiteral("/"))) {
-            return true;
-        }
-    }
-    return false;
+    return !resolved.contains(QStringLiteral("${")) &&
+           AutomationPathGuard::insideAllowedRoots(resolved);
 }
 
 bool validVariableName(const QString& name) {

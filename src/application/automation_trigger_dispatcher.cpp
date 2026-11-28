@@ -1,6 +1,7 @@
 #include "automation_trigger_dispatcher.h"
 
 #include "application/automation_engine.h"
+#include "application/automation_path_guard.h"
 #include "infrastructure/workspace_repository.h"
 
 #include <QDir>
@@ -8,7 +9,6 @@
 #include <QFileSystemWatcher>
 #include <QLoggingCategory>
 #include <QRegularExpression>
-#include <QStandardPaths>
 #include <QTimer>
 #include <QVariantMap>
 #include <algorithm>
@@ -22,40 +22,9 @@ bool consentValid(const Automation& automation) {
            automation.consentRevisionAtGrant == static_cast<qint64>(automation.consentRevision);
 }
 
-bool insideAllowedRoots(const QString& path) {
-    // canonicalFilePath resolve symlinks: um atalho dentro de $HOME não pode apontar para fora.
-    const QFileInfo info(path);
-    QString canonical = info.canonicalFilePath();
-    if (canonical.isEmpty()) {
-        // O ficheiro ainda não existe (é o que o gatilho espera): resolve a pasta-mãe.
-        const QString parent = QFileInfo(info.absolutePath()).canonicalFilePath();
-        if (!parent.isEmpty()) {
-            canonical = QDir(parent).filePath(info.fileName());
-        }
-    }
-    const QString clean = QDir::cleanPath(canonical.isEmpty() ? path : canonical);
-    QStringList roots{QDir::homePath()};
-    for (const auto location :
-         {QStandardPaths::AppDataLocation, QStandardPaths::AppLocalDataLocation}) {
-        const QString root = QStandardPaths::writableLocation(location);
-        if (!root.isEmpty()) {
-            roots.append(root);
-        }
-    }
-    for (const QString& root : roots) {
-        const QFileInfo rootInfo(root);
-        const QString rootCanonical = rootInfo.canonicalFilePath();
-        const QString cleanRoot = QDir::cleanPath(rootCanonical.isEmpty() ? root : rootCanonical);
-        if (clean == cleanRoot || clean.startsWith(cleanRoot + QStringLiteral("/"))) {
-            return true;
-        }
-    }
-    return false;
-}
-
 bool safeTriggerPath(const QString& path) {
     if (!QDir::isAbsolutePath(path) || path.size() > 256 || path.contains(QStringLiteral("..")) ||
-        path.contains(QStringLiteral("${")) || !insideAllowedRoots(path)) {
+        path.contains(QStringLiteral("${")) || !AutomationPathGuard::insideAllowedRoots(path)) {
         return false;
     }
     return !path.contains(u';') && !path.contains(u'|') && !path.contains(u'`') &&
@@ -117,7 +86,7 @@ AutomationTriggerDispatcher::~AutomationTriggerDispatcher() {
     shutdown();
 }
 
-void AutomationTriggerDispatcher::registerTriggers() {
+void AutomationTriggerDispatcher::registerTriggers(bool fireSessionStart) {
     shutdown();
     if (m_repository == nullptr || m_engine == nullptr) {
         return;
@@ -135,7 +104,7 @@ void AutomationTriggerDispatcher::registerTriggers() {
             continue;
         }
         for (const Automation& automation : automations) {
-            registerAutomation(workspace.id, automation);
+            registerAutomation(workspace.id, automation, fireSessionStart);
         }
     }
     if (!m_registrations.isEmpty()) {
@@ -144,14 +113,17 @@ void AutomationTriggerDispatcher::registerTriggers() {
 }
 
 void AutomationTriggerDispatcher::registerAutomation(const QString& workspaceId,
-                                                     const Automation& automation) {
+                                                     const Automation& automation,
+                                                     bool fireSessionStart) {
     if (!automation.enabled || !consentValid(automation)) {
         return;
     }
     switch (AutomationEngine::triggerKindOf(automation.trigger)) {
     case TriggerKind::SessionStart:
         addRegistration(workspaceId, automation, QStringLiteral("active"));
-        (void)m_engine->run(automation, automation.id, {}, true);
+        if (fireSessionStart) {
+            (void)m_engine->run(automation, automation.id, {}, true);
+        }
         break;
     case TriggerKind::FileAppeared:
         registerFileAppeared(workspaceId, automation);
@@ -199,14 +171,14 @@ void AutomationTriggerDispatcher::registerFileAppeared(const QString& workspaceI
 
 void AutomationTriggerDispatcher::registerTimer(const QString& workspaceId,
                                                 const Automation& automation) {
-    if (automation.triggerIntervalMs <= 0) {
+    if (automation.triggerIntervalMs < kMinAutomationIntervalMs ||
+        automation.triggerIntervalMs > kMaxAutomationIntervalMs) {
         addRegistration(workspaceId, automation, QStringLiteral("trigger interval invalid"));
         return;
     }
     auto* timer = new QTimer(this);
     timer->setObjectName(automation.id);
-    timer->setInterval(std::clamp(automation.triggerIntervalMs, kMinAutomationIntervalMs,
-                                  kMaxAutomationIntervalMs));
+    timer->setInterval(automation.triggerIntervalMs);
     connect(timer, &QTimer::timeout, this, [this, id = automation.id]() { fire(id); });
     m_timers.insert(automation.id, timer);
     m_automations.insert(automation.id, automation);

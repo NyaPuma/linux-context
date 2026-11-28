@@ -118,10 +118,10 @@ sem iniciar backends GNOME/Sway/Hyprland nem execução de plugins.
 
 **Saída:** motor de automatização útil, auditável e previsível.
 
-**Estado (concluído em 2026-11-28, Tasks 1-5, `64da716..bbdb209`):** esquema 4 e migração
+**Estado (concluído em 2026-11-28, Tasks 1-5, código em `64da716..bbdb209`, documentação final em `ee21b49`):** esquema 4 e migração
 SQLite 6 transaccional com preservação de automações v5 em modo legado. QA final: dev **17/17**
-alvos (6,54 s) e release **17/17** (6,24 s), com `automation-engine` 29 casos e
-`automation-triggers` 11 casos; `git clang-format --diff HEAD` e `git diff --check` limpos,
+alvos (7,46 s) e release **17/17** (6,54 s), com `automation-engine` 32 casos e
+`automation-triggers` 12 casos; `git clang-format --diff HEAD` e `git diff --check` limpos,
 `clang-tidy` com compile DB filtrada sem erros, `clazy-standalone` sem erros e validadores limpos
 (comandos e saídas em `docs/TESTING.md`). Quatro graus de evidência inalterados: `unit-tested`
 para motor, gatilhos, migração 6 e esquema 4; `simulated backend` nos testes com repositório e
