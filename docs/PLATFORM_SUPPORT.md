@@ -8,9 +8,9 @@ Linux é a única plataforma-alvo, mas não existe uma API universal de gestão 
 |---|---:|---|---|
 | KDE Plasma 6 / Wayland | 1 | KWin Script + protocolo `org.linuxcontext.kwin.v2` + D-Bus de sessão | Backend validado em sessão real; capacidades em `docs/capability-matrix.md` |
 | KDE Plasma / X11 | 2 | APIs KDE/X11 existentes, se justificadas | Detectável; sem backend validado (por validar) |
-| GNOME / Wayland | 3 | Extensão GNOME e APIs/portais suportados | Detectável; sem prova de conceito (por validar) |
-| Sway | 4 | IPC do Sway | Detectável; sem prova de conceito (por validar) |
-| Hyprland | 4 | IPC/socket do Hyprland | Detectável; sem prova de conceito (por validar) |
+| GNOME / Wayland | 3 | Extensão GNOME e APIs/portais suportados | Detectável; adaptador `Unsupported`; sem prova de conceito (por validar) |
+| Sway | 4 | IPC do Sway | Detectável; adaptador de investigação somente leitura; sem POC (por validar) |
+| Hyprland | 4 | IPC/socket do Hyprland | Detectável; adaptador de investigação somente leitura; sem POC (por validar) |
 | Outros wlroots | 5 | Só quando existir interface suportável | Não detectados de forma fiável (`Unknown`) |
 
 ## Detecção local e matriz honesta
@@ -140,3 +140,25 @@ Evidência e distinção entre os quatro graus — `unit-tested`, `simulated bac
 ## GNOME e wlroots
 
 Cada adaptador deve passar por uma fase de investigação e prova de conceito. Não adicionar suporte nominal apenas porque o compositor expõe algum IPC: demonstrar os casos de uso definidos no produto e publicar uma matriz de compatibilidade por versão.
+
+## Fase 7 — adaptadores de investigação (sem suporte reivindicado)
+
+| Ambiente | O que existe agora | O que **não** existe |
+|---|---|---|
+| Sway/i3 | Leitura de `$SWAYSOCK` com framing `i3-ipc` documentado: `GET_VERSION`, `GET_TREE`, `GET_OUTPUTS`, `GET_WORKSPACES`; capacidades de enumeração/identificação apenas no adaptador | Nenhum `RUN_COMMAND`, nenhum movimento, nenhuma sessão Sway real, nenhuma capacidade na matriz global |
+| Hyprland | Leitura do socket local sob `$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/` com `j/version`, `j/clients`, `j/monitors`, `j/workspaces`; parse fail-closed | Nenhum `dispatch`, nenhuma sessão Hyprland real, nenhuma capacidade global |
+| GNOME | Adaptador `gnome-unsupported`: todas as operações devolvem `Unsupported` com explicação; sem `QtDBus` e sem chamadas assíncronas | Nenhuma extensão do Shell, nenhum D-Bus espião observado, nenhuma sessão GNOME real |
+
+Fontes primárias **confirmadas nesta sessão (2026-11-28)**: i3/IPC em
+<https://i3wm.org/docs/ipc.html>; Hyprland em
+<https://raw.githubusercontent.com/hyprwm/Hyprland/main/hyprctl/src/main.cpp> e
+<https://raw.githubusercontent.com/hyprwm/Hyprland/main/docs/hyprctl.1.rst>. A sintaxe de
+`dispatch` na versão actual usa expressões Lua, pelo que qualquer escrita futura exige POC.
+
+Os três adaptadores são independentes e não são seleccionados em produção; a aplicação continua a
+mostrar «sem backend validado — capacidades por validar» para GNOME, Sway, Hyprland e `Unknown`.
+Os testes usam servidores IPC falsos (`unit-tested`) e **não** substituem execução em sessão real
+(`unverified`). A matriz por compositor/versão/capacidade e o próximo passo de POC de cada linha
+estão em `docs/capability-matrix.md`; decisões, IDs apenas de sessão e limitações em
+`docs/decisions/ADR-0011-portability.md`. A Fase 8 só deve ser considerada após POC real por
+compositor.

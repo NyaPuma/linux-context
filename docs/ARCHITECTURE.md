@@ -99,6 +99,18 @@ scale, desktopCount}` com omissão explícita `Unavailable`; `desktopCount` vem 
 
 Implementações concretas: SQLite, descoberta de aplicações `.desktop`, D-Bus, KWin Script, XDG Desktop Portal e integrações futuras. O agente D-Bus verifica o UID do chamador em `NextCommand`/`PushState`/`PushResult` e rejeita payloads com mais de 64 KiB antes de os analisar; SQLite/KConfig recebem `0600` explícito. O script KWin permanece `0644` porque o compositor o lê; falhas de aplicação de permissões são avisadas.
 
+A Fase 7 acrescenta três adaptadores **de investigação**, todos sem registo em `main.cpp`:
+`SwayBackend` fala `i3-ipc` em `$SWAYSOCK` (`GET_VERSION`/`GET_TREE`/`GET_OUTPUTS`/`GET_WORKSPACES`,
+sem `RUN_COMMAND`), `HyprlandBackend` fala o socket local documentado do `hyprctl`
+(`j/version`/`j/clients`/`j/monitors`/`j/workspaces`, sem `dispatch`) e `GnomeBackend` devolve
+`Unsupported` sem tocar em D-Bus. Todos usam `QLocalSocket`/Qt Core assíncronos (Sway/Hyprland),
+com fila de um pedido, timeout, limites de tamanho e validação fail-closed; nenhum bloca a thread
+da interface. `backendVersion()` é uma virtual opcional no port (por omissão vazia) usada só para
+expôr a versão sondada; `captureLayout()`/`restoreLayout()` devolvem `Unsupported` nos adaptadores
+de investigação. IDs do Sway (`container.id`) e do Hyprland (`address`) são apenas de sessão e
+nunca servem como chave persistida. `CompositorBackends::capabilities()` mantém conjunto vazio
+para não-Plasma. Decisão, fontes e limites em `docs/decisions/ADR-0011-portability.md`.
+
 ### Presentation
 
 Modelos Qt e propriedades apresentadas ao QML. `SettingsModel` expõe `globalShortcutContexts`,
@@ -233,4 +245,11 @@ mantém os mesmos graus: gestor de atalhos e CLI são `unit-tested` (persistênc
 incluídos), o menu e os diálogos são `actual compositor verification` (`task2-*.png` em Plasma
 Wayland real); conflito real entre processos, leitura de alterações do kcm em tempo real, plugins
 executados e tema escuro/escala 150 % no menu permanecem `unverified`. Limitações e comandos em
-`docs/TESTING.md`, `docs/SECURITY_AUDIT.md`, ADR-0008, ADR-0009 e ADR-0010.
+`docs/TESTING.md`, `docs/SECURITY_AUDIT.md`, ADR-0008, ADR-0009 e ADR-0010. A Fase 7 mantém os
+mesmos quatro graus: os adaptadores Sway/Hyprland são `unit-tested` contra servidor IPC falso
+(21/21 alvos em dev e release) e o contrato GNOME é `unit-tested`; os três permanecem `unverified`
+como compositores reais — nenhum foi executado nesta máquina, nenhum é seleccionado em produção e
+nenhum resultado de IPC falso é apresentado como evidência de compositor. `simulated backend`
+continua a designar apenas os simuladores já existentes; `actual compositor verification` continua
+a designar apenas Plasma Wayland/prova KWin real. Comandos e limitações em `docs/TESTING.md` e
+ADR-0011.
