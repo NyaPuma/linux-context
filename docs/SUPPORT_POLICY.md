@@ -48,7 +48,8 @@ service desk, conta ou telemetria obrigatória; nenhum dado é enviado automatic
 Inclua:
 
 1. Versão da aplicação (`0.1.0`) e do sistema (`cat /etc/os-release`), Qt/KF6 e KWin
-   (`LC_ALL=C pacman -Qi qt6-base kirigami`, `kwin_x11 --version` ou equivalente).
+   (`LC_ALL=C pacman -Qi qt6-base kirigami`, `kwin_wayland --version` — nesta máquina devolve
+   `kwin 6.8.3`; `kwin_x11` não está disponível).
 2. Sessão e compositor: `echo "$XDG_SESSION_TYPE"`, `echo "$XDG_CURRENT_DESKTOP"`,
    `echo "$WAYLAND_DISPLAY"`, e o texto mostrado em **Capacidades do compositor**
    (incluindo **Backend: %1 — %2**, **Compositor detectado: %1** e a mensagem de

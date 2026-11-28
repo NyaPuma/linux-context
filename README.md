@@ -169,6 +169,7 @@ Depois repete a instalação. Evita misturar uma actualização parcial do Arch/
 - `docs/SUPPORT_POLICY.md` — Plasma 6/Wayland validado, outros ambientes `por validar`,
   canal de bugs no GitHub Issues, sem conta/telemetria.
 - `docs/RELEASE_CHECKLIST.md` — estado verificado/bloqueado para uma versão pública.
+- `docs/RELEASE_PROCESS.md` — comandos reproduzíveis de release, tag/checksums e o que não foi executado.
 - `docs/OPENCODE_START_PROMPT.md` — prompt `/goal` para arrancar a investigação e desenvolvimento com OpenCode.
 - `docs/decisions/` — decisões técnicas registadas (ADRs).
 
@@ -211,7 +212,20 @@ sem erros. Comandos e saídas em `docs/TESTING.md` e `docs/evidence/phase7-final
 graus de evidência mantêm-se: os testes com servidor IPC falso são `unit-tested`, **não** prova de
 compositor; nenhuma sessão Sway/Hyprland/GNOME foi executada (`unverified`). Decisões, fontes IPC
 confirmadas e próximos passos de POC em `docs/decisions/ADR-0011-portability.md`. A Fase 8
-(lançamento) só deve começar depois dessas POCs.
+(lançamento) tem trabalho de preparação concluído neste ramo — auditoria de dependências, upgrade
+v1→v6, guia/notas/política e processo de release (`docs/RELEASE_PROCESS.md`) — mas a
+**publicação** continua bloqueada até existir POC real por compositor e confirmação de
+identidade/domínio. Nada disto reivindica suporte a GNOME/Sway/Hyprland.
+
+A Fase 8 fechou a preparação em 2026-11-28 com QA final real: `cmake --preset dev` + build +
+`ctest --preset dev --output-on-failure` (**21/21**, 16,87 s) e o equivalente `release`
+(**21/21**, 18,91 s); `clang-format --dry-run --Werror`, `git clang-format --diff HEAD` e
+`git diff --check` limpos; `clang-tidy` e `clazy-standalone` com compile DB filtrada (126
+entradas, 26 ficheiros `src/**/*.cpp`, 0 erros); `/usr/lib/qt6/bin/qmllint -E` sem erros de
+sintaxe; `appstreamcli`, `desktop-file-validate`, `msgfmt`, `node --check` e
+`plugin_tool --validate examples/plugins/*.json` sem erros. **Não** foram executados assinatura
+de artefactos/`git tag -s`, build Flatpak, CI remoto, validação YAML local nem testes em outras
+distribuições — razões em `docs/RELEASE_PROCESS.md`. Comandos e saídas em `docs/TESTING.md`.
 
 A revisão 0.1.0 corrigiu a utilização de `signals`/`slots`/`emit` incompatível com `QT_NO_KEYWORDS`
 (usar `Q_SIGNALS`, `Q_SLOTS` e `Q_EMIT`) e a inclusão explícita de `QQmlContext`. Ver `docs/BUILD_FIXES.md`.

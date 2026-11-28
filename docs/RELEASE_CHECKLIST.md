@@ -15,7 +15,7 @@ executados na Task 13 e nas Tasks 1–3 da Fase 8. Itens em aberto mantêm-se po
 ## Qualidade
 
 - [x] Build limpo em Debug e Release. `cmake --preset dev`/`cmake --build --preset dev` e `cmake --preset release`/`cmake --build --preset release` concluídos sem erros na Task 13.
-- [x] CTest aprovados: **21/21** em `ctest --preset dev --output-on-failure` (Fase 8, Tasks 1 e 2) e 21/21 em dev/release no fecho da Fase 7; os 11/11 da Task 13 e os 19/19 da Fase 6 ficam apenas na secção histórica de evidência abaixo. Sem suíte QML automatizada: a interface foi verificada em sessão Wayland real.
+- [x] CTest aprovados: **21/21** em `ctest --preset dev --output-on-failure` e **21/21** em `ctest --preset release --output-on-failure` na QA final da Fase 8 (16,87 s e 18,91 s; Tasks 1 e 2 também registaram 21/21 em dev). Os 11/11 da Task 13 e os 19/19 da Fase 6 ficam apenas na secção histórica de evidência abaixo. Sem suíte QML automatizada: a interface foi verificada em sessão Wayland real.
 - [ ] Testes na versão mínima e versão actual de Plasma suportadas. Só KWin 6.8.3 / Plasma actual foi exercitado.
 - [ ] Testes em Wayland e XWayland. Só Wayland nativo foi testado; XWayland serve apenas como comparação, nunca como base de conclusão.
 - [x] Validação de importação/exportação e actualização da base de dados: testes do serializador e das migrações, exportação exercitada em sessão real. Upgrade completo v1→v6 com fixture representativa e rollback em JSON corrompido/Migração 4 (Task 1); detalhes em `docs/MIGRATION.md`. Sem upgrade a partir de uma versão já publicada (0.1.0 é a primeira; não existe BD v1 publicada).
@@ -36,7 +36,7 @@ executados na Task 13 e nas Tasks 1–3 da Fase 8. Itens em aberto mantêm-se po
 - [x] Metadados AppStream e ícone instalados — `appstreamcli validate --no-net` terminou com «Validação bem sucedida» (`redundante: 1`, sem erros); `desktop-file-validate` limpo; `msgfmt --check --check-header` concluído com 4 avisos de cabeçalho do template; `CMakePresets.json` válido como JSON; instalação ligada no CMake e verificada em prefixo temporário. A validação YAML local não foi possível (ver secção final).
 - [ ] Pacote Flatpak verificado. O manifesto em `flatpak/` é um esqueleto; `command -v flatpak-builder` não encontra o executável e nenhum build foi executado.
 - [ ] Pacotes nativos testados em distribuições suportadas. Apenas Arch/CachyOS (Qt 6.12.1, KF6 6.32) foi usado.
-- [ ] Checksums e assinatura dos artefactos publicados. Requer decisão e credenciais de assinatura; nenhum artefacto publicado até agora.
+- [ ] Checksums e assinatura dos artefactos publicados. `git tag -s` e `sha256sum` estão documentados em `docs/RELEASE_PROCESS.md`, mas não foram executados: não há chave/identidade de assinatura decidida nem artefactos publicados.
 - [x] Licenças de dependências verificadas para os pacotes instalados — `docs/DEPENDENCIES.md` regista versão, licenças declaradas e comando de evidência por pacote. Projecto = MIT (`LICENSE`, `NOTICE.md`). `qtpaths6 --query QT_VERSION` ficou `unverified` (executável ausente); a versão de Qt foi confirmada pelo pacote `qt6-base`. Redistribuição de dependências: fora do âmbito (nenhum artefacto publicado).
 
 ## Evidência produzida na Task 13 (2026-11-26)
@@ -50,7 +50,7 @@ Comandos executados de verdade, com os respectivos resultados:
 - `clazy`: o wrapper `clazy` 1.17 falha com `unsupported option '-p'`/`unknown argument '--quiet'` neste ambiente; `clazy-standalone -p /tmp/compile-db` sobre os mesmos 17 ficheiros correu com exit 0, **34 avisos únicos, 0 erros de compilação** (principalmente `range-loop-detach` e `empty-qstringliteral`), com ruído de `-Wlogical-op` (flag só do GCC) sem impacto.
 - `appstreamcli validate --no-net org.linuxcontext.LinuxContext.metainfo.xml` — exit 0, «Validação bem sucedida: redundante: 1». `desktop-file-validate org.linuxcontext.LinuxContext.desktop` — exit 0, sem saída. `msgfmt --check --check-header -o /dev/null po/linux-context.pot` — exit 0, 4 avisos de cabeçalho ainda com valores iniciais (`PO-Revision-Date`, `Last-Translator`, `Language-Team`, `Language`). `python3 -c 'import json; json.load(open("CMakePresets.json"))'` — exit 0.
 - `git clang-format --diff HEAD` — «clang-format did not modify any files», exit 0 (diff de formatação limpo).
-- **Não executados / indisponíveis (sem sucesso inventado):** `qmllint` e `flatpak-builder` não estão instalados (`command -v` não encontra); a validação YAML com PyYAML falhou localmente com `ModuleNotFoundError: No module named 'yaml'` (o CI instala `python-yaml`), pelo que os dois ficheiros YAML não foram validados por parser nesta máquina; GitHub Actions não é executável localmente; build Flatpak não executado; assinatura de artefactos e revisão de licenças de terceiros exigem decisão/credenciais; XWayland e backends GNOME/Sway/Hyprland exigem ambientes ou POCs não disponíveis. As fases 7 e 8 da roadmap permanecem por concluir.
+- **Não executados / indisponíveis (sem sucesso inventado):** `qmllint` não está no `PATH` mas existe em `/usr/lib/qt6/bin/qmllint` e correu na verificação final da Fase 8 (ver secção abaixo); `flatpak-builder` não está instalado (`command -v` não encontra); a validação YAML com PyYAML falhou localmente com `ModuleNotFoundError: No module named 'yaml'` (o CI instala `python-yaml`), pelo que os dois ficheiros YAML não foram validados por parser nesta máquina; GitHub Actions não é executável localmente; build Flatpak não executado; assinatura de artefactos exige chave/credenciais, e a revisão **jurídica formal** das licenças (incluindo a redistribuição de dependências) exige decisão — a revisão com evidência das licenças declaradas já foi concluída (item «Qualidade» acima); XWayland e backends GNOME/Sway/Hyprland exigem ambientes ou POCs não disponíveis. As fases 7 e 8 da roadmap permanecem por concluir.
 
 ## Evidência produzida nas Tasks 1–3 da Fase 8 (2026-11-28)
 
@@ -59,3 +59,38 @@ Comandos executados de verdade, com os respectivos resultados:
 - `ctest --preset dev` — `100% tests passed out of 21` (16,25 s na Task 2; 16,36 s na verificação da Task 3, sem alterações de código). Nenhum alvo CTest novo: os slots foram acrescentados ao alvo existente `schema-migrations`.
 - `LC_ALL=C pacman -Qi <pacote>` para 16 pacotes — todos instalados, versões/licenças reais em `docs/DEPENDENCIES.md`; `qtpaths6 --query QT_VERSION` ficou `unverified` (executável ausente), versão de Qt confirmada pelo pacote `qt6-base` (Task 2).
 - Task 3: apenas documentação (`docs/USER_GUIDE.md`, `docs/RELEASE_NOTES.md`, `docs/MIGRATION.md`, `docs/SUPPORT_POLICY.md`, `README.md`, este checklist); sem código C++/QML, sem rebuild necessário. O remote real `origin https://github.com/NyaPuma/linux-context.git` fundamenta o canal de bugs. Identidade/reverse-DNS/domínio permanecem **bloqueados**; Flatpak/CI/assinatura e compositores não validados permanecem `unverified`.
+
+## Evidência produzida na Task 4 — QA final (2026-11-28)
+
+Apenas documentação alterada nesta task: `docs/RELEASE_PROCESS.md` (novo), `README.md`,
+`docs/ROADMAP.md` (Fase 8), `docs/TESTING.md`, este checklist e correcções pontuais em
+`docs/DEPENDENCIES.md`, `docs/MIGRATION.md`, `docs/SUPPORT_POLICY.md`, `docs/RELEASE_NOTES.md`,
+no design da Fase 8 e no relatório da Task 2. Sem código C++/QML novo. Logs completos em
+`/tmp/opencode/phase8qa/` (locais, não versionados); contagens em `docs/TESTING.md`.
+
+- `cmake --preset dev && cmake --build --preset dev -j 4 && ctest --preset dev --output-on-failure`
+  — exit 0, **21/21**, `Total Test time (real) = 16.87 sec`.
+- `cmake --preset release && cmake --build --preset release -j 4 && ctest --preset release
+  --output-on-failure` — exit 0, **21/21**, `18.91 sec`.
+- `clang-format --dry-run --Werror tests/tst_schema_migrations.cpp`, `git clang-format --diff HEAD`
+  (`no modified files to format`) e `git diff --check` — exit 0.
+- `clang-tidy` e `clazy-standalone` com compile DB filtrada (126 entradas; flag GCC
+  `-mno-direct-extern-access` removida) sobre os 26 ficheiros `src/**/*.cpp`: todos exit 0,
+  **0 erros** (283 linhas de aviso no clang-tidy; 418 no clazy, todos pré-existentes).
+- `/usr/lib/qt6/bin/qmllint -E src/qml/*.qml` — exit 0, **0 erros**, 774 avisos `unqualified`
+  e afins. O executável não está no `PATH`; a afirmação antiga de que `qmllint` não estava
+  instalado estava desactualizada.
+- `appstreamcli validate --no-net` → «✔ Validação bem sucedida: redundante: 1»;
+  `desktop-file-validate` → sem saída; `msgfmt --check --check-header` → 4 avisos de cabeçalho;
+  `node --check` e JSON de `CMakePresets.json` → OK.
+- `build/dev/bin/plugin_tool --validate examples/plugins/*.json` — exit 0 para os dois
+  manifestos (`org.linuxcontext.exemplo.automacao` e `org.linuxcontext.exemplo.leitura`).
+- `LC_ALL=C pacman --version` → `Pacman v7.1.0 - libalpm v16.0.1` (transcrição acrescentada ao
+  relatório da Task 2); `kwin_wayland --version` → `kwin 6.8.3` (`kwin_x11` não existe nesta
+  máquina); a revisão das licenças declaradas foi concluída na Task 2 — o que falta é a
+  revisão jurídica formal e a decisão sobre redistribuição.
+- **Não executados nesta task, com razão factual:** `git tag -s`/assinatura (sem chave e sem
+  identidade decidida), `sha256sum` de artefactos (não existem), build Flatpak
+  (`flatpak-builder` ausente), GitHub Actions (só corre no GitHub), validação YAML local
+  (módulo `yaml` ausente), outras distribuições/compositores (sem ambiente). Ver
+  `docs/RELEASE_PROCESS.md`.
