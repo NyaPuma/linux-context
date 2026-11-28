@@ -1,23 +1,24 @@
 # Lista de verificação para uma versão pública
 
-Estado em 2026-11-26 (versão `0.1.0`, branch `main`). Só está marcado o que tem código, teste ou
-evidência real produzida neste repositório; a secção final regista os comandos executados na Task 13.
-Itens em aberto mantêm-se por fazer.
+Estado em 2026-11-28 (versão `0.1.0`, branch `phase8-release`). Só está marcado o que tem código,
+teste ou evidência real produzida neste repositório; as secções de evidência registam os comandos
+executados na Task 13 e nas Tasks 1–3 da Fase 8. Itens em aberto mantêm-se por fazer ou **bloqueados**.
 
 ## Produto
 
-- [ ] Nome e identificador reverse-DNS verificados. O ID `org.linuxcontext.LinuxContext` e o domínio em `src/main.cpp` são provisórios; confirmar domínio/marca antes de publicar.
-- [x] Âmbito e limitações de suporte descritos em `docs/ROADMAP.md`, `docs/PLATFORM_SUPPORT.md` e `docs/capability-matrix.md`.
+- [ ] **Bloqueado:** nome e identificador reverse-DNS verificados. O ID `org.linuxcontext.LinuxContext`, o domínio `linuxcontext.org` em `src/main.cpp` e a identidade no metainfo são provisórios; confirmar domínio/marca/colisão antes de publicar.
+- [x] Âmbito e limitações de suporte descritos em `docs/ROADMAP.md`, `docs/PLATFORM_SUPPORT.md`, `docs/capability-matrix.md` e `docs/SUPPORT_POLICY.md` (Plasma 6/Wayland validado; X11/GNOME/Sway/Hyprland `por validar`; sem garantias para compositores não verificados).
 - [x] Funcionalidades anunciadas correspondem a código existente: o README e a roadmap foram actualizados para não anunciar suporte não validado.
-- [ ] Guia de migração e notas da versão preparados. O metainfo tem uma descrição curta de 0.1.0; falta documento de release/migração.
+- [x] Guia de utilizador, notas da versão e guia de migração preparados: `docs/USER_GUIDE.md`, `docs/RELEASE_NOTES.md`, `docs/MIGRATION.md`. As notas explicam explicitamente os quatro graus de evidência e a identidade provisória.
+- [x] Canal de bugs definido sem telemetria obrigatória: `https://github.com/NyaPuma/linux-context/issues` (remote real do repositório) e instruções de reporte em `docs/SUPPORT_POLICY.md`.
 
 ## Qualidade
 
 - [x] Build limpo em Debug e Release. `cmake --preset dev`/`cmake --build --preset dev` e `cmake --preset release`/`cmake --build --preset release` concluídos sem erros na Task 13.
-- [x] CTest aprovados: 19/19 em `ctest --preset dev --output-on-failure` e 19/19 em `ctest --preset release --output-on-failure` (estado actual; os 11/11 da Task 13 ficam apenas na secção histórica de evidência abaixo); QML verificado em sessão Wayland real, sem suíte QML automatizada.
+- [x] CTest aprovados: **21/21** em `ctest --preset dev --output-on-failure` (Fase 8, Tasks 1 e 2) e 21/21 em dev/release no fecho da Fase 7; os 11/11 da Task 13 e os 19/19 da Fase 6 ficam apenas na secção histórica de evidência abaixo. Sem suíte QML automatizada: a interface foi verificada em sessão Wayland real.
 - [ ] Testes na versão mínima e versão actual de Plasma suportadas. Só KWin 6.8.3 / Plasma actual foi exercitado.
 - [ ] Testes em Wayland e XWayland. Só Wayland nativo foi testado; XWayland serve apenas como comparação, nunca como base de conclusão.
-- [x] Validação de importação/exportação e actualização da base de dados: testes do serializador e das migrações, exportação exercitada em sessão real. Sem upgrade a partir de uma versão já publicada (0.1.0 é a primeira).
+- [x] Validação de importação/exportação e actualização da base de dados: testes do serializador e das migrações, exportação exercitada em sessão real. Upgrade completo v1→v6 com fixture representativa e rollback em JSON corrompido/Migração 4 (Task 1); detalhes em `docs/MIGRATION.md`. Sem upgrade a partir de uma versão já publicada (0.1.0 é a primeira; não existe BD v1 publicada).
 - [x] Revisão das dependências e licenças de terceiros com evidência real em `docs/DEPENDENCIES.md`: 16 pacotes consultados com `LC_ALL=C pacman -Qi`, todos instalados; Qt 6.12.1 (GPL-3.0-only/LGPL-3.0-only/Qt-GPL-exception-1.0 + `LicenseRef-Qt-Commercial`), Kirigami/KF6 6.32.0 e Breeze 6.8.3 (LGPL), CMake 4.5.1 (BSD-3-Clause/MIT), Ninja 1.13.2 (Apache-2.0), GCC 16.2.1 (GPL-3.0-or-later com GCC-exception-3.1). Não se afirma «GPL para Qt/KF6». Redistribuição de dependências está fora do âmbito. Na Task 13, `clang-tidy` e `clazy-standalone` analisaram apenas `src/*.cpp` (17 ficheiros, o mesmo âmbito do CI), não `tests/*.cpp`: 149 avisos/0 erros no clang-tidy e 34 avisos únicos/0 erros de compilação no clazy-standalone. Nenhum aviso novo veio das linhas alteradas nesse âmbito (`src/*.cpp`); `tests/*.cpp` não foi analisado estaticamente.
 - [ ] Nenhum erro crítico nos logs. Verificado informalmente nas fases de UI/backend; não repetido como verificação sistemática nesta fase.
 - [x] Dependência KDE declarada: `kglobalaccel` está no README e na lista de pacotes do CI, porque `CMakeLists.txt` exige `find_package(KF6 COMPONENTS GlobalAccel)`; nome do pacote confirmado em Arch/CachyOS com `pacman -Qi kglobalaccel`. Sem o daemon, os dois casos de D-Bus/persistência real saltam com `QSKIP` e os restantes correm com a costura de registo em memória.
@@ -50,3 +51,11 @@ Comandos executados de verdade, com os respectivos resultados:
 - `appstreamcli validate --no-net org.linuxcontext.LinuxContext.metainfo.xml` — exit 0, «Validação bem sucedida: redundante: 1». `desktop-file-validate org.linuxcontext.LinuxContext.desktop` — exit 0, sem saída. `msgfmt --check --check-header -o /dev/null po/linux-context.pot` — exit 0, 4 avisos de cabeçalho ainda com valores iniciais (`PO-Revision-Date`, `Last-Translator`, `Language-Team`, `Language`). `python3 -c 'import json; json.load(open("CMakePresets.json"))'` — exit 0.
 - `git clang-format --diff HEAD` — «clang-format did not modify any files», exit 0 (diff de formatação limpo).
 - **Não executados / indisponíveis (sem sucesso inventado):** `qmllint` e `flatpak-builder` não estão instalados (`command -v` não encontra); a validação YAML com PyYAML falhou localmente com `ModuleNotFoundError: No module named 'yaml'` (o CI instala `python-yaml`), pelo que os dois ficheiros YAML não foram validados por parser nesta máquina; GitHub Actions não é executável localmente; build Flatpak não executado; assinatura de artefactos e revisão de licenças de terceiros exigem decisão/credenciais; XWayland e backends GNOME/Sway/Hyprland exigem ambientes ou POCs não disponíveis. As fases 7 e 8 da roadmap permanecem por concluir.
+
+## Evidência produzida nas Tasks 1–3 da Fase 8 (2026-11-28)
+
+- `cmake --build --preset dev -j 4` — sucesso; `clang-format -i tests/tst_schema_migrations.cpp` e `clang-format --dry-run --Werror` limpos (Task 1).
+- `./build/dev/bin/tst_schema_migrations` — `22 passed, 0 failed` (18 slots antigos + 2 novos + `initTestCase`/`cleanupTestCase`), incluindo `upgradesRepresentativeV1DatabaseThroughV6()` e `recoversFromCorruptLayoutRowWithRollback()` (Task 1).
+- `ctest --preset dev` — `100% tests passed out of 21` (16,25 s na Task 2; 16,36 s na verificação da Task 3, sem alterações de código). Nenhum alvo CTest novo: os slots foram acrescentados ao alvo existente `schema-migrations`.
+- `LC_ALL=C pacman -Qi <pacote>` para 16 pacotes — todos instalados, versões/licenças reais em `docs/DEPENDENCIES.md`; `qtpaths6 --query QT_VERSION` ficou `unverified` (executável ausente), versão de Qt confirmada pelo pacote `qt6-base` (Task 2).
+- Task 3: apenas documentação (`docs/USER_GUIDE.md`, `docs/RELEASE_NOTES.md`, `docs/MIGRATION.md`, `docs/SUPPORT_POLICY.md`, `README.md`, este checklist); sem código C++/QML, sem rebuild necessário. O remote real `origin https://github.com/NyaPuma/linux-context.git` fundamenta o canal de bugs. Identidade/reverse-DNS/domínio permanecem **bloqueados**; Flatpak/CI/assinatura e compositores não validados permanecem `unverified`.

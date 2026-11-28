@@ -59,6 +59,11 @@ A escolha é explicada em `docs/TOOLING_AND_MCP.md` e nas decisões em `docs/dec
 - [ ] Carregamento/execução de plugins nativos (a API continua declarativa; exige nova decisão de segurança).
 - [ ] Validação de conflito real de atalho entre processos e de alterações feitas no kcm do Plasma enquanto a app corre.
 - [ ] Artefactos assinados e pacotes nativos publicados.
+- [x] Teste completo de upgrade SQLite v1→v6 com dados preservados e rollback em linha
+      corrompida (fixture representativa construída no teste; não existe BD v1 publicada).
+      Ver `docs/MIGRATION.md`.
+- [x] Documentação de utilizador, notas de versão e política de suporte publicadas em
+      `docs/USER_GUIDE.md`, `docs/RELEASE_NOTES.md` e `docs/SUPPORT_POLICY.md`.
 
 ## Compilar no Arch Linux / CachyOS
 
@@ -157,7 +162,13 @@ Depois repete a instalação. Evita misturar uma actualização parcial do Arch/
 - `docs/SECURITY_AUDIT.md` — auditoria concreta de subprocessos, importação, D-Bus/KWin, plugins e dados, com riscos residuais.
 - `docs/PLUGIN_DEVELOPMENT.md` — campos do manifesto, capacidades, CLI (`plugin_tool`) e exemplos declarativos.
 - `docs/PLATFORM_SUPPORT.md` e `docs/capability-matrix.md` — Wayland, Plasma e capacidades verificadas.
-- `docs/RELEASE_CHECKLIST.md` — condições ainda pendentes para uma versão pública.
+- `docs/USER_GUIDE.md` — utilização da interface e limitações reais de cada capacidade.
+- `docs/RELEASE_NOTES.md` — 0.1.0 como pré-visualização; capacidades validadas, por validar
+  e quatro graus de evidência.
+- `docs/MIGRATION.md` — migrações SQLite 1→6 e compatibilidade de exportação JSON 1–4.
+- `docs/SUPPORT_POLICY.md` — Plasma 6/Wayland validado, outros ambientes `por validar`,
+  canal de bugs no GitHub Issues, sem conta/telemetria.
+- `docs/RELEASE_CHECKLIST.md` — estado verificado/bloqueado para uma versão pública.
 - `docs/OPENCODE_START_PROMPT.md` — prompt `/goal` para arrancar a investigação e desenvolvimento com OpenCode.
 - `docs/decisions/` — decisões técnicas registadas (ADRs).
 
