@@ -88,6 +88,19 @@ real**: o inventário e a compatibilidade são `unit-tested` (16/16 em dev e rel
 físicos, escala mista, GTK/XWayland/transitórias com perfis e troca real entre desktops permanecem
 `unverified`. Decisões e limitações em `docs/decisions/ADR-0008-layout-rules.md`.
 
+**Fase 5 (automatização):** variáveis/condições, gatilhos, permissões e repetição usam apenas Qt
+local (`QFileSystemWatcher`, `QTimer`, SQLite), sem nova capacidade de compositor. `SessionStart`
+regista todas as automações activas com consentimento válido em todos os workspaces — não há
+workspace activo nem filtro por sessão do compositor. `FileAppeared` vigia a pasta-mãe, filtra pelo
+nome do ficheiro, canonicaliza symlinks e exige caminho absoluto dentro de `$HOME`/pasta de dados
+da aplicação; sem pasta, reporta `trigger path unavailable` e não instala watcher. O editor e o
+botão "Repetir" foram exercitados em Plasma Wayland real nas capturas `p5-automation-*.png`
+(obtidas na Task 4), mas **nenhum gatilho automático foi observado a disparar no compositor**; o
+motor e o dispatcher são `unit-tested` (17/17 alvos em dev e release). `setDesktop` continua sem
+backend de áreas de trabalho e falha explicitamente. Não há atalhos globais nem execução de
+plugins nesta fase. Decisões e limitações em
+`docs/decisions/ADR-0009-automation-completion.md`.
+
 **Limitações concretas:** o nome do agente é exclusivo por sessão. Pela política de instância
 única, a segunda instância chama `org.linuxcontext.App.Raise()`, levanta a primeira janela e termina
 com código 0, sem registar `org.linuxcontext.Agent` nem mostrar «Backend indisponível». O efeito

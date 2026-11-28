@@ -38,7 +38,14 @@ persistente da janela: atributos documentados do KWin, `legacyWindowId` para com
 também vivem aqui. `internalId` e PID ficam apenas em `WindowInfo` como identidade de sessão.
 `LayoutProfile` (`layout_profile.h`) pertence ao workspace e contém geometria/escala/regras por
 saída; `UserMatchRule` (`user_match_rule.h`) é uma fonte de arestas independente, comparada por
-igualdade exacta. Decisão em `docs/decisions/ADR-0008-layout-rules.md`.
+igualdade exacta. Decisão em `docs/decisions/ADR-0008-layout-rules.md`. A Fase 5 acrescenta
+`AutomationVariable {id,name,kind,value}` (`automation_variable.h`),
+`AutomationCondition {id,automationId,variableName,op,value}` (`automation_condition.h`) e os
+campos de acção `conditions` (ids), `requiredPermissions` e `confirmBeforeRun`
+(`automation_action.h`). `Automation` (`automation.h`) passa a transportar variáveis, condições,
+configuração de gatilho, `grantedPermissions`, `permissionsVersion` (0 legado / 1 explícito),
+`consentGiven`, `consentRevision` e `consentRevisionAtGrant`. Nenhuma destas estruturas guarda
+expressões ou código: decisão em `docs/decisions/ADR-0009-automation-completion.md`.
 
 ### Application
 
@@ -60,6 +67,20 @@ inicialização do backend e emite `raiseRequested` para a apresentação. A Fas
 compatível e `restoreWorkspaceLayoutForProfile()` permite repetir depois de editar. Nenhuma janela
 é movida quando o inventário é desconhecido ou a compatibilidade falha.
 
+`AutomationEngine` executa acções tipadas em `QTimer` (sem bloquear a interface), resolve
+`${nome}` com variáveis validadas (`Text`/`Number`/`Path`), avalia condições por id antes de cada
+acção, aplica permissões (`permissionsVersion` 0 legado / 1 *fail-closed*), pede confirmação para
+`confirmBeforeRun`/`setDesktop`, guarda até 50 runs e implementa `repeat(runId)` apenas para runs
+`Completed`, com novo UUID, releitura da automatização, cooldown de 5 s e reentrância bloqueada
+por chave (`automation.id` ou `draft:<uuid>`). `EngineState` fornece os reservados só de leitura
+`lc.lastRunStatus`/`lc.lastActionIndex`. `AutomationTriggerDispatcher` regista no arranque todas
+as automações activas com consentimento válido, em todos os workspaces: `SessionStart` dispara
+imediatamente, `FileAppeared` usa `QFileSystemWatcher` na pasta-mãe com filtro pelo nome do
+ficheiro e `Timer` usa `QTimer` com intervalo limitado. Antes de cada disparo automático a
+automatização é relida para detectar revogação de consentimento; os estados de registo são
+explícitos e expostos ao QML. Qualquer alteração de configuração incrementa `consentRevision` e
+revoga o consentimento gravado, que só pode ser renovado por um novo guardar sem alterações.
+
 ### Ports / interfaces
 
 Contratos como `ApplicationLauncher`, `WindowManagerBackend`, `VirtualDesktopBackend` e `DisplayBackend`. Não devolver classes específicas de KWin ou GNOME através destas interfaces.
@@ -73,7 +94,7 @@ Implementações concretas: SQLite, descoberta de aplicações `.desktop`, D-Bus
 
 ### Presentation
 
-Modelos Qt e propriedades apresentadas ao QML. Não deve conter SQL, comandos de sistema ou regras centrais de activação. O editor de layouts (`LayoutEditor.qml`) usa invokables de `WorkspaceListModel` para listar, validar (`validateLayoutDraft`) e gravar (`saveLayoutDraft`) perfis/regras; os ids recebidos são regenerados quando não pertencem ao workspace pedido e o `workspaceId` da chamada é sempre autoritativo. `saveLayoutDraft` valida antes de escrever, mas não é transaccional: uma falha a meio pode deixar escrita parcial (limitação em ADR-0008).
+Modelos Qt e propriedades apresentadas ao QML. Não deve conter SQL, comandos de sistema ou regras centrais de activação. O editor de layouts (`LayoutEditor.qml`) usa invokables de `WorkspaceListModel` para listar, validar (`validateLayoutDraft`) e gravar (`saveLayoutDraft`) perfis/regras; os ids recebidos são regenerados quando não pertencem ao workspace pedido e o `workspaceId` da chamada é sempre autoritativo. `saveLayoutDraft` valida antes de escrever, mas não é transaccional: uma falha a meio pode deixar escrita parcial (limitação em ADR-0008). O editor de automatizações (`AutomationEditor.qml`) usa invokables de `AutomationEngine` (`createId`, `buildDraft`, `validateAutomationDraft`, `saveAutomationDraft`, `consentValid`, `repeat`, `runDraft`) e a context property `automationTriggers`; o QML monta mapas/listas e mostra estados vazio/erro/sucesso, mas toda a validação de nomes, operadores, permissões, caminho, intervalo e referências de condição vive em C++. `consentValid()` faz uma leitura SQLite curta na thread da interface (limitação em ADR-0009).
 
 ## 3. Persistência
 
@@ -94,6 +115,12 @@ Modelos Qt e propriedades apresentadas ao QML. Não deve conter SQL, comandos de
   `user-rule:<id>` é um contrato de facto (consumidores usam `startsWith`); `userRuleId` em
   selectores importados é validado como string limitada, não por `safeRuleText` — é apenas uma
   etiqueta. Decisão em `docs/decisions/ADR-0008-layout-rules.md`.
+- Migração 6 acrescenta colunas de gatilho/consentimento/permissões em `automations` e cria
+  `automation_variables`/`automation_conditions` (PK em `id`, FK `ON DELETE CASCADE`), na mesma
+  transacção com rollback. Linhas v5 mantêm `permissions_version = 0` (modo legado). Exportação
+  usa `schemaVersion: 4` com `variables`/`conditions`/`triggerConfig`/`permissions`; importação
+  aceita 1–4, rejeita versões futuras e verifica referências órfãs antes de gravar. Decisão em
+  `docs/decisions/ADR-0009-automation-completion.md`.
 
 ## 4. Integração com o ambiente gráfico
 
@@ -147,6 +174,10 @@ O sistema de plugins deve ser acrescentado apenas depois de estabilizar os contr
 - Cancelamento e timeout fazem parte dos contratos das operações demoradas; o restauro de janelas
   usa um timeout central de 20 s por omissão e é tudo-ou-nada: nenhuma janela é movida se algum
   selector ficar não resolvido, fraco ou ambíguo.
+- O motor de automatizações encadeia acções com `QTimer::singleShot`, nunca com espera síncrona;
+  o dispatcher usa `QFileSystemWatcher`/`QTimer` e releitura do repositório antes de disparar.
+  Reentrância e cooldown por chave impedem acumulação de execuções. `consentValid()` é a excepção
+  conhecida: uma leitura SQLite curta na thread da interface (ADR-0009).
 
 ## 8. Estado do código incluído
 
@@ -154,9 +185,11 @@ Domain, Application, Presentation e Infrastructure estão implementados: `Worksp
 `iconName`, `accentColor`, `tags`, `favorite`, `archived`, `sortOrder` e `updatedAt`; `Database`
 com migrações versionadas em transacção (`schema_migrations`, agora até à versão 5);
 `ActivationService`, `WindowMatcher` com atribuição global e regras do utilizador,
-`WindowStartupTracker`, `InstanceController`, `LayoutCompatibility`, serialização de esquema 3,
+`WindowStartupTracker`, `InstanceController`, `LayoutCompatibility`, serialização de esquema 4 (importa 1–4),
 repositório SQLite e backend KWin v2 com `listDisplays`. A Fase 4 acrescenta o editor de formulário
-e o restauro por perfil compatível; as decisões estão em ADR-0008. No shutdown
+e o restauro por perfil compatível (ADR-0008); a Fase 5 acrescenta variáveis, condições,
+`AutomationEngine`, `AutomationTriggerDispatcher`, permissões por acção, consentimento por revisão
+e repetição segura, com migração SQLite 6 (ADR-0009). No shutdown
 limpo, `main.cpp` desregista os serviços e descarrega o script pelo caminho completo usado no
 carregamento, sem afectar scripts alheios. O QML continua dedicado à apresentação: o estado do
 backend, o progresso do restauro e `raiseRequested` chegam por propriedades/sinais expostos por
@@ -168,5 +201,9 @@ A evidência é mantida em quatro graus distintos — `unit-tested`, `simulated 
 `docs/capability-matrix.md`. O ciclo real fechar→reabrir→restaurar correu em Plasma Wayland com
 um ecrã físico; a sondagem de dois ecrãs correu num KWin **virtual** real. A interface do editor
 foi exercitada em Wayland real; perfis, regras e `listDisplays` são `unit-tested` e permanecem
-`unverified` em KWin real com dois monitores físicos ou escala mista. Limitações e comandos
-em `docs/TESTING.md`, `docs/SECURITY_AUDIT.md` e ADR-0008.
+`unverified` em KWin real com dois monitores físicos ou escala mista. A Fase 5 mantém os mesmos
+graus: motor, gatilhos, migração 6 e esquema 4 são `unit-tested` (17/17 alvos em dev e release);
+a interface do editor de automatizações, incluindo gravação e "Repetir", foi exercitada em
+Plasma Wayland real nas capturas `p5-automation-*.png` (obtidas na Task 4, não nesta task de QA);
+os gatilhos automáticos não foram observados a disparar no compositor (`unverified`). Limitações
+e comandos em `docs/TESTING.md`, `docs/SECURITY_AUDIT.md`, ADR-0008 e ADR-0009.

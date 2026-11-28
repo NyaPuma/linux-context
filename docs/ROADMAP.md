@@ -107,17 +107,34 @@ sem iniciar backends GNOME/Sway/Hyprland nem execução de plugins.
 
 ## Fase 5 — automatização
 
-- [x] Modelo de acções tipadas (`launch`, `delay`, `setDesktop`, `openUrl`).
-- [x] Editor visual de sequências com pré-visualização, gravação, execução de rascunhos e sequências guardadas, e cancelamento.
-- [ ] Variáveis, condições e atrasos.
-- [ ] Triggers manuais e de sessão.
-- [ ] Triggers de ficheiro e temporizador, sempre com consentimento configurável.
-- [ ] Histórico, logs, cancelamento e repetição segura.
-- [ ] Permissões por acção e confirmação de operações destrutivas.
+- [x] Modelo de acções tipadas (`launch`, `delay`, `setDesktop`, `openUrl`), com variáveis tipadas,
+      condições por id e atrasos limitados (`unit-tested`).
+- [x] Editor visual de sequências com pré-visualização, gravação, execução de rascunhos e sequências guardadas, e cancelamento (`actual compositor verification` da interface na Task 4).
+- [x] Variáveis `Text`/`Number`/`Path` com substituição `${nome}`, condições `Equals`/`NotEquals`/`IsSet`/`IsUnset` avaliadas em C++ e reservados `lc.*` só de leitura (`unit-tested`).
+- [x] Gatilhos manuais e de sessão; `SessionStart` regista todas as automações activas com consentimento válido, em todos os workspaces (`unit-tested`).
+- [x] Gatilhos de ficheiro (pasta-mãe com filtro pelo nome) e temporizador, com consentimento por revisão e releitura antes de cada disparo (`unit-tested`; sem disparo automático observado no compositor).
+- [x] Histórico (até 50 runs), logs, cancelamento e repetição segura apenas de runs `Completed`, com novo UUID, cooldown de 5 s e reentrância bloqueada (`unit-tested`; botão "Repetir" exercitado na interface em Wayland real na Task 4).
+- [x] Permissões por acção (`permissionsVersion` 0 legado / 1 explícito) e confirmação de operações destrutivas (`unit-tested`; aviso visível na Task 4).
 
 **Saída:** motor de automatização útil, auditável e previsível.
 
-**Estado parcial (Task 9):** o motor executa acções por ordem sem bloquear a interface (`QTimer`), regista cada passo e persiste o histórico na migração 3 (máximo 50 execuções, com cancelamento e logs). O editor permite montar e executar sequências, escolher o gatilho e dar consentimento; gatilhos `fileAppeared`/`timer` sem consentimento são recusados. `setDesktop` exige a confirmação já configurada em Preferências e falha explicitamente enquanto não existir backend de áreas de trabalho. Atrasos funcionam; variáveis, condições, disparo automático de ficheiro/temporizador, repetição segura e permissões por acção permanecem por implementar. As sequências podem agora ser guardadas e executadas depois de guardadas; o consentimento de uma sequência guardada é decidido pelo seu próprio gatilho. O formato de exportação continua no esquema 1, mas passa a incluir `target` e `delayMs` em cada acção (aceitando também acções antigas só com `id`/`type` na importação). Na Task 13, `saveAutomation()` passou a rejeitar `target` não vazio em acções `delay`, com teste de regressão `delayActionRejectsTarget()` (`PASS`), alinhando gravação e importação.
+**Estado (concluído em 2026-11-28, Tasks 1-5, código em `64da716..bbdb209`, documentação final em `ee21b49`, ronda final de correcções e números de QA em `5afdaf8`):** esquema 4 e migração
+SQLite 6 transaccional com preservação de automações v5 em modo legado. QA final: dev **17/17**
+alvos (6,90 s) e release **17/17** (6,54 s), com `automation-engine` 32 casos e
+`automation-triggers` 12 casos; `git clang-format --diff HEAD` e `git diff --check` limpos,
+`clang-tidy` com compile DB filtrada sem erros, `clazy-standalone` sem erros e validadores limpos
+(comandos e saídas em `docs/TESTING.md`). Quatro graus de evidência inalterados: `unit-tested`
+para motor, gatilhos, migração 6 e esquema 4; `simulated backend` nos testes com repositório e
+launcher falsos; `actual compositor verification` para o editor e o fluxo de gravação/repetição em
+Plasma Wayland real (capturas e transcrição no relatório da Task 4); `unverified` para gatilhos
+automáticos disparados pelo compositor, repetição após reinício do motor e quaisquer backends de
+outros compositores. Decisões e limitações em
+`docs/decisions/ADR-0009-automation-completion.md`: ids órfãos em registos legados são recusados
+ao regravar (sem migração de saneamento), o aviso de consentimento é impreciso para uma
+automatização nova, `consentValid()` lê SQLite na thread da interface, repetição de rascunhos e
+de runs de sessões anteriores é recusada, e `setDesktop` continua sem backend. A próxima fase
+recomendada é a Fase 6 (atalhos globais e plugins com decisão de segurança explícita), sem
+iniciar GNOME/Sway/Hyprland nem execução de plugins.
 
 ## Fase 6 — personalização e plugins
 

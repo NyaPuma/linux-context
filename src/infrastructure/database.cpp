@@ -161,7 +161,7 @@ bool Database::applyMigrations(QString* error) {
     }
 
     bool success = true;
-    for (int version : {1, 2, 3, 4, 5}) {
+    for (int version : {1, 2, 3, 4, 5, 6}) {
         if (std::find(appliedVersions.cbegin(), appliedVersions.cend(), version) !=
             appliedVersions.cend()) {
             continue;
@@ -215,6 +215,72 @@ bool Database::runMigration(int version, QString* error) {
                                   "name TEXT NOT NULL,"
                                   "description TEXT NOT NULL DEFAULT '',"
                                   "created_at TEXT NOT NULL)")) &&
+               record();
+    }
+
+    if (version == 6) {
+        // As linhas existentes ficam legadas (permissions_version = 0) pelos DEFAULTs.
+        QSqlQuery existing(m_database);
+        if (!existing.exec(QStringLiteral(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'automations'"))) {
+            return fail();
+        }
+        const bool automationsExist = existing.next();
+        existing.finish();
+        if (automationsExist) {
+            if (!run(QStringLiteral("ALTER TABLE automations ADD COLUMN trigger_path TEXT NOT NULL "
+                                    "DEFAULT ''")) ||
+                !run(
+                    QStringLiteral("ALTER TABLE automations ADD COLUMN trigger_interval_ms INTEGER "
+                                   "NOT NULL DEFAULT 0")) ||
+                !run(QStringLiteral("ALTER TABLE automations ADD COLUMN consent_given INTEGER NOT "
+                                    "NULL DEFAULT 0")) ||
+                !run(QStringLiteral("ALTER TABLE automations ADD COLUMN consent_revision INTEGER "
+                                    "NOT NULL DEFAULT 0")) ||
+                !run(QStringLiteral("ALTER TABLE automations ADD COLUMN consent_revision_at_grant "
+                                    "INTEGER NOT NULL DEFAULT -1")) ||
+                !run(QStringLiteral("ALTER TABLE automations ADD COLUMN granted_permissions TEXT "
+                                    "NOT NULL DEFAULT '[]'")) ||
+                !run(
+                    QStringLiteral("ALTER TABLE automations ADD COLUMN permissions_version INTEGER "
+                                   "NOT NULL DEFAULT 0"))) {
+                return false;
+            }
+        } else if (!run(QStringLiteral("CREATE TABLE automations ("
+                                       "id TEXT PRIMARY KEY NOT NULL,"
+                                       "workspace_id TEXT NOT NULL,"
+                                       "name TEXT NOT NULL DEFAULT '',"
+                                       "trigger TEXT NOT NULL DEFAULT '',"
+                                       "enabled INTEGER NOT NULL DEFAULT 1,"
+                                       "actions TEXT NOT NULL DEFAULT '[]',"
+                                       "trigger_path TEXT NOT NULL DEFAULT '',"
+                                       "trigger_interval_ms INTEGER NOT NULL DEFAULT 0,"
+                                       "consent_given INTEGER NOT NULL DEFAULT 0,"
+                                       "consent_revision INTEGER NOT NULL DEFAULT 0,"
+                                       "consent_revision_at_grant INTEGER NOT NULL DEFAULT -1,"
+                                       "granted_permissions TEXT NOT NULL DEFAULT '[]',"
+                                       "permissions_version INTEGER NOT NULL DEFAULT 0,"
+                                       "FOREIGN KEY (workspace_id) REFERENCES workspaces (id) ON "
+                                       "DELETE CASCADE)"))) {
+            return false;
+        }
+        return run(QStringLiteral("CREATE TABLE IF NOT EXISTS automation_variables ("
+                                  "id TEXT PRIMARY KEY NOT NULL,"
+                                  "automation_id TEXT NOT NULL,"
+                                  "name TEXT NOT NULL,"
+                                  "kind TEXT NOT NULL,"
+                                  "value TEXT NOT NULL DEFAULT '',"
+                                  "UNIQUE (automation_id, name),"
+                                  "FOREIGN KEY (automation_id) REFERENCES automations (id) ON "
+                                  "DELETE CASCADE)")) &&
+               run(QStringLiteral("CREATE TABLE IF NOT EXISTS automation_conditions ("
+                                  "id TEXT PRIMARY KEY NOT NULL,"
+                                  "automation_id TEXT NOT NULL,"
+                                  "variable_name TEXT NOT NULL,"
+                                  "op TEXT NOT NULL,"
+                                  "value TEXT NOT NULL DEFAULT '',"
+                                  "FOREIGN KEY (automation_id) REFERENCES automations (id) ON "
+                                  "DELETE CASCADE)")) &&
                record();
     }
 

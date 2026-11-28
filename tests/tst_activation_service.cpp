@@ -386,6 +386,7 @@ class ActivationServiceTest final : public QObject {
     void backendStatusReflectsRealProbe();
     void missingApplicationAndInvalidExec();
     void fieldCodesPreservePathsAndArguments();
+    void substitutedValuesCannotReintroduceShellOrTraversalAtLaunch();
     void embeddedFieldCodesExpandInToken();
     void shellWrappersAndCommandArgumentRejected();
     void missingFileFailsBeforeLauncher();
@@ -682,6 +683,30 @@ void ActivationServiceTest::fieldCodesPreservePathsAndArguments() {
     QVERIFY(doubleApp.has_value());
     QVERIFY(!buildLaunchCommand(*doubleApp, launch, &error).has_value());
     QVERIFY(!error.isEmpty());
+}
+
+void ActivationServiceTest::substitutedValuesCannotReintroduceShellOrTraversalAtLaunch() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+    ScopedXdg xdg(temporaryDirectory);
+    xdg.writeDesktop(QStringLiteral("subst.desktop"),
+                     "[Desktop Entry]\nName=Substituição\nExec=myapp --file=%f\n");
+    const auto app = XdgDesktopEntry::find(QStringLiteral("subst.desktop"));
+    QVERIFY2(app.has_value(), "a entrada .desktop devia ser encontrada");
+    QVERIFY2(app->error.isEmpty(), qPrintable(app->error));
+
+    // O valor de ${alvo} é inserido depois da validação da acção: o backend de lançamento
+    // continua a recusar traversal e caracteres de shell na string já resolvida.
+    const QStringList hostile{QStringLiteral("/tmp/../etc/passwd"),
+                              QStringLiteral("/tmp/alvo;rm -rf /"),
+                              QStringLiteral("/tmp/alvo`id`")};
+    for (const QString& resolved : hostile) {
+        LaunchEntry launch = entry(QStringLiteral("a"), QStringLiteral("subst.desktop"),
+                                   QStringLiteral("file"), resolved);
+        QString error;
+        QVERIFY2(!buildLaunchCommand(*app, launch, &error).has_value(), qPrintable(resolved));
+        QVERIFY(!error.isEmpty());
+    }
 }
 
 void ActivationServiceTest::embeddedFieldCodesExpandInToken() {
