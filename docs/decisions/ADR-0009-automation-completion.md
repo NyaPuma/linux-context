@@ -61,8 +61,8 @@ incrementa `consentRevision` e força `consentGiven=false` e `consentRevisionAtG
 **segundo** guardar, sem alterações, pode conceder consentimento para a nova revisão. Antes de
 cada disparo automático a automatização é relida do repositório: revogação ou desactivação
 posterior ao registo bloqueia o disparo. `AutomationEngine::consentValid()` é a única fonte da
-regra na interface. O editor chama `registerTriggers()` depois de gravar para aplicar alterações
-de configuração.
+regra na interface. O editor chama `registerTriggers(false)` depois de gravar para aplicar alterações
+de configuração sem voltar a disparar `SessionStart`.
 
 ### 3. Permissões por acção e confirmação
 
@@ -124,7 +124,7 @@ escrita (`rejectsDanglingAutomationReferences`). Ver ADR-0006 e ADR-0008 para as
 - **Leitura síncrona na interface:** `consentValid()` faz uma leitura SQLite curta a partir do
   QML na thread da interface. A consulta é local e pequena, mas não é assíncrona — se o
   repositório ficar lento, pode atrasar um frame. Não foi medida em carga.
-- **Registos estáticos:** após `registerTriggers()`, alterar gatilho/caminho/intervalo revoga o
+- **Registos estáticos:** após `registerTriggers(false)`, alterar gatilho/caminho/intervalo revoga o
   consentimento e a releitura bloqueia disparos, mas só uma nova chamada a `registerTriggers(false)`
   (o editor fá-la ao guardar) aplica o novo tipo de observador. Não há hot-reload automático.
 - **`SessionStart` global:** dispara todas as automações activas com consentimento válido, em
@@ -148,7 +148,10 @@ escrita (`rejectsDanglingAutomationReferences`). Ver ADR-0006 e ADR-0008 para as
 - **Validação de caminhos:** `AutomationPathGuard` canonicaliza symlinks numa única implementação
   usada por motor, dispatcher e serialização. O serializador resolve `${nome}` para uma raiz
   permitida antes de exigir caminho absoluto, fechando o ciclo exportar→importar de esquema 4
-  (`schema4VariableTriggerPathRoundTrips`).
+  (`schema4VariableTriggerPathRoundTrips`). A importação de esquema 4 exige que cada `${nome}` do
+  `triggerPath` corresponda a uma variável declarada na mesma automatização
+  (`triggerPathRequiresDeclaredVariables`); nomes mal formados ou reservados com ponto são recusados
+  pela validação do caminho e o dispatcher continua a revalidar o valor resolvido antes de vigiar.
 - **Valores de condição:** a validação de rascunho usa `safeInputText` (aceita `${`, continua a
   rejeitar `..`, caracteres de shell e nova linha), alinhada com `evaluateConditions()` e com a
   importação (`draftValidationAcceptsPlaceholderConditionValue`).

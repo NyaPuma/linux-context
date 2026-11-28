@@ -7,7 +7,8 @@
   endurecimento D-Bus/`0600`, ciclo real e validação de dois ecrãs em KWin virtual. Acrescenta a
   Fase 4 neste branch (`086efb4..b024551` + fecho de QA): perfis, regras do utilizador, editor,
   migração 5 e esquema 3; decisões em ADR-0008. Acrescenta a Fase 5 em `phase5-automation`
-  (`64da716..bbdb209`, documentação final em `ee21b49`): variáveis/condições orientadas a dados, gatilhos com consentimento,
+  (`64da716..bbdb209`, documentação final em `ee21b49`, ronda final de correcções em
+  `5afdaf8`): variáveis/condições orientadas a dados, gatilhos com consentimento,
   permissões por acção, repetição segura, migração 6 e esquema 4; decisões em ADR-0009.
 - Método: revisão estática dirigida ao código, com verificação do comportamento em tempo de
   execução já registada nas fases anteriores (sessão Plasma Wayland real com KWin 6.8.3, incluindo

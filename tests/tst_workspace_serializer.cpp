@@ -425,6 +425,7 @@ class WorkspaceSerializerTest final : public QObject {
     void rejectsInvalidProfilesAndUserRules();
     void exportsSchema4WithVariablesConditionsAndPermissionsRoundTrip();
     void schema4VariableTriggerPathRoundTrips();
+    void triggerPathRequiresDeclaredVariables();
     void importsOlderSchemasWithoutAutomationExtensions();
     void rejectsSchema5WithActionableMessage();
     void rejectsInvalidVariablesAndConditions();
@@ -1234,6 +1235,32 @@ void WorkspaceSerializerTest::schema4VariableTriggerPathRoundTrips() {
     unsafe.insert(QStringLiteral("workspace"), workspace);
     QVERIFY(!WorkspaceSerializer::validate(QJsonDocument(unsafe).toJson(QJsonDocument::Compact),
                                            &error));
+}
+
+void WorkspaceSerializerTest::triggerPathRequiresDeclaredVariables() {
+    const QJsonObject base = rootObject(sampleExport());
+    QString error;
+    const QJsonObject declared =
+        withAutomationSectionField(base, QStringLiteral("triggerConfig"), QStringLiteral("path"),
+                                   QStringLiteral("${destino}/entrada.txt"));
+    QVERIFY2(WorkspaceSerializer::validate(QJsonDocument(declared).toJson(QJsonDocument::Compact),
+                                           &error),
+             qPrintable(error));
+
+    const QJsonObject undeclared =
+        withAutomationSectionField(base, QStringLiteral("triggerConfig"), QStringLiteral("path"),
+                                   QStringLiteral("${inexistente}/entrada.txt"));
+    QVERIFY(!WorkspaceSerializer::validate(QJsonDocument(undeclared).toJson(QJsonDocument::Compact),
+                                           &error));
+    QVERIFY2(error.contains(QStringLiteral("inexistente")), qPrintable(error));
+
+    // Nomes reservados com ponto não são placeholders válidos e falham na validação do caminho.
+    const QJsonObject reserved =
+        withAutomationSectionField(base, QStringLiteral("triggerConfig"), QStringLiteral("path"),
+                                   QStringLiteral("${lc.lastRunStatus}/entrada.txt"));
+    QVERIFY(!WorkspaceSerializer::validate(QJsonDocument(reserved).toJson(QJsonDocument::Compact),
+                                           &error));
+    QVERIFY(!error.isEmpty());
 }
 
 void WorkspaceSerializerTest::importsOlderSchemasWithoutAutomationExtensions() {

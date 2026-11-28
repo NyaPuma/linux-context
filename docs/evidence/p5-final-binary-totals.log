@@ -31,7 +31,7 @@ PASS   : AutomationEngineTest::configChangeForcesNewConsent()
 PASS   : AutomationEngineTest::conditionIdsAreValidatedAndRoundTrip()
 PASS   : AutomationEngineTest::draftRepeatIsRefusedInProduction()
 PASS   : AutomationEngineTest::cleanupTestCase()
-Totals: 32 passed, 0 failed, 0 skipped, 0 blacklisted, 3398ms
+Totals: 32 passed, 0 failed, 0 skipped, 0 blacklisted, 3372ms
 exit=0
 === tst_automation_triggers ===
 PASS   : AutomationTriggersTest::initTestCase()
@@ -46,7 +46,7 @@ PASS   : AutomationTriggersTest::shutdownStopsWatchersAndTimers()
 PASS   : AutomationTriggersTest::samePathFiresForEachAutomation()
 PASS   : AutomationTriggersTest::symlinkOutsideAllowedRootIsRejected()
 PASS   : AutomationTriggersTest::cleanupTestCase()
-Totals: 12 passed, 0 failed, 0 skipped, 0 blacklisted, 1114ms
+Totals: 12 passed, 0 failed, 0 skipped, 0 blacklisted, 1111ms
 exit=0
 === tst_workspace_serializer ===
 PASS   : WorkspaceSerializerTest::initTestCase()
@@ -70,6 +70,7 @@ PASS   : WorkspaceSerializerTest::importsOlderSchemasMigratingMissingProfilesAnd
 PASS   : WorkspaceSerializerTest::rejectsInvalidProfilesAndUserRules()
 PASS   : WorkspaceSerializerTest::exportsSchema4WithVariablesConditionsAndPermissionsRoundTrip()
 PASS   : WorkspaceSerializerTest::schema4VariableTriggerPathRoundTrips()
+PASS   : WorkspaceSerializerTest::triggerPathRequiresDeclaredVariables()
 PASS   : WorkspaceSerializerTest::importsOlderSchemasWithoutAutomationExtensions()
 PASS   : WorkspaceSerializerTest::rejectsSchema5WithActionableMessage()
 PASS   : WorkspaceSerializerTest::rejectsInvalidVariablesAndConditions()
@@ -78,7 +79,7 @@ PASS   : WorkspaceSerializerTest::rejectsInvalidExtendedActionFields()
 PASS   : WorkspaceSerializerTest::repositoryVariablesAndConditionsRoundTrip()
 PASS   : WorkspaceSerializerTest::rejectsDanglingAutomationReferences()
 PASS   : WorkspaceSerializerTest::cleanupTestCase()
-Totals: 29 passed, 0 failed, 0 skipped, 0 blacklisted, 97ms
+Totals: 30 passed, 0 failed, 0 skipped, 0 blacklisted, 98ms
 exit=0
 === tst_schema_migrations ===
 PASS   : SchemaMigrationsTest::initTestCase()
@@ -101,5 +102,5 @@ PASS   : SchemaMigrationsTest::migration6CreatesAutomationTablesAndColumnsWithCa
 PASS   : SchemaMigrationsTest::migration6PreservesV5AutomationsAsLegacy()
 PASS   : SchemaMigrationsTest::migration6RollsBackOnFailure()
 PASS   : SchemaMigrationsTest::cleanupTestCase()
-Totals: 20 passed, 0 failed, 0 skipped, 0 blacklisted, 53ms
+Totals: 20 passed, 0 failed, 0 skipped, 0 blacklisted, 50ms
 exit=0
