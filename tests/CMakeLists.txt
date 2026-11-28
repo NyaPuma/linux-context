@@ -308,6 +308,8 @@ add_executable(tst_desktop_environment
     ../src/infrastructure/desktop_environment.h
     ../src/infrastructure/compositor_backends.cpp
     ../src/infrastructure/compositor_backends.h
+    ../src/infrastructure/gnome/gnome_backend.cpp
+    ../src/infrastructure/gnome/gnome_backend.h
     ../src/domain/ports/window_manager_backend.h
     ../src/domain/window_layout.h
 )
