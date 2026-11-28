@@ -761,10 +761,9 @@ class AutomationEngineTest final : public QObject {
         QCOMPARE(draftTwo->status, QStringLiteral("Refused"));
 
         fixture.engine.setCooldownMs(0);
-        const QString repeated = fixture.engine.repeat(draftFirst);
-        QVERIFY(!repeated.isEmpty());
-        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 5, 3000);
-        QCOMPARE(findRun(fixture.engine.history(), repeated)->status, QStringLiteral("Completed"));
+        // Um rascunho não tem registo gravado para releitura: a repetição é recusada.
+        QVERIFY(fixture.engine.repeat(draftFirst).isEmpty());
+        QVERIFY(fixture.engine.saveError().contains(QStringLiteral("rascunho")));
     }
 
     void repeatReevaluatesPermissionsAndConsent() {
@@ -1185,15 +1184,180 @@ class AutomationEngineTest final : public QObject {
         QTRY_COMPARE_WITH_TIMEOUT(fixture.engine.history().size(), 1, 3000);
         QCOMPARE(fixture.engine.history().constFirst().status, QStringLiteral("Completed"));
 
+        // Rascunho explícito: nem a repetição nem o botão da interface são válidos.
         QString repeatedId;
         QVERIFY(QMetaObject::invokeMethod(
             &fixture.engine, "repeat", Q_RETURN_ARG(QString, repeatedId), Q_ARG(QString, runId)));
+        QVERIFY(repeatedId.isEmpty());
+        QVERIFY(!fixture.engine.saveError().isEmpty());
+        const QVariantMap draftRow = fixture.engine.runHistory().constFirst().toMap();
+        QVERIFY(draftRow.value(QStringLiteral("isDraft")).toBool());
+        QVERIFY(!draftRow.value(QStringLiteral("repeatable")).toBool());
+
+        // Um run de automatização gravada continua a ser repetível via invokable.
+        const QString savedRun = fixture.engine.run(
+            automation(QStringLiteral("manual"),
+                       {action(QStringLiteral("launch"), QStringLiteral("app-qml"))}));
+        QTRY_COMPARE_WITH_TIMEOUT(fixture.engine.history().size(), 2, 3000);
+        const QVariantMap savedRow = fixture.engine.runHistory().constFirst().toMap();
+        QVERIFY(!savedRow.value(QStringLiteral("isDraft")).toBool());
+        QVERIFY(savedRow.value(QStringLiteral("repeatable")).toBool());
+        QVERIFY(QMetaObject::invokeMethod(&fixture.engine, "repeat",
+                                          Q_RETURN_ARG(QString, repeatedId),
+                                          Q_ARG(QString, savedRun)));
         QVERIFY(!repeatedId.isEmpty());
         QVERIFY(QMetaObject::invokeMethod(&fixture.engine, "repeat",
                                           Q_RETURN_ARG(QString, repeatedId),
                                           Q_ARG(QString, QStringLiteral("inexistente"))));
         QVERIFY(repeatedId.isEmpty());
         QVERIFY(!fixture.engine.saveError().isEmpty());
+    }
+
+    void configChangeForcesNewConsent() {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        Database database(directory.filePath(QStringLiteral("engine.sqlite3")));
+        QString error;
+        QVERIFY2(database.initialize(&error), qPrintable(error));
+        WorkspaceRepository repository(&database);
+        QVERIFY2(repository.initialize(&error), qPrintable(error));
+        const auto workspace =
+            repository.create(QStringLiteral("Consentimento"), QString(), &error);
+        QVERIFY2(workspace.has_value(), qPrintable(error));
+
+        AutomationEngine engine(&repository, nullptr, nullptr);
+        QVariantMap draft =
+            draftMap(QStringLiteral("Temporizada"), QStringLiteral("timer"), 120000, true);
+        draft.insert(QStringLiteral("triggerPath"),
+                     QString(QDir::homePath() + QStringLiteral("/lc-consentimento.txt")));
+        const QStringList actions = encode(action(QStringLiteral("delay"), {}, 10));
+        const QString id = engine.saveAutomationDraft(workspace->id, {}, draft, actions);
+        QVERIFY2(!id.isEmpty(), qPrintable(engine.saveError()));
+        QVERIFY(engine.consentValid(workspace->id, id));
+
+        // Mesmo com consentimento no mapa, alterar configuração revoga o consentimento.
+        QVariantMap changed = draft;
+        changed.insert(QStringLiteral("triggerIntervalMs"), 180000);
+        QVERIFY(!engine.saveAutomationDraft(workspace->id, id, changed, actions).isEmpty());
+        QList<Automation> stored = repository.automations(workspace->id, &error);
+        QCOMPARE(stored.constFirst().consentRevisionAtGrant, -1);
+        QVERIFY(!stored.constFirst().consentGiven);
+        QVERIFY(!engine.consentValid(workspace->id, id));
+
+        // Um segundo guardar, sem alterar configuração, é o acto explícito de consentimento.
+        QVERIFY(!engine.saveAutomationDraft(workspace->id, id, changed, actions).isEmpty());
+        stored = repository.automations(workspace->id, &error);
+        QVERIFY(stored.constFirst().consentGiven);
+        QCOMPARE(stored.constFirst().consentRevisionAtGrant,
+                 static_cast<qint64>(stored.constFirst().consentRevision));
+        QVERIFY(engine.consentValid(workspace->id, id));
+        QVERIFY(!engine.consentValid(workspace->id, QStringLiteral("desconhecida")));
+    }
+
+    void conditionIdsAreValidatedAndRoundTrip() {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        Database database(directory.filePath(QStringLiteral("engine.sqlite3")));
+        QString error;
+        QVERIFY2(database.initialize(&error), qPrintable(error));
+        WorkspaceRepository repository(&database);
+        QVERIFY2(repository.initialize(&error), qPrintable(error));
+        const auto workspace = repository.create(QStringLiteral("Condições"), QString(), &error);
+        QVERIFY2(workspace.has_value(), qPrintable(error));
+
+        AutomationEngine engine(&repository, nullptr, nullptr);
+        QVariantMap draft = draftMap(QStringLiteral("Duas condições"), QStringLiteral("manual"));
+        draft.insert(
+            QStringLiteral("conditions"),
+            QVariantList{QVariantMap{{QStringLiteral("id"), QStringLiteral("c-1")},
+                                     {QStringLiteral("variableName"), QStringLiteral("alvo")},
+                                     {QStringLiteral("op"), QStringLiteral("IsSet")},
+                                     {QStringLiteral("value"), QString()}},
+                         QVariantMap{{QStringLiteral("id"), QStringLiteral("c-2")},
+                                     {QStringLiteral("variableName"), QStringLiteral("alvo")},
+                                     {QStringLiteral("op"), QStringLiteral("IsUnset")},
+                                     {QStringLiteral("value"), QString()}}});
+        draft.insert(QStringLiteral("variables"),
+                     QVariantList{QVariantMap{{QStringLiteral("name"), QStringLiteral("alvo")},
+                                              {QStringLiteral("kind"), QStringLiteral("Text")},
+                                              {QStringLiteral("value"), QStringLiteral("abc")}}});
+        AutomationAction encoded = action(QStringLiteral("launch"), QStringLiteral("app-cond"));
+        encoded.conditions = {QStringLiteral("c-1"), QStringLiteral("c-2")};
+        const QStringList actions = encode(encoded);
+        QVERIFY2(engine.validateAutomationDraft(draft, actions), qPrintable(engine.saveError()));
+
+        const QString id = engine.saveAutomationDraft(workspace->id, {}, draft, actions);
+        QVERIFY2(!id.isEmpty(), qPrintable(engine.saveError()));
+        const QVariantMap saved = engine.savedAutomations(workspace->id).constFirst().toMap();
+        QCOMPARE(saved.value(QStringLiteral("conditions")).toList().size(), 2);
+        QCOMPARE(saved.value(QStringLiteral("actions"))
+                     .toList()
+                     .constFirst()
+                     .toMap()
+                     .value(QStringLiteral("conditions"))
+                     .toStringList()
+                     .join(u','),
+                 (QStringLiteral("c-1,c-2")));
+
+        // round-trip: o editor volta a enviar exactamente o que leu.
+        QVERIFY(!engine.saveAutomationDraft(workspace->id, id, draft, actions).isEmpty());
+        QCOMPARE(
+            repository.automations(workspace->id, &error).constFirst().actions.first().conditions,
+            (QStringList{QStringLiteral("c-1"), QStringLiteral("c-2")}));
+
+        AutomationAction broken = encoded;
+        broken.conditions = {QStringLiteral("c-1"), QStringLiteral("c-3")};
+        QVERIFY(!engine.validateAutomationDraft(draft, encode(broken)));
+        QVERIFY(engine.saveError().contains(QStringLiteral("c-3")));
+        QVERIFY(engine.saveAutomationDraft(workspace->id, id, draft, encode(broken)).isEmpty());
+        QCOMPARE(
+            repository.automations(workspace->id, &error).constFirst().actions.first().conditions,
+            (QStringList{QStringLiteral("c-1"), QStringLiteral("c-2")}));
+    }
+
+    void draftRepeatIsRefusedInProduction() {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        Database database(directory.filePath(QStringLiteral("engine.sqlite3")));
+        QString error;
+        QVERIFY2(database.initialize(&error), qPrintable(error));
+        AutomationRepository history(&database);
+        QVERIFY2(history.initialize(&error), qPrintable(error));
+        WorkspaceRepository repository(&database);
+        QVERIFY2(repository.initialize(&error), qPrintable(error));
+        const auto workspace = repository.create(QStringLiteral("Produção"), QString(), &error);
+        QVERIFY2(workspace.has_value(), qPrintable(error));
+        FakeLauncher launcher;
+        AutomationEngine engine(&repository, &launcher, &history);
+        engine.setCooldownMs(0);
+        QSignalSpy finished(&engine, &AutomationEngine::runFinished);
+
+        const QString draftId = engine.runDraft(
+            workspace->id, QStringLiteral("Rascunho"), QStringLiteral("manual"),
+            encode(action(QStringLiteral("launch"), QStringLiteral("app-draft-run"))), false,
+            QStringLiteral("draft-production"));
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 3000);
+        QCOMPARE(engine.repeat(draftId), QString());
+        QVERIFY(engine.saveError().contains(QStringLiteral("rascunho")));
+        const QVariantMap draftRow = engine.runHistory().constFirst().toMap();
+        QVERIFY(draftRow.value(QStringLiteral("isDraft")).toBool());
+        QVERIFY(!draftRow.value(QStringLiteral("repeatable")).toBool());
+
+        const QString savedId = engine.saveAutomation(
+            workspace->id, {}, QStringLiteral("Gravada"), QStringLiteral("manual"),
+            encode(action(QStringLiteral("launch"), QStringLiteral("app-saved-run"))));
+        QVERIFY2(!savedId.isEmpty(), qPrintable(engine.saveError()));
+        const QString runId = engine.runSaved(workspace->id, savedId, false);
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 2, 3000);
+        const QVariantMap savedRow = engine.runHistory().constFirst().toMap();
+        QVERIFY(!savedRow.value(QStringLiteral("isDraft")).toBool());
+        QVERIFY(savedRow.value(QStringLiteral("repeatable")).toBool());
+        const QString repeated = engine.repeat(runId);
+        QVERIFY2(!repeated.isEmpty(), qPrintable(engine.saveError()));
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 3, 3000);
+        QCOMPARE(launcher.targets,
+                 (QStringList{QStringLiteral("app-draft-run"), QStringLiteral("app-saved-run"),
+                              QStringLiteral("app-saved-run")}));
     }
 };
 

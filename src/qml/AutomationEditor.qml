@@ -118,7 +118,7 @@ Kirigami.Page {
         const conditions = []
         for (let index = 0; index < conditionModel.count; ++index) {
             const item = conditionModel.get(index)
-            conditions.push({id: item.id, variableName: item.variableName,
+            conditions.push({id: item.conditionId, variableName: item.variableName,
                              op: item.op, value: item.value})
         }
         return {
@@ -150,7 +150,13 @@ Kirigami.Page {
                                                         editor.buildDraft(), editor.encodedActions())
         if (id.length > 0) {
             editor.savedId = id
-            editor.statusMessage = i18n("Automatização guardada.")
+            // O motor revoga consentimento em qualquer alteração de configuração: mostra o
+            // estado gravado e exige um segundo guardar para voltar a consentir.
+            const consentOk = automationEngine.consentValid(editor.selectedWorkspaceId(), id)
+            consentCheck.checked = consentOk
+            editor.statusMessage = consentOk || !automationEngine.triggerRequiresConsent(editor.triggerValue())
+                                   ? i18n("Automatização guardada.")
+                                   : i18n("Configuração alterada: consentimento revogado. Autoriza e guarda novamente.")
             editor.refreshSaved()
             // Alterar gatilho/caminho/intervalo exige voltar a registar os observadores.
             automationTriggers.registerTriggers()
@@ -168,7 +174,7 @@ Kirigami.Page {
         triggerCombo.currentIndex = editor.indexOfTrigger(row.trigger)
         pathField.text = row.triggerPath
         intervalSpin.value = row.triggerIntervalMs > 0 ? row.triggerIntervalMs : 60000
-        consentCheck.checked = row.consentGiven && row.consentRevisionAtGrant === row.consentRevision
+        consentCheck.checked = automationEngine.consentValid(editor.selectedWorkspaceId(), row.id)
         editor.grantedPermissions = row.grantedPermissions
         actionModel.clear()
         for (const action of row.actions) {
@@ -183,21 +189,9 @@ Kirigami.Page {
         }
         conditionModel.clear()
         for (const condition of row.conditions) {
-            conditionModel.append({id: condition.id, variableName: condition.variableName,
+            conditionModel.append({conditionId: condition.id, variableName: condition.variableName,
                                    op: condition.op, value: condition.value})
         }
-    }
-
-    function conditionIndex(id) {
-        if (!id || id.length === 0) {
-            return -1
-        }
-        for (let index = 0; index < conditionModel.count; ++index) {
-            if (conditionModel.get(index).id === id) {
-                return index
-            }
-        }
-        return -1
     }
 
     function setPermission(name, enabled) {
@@ -381,7 +375,7 @@ Kirigami.Page {
                                 Layout.fillWidth: true
                                 text: model.name
                                 placeholderText: i18n("Nome")
-                                onTextEdited: variableModel.setProperty(model.index, "name", text)
+                                onTextEdited: variableModel.setProperty(index, "name", text)
                                 activeFocusOnTab: true
                                 Accessible.name: i18n("Nome da variável")
                             }
@@ -389,7 +383,7 @@ Kirigami.Page {
                                 Layout.preferredWidth: Kirigami.Units.gridUnit * 9
                                 model: editor.variableKinds
                                 currentIndex: editor.indexOf(editor.variableKinds, model.kind)
-                                onActivated: variableModel.setProperty(model.index, "kind", currentValue)
+                                onActivated: variableModel.setProperty(index, "kind", currentValue)
                                 activeFocusOnTab: true
                                 Accessible.name: i18n("Tipo da variável")
                             }
@@ -397,7 +391,7 @@ Kirigami.Page {
                                 Layout.fillWidth: true
                                 text: model.value
                                 placeholderText: i18n("Valor")
-                                onTextEdited: variableModel.setProperty(model.index, "value", text)
+                                onTextEdited: variableModel.setProperty(index, "value", text)
                                 activeFocusOnTab: true
                                 Accessible.name: i18n("Valor da variável")
                             }
@@ -405,7 +399,7 @@ Kirigami.Page {
                                 text: i18n("Remover variável")
                                 icon.name: "list-remove"
                                 display: Controls.AbstractButton.IconOnly
-                                onClicked: variableModel.remove(model.index)
+                                onClicked: variableModel.remove(index)
                                 activeFocusOnTab: true
                                 Accessible.name: text
                             }
@@ -443,23 +437,24 @@ Kirigami.Page {
                         model: conditionModel
                         delegate: RowLayout {
                             required property int index
-                            required property string id
+                            required property string conditionId
                             required property string variableName
                             required property string op
                             required property string value
                             Layout.fillWidth: true
 
                             Controls.Label {
-                                Layout.preferredWidth: Kirigami.Units.gridUnit * 4
-                                text: model.id.substring(0, 6)
+                                Layout.preferredWidth: Kirigami.Units.gridUnit * 10
+                                text: conditionId
+                                wrapMode: Text.WrapAnywhere
                                 color: Kirigami.Theme.disabledTextColor
-                                Accessible.name: i18n("Identificador da condição %1", model.id)
+                                Accessible.name: i18n("Identificador da condição %1", conditionId)
                             }
                             Controls.TextField {
                                 Layout.fillWidth: true
                                 text: model.variableName
                                 placeholderText: i18n("Variável")
-                                onTextEdited: conditionModel.setProperty(model.index, "variableName", text)
+                                onTextEdited: conditionModel.setProperty(index, "variableName", text)
                                 activeFocusOnTab: true
                                 Accessible.name: i18n("Variável da condição")
                             }
@@ -467,7 +462,7 @@ Kirigami.Page {
                                 Layout.preferredWidth: Kirigami.Units.gridUnit * 10
                                 model: editor.conditionOps
                                 currentIndex: editor.indexOf(editor.conditionOps, model.op)
-                                onActivated: conditionModel.setProperty(model.index, "op", currentValue)
+                                onActivated: conditionModel.setProperty(index, "op", currentValue)
                                 activeFocusOnTab: true
                                 Accessible.name: i18n("Operação da condição")
                             }
@@ -475,7 +470,7 @@ Kirigami.Page {
                                 Layout.fillWidth: true
                                 text: model.value
                                 placeholderText: i18n("Valor")
-                                onTextEdited: conditionModel.setProperty(model.index, "value", text)
+                                onTextEdited: conditionModel.setProperty(index, "value", text)
                                 activeFocusOnTab: true
                                 Accessible.name: i18n("Valor da condição")
                             }
@@ -483,7 +478,7 @@ Kirigami.Page {
                                 text: i18n("Remover condição")
                                 icon.name: "list-remove"
                                 display: Controls.AbstractButton.IconOnly
-                                onClicked: conditionModel.remove(model.index)
+                                onClicked: conditionModel.remove(index)
                                 activeFocusOnTab: true
                                 Accessible.name: text
                             }
@@ -503,7 +498,7 @@ Kirigami.Page {
                         text: i18n("Adicionar condição")
                         icon.name: "list-add"
                         enabled: workspaceModel.count > 0
-                        onClicked: conditionModel.append({id: automationEngine.createId(),
+                        onClicked: conditionModel.append({conditionId: automationEngine.createId(),
                                                           variableName: "", op: "Equals", value: ""})
                         activeFocusOnTab: true
                         Accessible.name: text
@@ -610,27 +605,15 @@ Kirigami.Page {
                         RowLayout {
                             Layout.fillWidth: true
                             Controls.Label {
-                                text: i18n("Condição")
+                                text: i18n("Condições (IDs)")
                             }
-                            Controls.ComboBox {
+                            Controls.TextField {
                                 Layout.fillWidth: true
-                                model: conditionModel
-                                textRole: "variableName"
-                                valueRole: "id"
-                                currentIndex: editor.conditionIndex(editor.splitIds(conditions)[0] || "")
-                                enabled: conditionModel.count > 0
-                                onActivated: (choice) => actionModel.setProperty(actionIndex, "conditions", currentValue)
+                                text: conditions
+                                placeholderText: i18n("IDs separados por vírgulas")
+                                onTextEdited: actionModel.setProperty(actionIndex, "conditions", text)
                                 activeFocusOnTab: true
-                                Accessible.name: i18n("Condição da acção")
-                            }
-                            Controls.ToolButton {
-                                text: i18n("Limpar condição")
-                                icon.name: "edit-clear"
-                                display: Controls.AbstractButton.IconOnly
-                                enabled: editor.splitIds(conditions).length > 0
-                                onClicked: actionModel.setProperty(actionIndex, "conditions", "")
-                                activeFocusOnTab: true
-                                Accessible.name: text
+                                Accessible.name: i18n("Identificadores das condições da acção")
                             }
                         }
 
@@ -909,7 +892,7 @@ Kirigami.Page {
                             Controls.Button {
                                 text: i18n("Repetir")
                                 icon.name: "edit-undo"
-                                enabled: modelData.status === "Completed" && !automationEngine.running
+                                enabled: modelData.repeatable && !automationEngine.running
                                 onClicked: editor.repeatRun(modelData.id)
                                 activeFocusOnTab: true
                                 Accessible.name: i18n("Repetir execução de %1", modelData.startedAt)
