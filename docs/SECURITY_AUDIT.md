@@ -1,7 +1,8 @@
 # Auditoria de segurança — Linux Context 0.1.0
 
-- Data: 2026-11-28 (Fase 5 acrescentada; auditoria base de 2026-11-27 mantida abaixo)
-- Âmbito: todo o código C++/QML do branch `phase32-real-validation`, incluindo a embalagem, a ronda
+- Data: 2026-11-28 (Fases 5 e 6 acrescentadas; auditoria base de 2026-11-27 mantida abaixo)
+- Âmbito: todo o código C++/QML do branch `phase6-extensibility` (sucede ao branch
+  `phase32-real-validation` e ao branch `phase5-automation`), incluindo a embalagem, a ronda
   de correcções finais de 2026-11-26, a Fase 3.1 (identidade persistente e restauro fiável,
   `55730dc..34dfcda`) e toda a Fase 3.2 (`ca75f00..25ee669`): matching global, instância única,
   endurecimento D-Bus/`0600`, ciclo real e validação de dois ecrãs em KWin virtual. Acrescenta a
@@ -10,6 +11,8 @@
   (`64da716..bbdb209`, documentação final em `ee21b49`, ronda final de correcções em
   `5afdaf8`): variáveis/condições orientadas a dados, gatilhos com consentimento,
   permissões por acção, repetição segura, migração 6 e esquema 4; decisões em ADR-0009.
+  Acrescenta a Fase 6 neste branch (`8acd690..365dc65`): atalhos globais com `KF6::GlobalAccel`,
+  menu de acções rápidas e ferramentas/exemplos declarativos de plugins; decisões em ADR-0010.
 - Método: revisão estática dirigida ao código, com verificação do comportamento em tempo de
   execução já registada nas fases anteriores (sessão Plasma Wayland real com KWin 6.8.3, incluindo
   KWin virtual com dois ecrãs) e nos testes automáticos (16/16 em dev e release na QA da Fase 4).
@@ -34,6 +37,8 @@
 | Dados locais | SQLite/KConfig do utilizador; sem rede; `0600` explícito em SQLite, `-wal`, `-shm` e KConfig após `sync()` | `-wal`/`-shm` recriados depois dependem do `umask`; directório partilhado com outros UIDs fora do controlo da aplicação; script KWin `0644` por necessidade do compositor |
 | Perfis/regras (Fase 4) | Validação em C++, `safeRuleText`, igualdade exacta, compatibilidade falha fechada, FK só para `workspaces`; remoção ligada na UI e limitada ao workspace | `saveLayoutDraft` não transaccional (escrita parcial); `userRuleId` em selector não passa por `safeRuleText` (é id de ligação validado em C++); razão `user-rule:<id>` é contrato de facto; botões novos não revalidados por AT-SPI |
 | Automatização (Fase 5) | Dados orientados a dados (sem expressões), revalidação após substituição, condições por id, consentimento por revisão, permissões v1 *fail-closed*, repetição só de `Completed` com novo UUID, migração 6/esquema 4 transaccionais | Ids órfãos em registos legados recusados ao regravar; aviso de consentimento impreciso para automatização nova; `consentValid()` lê SQLite na thread da interface; `repeat()` não funciona após reinício do motor; `setDesktop` sem backend; gatilhos automáticos não observados no compositor |
+| Atalhos globais (Fase 6) | Sem atalho por omissão; registo explícito em Preferências; duplicados internos e sequências ocupadas recusados sem roubo; leitura após registo; activação apenas pelo diálogo de confirmação existente | Persistência depende do `kglobalacceld`; conflito real entre processos não provado (testado com `isGlobalShortcutAvailable` substituível); alteração no kcm não relecta em tempo real; regravar a mesma sequência é idempotente |
+| Acções rápidas (Fase 6) | Reutilizam invokables/diálogos existentes; remoção e activação mantêm confirmação; nomes acessíveis e foco por tab; nenhuma regra de negócio nova em QML | Tema escuro, escala 150 % e navegação por setas dentro do menu não exercitados; algumas observações AT-SPI sem artefacto cometido |
 
 Não há código de plugin nativo, telemetria, sincronização remota, conta, `sudo` ou serviço root.
 
@@ -287,18 +292,19 @@ FK apenas para `workspaces` e `ON DELETE CASCADE`, em transacção com rollback.
 são apenas metadados (`src/domain/plugin_manifest.h:14-15`, `src/main.cpp:78-83`). O analisador
 exige JSON objecto, campos obrigatórios, ID reverse-DNS com pelo menos dois rótulos (≤ 255
 caracteres), `apiVersion` exactamente 1 e capacidades de uma lista fechada
-(`plugin_manifest.h:35-105`). A descoberta lê só `$XDG_DATA_HOME/linuxcontext/plugins/*.json`,
+(`plugin_manifest.h:36-107`). A descoberta lê só `$XDG_DATA_HOME/linuxcontext/plugins/*.json`,
 ignora ficheiros inválidos com aviso e ignora IDs duplicados
-(`src/infrastructure/plugin_registry.cpp:49-85`).
+(`src/infrastructure/plugin_registry.cpp:48-84`).
 
 Um plugin começa não confiável e desactivado: `setEnabled()` recusa plugins não confiáveis,
-`trust()` nunca activa automaticamente e `untrust()` desactiva (`:113-159`). O estado fica apenas
+`trust()` nunca activa automaticamente e `untrust()` desactiva (`:132-173`). O estado fica apenas
 em `$XDG_CONFIG_HOME/linuxcontext-pluginsrc`, sem root e sem envio para fora do dispositivo.
 
 **Riscos residuosos:**
 
-- `discover()` ignora manifestos com mais de 256 KiB antes de os ler; ficheiros entre o limite e
-  1 MiB continuam a ser analisados. Não há exemplos nem ferramentas de desenvolvimento (Task 10).
+- `discover()` ignora manifestos com mais de 256 KiB antes de os ler; a CLI `plugin_tool` partilha
+  agora o mesmo limite (`PluginManifest::maxManifestBytes`). Exemplos declarativos e ferramentas de
+  validação/geração existem e estão documentados em `docs/PLUGIN_DEVELOPMENT.md` (Task 3).
 - A confiança está ligada apenas à *string* do ID: substituir o ficheiro por outro com o mesmo ID
   mantém a confiança, mesmo que as capacidades declaradas mudem. Hoje o impacto é apenas
   informação errada na interface; tornar-se-ia grave quando existisse carregamento nativo — o que
@@ -384,6 +390,46 @@ numa automatização nova; `consentValid()` lê SQLite na thread da interface; `
 uma fonte em memória e não funciona após reinício; rascunhos não são repetíveis por decisão de
 segurança; os gatilhos automáticos carecem de observação em compositor real.
 
+## 5.2 Atalhos globais, acções rápidas e ferramentas de plugins (Fase 6, 2026-11-28)
+
+**Verificado.** `GlobalShortcutManager` mantém um `QAction` por contexto com objectName estável
+`linux-context-workspace-<uuid>` e regista sequências apenas por acção explícita do utilizador em
+Preferências — nenhum atalho é criado por omissão. Sequências inválidas ou não canónicas e
+duplicados internos são recusados; um atalho ocupado por outra aplicação é recusado por
+`KGlobalAccel::isGlobalShortcutAvailable(sequence, component)`, sem roubo. Após registar, a
+sequência devolvida por `KGlobalAccel::shortcut(action)` é a fonte de verdade; se o daemon não
+mantiver nenhuma, a gravação falha com erro. `sync()` restaura as sequências gravadas com
+`Autoloading` e remove as acções de contextos ausentes/arquivados; o destructor não apaga a
+configuração (desliga apenas as ligações `triggered` e elimina os `QAction`). `unregisterAll()` é
+usado apenas nos testes e limpa sequências sem remover os `QAction`. O componente é
+`QCoreApplication::applicationName()`; o teste de persistência com daemon vivo usa esse nome por
+omissão, sem sessão Plasma Wayland.
+
+O atalho global **não** activa directamente: o manager emite `globalActivationRequested(id)` e
+`Main.qml` chama `root.activateWorkspace()`, o mesmo caminho do botão — pré-visualização e
+confirmação continuam a respeitar `confirmBeforeActivate`. O despacho real do KGlobalAccel foi
+exercitado via `getComponent`/`invokeShortcut` num teste D-Bus **unitário com `kglobalacceld` vivo**
+(sem Plasma Wayland; sem o serviço, o caso é `QSKIP`). Não há root,
+rede, script de plugin nem comando de shell no caminho do atalho.
+
+As acções rápidas chamam apenas invokables e diálogos já existentes: activar e remover passam
+pelas confirmações; favorito/duplicar/arquivar/capturar/repor usam os mesmos caminhos dos botões.
+A ordem é estável, os itens têm `Accessible.name` e `activeFocusOnTab`, e nenhuma regra de negócio
+foi acrescentada em QML.
+
+`tools/plugin_tool.cpp` reutiliza `PluginManifest::parse` e a constante
+`PluginManifest::maxManifestBytes` (256 KiB), partilhada com `PluginRegistry::discover()`.
+`--validate` verifica o tamanho antes de `readAll()` e falha com exit 1; `--template` valida o
+resultado com o mesmo analisador antes de escrever. Nenhum manifesto é executado: os exemplos em
+`examples/plugins/` são dados. A rejeição de IDs duplicados continua exclusiva da descoberta,
+que compara vários ficheiros.
+
+**Riscos residuosos (disposição na tabela abaixo):** a persistência depende do `kglobalacceld`;
+um conflito real entre processos não foi provado (o teste substitui o virtual
+`isGlobalShortcutAvailable`); uma alteração feita no kcm não é relecta enquanto a app corre;
+regravar a sequência igual é idempotente; o menu não foi exercitado em tema escuro, escala 150 %
+nem com setas/Enter dentro dele, e algumas observações AT-SPI não têm artefacto cometido.
+
 ## 6. Qualidade do processo (achados deferidos relevantes para release)
 
 - Existe deriva de formatação pré-existente: 74 violações em 8 ficheiros de
@@ -423,7 +469,7 @@ significa evidência observada; `Aceite` é uma decisão de MVP, não uma confir
 | 3.1 | Custo do matcher em grafos densos/simétricos (achado da Fase 3.2) | Aceite com limite documentado | 100 000 estados, memoização até 100 000 entradas e 1 000 000 exames de aresta; testes denso 16×16 e simétrico 32×32 (falha rápida, limiar de teste 4 s para CI carregado). Acima do limite, `ambiguous` conservador; pico de RSS não medido. |
 | 3.2 | Timeout de 20 s é heurístico | Verificado (comportamento explícito) | Ciclos A e E mostraram `tempo esgotado (20000 ms)` e não moveram janelas; no ciclo B a mesma falha foi inferida da mensagem/estado, sem texto cronometrado guardado. Arranque real acima de 20 s não exercitado. |
 | 3.2 | Tracker não detecta mudança de topologia | Verificado em parte | `unavailable` com `outputName` inexistente exercitado em KWin virtual com dois ecrãs; desconexão/reconexão física permanece `unverified`. |
-| 4 | Manifesto entre 256 KiB e 1 MiB ainda analisado; sem exemplos/ferramentas | Aceite / Diferido (Fase 6) | Limite de 256 KiB aplicado em `discover()`; nenhum código é executado; ferramentas e exemplos permanecem na Fase 6. |
+| 4 | Manifesto entre 256 KiB e 1 MiB ainda analisado; sem exemplos/ferramentas | **Corrigido** (Fase 6) | Limite de 256 KiB aplicado em `discover()` e na CLI via `PluginManifest::maxManifestBytes`; exemplos em `examples/plugins/` e guia em `docs/PLUGIN_DEVELOPMENT.md`; nenhum código é executado. |
 | 4 | Confiança ligada apenas ao ID | Aceite enquanto declarativo | Nenhum plugin nativo é carregado; troca de conteúdo só mostra informação errada na UI. Nova decisão obrigatória antes de executar plugins. |
 | 4 | Diálogo de confiança sem clique automatizado | Não verificado | Estado testado em `tst_plugin_registry`; clique automatizado não exercitado. |
 | 5 | `-wal`/`-shm` recriados depois dependem do `umask` | Aceite / Verificado em parte | `0600` aplicado em `open()`/migrações e testado (`databaseFilesArePrivate`, `configFilesArePrivateAfterSync`); recriação pós-checkpoint depende do `umask`, sem ponto de aplicação fiável sem interferir no SQLite. |
@@ -450,7 +496,7 @@ significa evidência observada; `Aceite` é uma decisão de MVP, não uma confir
 | 5.1 | `consentValid()` faz leitura SQLite síncrona na thread da interface | Aceite / Documentado | Consulta curta e local, usada como única fonte da regra na UI; não foi medida em carga e pode atrasar um frame se o repositório ficar lento. Não há chamada de rede nem I/O longo; ADR-0009. |
 | 5.1 | `repeat()` não funciona para runs de sessões anteriores do motor | Aceite / Documentado | O histórico persistido não inclui a fonte do run (`m_runSources` em memória); a repetição falha fechada com erro explícito em vez de reutilizar dados incompletos. ADR-0009. |
 | 5.1 | Repetição de rascunho recusada | Decisão de segurança | Sem registo gravado não há como reavaliar consentimento/permissões; mensagem «Guarde a automatização primeiro.» (`draftRepeatIsRefusedInProduction`). |
-| 5.1 | `setDesktop` sem backend; sem execução de plugins nem atalhos globais | Fora do âmbito / Verificado como falha explícita | A acção pede confirmação e falha com «troca de área de trabalho indisponível». Plugins continuam declarativos e o atalho é app-local; atalhos globais e execução de plugins da Fase 6 não iniciados. |
+| 5.1 | `setDesktop` sem backend; sem execução de plugins | Fora do âmbito / Verificado como falha explícita | A acção pede confirmação e falha com «troca de área de trabalho indisponível». Plugins continuam declarativos; os atalhos globais da Fase 6 existem mas não executam automatizações directamente — passam pelo mesmo diálogo de confirmação (§5.2). |
 | 5.1 | Gatilhos automáticos não observados no compositor | `unverified` | `unit-tested` (12 casos em `automation-triggers`) e lista de registos visível na interface em Wayland real (`p5-automation-*.png`, capturas da Task 4); nenhum disparo automático foi provocado em Plasma Wayland nesta task. |
 | 5.1 | `clang-tidy` com compile DB original | Ferramenta / sem erro de código | Termina com código 1 apenas por `unknown argument: '-mno-direct-extern-access'` (flag GCC). Com a compile DB filtrada usada no CI, 0 erros; saídas reais em `docs/TESTING.md`. |
 
@@ -459,6 +505,19 @@ Referências de linha desactualizadas foram corrigidas nesta secção (`activati
 `workspace_repository.cpp`, `plugin_registry.cpp`, `main.cpp`, `kwin_window_backend.h`) e as
 referências a `docs/capability-matrix.md` passaram a citar secções em vez de números de linha.
 Comandos, saídas e capturas da QA final em `docs/TESTING.md`.
+
+## Disposição dos riscos residuais da Fase 6 (2026-11-28)
+
+| § | Achado residual | Estado | Disposição e evidência |
+|---|---|---|---|
+| 5.2 | Conflito real de atalho entre processos | `unverified` | `isGlobalShortcutAvailable` é o contrato usado; o teste substitui esse virtual por uma seam, sem segundo processo a disputar a tecla. Nenhum atalho é roubado por desenho; ADR-0010. |
+| 5.2 | Persistência dependente do `kglobalacceld` | Aceite / Verificado em parte | `unit-tested` com daemon vivo (sem sessão Plasma Wayland): leitura após gravação e restauro num novo manager com o mesmo `applicationName`; sem o serviço o caso é `QSKIP`. `KGlobalAccel` usa o daemon do KDE e não há ficheiro próprio nem fallback documentado fora do KDE. |
+| 5.2 | Alteração no kcm enquanto a app corre | Aceite / Documentado | `sync()` corre no arranque e em `modelReset`; o manager não escuta `globalShortcutChanged`. Reiniciar ou gravar outro valor. |
+| 5.2 | Regravar a sequência igual é idempotente | Aceite | Evita confundir o próprio atalho com conflito externo; se outro processo mudou a tecla, é preciso um valor diferente. |
+| 5.2 | Teste D-Bus com `applicationName` por omissão | Verificado em parte | `getComponent`/`invokeShortcut` chega ao manager pelo ID de acção único; o nome do componente é o da aplicação, sem teste com nome explicitamente personalizado. |
+| 5.2 | Menu: tema escuro, escala 150 %, setas/Enter, AT-SPI sem artefacto | `unverified` / Parcialmente verificado | Capturas `task2-*.png` em Wayland real cobrem abertura por botão/clique direito e as confirmações; `activeFocusOnTab` e nomes acessíveis observados na árvore AT-SPI, sem captura para todas as observações. |
+| 5.2 | CLI `--validate` com `readAll()` sem limite | **Corrigido** | `PluginManifest::maxManifestBytes` partilhado com a descoberta; tamanho verificado antes da leitura e teste `validateRejectsOversizedManifest`. |
+| 5.2 | Rejeição de IDs duplicados não aplicada pela CLI | Documentado | Um ID duplicado só existe entre vários ficheiros; a CLI valida um de cada vez. A descoberta continua a rejeitar duplicados. |
 
 ## Conclusão
 
@@ -473,14 +532,16 @@ perfis/regras, igualdade exacta, compatibilidade falha fechada e esquema/migraç
 os riscos próprios registados em §3.3 e na tabela final. A Fase 5 acrescentou dados orientados a
 dados (sem expressões), condições por id, consentimento por revisão, permissões v1 *fail-closed*,
 repetição só de `Completed` e migração 6/esquema 4 versionados, com os riscos dispostos na tabela
-da Fase 5 e em ADR-0009. A QA final da Fase 5 registou **17/17** alvos em dev e release, 0 erros
-de análise estática com compile DB filtrada e validadores limpos (`docs/TESTING.md`).
+da Fase 5 e em ADR-0009. A Fase 6 acrescentou atalhos globais sob confirmação, acções rápidas que
+reutilizam os diálogos existentes e ferramentas/exemplos declarativos, com a fronteira "manifestos
+são dados" intacta; os riscos estão em §5.2, na tabela da Fase 6 e em ADR-0010.
 
 Antes de uma publicação ampla devem ser priorizados: vinculação da confiança ao conteúdo dos
 manifestos (antes de qualquer plugin nativo), validação com dois monitores físicos, escala mista e
 janelas GTK/XWayland/transitórias, um ponto de reaplicação de permissões para `-wal`/`-shm`, os
 fechos da Fase 4 (gravação composta transaccional e `listDisplays` em KWin real) e os limites da
 Fase 5 (saneamento de ids órfãos, texto do aviso de consentimento, leitura síncrona em `consentValid()`
-e repetição após reinício do motor). A próxima fase recomendada é a Fase 6 — atalhos globais via
-`GlobalAccel` e execução de plugins apenas com decisão de segurança explícita — sem iniciar
-backends GNOME/Sway/Hyprland.
+e repetição após reinício do motor) e, na Fase 6, a prova de conflito real de atalho entre processos
+e a releitura de alterações do kcm. A próxima fase recomendada é a Fase 7 — outros ambientes
+Linux, apenas com provas de conceito reais por compositor — sem iniciar execução de plugins nativos
+sem uma nova decisão de segurança.

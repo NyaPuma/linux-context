@@ -5,7 +5,7 @@ Estado: protótipo técnico — versão `0.1.0`
 
 Linux Context permite preparar, guardar e recuperar contextos de trabalho locais: aplicações, projectos, ficheiros, disposições de janelas e automatizações associadas a cada actividade.
 
-> Esta é uma versão de protótipo, não uma aplicação final. Inclui gestão de contextos em SQLite, lançamento seguro com pré-visualização e confirmação, importação/exportação JSON versionada (esquema 4), editor visual de layouts com perfis por saída e regras explícitas, restauro de janelas por identidade persistente com protocolo KWin v2, instância única, personalização, motor de automatizações com variáveis/condições/gatilhos/permissões/repetição e uma API de plugins declarativa. O ciclo fechar→reabrir→restaurar foi exercitado em Plasma Wayland real e o protocolo foi sondado num KWin virtual com dois ecrãs; **dois monitores físicos não foram validados**, e `listDisplays`/restauro por perfil não foram corridos num compositor real (são `unit-tested`). Não há suporte validado para outros compositores, carregamento de código nativo de plugins, atalhos globais, sincronização remota nem telemetria. Ver `docs/ROADMAP.md`, `docs/capability-matrix.md`, ADR-0006, ADR-0007, ADR-0008 e `docs/decisions/ADR-0009-automation-completion.md`.
+> Esta é uma versão de protótipo, não uma aplicação final. Inclui gestão de contextos em SQLite, lançamento seguro com pré-visualização e confirmação, importação/exportação JSON versionada (esquema 4), editor visual de layouts com perfis por saída e regras explícitas, restauro de janelas por identidade persistente com protocolo KWin v2, instância única, personalização, motor de automatizações com variáveis/condições/gatilhos/permissões/repetição e uma API de plugins declarativa. O ciclo fechar→reabrir→restaurar foi exercitado em Plasma Wayland real e o protocolo foi sondado num KWin virtual com dois ecrãs; **dois monitores físicos não foram validados**, e `listDisplays`/restauro por perfil não foram corridos num compositor real (são `unit-tested`). Os atalhos globais por contexto são gravados com `KF6::GlobalAccel` e activam sempre pelo diálogo de confirmação; cada contexto tem um menu de acções rápidas. Há uma CLI e exemplos para autores de manifestos de plugins, que continuam **declarativos** (nenhum código é executado). Não há suporte validado para outros compositores, carregamento de código nativo de plugins, sincronização remota nem telemetria. Ver `docs/ROADMAP.md`, `docs/capability-matrix.md`, ADR-0006 a ADR-0009 e `docs/decisions/ADR-0010-extensibility.md`.
 
 ## Objectivos do produto
 
@@ -35,7 +35,7 @@ A escolha é explicada em `docs/TOOLING_AND_MCP.md` e nas decisões em `docs/dec
 
 ## Estado do protótipo
 
-- [x] Estrutura CMake/ECM/KF6 e 17 alvos CTest aprovados.
+- [x] Estrutura CMake/ECM/KF6 e 19 alvos CTest aprovados.
 - [x] Interface Kirigami completa (gestão, acções do contexto, preferências, automatizações, plugins).
 - [x] Modelo de lista ligado a QML.
 - [x] Repositório SQLite com migrações transaccionais.
@@ -49,13 +49,14 @@ A escolha é explicada em `docs/TOOLING_AND_MCP.md` e nas decisões em `docs/dec
 - [x] Detecção local do compositor com matriz de capacidades explícita.
 - [x] Personalização (tema, densidade, vista, confirmação, atalho app-local) guardada em KConfig.
 - [x] Editor e motor de automatizações (Fase 5): variáveis tipadas com `${nome}`, condições por id, gatilhos manual/sessão/ficheiro/temporizador com consentimento por revisão, permissões por acção com modo legado, repetição segura de execuções concluídas e histórico de até 50 runs; migração 6 e esquema 4 (`unit-tested`; editor exercitado em Wayland real; ver ADR-0009).
-- [x] API de plugins declarativa com confiança explícita (nenhum código nativo é carregado).
+- [x] API de plugins declarativa com confiança explícita (nenhum código nativo é carregado), CLI de validação/geração de manifestos e dois exemplos (`docs/PLUGIN_DEVELOPMENT.md`).
+- [x] Atalhos globais configuráveis por contexto (`KF6::GlobalAccel`, sem tecla por omissão nem roubo de conflitos) e menu de acções rápidas com sete acções que reutilizam os diálogos existentes (ADR-0010).
 - [x] Metadados AppStream, ícone, template de tradução, manifesto Flatpak (esqueleto) e CI.
 - [x] Editor visual de layouts (formulário, não canvas), perfis por saída/resolução guardados no workspace, regras do utilizador por igualdade exacta, mapeamento para áreas de trabalho virtuais e detecção de layouts incompatíveis com falha explícita (Fase 4; `unit-tested`, interface vista em Wayland real). Limitações: `listDisplays` e restauro por perfil não corridos em KWin real; sem apagar perfis/regras na interface; `saveLayoutDraft` não é transaccional; campos escuros no tema `Light`. Ver ADR-0008.
 - [ ] Validação real com dois monitores físicos, escala mista e janelas GTK/XWayland/transitórias com perfis; `listDisplays` e restauro por perfil em KWin real.
 - [ ] Backends GNOME, wlroots/Hyprland e Sway.
-- [ ] Atalhos globais via `GlobalAccel` (o atalho é apenas app-local).
-- [ ] Carregamento/execução de plugins nativos e ferramentas para autores.
+- [ ] Carregamento/execução de plugins nativos (a API continua declarativa; exige nova decisão de segurança).
+- [ ] Validação de conflito real de atalho entre processos e de alterações feitas no kcm do Plasma enquanto a app corre.
 - [ ] Artefactos assinados e pacotes nativos publicados.
 
 ## Compilar no Arch Linux / CachyOS
@@ -66,7 +67,7 @@ Instala primeiro apenas as dependências necessárias para compilar a aplicaçã
 sudo pacman -S --needed \
   base-devel cmake ninja git extra-cmake-modules \
   qt6-base qt6-declarative qt6-tools \
-  kirigami ki18n kcoreaddons kiconthemes qqc2-desktop-style
+  kirigami ki18n kcoreaddons kiconthemes kglobalaccel qqc2-desktop-style
 ```
 
 As ferramentas de desenvolvimento adicionais são opcionais e devem ser instaladas separadamente:
@@ -128,7 +129,9 @@ Depois repete a instalação. Evita misturar uma actualização parcial do Arch/
 │   ├── presentation/           # Modelos Qt expostos a QML
 │   ├── qml/                    # Interface Kirigami
 │   └── main.cpp
-├── tests/                      # Testes C++ (17 alvos CTest)
+├── tests/                      # Testes C++ (19 alvos CTest)
+├── tools/plugin_tool.cpp       # CLI de validação/geração de manifestos (build-only)
+├── examples/plugins/           # Dois manifestos declarativos de exemplo
 ├── org.linuxcontext.LinuxContext.desktop
 ├── org.linuxcontext.LinuxContext.metainfo.xml
 ├── AGENTS.md                   # Regras para agentes de programação
@@ -151,6 +154,7 @@ Depois repete a instalação. Evita misturar uma actualização parcial do Arch/
 - `docs/CUSTOMIZATION.md` — sistema de personalização e extensões.
 - `docs/SECURITY.md` — princípios de execução de aplicações, permissões e dados locais.
 - `docs/SECURITY_AUDIT.md` — auditoria concreta de subprocessos, importação, D-Bus/KWin, plugins e dados, com riscos residuais.
+- `docs/PLUGIN_DEVELOPMENT.md` — campos do manifesto, capacidades, CLI (`plugin_tool`) e exemplos declarativos.
 - `docs/PLATFORM_SUPPORT.md` e `docs/capability-matrix.md` — Wayland, Plasma e capacidades verificadas.
 - `docs/RELEASE_CHECKLIST.md` — condições ainda pendentes para uma versão pública.
 - `docs/OPENCODE_START_PROMPT.md` — prompt `/goal` para arrancar a investigação e desenvolvimento com OpenCode.
@@ -174,6 +178,16 @@ automáticos a disparar ou dois monitores físicos. Decisões em ADR-0007, ADR-0
 executados localmente um build Flatpak nem o workflow do GitHub Actions; `listDisplays`, o restauro
 por perfil e os gatilhos automáticos não correram num compositor real, e dois monitores físicos,
 escala mista e janelas GTK/XWayland/transitórias permanecem por validar.
+
+A Fase 6 fechou em 2026-11-28 com `cmake --preset dev && cmake --build --preset dev -j 4 &&
+ctest --preset dev --output-on-failure` (**19/19**, 7,06 s) e o equivalente `release` (**19/19**,
+6,76 s); `git clang-format`, `clang-tidy`/`clazy-standalone` com compile DB filtrada, `qmllint -E`
+e os validadores `appstreamcli`/`desktop-file-validate`/`msgfmt` sem erros. Os exemplos de plugins
+foram validados com `build/dev/bin/plugin_tool --validate`. As capturas `docs/screenshots/task2-*.png`
+(documentadas em `docs/screenshots/README.md`) mostram o menu de acções rápidas e os diálogos em
+Plasma Wayland real; nenhuma captura nova foi feita nesta entrega, e não há prova de conflito real
+de atalho entre processos nem de execução de plugins. Decisões e limitações em
+`docs/decisions/ADR-0010-extensibility.md`. Não foi iniciada a Fase 7 (outros compositores).
 
 A revisão 0.1.0 corrigiu a utilização de `signals`/`slots`/`emit` incompatível com `QT_NO_KEYWORDS`
 (usar `Q_SIGNALS`, `Q_SLOTS` e `Q_EMIT`) e a inclusão explícita de `QQmlContext`. Ver `docs/BUILD_FIXES.md`.

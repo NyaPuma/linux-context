@@ -1,5 +1,8 @@
 # Testes e validação
 
+> A QA final da Fase 6 está registada no fim deste ficheiro (secção «Fase 6 — conclusão da
+> extensibilidade»). As secções anteriores são o histórico das fases 0–5.
+
 ## Camadas de teste
 
 ### Unidade C++
@@ -675,7 +678,7 @@ referência estável.
   automático foi disparado no compositor nesta fase.
 - `unverified`: disparo automático de `SessionStart`/`FileAppeared`/`Timer` em Plasma Wayland,
   repetição após reinício do motor, dois monitores físicos, escala mista, GTK/XWayland/transitórias,
-  plugins executados e atalhos globais. Nada disto é anunciado como suporte validado.
+  plugins executados. Nada disto é anunciado como suporte validado.
 
 Limitações documentadas em ADR-0009 e na disposição final de `docs/SECURITY_AUDIT.md`: ids de
 condição órfãos em registos legados são recusados ao regravar (sem migração de saneamento), o aviso
@@ -683,3 +686,133 @@ de consentimento é impreciso para automatização nova, `consentValid()` faz le
 da interface, `repeat()` não funciona para runs de sessões anteriores do motor e recusa rascunhos
 por decisão de segurança, `setDesktop` continua sem backend, e `clang-tidy` com a compile DB
 original falha apenas pela flag GCC-only `-mno-direct-extern-access` (0 erros de código).
+
+## Fase 6 — conclusão da extensibilidade (QA final, 2026-11-28)
+
+Comandos executados neste worktree (`phase6-extensibility`, HEAD `c5dda0a` mais as correcções de
+QA abaixo), com saídas reais — nada é extrapolado de execuções anteriores. A ronda de QA corrigiu
+dois carry-forwards: o comentário de `unregisterAll()` (limpa sequências, mantém `QAction`; só é
+usado nos testes) e a divergência da CLI (o limite de 256 KiB passou a ser a constante partilhada
+`PluginManifest::maxManifestBytes`, aplicada antes de `readAll()`, com novo teste).
+
+### Configure, build e testes (grafo `unit-tested`)
+
+```text
+cmake --preset dev && cmake --build --preset dev -j 4 && ctest --preset dev --output-on-failure
+  exit 0; 100% tests passed out of 19; Total Test time (real) =   7.06 sec
+   1/19 appstreamtest,  2/19 workspace-repository, 3/19 workspace-list-model,
+   4/19 workspace-serializer, 5/19 schema-migrations, 6/19 activation-service,
+   7/19 window-protocol, 8/19 layout-compatibility, 9/19 settings,
+  10/19 automation-engine, 11/19 plugin-registry, 12/19 desktop-environment,
+  13/19 window-identity, 14/19 window-matcher, 15/19 window-startup-tracker,
+  16/19 instance-controller, 17/19 automation-triggers,
+  18/19 global-shortcuts (10 casos), 19/19 plugin-tool
+cmake --preset release && cmake --build --preset release -j 4 && ctest --preset release --output-on-failure
+  exit 0; build completo [176/176]; 100% tests passed out of 19; Total Test time (real) =   6.76 sec
+```
+
+A adição de `validateRejectsOversizedManifest` aumenta os casos de `plugin-tool` para 6; o número
+de alvos CTest continua 19. `global-shortcuts` cobre registo/leitura/remoção, conflito interno e
+por seam, idempotência, read-back vazio, persistência após destruir o manager, despacho D-Bus via
+`getComponent`/`invokeShortcut` e remoção por `sync()`. Os casos de conflito, idempotência,
+validação e remoção usam agora uma costura de registo/leitura em memória (`storedShortcut`,
+`autoloadShortcut` e `removeStoredShortcuts` são virtuais protegidos) e correm mesmo sem daemon;
+os dois casos que exigem o serviço real (`dbusDispatchRequestsActivation` e
+`restoredShortcutPersistsWithoutConflict`) detectam `org.kde.kglobalaccel` em
+`ListNames` e terminam com `QSKIP` quando o serviço não existe. O alvo tem 10 slots: sem daemon,
+8 passam e 2 saltam (`dbus-run-session -- build/dev/bin/tst_global_shortcuts`:
+`Totals: 10 passed, 0 failed, 2 skipped` — os `10 passed` incluem `initTestCase` e
+`cleanupTestCase`); com daemon, `Totals: 12 passed, 0 failed, 0 skipped` (10 slots + as duas
+entradas do harness).
+
+### Formatação, análise estática e validadores
+
+```text
+clang-format --dry-run --Werror src/application/global_shortcut_manager.h src/domain/plugin_manifest.h \
+  src/infrastructure/plugin_registry.cpp tests/tst_plugin_tool.cpp tools/plugin_tool.cpp   -> exit 0
+git clang-format --diff HEAD   -> exit 0; "clang-format did not modify any files"
+git diff --check               -> exit 0
+compile DB filtrada (/tmp/opencode/phase6qa/compile-db/compile_commands.json, 119 entradas):
+  removido -mno-direct-extern-access (flag exclusiva do GCC), como no CI
+clang-tidy -p <db> --quiet --warnings-as-errors= src/*.cpp
+  exit 0; 4 linhas "warning:" (todas de src/main.cpp), 0 erros
+clang-tidy -p <db> --quiet --warnings-as-errors= tools/plugin_tool.cpp tests/tst_plugin_tool.cpp
+  exit 0; 19 linhas "warning:", 0 erros
+clazy-standalone -p <db> src/*.cpp                    -> exit 0; 4 "warning:", 0 erros
+clazy-standalone -p <db> tools/plugin_tool.cpp tests/tst_plugin_tool.cpp
+  exit 0; 7 "warning:", 0 erros
+verificação por ficheiro (para não depender do comportamento multi-ficheiro das ferramentas):
+  instance_controller.cpp 1 warning, automation_trigger_dispatcher.cpp 13,
+  layout_compatibility.cpp 3, window_startup_tracker.cpp 2 — todos exit 0, 0 erros;
+  automation_engine.cpp 34 warnings, 0 erros numa execução isolada.
+/usr/lib/qt6/bin/qmllint -E src/qml/Main.qml src/qml/Preferences.qml src/qml/LaunchEditor.qml \
+  src/qml/AutomationEditor.qml src/qml/Plugins.qml
+  exit 0; 0 erros; 645 avisos (principalmente `unqualified access` de context properties
+  injectadas por C++ e `i18n`); qmllint não está no PATH, o caminho real é /usr/lib/qt6/bin/qmllint
+appstreamcli validate --no-net org.linuxcontext.LinuxContext.metainfo.xml
+  exit 0; "✔ Validação bem sucedida: redundante: 1"
+desktop-file-validate org.linuxcontext.LinuxContext.desktop   -> exit 0, sem saída
+msgfmt --check --check-header -o /dev/null po/linux-context.pot
+  exit 0; 4 avisos de cabeçalho predefinido
+node --check src/infrastructure/kwin/script/contents/code/main.js -> exit 0
+build/dev/bin/plugin_tool --validate examples/plugins/automation.json
+  exit 0; "plugin_tool: manifesto válido: ... (org.linuxcontext.exemplo.automacao)"
+build/dev/bin/plugin_tool --validate examples/plugins/read-only.json
+  exit 0; "plugin_tool: manifesto válido: ... (org.linuxcontext.exemplo.leitura)"
+```
+
+`clang-tidy` e `clazy-standalone` com a compile DB **original** continuam a falhar apenas por
+`unknown argument: '-mno-direct-extern-access'` (flag do GCC); com a DB filtrada terminam sem erros
+de código. As contagens acima são da versão 23.1.5 das ferramentas LLVM instaladas. **Limitação
+metodológica observada:** a execução com vários ficheiros de uma só vez reportou apenas os avisos do
+primeiro ficheiro, e o glob `src/*.cpp` só apanha `src/main.cpp` (os fontes estão em subdirectórios).
+Foram por isso feitas execuções isoladas por ficheiro; o total exaustivo **não** foi concluído porque
+cada translação demora dezenas de segundos nesta máquina de 4 núcleos, e não é apresentado como
+medição completa. Os códigos de saída, avisos e erros reais estão em
+`/tmp/opencode/phase6qa/` (logs locais, não artefactos versionados); um extracto das saídas de
+ctest, validadores e CLI foi cometido em `docs/evidence/phase6-final-qa.log`.
+
+### Evidência visual (capturas das Tasks 1 e 2; nenhuma captura nova)
+
+Sessão real: `XDG_SESSION_TYPE=wayland`, `WAYLAND_DISPLAY=wayland-1`, `XDG_CURRENT_DESKTOP=KDE`,
+KWin 6.8.3. Foi feito apenas um **smoke de arranque** com diretórios XDG isolados
+(`timeout -s TERM 8s env XDG_DATA_HOME=/tmp/opencode/phase6qa/smoke-data
+XDG_CONFIG_HOME=/tmp/opencode/phase6qa/smoke-config build/dev/bin/linux-context`): saída vazia em
+stdout/stderr, terminado por timeout ao fim de 8 s (exit 124), sem erros de runtime. **Não foi
+feita verificação visual nova nem interação com a interface**: as capturas abaixo são as da Task 2,
+reutilizadas como evidência (índice em `docs/screenshots/README.md`).
+
+| Captura | O que mostra (e o que não mostra) |
+|---|---|
+| `docs/screenshots/task2-context-menu.png` | Menu «Acções rápidas» aberto pelo botão: sete itens na ordem prevista, ícones e nome longo elidido no cartão. |
+| `docs/screenshots/task2-context-menu-right-click.png` | O mesmo menu por clique direito no cartão. |
+| `docs/screenshots/task2-activate-confirmation.png` | «Activar» pelo menu abriu o diálogo «Confirmar acções»; cartão com ★ após favorito. |
+| `docs/screenshots/task2-remove-confirmation.png` | «Remover» pelo menu abriu o diálogo de confirmação com o nome do contexto; remoção não confirmada. |
+
+A Task 1 não conseguiu capturar a página de Preferências com os atalhos globais: `grim` falha nesta
+sessão (`compositor doesn't support the screen capture protocol`). As capturas `task2-*` vieram do
+backend `screenshot2` do `kwin-mcp`, com `XDG_DATA_HOME`/`XDG_CONFIG_HOME` isolados. **Não** há
+capturas de tema escuro, escala 150 % ou navegação por setas/Enter dentro do menu; nomes acessíveis,
+`activeFocusOnTab` e a ordem de `Tab` até ao botão seguinte foram observados na árvore AT-SPI, mas
+algumas dessas observações não têm artefacto cometido (detalhes no relatório da Task 2 no SDD).
+
+### Graus de evidência da Fase 6 (sem alteração de significado)
+
+- `unit-tested`: 19/19 alvos em dev e release; manager (persistência, conflito por seam, despacho
+  D-Bus), CLI (inválido/válido/template/oversizado), migrações, motor e restante núcleo.
+- `simulated backend`: substituição do virtual `isGlobalShortcutAvailable` no teste de conflito;
+  nenhum roubo de tecla entre processos reais.
+- `actual compositor verification`: apenas o menu e as confirmações em Plasma Wayland real
+  (`task2-*.png`); a ordem de `Tab` ficou observada na árvore AT-SPI, sem artefacto cometido.
+- `smoke / sem erros de runtime`: arranque com XDG isolado sob `timeout -s TERM 8s` (saída vazia,
+  exit 124) — não é verificação visual nem prova de comportamento do compositor.
+- `unit-tested` com daemon vivo: persistência e despacho D-Bus de atalhos usam o `kglobalacceld`
+  da sessão, sem Plasma Wayland. Sem o serviço `org.kde.kglobalaccel`, os dois casos reais são
+  `QSKIP` e os outros oito casos correm com a costura de registo em memória (incluindo conflito,
+  idempotência e validação).
+- `unverified`: conflito real com outra aplicação, alteração no kcm enquanto a app corre, tema
+  escuro/escala 150 % e setas/Enter no menu, plugins executados, Fase 7 (outros compositores) e
+  todas as limitações anteriores já registadas nas secções das fases 3–5.
+
+Limitações e disposição em `docs/decisions/ADR-0010-extensibility.md`, `docs/SECURITY_AUDIT.md`
+(§5.2 e tabela da Fase 6), `docs/capability-matrix.md` e no relatório final da Task 4.

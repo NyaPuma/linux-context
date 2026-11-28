@@ -2,7 +2,7 @@
 
 ## 1. Dependências
 
-Em CachyOS/Arch Linux, instalar primeiro os pacotes obrigatórios descritos no README. IDEs e ferramentas de análise estática são opcionais. É necessário ter os componentes de desenvolvimento Qt e KDE, não apenas as bibliotecas de runtime.
+Em CachyOS/Arch Linux, instalar primeiro os pacotes obrigatórios descritos no README. IDEs e ferramentas de análise estática são opcionais. É necessário ter os componentes de desenvolvimento Qt e KDE, não apenas as bibliotecas de runtime. Em particular, `kglobalaccel` é obrigatório: `CMakeLists.txt` usa `find_package(KF6 COMPONENTS GlobalAccel)` e a configuração falha sem esse pacote (o CI instala o mesmo pacote).
 
 Se o `pacman` devolver `404 Not Found`, sincroniza os mirrors e faz uma actualização completa antes de repetir a instalação:
 
@@ -38,7 +38,7 @@ cmake --preset dev && \
 Executar a aplicação:
 
 ```bash
-./build/dev/src/linux-context
+./build/dev/bin/linux-context
 ```
 
 A base de dados fica na localização de dados de utilizador definida por `QStandardPaths::AppDataLocation`. Para a localizar, consultar a documentação de Qt ou adicionar temporariamente logging no arranque; não codificar um caminho absoluto de utilizador.

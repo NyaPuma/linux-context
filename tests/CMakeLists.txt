@@ -217,6 +217,8 @@ set_tests_properties(layout-compatibility PROPERTIES ENVIRONMENT "QT_QPA_PLATFOR
 
 add_executable(tst_settings
     tst_settings.cpp
+    ../src/application/global_shortcut_manager.cpp
+    ../src/application/global_shortcut_manager.h
     ../src/infrastructure/settings.cpp
     ../src/infrastructure/settings.h
     ../src/presentation/settings_model.cpp
@@ -233,6 +235,8 @@ target_link_libraries(tst_settings
         Qt6::Core
         Qt6::Gui
         Qt6::Test
+        Qt6::Widgets
+        KF6::GlobalAccel
         KF6::ConfigCore
         KF6::ColorScheme
 )
@@ -449,3 +453,47 @@ target_link_libraries(tst_automation_triggers
 
 add_test(NAME automation-triggers COMMAND tst_automation_triggers)
 set_tests_properties(automation-triggers PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+add_executable(tst_global_shortcuts
+    tst_global_shortcuts.cpp
+    ../src/application/global_shortcut_manager.cpp
+    ../src/application/global_shortcut_manager.h
+)
+
+target_include_directories(tst_global_shortcuts
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src
+)
+
+target_link_libraries(tst_global_shortcuts
+    PRIVATE
+        Qt6::Core
+        Qt6::DBus
+        Qt6::Gui
+        Qt6::Test
+        Qt6::Widgets
+        KF6::GlobalAccel
+        KF6::ConfigCore
+)
+
+add_test(NAME global-shortcuts COMMAND tst_global_shortcuts)
+set_tests_properties(global-shortcuts PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+add_executable(tst_plugin_tool tst_plugin_tool.cpp)
+add_dependencies(tst_plugin_tool plugin_tool)
+target_include_directories(tst_plugin_tool
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src
+)
+target_compile_definitions(tst_plugin_tool
+    PRIVATE
+        PLUGIN_TOOL_PATH=\"$<TARGET_FILE:plugin_tool>\"
+)
+target_link_libraries(tst_plugin_tool
+    PRIVATE
+        Qt6::Core
+        Qt6::Test
+)
+
+add_test(NAME plugin-tool COMMAND tst_plugin_tool)
+set_tests_properties(plugin-tool PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

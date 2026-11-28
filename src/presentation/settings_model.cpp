@@ -1,5 +1,7 @@
 #include "settings_model.h"
 
+#include "application/global_shortcut_manager.h"
+
 #include <KColorScheme>
 #include <KConfig>
 #include <KSharedConfig>
@@ -37,9 +39,17 @@ QColor schemeBackgroundColor(Settings::Theme theme, KColorScheme::ColorSet color
 
 } // namespace
 
-SettingsModel::SettingsModel(Settings* settings, QObject* parent)
-    : QObject(parent), m_settings(settings), m_systemPalette(QGuiApplication::palette()) {
+SettingsModel::SettingsModel(Settings* settings, GlobalShortcutManager* globalShortcuts,
+                             QObject* parent)
+    : QObject(parent), m_settings(settings), m_globalShortcuts(globalShortcuts),
+      m_systemPalette(QGuiApplication::palette()) {
     connect(settings, &Settings::changed, this, &SettingsModel::settingsChanged);
+    if (m_globalShortcuts != nullptr) {
+        connect(m_globalShortcuts, &GlobalShortcutManager::contextsChanged, this,
+                &SettingsModel::globalShortcutContextsChanged);
+        connect(m_globalShortcuts, &GlobalShortcutManager::errorMessageChanged, this,
+                &SettingsModel::globalShortcutErrorChanged);
+    }
 }
 
 QString SettingsModel::theme() const {
@@ -70,6 +80,14 @@ bool SettingsModel::confirmBeforeActivate() const {
 
 QString SettingsModel::shortcut() const {
     return m_settings->shortcut();
+}
+
+QVariantList SettingsModel::globalShortcutContexts() const {
+    return m_globalShortcuts != nullptr ? m_globalShortcuts->contexts() : QVariantList();
+}
+
+QString SettingsModel::globalShortcutError() const {
+    return m_globalShortcuts != nullptr ? m_globalShortcuts->errorMessage() : QString();
 }
 
 QStringList SettingsModel::themes() const {
@@ -153,4 +171,12 @@ void SettingsModel::setConfirmBeforeActivate(bool confirmBeforeActivate) {
 
 bool SettingsModel::setShortcut(const QString& shortcut) {
     return m_settings->setShortcut(shortcut);
+}
+
+bool SettingsModel::setGlobalShortcut(const QString& workspaceId, const QString& sequence) {
+    return m_globalShortcuts != nullptr && m_globalShortcuts->setShortcut(workspaceId, sequence);
+}
+
+bool SettingsModel::clearGlobalShortcut(const QString& workspaceId) {
+    return m_globalShortcuts != nullptr && m_globalShortcuts->clearShortcut(workspaceId);
 }

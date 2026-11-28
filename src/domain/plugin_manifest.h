@@ -14,6 +14,7 @@
 struct PluginManifest final {
     // Apenas metadados declarativos: nenhum código de plugin é carregado nesta fase.
     static constexpr int supportedApiVersion = 1;
+    static constexpr qint64 maxManifestBytes = 256 * 1024;
 
     QString id;
     QString name;
