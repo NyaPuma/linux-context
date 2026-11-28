@@ -20,6 +20,8 @@ constexpr int kTimeoutMs = 1500;
 constexpr quint32 kMaxPayloadBytes = 4U * 1024U * 1024U;
 constexpr int kMaxNodes = 5000;
 constexpr int kMaxDepth = 32;
+constexpr int kMaxItems = 2000;
+constexpr qsizetype kMaxTextBytes = 4096;
 constexpr qsizetype kHeaderSize = 14;
 constexpr double kMaxSafeInteger = 9007199254740991.0; // 2^53 - 1
 constexpr double kMaxVersionPart = 1000.0;
@@ -61,10 +63,28 @@ bool saneVersionPart(const QJsonValue& value) {
            number == std::floor(number);
 }
 
-// Devolve true quando o ID existe; invalid sinaliza número fora do intervalo exacto do double.
-bool idToString(const QJsonValue& value, QString& id, bool& invalid) {
+bool textOf(const QJsonValue& value, QString& out) {
+    if (!value.isString()) {
+        return false;
+    }
+    const QString text = value.toString();
+    if (text.isEmpty() || text.size() > kMaxTextBytes) {
+        return false;
+    }
+    out = text;
+    return true;
+}
+
+bool idToString(const QJsonValue& value, QString& id) {
     if (value.isString()) {
-        id = value.toString();
+        if (!textOf(value, id)) {
+            return false;
+        }
+        for (const QChar character : id) {
+            if (!character.isDigit()) {
+                return false;
+            }
+        }
         return true;
     }
     if (!value.isDouble()) {
@@ -73,11 +93,16 @@ bool idToString(const QJsonValue& value, QString& id, bool& invalid) {
     const double number = value.toDouble();
     if (!std::isfinite(number) || number < 0.0 || number > kMaxSafeInteger ||
         number != std::floor(number)) {
-        invalid = true;
         return false;
     }
     id = QString::number(static_cast<qint64>(number));
     return true;
+}
+
+void setError(QString* error, const QString& message) {
+    if (error != nullptr) {
+        *error = message;
+    }
 }
 
 QRect rectOf(const QJsonObject& node) {
@@ -120,7 +145,10 @@ void collectWindows(const QJsonObject& node, int desktop, int screen, const QStr
         const QJsonObject properties = node.value(QStringLiteral("window_properties")).toObject();
         WindowInfo info;
         // ID do contentor Sway é válido apenas nesta sessão; nunca é usado como chave persistida.
-        idToString(node.value(QStringLiteral("id")), info.id, invalidId);
+        if (!idToString(node.value(QStringLiteral("id")), info.id)) {
+            invalidId = true;
+            return;
+        }
         info.resourceClass = properties.value(QStringLiteral("class")).toString();
         info.resourceName = properties.value(QStringLiteral("instance")).toString();
         info.appId = info.resourceClass.isEmpty() ? info.resourceName : info.resourceClass;
@@ -163,9 +191,7 @@ QList<WindowInfo> parseWindows(const QByteArray& payload, QString* error) {
     bool invalidId = false;
     collectWindows(document.object(), -1, -1, {}, windows, 0, visited, invalidId);
     if (invalidId) {
-        if (error != nullptr) {
-            *error = QStringLiteral("ID de janela Sway fora do intervalo seguro");
-        }
+        setError(error, QStringLiteral("ID de janela Sway inválido ou fora do intervalo seguro"));
         return {};
     }
     return windows;
@@ -175,42 +201,53 @@ QList<DisplayInfo> parseDisplays(const QByteArray& payload, QString* error) {
     QJsonParseError parseError;
     const QJsonDocument document = QJsonDocument::fromJson(payload, &parseError);
     if (parseError.error != QJsonParseError::NoError || !document.isArray()) {
-        if (error != nullptr) {
-            *error = QStringLiteral("inventário de outputs Sway inválido");
-        }
+        setError(error, QStringLiteral("inventário de outputs Sway inválido"));
+        return {};
+    }
+    const QJsonArray outputs = document.array();
+    if (outputs.size() > kMaxItems) {
+        setError(error, QStringLiteral("demasiados outputs Sway"));
         return {};
     }
     QList<DisplayInfo> displays;
-    for (const QJsonValue value : document.array()) {
+    for (const QJsonValue value : outputs) {
         if (!value.isObject()) {
-            continue;
+            setError(error, QStringLiteral("output Sway inválido"));
+            return {};
         }
         const QJsonObject object = value.toObject();
         DisplayInfo display;
-        display.name = object.value(QStringLiteral("name")).toString();
-        if (display.name.isEmpty()) {
-            continue;
+        if (!textOf(object.value(QStringLiteral("name")), display.name)) {
+            setError(error, QStringLiteral("nome de output Sway inválido"));
+            return {};
         }
         // Sem POC da identidade do monitor, serial fica vazio: outputName identifica a saída.
         const QJsonObject rect = object.value(QStringLiteral("rect")).toObject();
         display.width = boundedInt(rect.value(QStringLiteral("width")), 0);
         display.height = boundedInt(rect.value(QStringLiteral("height")), 0);
         const double scale = object.value(QStringLiteral("scale")).toDouble();
-        display.scale = (scale > 0.0 && scale <= 100.0) ? scale : 1.0;
+        display.scale = (scale > 0.0 && scale <= 100.0 && std::isfinite(scale)) ? scale : 1.0;
         displays.append(display);
     }
     return displays;
 }
 
-void countWorkspaces(const QByteArray& payload, QList<DisplayInfo>& displays) {
+bool countWorkspaces(const QByteArray& payload, QList<DisplayInfo>& displays, QString* error) {
     QJsonParseError parseError;
     const QJsonDocument document = QJsonDocument::fromJson(payload, &parseError);
     if (parseError.error != QJsonParseError::NoError || !document.isArray()) {
-        return;
+        setError(error, QStringLiteral("lista de workspaces Sway inválida"));
+        return false;
     }
-    for (const QJsonValue value : document.array()) {
+    const QJsonArray workspaces = document.array();
+    if (workspaces.size() > kMaxItems) {
+        setError(error, QStringLiteral("demasiadas workspaces Sway"));
+        return false;
+    }
+    for (const QJsonValue value : workspaces) {
         if (!value.isObject()) {
-            continue;
+            setError(error, QStringLiteral("workspace Sway inválida"));
+            return false;
         }
         const QString output = value.toObject().value(QStringLiteral("output")).toString();
         if (output.isEmpty()) {
@@ -222,6 +259,7 @@ void countWorkspaces(const QByteArray& payload, QList<DisplayInfo>& displays) {
             }
         }
     }
+    return true;
 }
 
 } // namespace
@@ -488,7 +526,11 @@ void SwayBackend::listDisplays(std::function<void(BackendResult)> callback) {
                                   {}});
                         return;
                     }
-                    countWorkspaces(workspaces, displays);
+                    QString workspacesError;
+                    if (!countWorkspaces(workspaces, displays, &workspacesError)) {
+                        callback({CapabilityStatus::Failed, workspacesError, {}});
+                        return;
+                    }
                     callback({CapabilityStatus::Supported, {}, {}, displays});
                 });
             });

@@ -222,7 +222,7 @@ rejeitados em bloco; Hyprland usa `resourceName == resourceClass` e faz parsing 
 fail-closed; o teste GNOME verifica a ausência de D-Bus por código/callbacks, não com barramento
 espião; `clang-tidy` e build release, não feitos na Task 3, foram executados na Task 4.
 
-QA final: dev **21/21** (15,37 s) e release **21/21** (15,10 s), `git clang-format --diff HEAD` e
+QA final: dev **21/21** (15,34 s) e release **21/21** (15,15 s), `git clang-format --diff HEAD` e
 `git diff --check` limpos, `clang-tidy` e `clazy-standalone` com compile DB filtrada (26 ficheiros,
 0 erros), `qmllint -E`, `appstreamcli`, `desktop-file-validate` e `msgfmt` sem erros; comandos e
 saídas reais em `docs/TESTING.md` e `docs/evidence/phase7-final-qa.log`. Os quatro graus de

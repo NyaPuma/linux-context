@@ -9,12 +9,6 @@ QString unsupportedMessage() {
                           "extensão do Shell; nenhuma prova de conceito (POC) foi realizada");
 }
 
-void reportUnsupported(std::function<void(BackendResult)> callback) {
-    if (callback) {
-        callback({CapabilityStatus::Unsupported, unsupportedMessage(), {}});
-    }
-}
-
 } // namespace
 
 QString GnomeBackend::backendId() const {
@@ -27,6 +21,13 @@ QSet<Capability> GnomeBackend::capabilities() const {
 
 QString GnomeBackend::lastError() const {
     return m_lastError;
+}
+
+void GnomeBackend::reportUnsupported(std::function<void(BackendResult)> callback) {
+    m_lastError = unsupportedMessage();
+    if (callback) {
+        callback({CapabilityStatus::Unsupported, m_lastError, {}});
+    }
 }
 
 void GnomeBackend::initialize(std::function<void(CapabilityStatus)> callback) {

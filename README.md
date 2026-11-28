@@ -193,7 +193,7 @@ de atalho entre processos nem de execução de plugins. Decisões e limitações
 A Fase 7 fechou em 2026-11-28 com código e testes de investigação, **sem POC real**: Sway/i3 e
 Hyprland leem IPC documentado (`i3-ipc` e comandos `hyprctl -j` sobre socket local) e devolvem
 `Unsupported` para captura/restauro; o adaptador GNOME devolve `Unsupported` em todas as operações.
-`ctest --preset dev` e `ctest --preset release` passaram **21/21** (15,37 s e 15,10 s);
+`ctest --preset dev` e `ctest --preset release` passaram **21/21** (15,34 s e 15,15 s);
 `git clang-format --diff HEAD`, `clang-tidy`/`clazy-standalone` (26 ficheiros, compile DB filtrada,
 0 erros), `qmllint -E` e os validadores `appstreamcli`/`desktop-file-validate`/`msgfmt` correram
 sem erros. Comandos e saídas em `docs/TESTING.md` e `docs/evidence/phase7-final-qa.log`. Os quatro

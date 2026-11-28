@@ -74,8 +74,8 @@ Achados da revisão (1 Medium, 4 Low) corrigidos:
    `connected()` devolvem de imediato `Hyprland IPC: <errorString>` em vez de esperar o
    timeout com mensagem enganadora. Novo slot `surfacesConnectionFailures` remove o
    socket do servidor falso e afirma que o erro não é `tempo limite`.
-5. **Low — contagem incorrecta:** a secção inicial passa a distinguir 9 slots de teste das
-   11 linhas `PASS` do QtTest (que incluem `initTestCase`/`cleanupTestCase`). Nenhum outro
+5. **Low — contagem incorrecta:** a secção inicial passa a distinguir 11 slots de teste das
+   13 linhas `PASS` do QtTest (que incluem `initTestCase`/`cleanupTestCase`). Nenhum outro
    documento repetia o número errado.
 
 Verificação do fix: `clang-format -i` nos ficheiros C++ alterados, `git diff --check` limpo,
