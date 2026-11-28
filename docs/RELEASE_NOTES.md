@@ -1,0 +1,86 @@
+# Notas de versão — Linux Context 0.1.0
+
+- Data: 2026-11-28
+- Estado: **pré-visualização técnica**, não versão final. Número de versão mantido por
+  decisão explícita; não há artefactos publicados, assinados ou pacotes nativos.
+- Ambiente de validação: CachyOS/Arch, Qt 6.12.1, KDE Frameworks 6.32.0, Plasma Wayland,
+  KWin 6.8.3, GCC 16.2.1, CMake 4.5.1, Ninja 1.13.2.
+
+## O que esta versão inclui
+
+Gestão local de contextos (criar, editar, duplicar, ordenar, pesquisar, favoritar,
+arquivar, remover com confirmação); entradas de lançamento para aplicações `.desktop`,
+ficheiros e URLs com pré-visualização; importação/exportação JSON versionada
+(`org.linuxcontext.workspace`, esquema 4, aceita 1–4); editor visual de disposições com
+perfis por saída e regras de correspondência; captura/restauro de janelas em Plasma
+Wayland via script `org.linuxcontext.kwin.v2`; personalização (tema, densidade, vista,
+confirmação, atalho local); atalhos globais por contexto com `KF6::GlobalAccel`;
+automatizações com variáveis, condições, gatilhos com consentimento, permissões e
+histórico; API de plugins declarativa e CLI `plugin_tool`; instância única, limites D-Bus
+e permissões `0600` em SQLite/KConfig (best-effort: se `QFile::setPermissions` falhar, regista
+o aviso `Falha ao aplicar 0600: <caminho>` e continua).
+
+Qualidade nesta versão: `ctest --preset dev` **21/21** (confirmado nas Tasks 1 e 2 da
+Fase 8; 21/21 também em dev e release no fecho da Fase 7); teste completo de upgrade de
+uma base de dados v1 representativa até v6 e de rollback em linha de layout corrompida;
+auditoria de dependências com saída real de `pacman -Qi` em `docs/DEPENDENCIES.md`.
+Comandos e saídas completos de build, estática e validadores em `docs/TESTING.md` e
+`docs/evidence/`; o estado item a item está em `docs/RELEASE_CHECKLIST.md`.
+
+## Capacidades validadas
+
+- **Gestão e persistência:** modelos e repositório SQLite com migrações transaccionais
+  1→6; serialize/importação versionada; `unit-tested` e interface exercitada em
+  sessão Plasma Wayland real (estados vazios, edição, confirmações, menu de acções rápidas).
+- **Lançamento:** comandos resolvidos sem shell; sucesso, falha, aplicação em falta e
+  timeout reportados por item.
+- **Janelas:** ciclo real fechar→reabrir→restaurar em Plasma Wayland (KWin 6.8.3) com
+  títulos estáveis; sondagem num KWin **virtual** com dois ecrãs (`output.name`,
+  `unavailable` com nome ausente, reordenação espacial); atribuição global um-para-um
+  e recusa de mover janelas ambíguas com backend falso.
+- **Automatizações/plugins/atalhos:** editor e fluxo de gravação/repetição vistos em
+  Wayland real; menu de acções rápidas e diálogos em Wayland real; persistência de
+  atalhos `unit-tested` com `kglobalacceld`; manifestos validados pela CLI. Nenhum
+  código de plugin é executado.
+
+## Capacidades por validar (não reivindicar como suporte)
+
+- Dois monitores físicos, escala mista, alteração da ordem numérica dos ecrãs,
+  desconexão e serial de saída não vazio; `listDisplays` e restauro por perfil em KWin
+  real; janelas GTK, XWayland e transitórias com perfis; troca real entre vários desktops.
+- Disparo automático de gatilhos de automatização num compositor real; repetição após
+  reinício do motor; conflito real de atalho entre processos; alterações no kcm do Plasma
+  enquanto a aplicação corre; menu em tema escuro/escala 150 % e navegação por setas.
+- Sway/i3, Hyprland e GNOME: apenas adaptadores **de investigação** e testes com
+  servidor IPC falso (`unit-tested`), sem prova de conceito em sessão real. Nenhum é
+  seleccionado em produção. Plasma X11 e outros ambientes: `por validar`.
+- Flatpak (manifesto esqueleto), GitHub Actions (não executado localmente), outros
+  compositores/distribuições, artefactos assinados, revisão jurídica formal das licenças e
+  redistribuição de dependências. O termo «topic» (usado em versões anteriores destas notas)
+  referia-se a estes tickets/assuntos em aberto — nenhum deles está resolvido nesta versão.
+
+## Graus de evidência (quatro níveis explícitos)
+
+| Grau | O que é | O que prova | O que não prova |
+|---|---|---|---|
+| `unit-tested` | C++/Qt Test com backend e compositor simulados; **21/21** alvos CTest | Contratos de protocolo, validação, restauro tudo-ou-nada, migrações 1–6, esquemas 1–4, serialização, motor/gatilhos/consentimento/permissões/repetição, atalhos e CLI; em Fase 7, framing IPC contra `QLocalServer` falso | Comportamento de compositor real, `listDisplays`/restauro por perfil no KWin, disparo automático de gatilhos, conflito de atalho entre processos; **servidor IPC falso não prova Sway/Hyprland/GNOME reais** |
+| `simulated backend` | `tests/js/kwin-restore-atomicity.cjs` com `workspace`/`callDBus` falsos e adaptadores/launcher/repositório falsos em C++ | Lógica do `main.js`, dos adaptadores e do motor sem compositor | Geometria, `output.name` e D-Bus reais |
+| `actual compositor verification` | KWin 6.8.3 real: sessão com 1 ecrã físico (`eDP-1`) e KWin isolado `--virtual --output-count 2`; para a interface, abertura de editores, menu, diálogos e fluxo de gravação/repetição em Plasma Wayland | Ciclo real fechar→reabrir→restaurar, `workspace.screens`, `output.name`, movimento por nome, `unavailable`, reordenação espacial; navegação e validação das interfaces | Dois monitores físicos, escala mista, serial, `listDisplays` em KWin real, restauro por perfil, janela activa após `Raise()`, escrita «Disposição guardada.» capturada, disparo automático de gatilhos |
+| `unverified` | Sem execução observada neste ambiente | Nada — não deve ser apresentado como suporte | Tudo o que depende de sessão real não executada, incluindo todas as sessões Sway/Hyprland/GNOME, Flatpak/CI e artefactos assinados |
+
+Estes quatro graus são definidos em `docs/decisions/ADR-0007-instance-and-hardening.md`
+e aplicados em `docs/capability-matrix.md`. Nenhum resultado de backend falso é
+apresentado como prova de compositor.
+
+## Privacidade, identidade e suporte
+
+- Sem conta, subscrição, serviço remoto ou telemetria: nenhuma chamada de rede no
+  código. Os dados (incluindo logs de execução de automatizações) ficam no computador.
+- O nome **Linux Context** é provisório. O identificador `org.linuxcontext.LinuxContext`,
+  o domínio `linuxcontext.org` e o identificador de developer AppStream são
+  **provisórios/bloqueados** até confirmação de domínio, marca e colisão de nomes —
+  não são apresentados como resolvidos nesta versão.
+- Canal de bugs: `https://github.com/NyaPuma/linux-context/issues` (derivado do remote
+  real do repositório). Âmbito e forma de reportar em `docs/SUPPORT_POLICY.md`.
+- Migração e compatibilidade de formatos em `docs/MIGRATION.md`; guia de utilização em
+  `docs/USER_GUIDE.md`.
