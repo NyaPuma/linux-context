@@ -2,6 +2,7 @@
 
 #include <QDesktopServices>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFileInfo>
 #include <QLoggingCategory>
 #include <QRegularExpression>
@@ -17,6 +18,13 @@
 namespace {
 
 Q_LOGGING_CATEGORY(automationEngine, "linuxcontext.automation")
+
+// Relógio monotónico: imune a ajustes de hora do sistema.
+qint64 monotonicMillis() {
+    QElapsedTimer timer;
+    timer.start();
+    return timer.msecsSinceReference();
+}
 
 bool hasShellCharacters(const QString& text) {
     return text.contains(u';') || text.contains(u'|') || text.contains(u'`') ||
@@ -104,7 +112,7 @@ QString AutomationEngine::createPending(const Automation& automation, const QStr
     m_runSources.insert(runId, qMakePair(automation, consentGiven));
     m_keyByRunId.insert(runId, effectiveKey);
     if (countAsStart) {
-        m_lastStartByKey.insert(effectiveKey, QDateTime::currentMSecsSinceEpoch());
+        m_lastStartByKey.insert(effectiveKey, monotonicMillis());
     }
     m_currentRunId = runId;
     Q_EMIT runningChanged();
@@ -120,9 +128,17 @@ QString AutomationEngine::refuseRun(const Automation& automation, const QString&
     return runId;
 }
 
-bool AutomationEngine::canStart(const QString& key, QString* reason) const {
+bool AutomationEngine::canStart(const QString& key, QString* reason) {
     if (key.isEmpty()) {
         return true;
+    }
+    const qint64 now = monotonicMillis();
+    for (auto it = m_lastStartByKey.begin(); it != m_lastStartByKey.end();) {
+        if (now - it.value() >= m_cooldownMs) {
+            it = m_lastStartByKey.erase(it);
+        } else {
+            ++it;
+        }
     }
     for (const PendingRun& pending : m_pending) {
         if (m_keyByRunId.value(pending.run.id) == key) {
@@ -131,7 +147,7 @@ bool AutomationEngine::canStart(const QString& key, QString* reason) const {
         }
     }
     const qint64 last = m_lastStartByKey.value(key, -1);
-    if (last >= 0 && QDateTime::currentMSecsSinceEpoch() - last < m_cooldownMs) {
+    if (last >= 0 && now - last < m_cooldownMs) {
         *reason = QStringLiteral("Repetição recusada: cooldown de 5 s entre execuções.");
         return false;
     }
@@ -140,12 +156,13 @@ bool AutomationEngine::canStart(const QString& key, QString* reason) const {
 
 QString AutomationEngine::run(const Automation& automation, const QString& guardKey,
                               Callback callback, bool consentGiven) {
+    // Sem chave explícita (run manual / runSaved), o id da automatização é a chave estável.
+    const QString key = !guardKey.isEmpty() ? guardKey : automation.id;
     QString reason;
-    if (!canStart(guardKey, &reason)) {
-        return refuseRun(automation, guardKey, reason);
+    if (!canStart(key, &reason)) {
+        return refuseRun(automation, key, reason);
     }
-    const QString runId =
-        createPending(automation, guardKey, std::move(callback), consentGiven, true);
+    const QString runId = createPending(automation, key, std::move(callback), consentGiven, true);
 
     if (!automation.enabled) {
         QTimer::singleShot(0, this, [this, runId] {
@@ -196,16 +213,19 @@ QString AutomationEngine::repeat(const QString& runId) {
         QString error;
         const QList<Automation> stored = m_repository->automations(automation.workspaceId, &error);
         if (!error.isEmpty()) {
-            qCWarning(automationEngine) << "Erro ao ler automatizações:" << error;
-        } else {
-            const auto found =
-                std::find_if(stored.cbegin(), stored.cend(), [&automation](const Automation& item) {
-                    return item.id == automation.id;
-                });
-            if (found != stored.cend()) {
-                automation = *found;
-            }
+            qCWarning(automationEngine)
+                << "Repetição recusada: erro ao ler automatizações:" << error;
+            return {};
         }
+        const auto found =
+            std::find_if(stored.cbegin(), stored.cend(), [&automation](const Automation& item) {
+                return item.id == automation.id;
+            });
+        if (found == stored.cend()) {
+            qCWarning(automationEngine) << "Repetição recusada: automatização inexistente.";
+            return {};
+        }
+        automation = *found;
     }
     const TriggerKind kind = triggerKindOf(automation.trigger);
     if (needsConsent(kind) && consentGiven &&
@@ -644,8 +664,8 @@ bool AutomationEngine::evaluateConditions(const QList<QString>& ids, const Autom
 
 bool AutomationEngine::permissionsAllowed(const Automation& automation,
                                           const AutomationAction& action, QString* error) {
-    // A versão 0 preserva automações migradas; a versão 1 recusa qualquer permissão
-    // explicitamente exigida que não tenha sido concedida.
+    // A versão 0 preserva automações migradas; na versão 1 uma lista vazia não exige
+    // permissão alguma, e cada nome exigido tem de estar em grantedPermissions.
     if (automation.permissionsVersion == 0) {
         return true;
     }

@@ -83,7 +83,7 @@ class AutomationEngine final : public QObject {
     QString createPending(const Automation& automation, const QString& key, Callback callback,
                           bool consentGiven, bool countAsStart);
     QString refuseRun(const Automation& automation, const QString& key, const QString& reason);
-    [[nodiscard]] bool canStart(const QString& key, QString* reason) const;
+    [[nodiscard]] bool canStart(const QString& key, QString* reason);
     void executeNext(const QString& runId);
     void continueAfter(const QString& runId, int delayMs);
     void recordStep(const QString& runId, const QString& line, bool failed);
