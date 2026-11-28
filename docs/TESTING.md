@@ -832,7 +832,7 @@ cmake --preset dev && cmake --build --preset dev -j 4 && ctest --preset dev --ou
   exit 0; -- Configuring done (0.9s); -- Generating done (0.2s)
   aviso do configure: pacote OPCIONAL Qt6QmlCompilerPlusPrivateTools (>= 6.12.1) não encontrado
   build dev: "ninja: no work to do." (directório já compilado; sem recompilação nesta execução)
-  100% tests passed out of 21; Total Test time (real) =  15.37 sec
+  100% tests passed out of 21; Total Test time (real) =  15.34 sec
     1/21 appstreamtest,  2/21 workspace-repository, 3/21 workspace-list-model,
     4/21 workspace-serializer, 5/21 schema-migrations, 6/21 activation-service,
     7/21 window-protocol, 8/21 layout-compatibility, 9/21 settings,
@@ -840,12 +840,12 @@ cmake --preset dev && cmake --build --preset dev -j 4 && ctest --preset dev --ou
    13/21 window-identity, 14/21 window-matcher, 15/21 window-startup-tracker,
    16/21 instance-controller, 17/21 automation-triggers,
    18/21 global-shortcuts, 19/21 plugin-tool,
-   20/21 sway-backend (4.19 sec), 21/21 hyprland-backend (4.14 sec)
+   20/21 sway-backend (3.93 sec), 21/21 hyprland-backend (4.29 sec)
 cmake --preset release && cmake --build --preset release -j 4 && ctest --preset release --output-on-failure
-  exit 0; -- Configuring done (1.0s); -- Generating done (0.2s)
-  build release: [34/34] (recompilação real dos alvos alterados)
-  100% tests passed out of 21; Total Test time (real) =  15.10 sec
-    sway-backend 4.14 sec; hyprland-backend 4.29 sec
+  exit 0; -- Configuring done (0.9s); -- Generating done (0.2s)
+  build release: "ninja: no work to do." (ctest executado sem recompilação)
+  100% tests passed out of 21; Total Test time (real) =  15.15 sec
+    sway-backend 4.13 sec; hyprland-backend 4.29 sec
 ```
 
 Os dois alvos novos usam `QLocalServer`/`QLocalSocket` com o framing documentado: `sway-backend`

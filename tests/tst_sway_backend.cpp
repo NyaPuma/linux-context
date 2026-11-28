@@ -180,6 +180,18 @@ const QByteArray kWorkspaces = R"([
   {"id":102,"num":3,"name":"3","output":"DP-1"}
 ])";
 
+QByteArray treeWithWindowId(const QByteArray& id) {
+    const QByteArray field =
+        id.isEmpty() ? QByteArray() : QByteArrayLiteral("\"id\":") + id + QByteArrayLiteral(",");
+    return QByteArrayLiteral("{\"id\":1,\"type\":\"root\",\"nodes\":[{\"id\":10,"
+                             "\"type\":\"output\",\"nodes\":[{\"id\":100,"
+                             "\"type\":\"workspace\",\"num\":1,\"output\":\"DP-1\",\"nodes\":[") +
+           QByteArrayLiteral("{") + field +
+           QByteArrayLiteral("\"type\":\"con\",\"window\":42,\"rect\":{\"x\":0,\"y\":0,"
+                             "\"width\":100,\"height\":100},\"window_properties\":"
+                             "{\"class\":\"firefox\",\"instance\":\"Firefox\"}}]}]}]}");
+}
+
 } // namespace
 
 class SwayBackendTest final : public QObject {
@@ -195,6 +207,8 @@ class SwayBackendTest final : public QObject {
     void rejectsInvalidVersionJson();
     void rejectsInsaneVersionNumbers();
     void rejectsInvalidTreeJson();
+    void rejectsInvalidOutputsJson();
+    void rejectsInvalidWorkspacesJson();
     void rejectsUnsafeWindowIds();
     void reportsTimeout();
     void versionUnavailableDisablesEnumeration();
@@ -373,22 +387,58 @@ void SwayBackendTest::rejectsInvalidTreeJson() {
     QVERIFY(!result.message.isEmpty());
 }
 
-void SwayBackendTest::rejectsUnsafeWindowIds() {
+void SwayBackendTest::rejectsInvalidOutputsJson() {
     SwayBackend backend;
     QCOMPARE(initialize(backend), CapabilityStatus::Supported);
-    m_server.setResponse(kGetTree, QByteArrayLiteral(R"({
-      "id":1,"type":"root","nodes":[{"id":10,"type":"output","nodes":[
-        {"id":100,"type":"workspace","num":1,"output":"DP-1","nodes":[
-          {"id":9007199254740993,"type":"con","window":42,
-           "rect":{"x":0,"y":0,"width":100,"height":100},
-           "window_properties":{"class":"firefox","instance":"Firefox"}}
-        ]}
-      ]}]
-    })"));
-    const BackendResult result = listWindows(backend);
+    m_server.setResponse(kGetOutputs, QByteArrayLiteral("{invalid"));
+    BackendResult result = listDisplays(backend);
     QCOMPARE(result.status, CapabilityStatus::Failed);
-    QVERIFY(result.windows.isEmpty());
-    QVERIFY(result.message.contains(QStringLiteral("ID")));
+    QVERIFY(result.displays.isEmpty());
+    QVERIFY(!result.message.isEmpty());
+
+    m_server.setResponse(kGetOutputs, QByteArrayLiteral("[{\"name\":\"DP-1\"},7]"));
+    result = listDisplays(backend);
+    QCOMPARE(result.status, CapabilityStatus::Failed);
+    QVERIFY(result.message.contains(QStringLiteral("output")));
+
+    m_server.setResponse(kGetOutputs, QByteArrayLiteral("[{\"name\":7}]"));
+    result = listDisplays(backend);
+    QCOMPARE(result.status, CapabilityStatus::Failed);
+    QVERIFY(result.message.contains(QStringLiteral("nome")));
+}
+
+void SwayBackendTest::rejectsInvalidWorkspacesJson() {
+    SwayBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+    m_server.setResponse(kGetWorkspaces, QByteArrayLiteral("{invalid"));
+    BackendResult result = listDisplays(backend);
+    QCOMPARE(result.status, CapabilityStatus::Failed);
+    QVERIFY(result.displays.isEmpty());
+    QVERIFY(!result.message.isEmpty());
+
+    m_server.setResponse(kGetWorkspaces, QByteArrayLiteral("[1]"));
+    result = listDisplays(backend);
+    QCOMPARE(result.status, CapabilityStatus::Failed);
+    QVERIFY(result.message.contains(QStringLiteral("workspace")));
+}
+
+void SwayBackendTest::rejectsUnsafeWindowIds() {
+    const QList<QByteArray> unsafeIds = {
+        QByteArrayLiteral("9007199254740993"),
+        QByteArrayLiteral("\"") + QByteArray(4097, 'a') + QByteArrayLiteral("\""),
+        QByteArrayLiteral("\"abc\""),
+        QByteArrayLiteral("null"),
+        QByteArray(),
+    };
+    for (const QByteArray& id : unsafeIds) {
+        m_server.setResponse(kGetTree, treeWithWindowId(id));
+        SwayBackend backend;
+        QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+        const BackendResult result = listWindows(backend);
+        QCOMPARE(result.status, CapabilityStatus::Failed);
+        QVERIFY(result.windows.isEmpty());
+        QVERIFY(result.message.contains(QStringLiteral("ID")));
+    }
 }
 
 void SwayBackendTest::reportsTimeout() {

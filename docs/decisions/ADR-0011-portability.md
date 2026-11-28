@@ -55,10 +55,17 @@ achados da revisão do backend Sway, um do Hyprland e a ausência de QA estátic
    (4 MiB), contagem de nós/itens limitada, timeouts e cancelamento, JSON e tipos obrigatórios
    verificados. Duas limitações conhecidas ficam registadas, não escondidas:
    - Sway: `boundedInt()` trunca componentes fraccionários (`static_cast<int>`) em geometria/num
-     de workspace; IDs fora de `[0, 2^53-1]`, negativos ou fraccionários são recusados em bloco
-     (`parseWindows()` devolve vazio com erro — **tudo-ou-nada**, sem janela parcial).
+     de workspace; IDs ausentes, não-numéricos, com mais de 4096 caracteres ou fora de
+     `[0, 2^53-1]` são recusados em bloco (`parseWindows()` devolve vazio com erro —
+     **tudo-ou-nada**, sem janela parcial). Outputs e workspaces seguem o mesmo contrato do
+     Hyprland: JSON inválido, tipo não-array, array acima de 2000 itens, elemento não-objecto
+     ou nome de output ilegível propagam `Failed` em `listDisplays()`.
    - Hyprland: a contagem de workspaces é `bool` com `error`; JSON inválido, tipo não-array,
      array acima do limite ou elemento não-objecto falham e propagam `Failed`.
+   - Ciclo de vida: o chamador mantém o adaptador vivo enquanto houver pedido/callback pendente.
+     Erro, timeout ou fecho de ligação chamam `failAll()`, que cancela a fila e notifica cada
+     callback com falha antes de qualquer destruição; a destruição do QObject não invoca
+     callbacks pendentes e os callbacks não devem usar o adaptador depois dela.
 7. **Quatro graus de evidência, sem alteração de significado** (ADR-0007): `unit-tested`,
    `simulated backend`, `actual compositor verification`, `unverified`. Os testes com
    `QLocalServer` falso são **`unit-tested`**: provam o framing e o mapeamento implementados,
@@ -86,8 +93,10 @@ achados da revisão do backend Sway, um do Hyprland e a ausência de QA estátic
 
 ## Consequências
 
-- O núcleo, o KWin validado e a interface não mudam; nenhuma dependência nova é introduzida
-  (os adaptadores usam apenas Qt Network/Qt Core já presentes).
+- O núcleo, o KWin validado e a interface não mudam; nenhuma dependência nova é introduzida.
+  `linux-context` não compila nem liga os adaptadores de investigação e não usa Qt Network;
+  `Qt6::Network` é ligado explicitamente apenas nos alvos de teste (`find_package` no topo
+  disponibiliza o alvo; outras bibliotecas Qt/KF6 podem trazê-lo transitivamente).
 - A Task 3 não executou `clang-tidy` nem build release; ambos foram executados na QA final da
   Task 4 e os resultados estão em `docs/TESTING.md` e `docs/evidence/phase7-final-qa.log`.
 - Os adaptadores continuam `unverified` na matriz até POC real; a Fase 8 (lançamento) não deve
@@ -96,6 +105,6 @@ achados da revisão do backend Sway, um do Hyprland e a ausência de QA estátic
 ## Verificação
 
 `ctest --preset dev` e `ctest --preset release`: **21/21** alvos (inclui `sway-backend` e
-`hyprland-backend`, ambos com servidor IPC falso). `git clang-format --diff HEAD`,
-`clang-tidy` (26 ficheiros `src/**/*.cpp`, compile DB filtrada, 0 erros) e `clazy-standalone`
+`hyprland-backend`, ambos com servidor IPC falso). `clang-format --dry-run --Werror` nos ficheiros
+alterados, `clang-tidy` (26 ficheiros `src/**/*.cpp`, compile DB filtrada, 0 erros) e `clazy-standalone`
 (0 erros) executados na Task 4. Nenhuma execução em sessão Sway/Hyprland/GNOME real.

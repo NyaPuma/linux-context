@@ -22,5 +22,7 @@ class GnomeBackend final : public WindowManagerBackend {
                        std::function<void(BackendResult)> callback) override;
 
   private:
+    void reportUnsupported(std::function<void(BackendResult)> callback);
+
     QString m_lastError;
 };
