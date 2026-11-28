@@ -146,7 +146,7 @@ iniciar GNOME/Sway/Hyprland nem execução de plugins.
 - [x] Ferramentas de desenvolvimento e exemplos de plugins.
 - [x] Gestão de confiança e desactivação de extensões (confiança explícita, activação por plugin, persistência em KConfig do utilizador).
 
-**Estado (concluído em 2026-11-28, Tasks 1-4, código em `8acd690..c5dda0a`; decisão em
+**Estado (concluído em 2026-11-28, Tasks 1-4, código em `8acd690..365dc65`; decisão em
 `docs/decisions/ADR-0010-extensibility.md`):** manifestos descobertos em
 `$XDG_DATA_HOME/linuxcontext/plugins/*.json` são limitados a 256 KiB (limite partilhado com a CLI
 em `PluginManifest::maxManifestBytes`), validados (ID reverse-DNS, `apiVersion` 1, lista fechada
@@ -185,6 +185,13 @@ exemplos pela CLI.
 nova: as evidências `task2-*.png` são as da Task 2. Comandos, saídas e graus de evidência em
 `docs/TESTING.md`; decisões em `docs/decisions/ADR-0010-extensibility.md`. Não foi iniciada a Fase 7
 nem executado código de plugin.
+
+**Fix wave final:** `kglobalaccel` passou a constar do README e do CI; os testes de atalhos globais
+têm costura em memória e saltam (`QSKIP`) apenas os dois casos que exigem `kglobalacceld`, mantendo
+19/19 em dev (7,11 s) e release (8,99 s) e 19/19 sem daemon (8,92 s; `global-shortcuts`: 10 passam,
+2 saltam). Graus de evidência e limitações corrigidos em `docs/capability-matrix.md`,
+`docs/TESTING.md`, `docs/SECURITY_AUDIT.md`, `docs/PLATFORM_SUPPORT.md` e
+`docs/decisions/ADR-0010-extensibility.md`; relatório completo no SDD da Task 4.
 
 **Saída:** ecossistema extensível sem acoplar o core aos plugins.
 

@@ -106,9 +106,10 @@ plugins nesta fase (ver Fase 6 abaixo). Decisões e limitações em
 comportamento reivindicado noutros ambientes. Dependem de registo explícito pelo utilizador em
 Preferências; não há atalho por omissão, conflitos com outras aplicações são recusados (não
 roubados) e a activação passa pelo diálogo de confirmação existente. A gravação é verificada por
-leitura (`KGlobalAccel::shortcut`) e a persistência foi exercitada em Plasma Wayland real com o
-mesmo `applicationName`; um conflito real entre processos e alterações feitas no kcm em tempo real
-não foram verificados (`unverified`). O menu de acções rápidas é independente do compositor e foi
+leitura (`KGlobalAccel::shortcut`) e a persistência é `unit-tested` com o daemon `kglobalacceld`
+vivo (sem sessão Plasma Wayland), com o mesmo `applicationName`; sem o serviço, o caso é `QSKIP`.
+Um conflito real entre processos e alterações feitas no kcm em tempo real não foram verificados
+(`unverified`). O menu de acções rápidas é independente do compositor e foi
 exercitado em Wayland real (`task2-*.png`); tema escuro, escala 150 % e navegação por setas dentro
 do menu não foram exercitados. Os plugins permanecem declarativos: nenhum código é executado.
 Decisões e limitações em `docs/decisions/ADR-0010-extensibility.md`.

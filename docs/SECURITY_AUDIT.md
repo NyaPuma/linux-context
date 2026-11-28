@@ -11,7 +11,7 @@
   (`64da716..bbdb209`, documentação final em `ee21b49`, ronda final de correcções em
   `5afdaf8`): variáveis/condições orientadas a dados, gatilhos com consentimento,
   permissões por acção, repetição segura, migração 6 e esquema 4; decisões em ADR-0009.
-  Acrescenta a Fase 6 neste branch (`8acd690..c5dda0a`): atalhos globais com `KF6::GlobalAccel`,
+  Acrescenta a Fase 6 neste branch (`8acd690..365dc65`): atalhos globais com `KF6::GlobalAccel`,
   menu de acções rápidas e ferramentas/exemplos declarativos de plugins; decisões em ADR-0010.
 - Método: revisão estática dirigida ao código, com verificação do comportamento em tempo de
   execução já registada nas fases anteriores (sessão Plasma Wayland real com KWin 6.8.3, incluindo
@@ -292,12 +292,12 @@ FK apenas para `workspaces` e `ON DELETE CASCADE`, em transacção com rollback.
 são apenas metadados (`src/domain/plugin_manifest.h:14-15`, `src/main.cpp:78-83`). O analisador
 exige JSON objecto, campos obrigatórios, ID reverse-DNS com pelo menos dois rótulos (≤ 255
 caracteres), `apiVersion` exactamente 1 e capacidades de uma lista fechada
-(`plugin_manifest.h:35-105`). A descoberta lê só `$XDG_DATA_HOME/linuxcontext/plugins/*.json`,
+(`plugin_manifest.h:36-107`). A descoberta lê só `$XDG_DATA_HOME/linuxcontext/plugins/*.json`,
 ignora ficheiros inválidos com aviso e ignora IDs duplicados
-(`src/infrastructure/plugin_registry.cpp:49-85`).
+(`src/infrastructure/plugin_registry.cpp:48-84`).
 
 Um plugin começa não confiável e desactivado: `setEnabled()` recusa plugins não confiáveis,
-`trust()` nunca activa automaticamente e `untrust()` desactiva (`:113-159`). O estado fica apenas
+`trust()` nunca activa automaticamente e `untrust()` desactiva (`:132-173`). O estado fica apenas
 em `$XDG_CONFIG_HOME/linuxcontext-pluginsrc`, sem root e sem envio para fora do dispositivo.
 
 **Riscos residuosos:**
@@ -402,12 +402,14 @@ mantiver nenhuma, a gravação falha com erro. `sync()` restaura as sequências 
 `Autoloading` e remove as acções de contextos ausentes/arquivados; o destructor não apaga a
 configuração (desliga apenas as ligações `triggered` e elimina os `QAction`). `unregisterAll()` é
 usado apenas nos testes e limpa sequências sem remover os `QAction`. O componente é
-`QCoreApplication::applicationName()`; o teste real de persistência usa esse nome por omissão.
+`QCoreApplication::applicationName()`; o teste de persistência com daemon vivo usa esse nome por
+omissão, sem sessão Plasma Wayland.
 
 O atalho global **não** activa directamente: o manager emite `globalActivationRequested(id)` e
 `Main.qml` chama `root.activateWorkspace()`, o mesmo caminho do botão — pré-visualização e
 confirmação continuam a respeitar `confirmBeforeActivate`. O despacho real do KGlobalAccel foi
-exercitado via `getComponent`/`invokeShortcut` num teste D-Bus com ID de acção único. Não há root,
+exercitado via `getComponent`/`invokeShortcut` num teste D-Bus **unitário com `kglobalacceld` vivo**
+(sem Plasma Wayland; sem o serviço, o caso é `QSKIP`). Não há root,
 rede, script de plugin nem comando de shell no caminho do atalho.
 
 As acções rápidas chamam apenas invokables e diálogos já existentes: activar e remover passam
@@ -509,7 +511,7 @@ Comandos, saídas e capturas da QA final em `docs/TESTING.md`.
 | § | Achado residual | Estado | Disposição e evidência |
 |---|---|---|---|
 | 5.2 | Conflito real de atalho entre processos | `unverified` | `isGlobalShortcutAvailable` é o contrato usado; o teste substitui esse virtual por uma seam, sem segundo processo a disputar a tecla. Nenhum atalho é roubado por desenho; ADR-0010. |
-| 5.2 | Persistência dependente do `kglobalacceld` | Aceite / Verificado em parte | Leitura após gravação e restauro num novo manager com o mesmo `applicationName`; `KGlobalAccel` usa o daemon do KDE e não há ficheiro próprio nem fallback documentado fora do KDE. |
+| 5.2 | Persistência dependente do `kglobalacceld` | Aceite / Verificado em parte | `unit-tested` com daemon vivo (sem sessão Plasma Wayland): leitura após gravação e restauro num novo manager com o mesmo `applicationName`; sem o serviço o caso é `QSKIP`. `KGlobalAccel` usa o daemon do KDE e não há ficheiro próprio nem fallback documentado fora do KDE. |
 | 5.2 | Alteração no kcm enquanto a app corre | Aceite / Documentado | `sync()` corre no arranque e em `modelReset`; o manager não escuta `globalShortcutChanged`. Reiniciar ou gravar outro valor. |
 | 5.2 | Regravar a sequência igual é idempotente | Aceite | Evita confundir o próprio atalho com conflito externo; se outro processo mudou a tecla, é preciso um valor diferente. |
 | 5.2 | Teste D-Bus com `applicationName` por omissão | Verificado em parte | `getComponent`/`invokeShortcut` chega ao manager pelo ID de acção único; o nome do componente é o da aplicação, sem teste com nome explicitamente personalizado. |

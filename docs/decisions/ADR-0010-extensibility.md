@@ -75,13 +75,15 @@ aceitação de metadados. Mudanças futuras exigem nova versão de API e nova de
 - Os quatro graus de evidência de ADR-0007 mantêm o significado: `unit-tested` (manager e CLI, com
   persistência e despacho D-Bus exercitados), `simulated backend` (substituição do virtual
   `isGlobalShortcutAvailable`; nenhum roubo de tecla entre processos reais), `actual compositor
-  verification` (menu e diálogos em Plasma Wayland real, capturas `task2-*.png`; arranque da app
-  com atalhos sem erros) e `unverified` (conflito real entre processos, alteração feita no kcm
-  enquanto a app corre, plugins executados, navegação por setas dentro do menu, tema escuro e
-  escala 150 % no menu).
+  verification` (apenas menu e diálogos em Plasma Wayland real, capturas `task2-*.png`); o smoke
+  de arranque sem erros de runtime não é verificação de compositor, e a persistência é
+  `unit-tested` com `kglobalacceld` vivo (sem Plasma Wayland). `unverified` (conflito real entre
+  processos, alteração feita no kcm enquanto a app corre, plugins executados, navegação por setas
+  dentro do menu, tema escuro e escala 150 % no menu).
 - A persistência depende do KDE (`kglobalacceld`); uma mudança externa feita no kcm não é relecta em
   tempo real — é necessário reiniciar ou gravar um valor diferente. Regravar a sequência igual é
-  idempotente por desenho.
+  idempotente por desenho. Cada contexto suporta uma sequência: `sync()` usa apenas a primeira
+  devolvida pelo daemon; arquivar/remover um contexto limpa o seu atalho sem o preservar.
 - `grim` não funciona nesta sessão; as capturas `task2-*` foram obtidas com o backend `screenshot2`
   do `kwin-mcp`. Algumas observações AT-SPI da Task 2 não têm artefacto cometido (os nomes e estados
   estão no relatório da Task 2, as imagens cobrem o menu e as confirmações).
