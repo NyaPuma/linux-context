@@ -39,6 +39,44 @@ compositor sem backend validado. GNOME, Sway e Hyprland **não** têm prova de c
 não devem ser anunciados como suporte completo. As linhas abaixo descrevem apenas Plasma Wayland
 e, quando uma capacidade não foi exercitada em sessão múltipla, o limite está indicado.
 
+## Matriz Fase 7 — compositor / versão / capacidade
+
+Os quatro graus de evidência usados abaixo são os definidos em `## Graus de evidência` e em
+ADR-0007: `unit-tested`, `simulated backend`, `actual compositor verification` e `unverified`.
+Um servidor IPC falso em QtTest prova apenas o protocolo implementado; **nenhum** servidor falso é
+evidência de Sway, Hyprland ou GNOME reais. `backendVersion()` expõe apenas a versão sondada pelo
+adaptador (Sway/Hyprland via IPC; GNOME devolve vazio) — nenhuma versão destes compositores foi
+observada em sessão real nesta máquina.
+
+| Compositor / versão observada | Capacidade | Grau de evidência | Próximo passo para POC |
+|---|---|---|---|
+| KWin 6.8.3, protocolo `org.linuxcontext.kwin.v2` (Plasma Wayland) | `EnumerateWindows`, `MoveResizeWindows`, `SwitchVirtualDesktop`, `MoveWindowBetweenDesktops`, `IdentifyDisplays` | `actual compositor verification`, com os limites abaixo: 1 monitor físico e 2 ecrãs apenas em KWin virtual | Validar em 2 monitores físicos, escala mista, `listDisplays` e restauro por perfil na sessão real |
+| Sway/i3 IPC — versão lida por `GET_VERSION`, **nenhuma versão real observada** | `EnumerateWindows` e `IdentifyDisplays` via `GET_TREE`, `GET_OUTPUTS`, `GET_WORKSPACES`: apenas no backend | `unit-tested` contra IPC falso; compositor real `unverified` | Abrir sessão Sway real, conferir mapeamento de `window_properties` e outputs; só depois decidir se `RUN_COMMAND` é seguro |
+| Sway/i3 IPC (idem) | `MoveResizeWindows`, `SwitchVirtualDesktop`, `MoveWindowBetweenDesktops`, `captureLayout`/`restoreLayout` | `unverified` — devolvem `Unsupported`; nenhum `RUN_COMMAND` enviado | Definir comandos permitidos e testá-los em sessão isolada antes de qualquer escrita |
+| Hyprland IPC — versão lida por `j/version`, **nenhuma versão real observada** | `EnumerateWindows` e `IdentifyDisplays` via `j/clients`, `j/monitors`, `j/workspaces`: apenas no backend | `unit-tested` contra IPC falso; compositor real `unverified` | Abrir sessão Hyprland real, confirmar o esquema actual de `clients`/`monitors` e comparar com os campos mapeados |
+| Hyprland IPC (idem) | `MoveResizeWindows`, `SwitchVirtualDesktop`, `MoveWindowBetweenDesktops`, `captureLayout`/`restoreLayout` | `unverified` — devolvem `Unsupported`; nenhum `dispatch` enviado | Verificar a sintaxe Lua de `dispatch` da versão real antes de propor escrita; sem POC não há activação |
+| GNOME Shell (sem versão sondada; sem API documentada de janelas sem extensão) | Todas: `initialize` e todas as operações devolvem `Unsupported` com `backendId()` `gnome-unsupported` | `unverified`; nenhuma prova de conceito realizada e nenhum serviço D-Bus registado ou chamado | Decidir e validar uma extensão do Shell com API documentada e consentimento explícito; repetir POC em sessão GNOME real |
+
+Não há linha Fase 7 com `simulated backend`: o único simulador novo é o servidor IPC local dos
+testes (`unit-tested`). Os adaptadores Sway/Hyprland/GNOME não são registados nem seleccionados em
+produção; `CompositorBackends::capabilities()` continua a devolver conjunto vazio para todos os
+não-Plasma (teste `unprovenCompositorsHaveNoCapabilities`).
+
+**Leitura obrigatória das linhas Fase 7:** `unit-tested` aqui significa apenas que o framing e o
+mapeamento do protocolo estão cobertos contra `QLocalServer` falso. **Não** é evidência de Sway,
+Hyprland ou GNOME reais: nenhuma sessão destes compositores correu nesta máquina, logo o
+compositor real continua `unverified` em todas essas linhas, e nenhuma captura é reivindicada. Os quatro
+graus (`unit-tested`, `simulated backend`, `actual compositor verification`, `unverified`) são os
+definidos no fim deste ficheiro e em ADR-0007; a Fase 7 não acrescenta linhas
+`simulated backend` nem `actual compositor verification`.
+
+Limitações conhecidas que acompanham a matriz (ADR-0011): o Sway trunca componentes fraccionários
+em `boundedInt()` e rejeita em bloco IDs fora de `[0, 2^53-1]`; o Hyprland preenche
+`resourceName` com o mesmo valor de `resourceClass` (não há `instance` no IPC) e falha fechada no
+parse de workspaces; o GNOME não foi observado com barramento D-Bus espião — a ausência de D-Bus é
+garantida pelo código e pelo teste de callbacks síncronos. IDs de Sway/Hyprland são apenas de
+sessão e nunca chaves persistidas.
+
 ## Protocolo
 
 - Nome/versão: `org.linuxcontext.kwin.v2`, versão `2`. A versão 1 é recusada nos dois lados
@@ -173,10 +211,10 @@ Os quatro nomes abaixo são os definidos em
 
 | Grau | O que é | O que prova | O que **não** prova |
 |---|---|---|---|
-| `unit-tested` | C++/Qt Test com backend falso e compositor simulado (`ctest`: 16/16 na Fase 4, 17/17 na Fase 5, **19/19** em dev e release na Fase 6) | Contratos, validação, tudo-ou-nada, matching global, `Raise()`, UID/limite D-Bus, `0600`, monitor ausente por serial/nome, migrações 5/6, esquemas 3/4, `listDisplays`, compatibilidade, restauro por perfil, automatizações (motor, gatilhos, consentimento, permissões, repetição) e atalhos/CLI (persistência, conflito por seam, despacho D-Bus e limite de manifesto) | Comportamento do KWin real; em particular o inventário `listDisplays`, o restauro por perfil e os gatilhos automáticos não foram corridos no compositor; conflito de atalho entre processos reais |
+| `unit-tested` | C++/Qt Test com backend falso e compositor simulado (`ctest`: 16/16 na Fase 4, 17/17 na Fase 5, 19/19 na Fase 6, **21/21** em dev e release na Fase 7) | Contratos, validação, tudo-ou-nada, matching global, `Raise()`, UID/limite D-Bus, `0600`, monitor ausente por serial/nome, migrações 5/6, esquemas 3/4, `listDisplays`, compatibilidade, restauro por perfil, automatizações (motor, gatilhos, consentimento, permissões, repetição), atalhos/CLI (persistência, conflito por seam, despacho D-Bus e limite de manifesto) e, na Fase 7, o framing IPC e o mapeamento de campos contra servidor `QLocalServer` falso | Comportamento do compositor real; em particular o inventário `listDisplays`, o restauro por perfil e os gatilhos automáticos não foram corridos no compositor; conflito de atalho entre processos reais; **nenhum servidor IPC falso prova Sway, Hyprland ou GNOME reais** |
 | `simulated backend` | `tests/js/kwin-restore-atomicity.cjs` com `workspace`/`callDBus` falsos e adaptadores D-Bus/launcher/repositório falsos nos testes C++ | Lógica do `main.js`, dos adaptadores e do motor/dispatcher de automatizações sem compositor | Geometria, `output.name` e D-Bus reais; disparo de `FileAppeared`/`Timer` no compositor |
 | `actual compositor verification` | KWin 6.8.3 real: sessão live com 1 ecrã físico `eDP-1` **e** KWin isolado `--virtual --output-count 2` com script v2 e janelas reais (a fonte de comandos Python do teste de dois ecrãs é simulada e está identificada como tal); nas Fases 4/5, apenas a **interface dos editores** foi aberta em Wayland real (`task5-*.png`, `p5-automation-*.png`, AT-SPI na Task 4); na Fase 6, apenas o menu de acções rápidas e as confirmações (`task2-*.png`) | Ciclo real fechar→reabrir→restaurar (legado), `workspace.screens`, `output.name` por janela, `move` por nome com coordenadas no outro ecrã, `unavailable` com nome ausente, reordenação espacial por `kscreen-doctor` (evidência em `docs/evidence/`), navegação/validação das interfaces e fluxo de gravação/repetição da automatização, abertura do menu e diálogos | Dois monitores físicos, escala mista, ordem numérica dos ecrãs, desconexão, serial não vazio, janela activa após `Raise()`, `listDisplays` em KWin real, restauro por perfil, escrita «Disposição guardada.» capturada e disparo automático de gatilhos |
-| `unverified` | Sem execução observada neste ambiente | Nada: não deve ser apresentado como suporte | Dois monitores físicos, escala mista, `outputSerial` não vazio, topologia dinâmica, GTK/XWayland/transitórias, chamador D-Bus com UID estrangeiro real, Flatpak/CI, `listDisplays` e restauro por perfil no compositor, remoção de registos na interface, disparo automático de automatizações em Plasma Wayland, repetição após reinício do motor, plugins executados, conflito real de atalho entre processos, alterações no kcm em tempo real, menu em tema escuro/escala 150 % e navegação por setas no menu |
+| `unverified` | Sem execução observada neste ambiente | Nada: não deve ser apresentado como suporte | Dois monitores físicos, escala mista, `outputSerial` não vazio, topologia dinâmica, GTK/XWayland/transitórias, chamador D-Bus com UID estrangeiro real, Flatpak/CI, `listDisplays` e restauro por perfil no compositor, remoção de registos na interface, disparo automático de automatizações em Plasma Wayland, repetição após reinício do motor, plugins executados, conflito real de atalho entre processos, alterações no kcm em tempo real, menu em tema escuro/escala 150 % e navegação por setas no menu, e **todas as sessões reais Sway/Hyprland/GNOME** (incluindo qualquer observação de D-Bus no GNOME) |
 
 **Não é `actual compositor verification`:** o smoke de arranque da Fase 6 (`timeout -s TERM 8s`, saída vazia, exit 124) prova apenas ausência de erros de runtime; a persistência de atalhos é `unit-tested` com o daemon `kglobalacceld` vivo, sem verificação em Plasma Wayland.
 

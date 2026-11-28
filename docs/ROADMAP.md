@@ -183,8 +183,8 @@ exemplos pela CLI.
 `qmllint -E` sem erros de sintaxe (645 avisos conhecidos) e validadores `appstreamcli`/
 `desktop-file-validate`/`msgfmt`/`node --check` limpos; exemplos validados pela CLI. Nenhuma captura
 nova: as evidências `task2-*.png` são as da Task 2. Comandos, saídas e graus de evidência em
-`docs/TESTING.md`; decisões em `docs/decisions/ADR-0010-extensibility.md`. Não foi iniciada a Fase 7
-nem executado código de plugin.
+`docs/TESTING.md`; decisões em `docs/decisions/ADR-0010-extensibility.md`. Nessa altura a Fase 7
+não tinha sido iniciada (ver secção abaixo) e nenhum código de plugin foi executado.
 
 **Fix wave final:** `kglobalaccel` passou a constar do README e do CI; os testes de atalhos globais
 têm costura em memória e saltam (`QSKIP`) apenas os dois casos que exigem `kglobalacceld`, mantendo
@@ -197,19 +197,40 @@ passam e 2 saltam — os `Totals: 10 passed` do Qt Test incluem `initTestCase`/`
 
 ## Fase 7 — outros ambientes Linux
 
-- [ ] Backend GNOME, se as APIs suportarem os casos de uso.
-- [ ] Backend wlroots/Hyprland/Sway, de forma individual e documentada.
+- [ ] Backend GNOME com casos de uso provados: existe apenas um adaptador de investigação que
+      reporta `Unsupported` com explicação (Task 3); sem API documentada de janelas sem extensão
+      do Shell, sem D-Bus e sem POC em sessão real.
+- [ ] Backends wlroots/Hyprland/Sway com suporte reivindicado: existem adaptadores de investigação
+      somente leitura (Tasks 1-2), sem `factory`, sem movimento de janelas e sem capacidades
+      globais anunciadas; a matriz global continua vazia para não-Plasma.
 - [x] Detecção do compositor e matriz explícita de capacidades, sem anunciar suporte não validado (Task 11).
-- [ ] Matriz de compatibilidade por compositor/versão/capacidade (além do Plasma Wayland já documentado).
-- [ ] Testes automatizados em máquinas virtuais e sessões reais.
+- [x] Matriz de compatibilidade por compositor/versão/capacidade, com quatro graus de evidência e
+      próximo passo de POC por linha (Tasks 3-4; `docs/capability-matrix.md`, ADR-0011).
+- [ ] Testes automatizados em máquinas virtuais e sessões reais: apenas servidores IPC falsos em
+      QtTest (`unit-tested`); nenhum compositor não-Plasma foi instalado, iniciado ou observado.
 
-**Estado parcial (Task 11):** `DesktopEnvironment::detect()` identifica Plasma (Wayland/X11),
-GNOME Wayland, Sway e Hyprland por variáveis de ambiente locais; `CompositorBackends::capabilities()`
-só devolve capacidades para Plasma Wayland. A interface mostra o compositor detectado e
-«sem backend validado — capacidades por validar» para todos os outros. Nenhum backend GNOME,
-Sway ou Hyprland foi implementado ou reivindicado.
+**Estado (Tasks 1-4, código `e331b39..2876ab4` + documentação/QA final):** `DesktopEnvironment::detect()`
+identifica Plasma (Wayland/X11), GNOME Wayland, Sway e Hyprland por variáveis de ambiente locais;
+`CompositorBackends::capabilities()` só devolve capacidades para Plasma Wayland. Os adaptadores
+Sway/i3 e Hyprland leem IPC documentado — fontes confirmadas nesta sessão em
+<https://i3wm.org/docs/ipc.html> e em `hyprctl/src/main.cpp`/`docs/hyprctl.1.rst` do repositório
+`hyprwm/Hyprland` — e testam o framing contra `QLocalServer`; IDs de janela são apenas de sessão.
+O adaptador GNOME não usa D-Bus e falha explicitamente. **Não há prova de conceito real**: nenhuma
+sessão Sway, Hyprland ou GNOME correu nesta máquina e nenhuma linha não-KWin saiu de `unverified`.
+Carry-forwards dispostos em ADR-0011: Sway `boundedInt()` trunca fracções e IDs inválidos são
+rejeitados em bloco; Hyprland usa `resourceName == resourceClass` e faz parsing de workspaces
+fail-closed; o teste GNOME verifica a ausência de D-Bus por código/callbacks, não com barramento
+espião; `clang-tidy` e build release, não feitos na Task 3, foram executados na Task 4.
 
-**Saída:** cobertura Linux mais ampla sem comprometer a integração KDE.
+QA final: dev **21/21** (15,34 s) e release **21/21** (15,15 s), `git clang-format --diff HEAD` e
+`git diff --check` limpos, `clang-tidy` e `clazy-standalone` com compile DB filtrada (26 ficheiros,
+0 erros), `qmllint -E`, `appstreamcli`, `desktop-file-validate` e `msgfmt` sem erros; comandos e
+saídas reais em `docs/TESTING.md` e `docs/evidence/phase7-final-qa.log`. Os quatro graus de
+evidência (ADR-0007) mantêm-se: servidor IPC falso é `unit-tested`, nunca evidência de compositor.
+Decisões e fontes em `docs/decisions/ADR-0011-portability.md`.
+
+**Saída:** investigação e contratos IPC testados, sem reivindicar cobertura Linux mais ampla;
+próxima fase recomendada é a Fase 8 (lançamento) **apenas após** POC real por compositor.
 
 ## Fase 8 — lançamento
 
@@ -231,6 +252,7 @@ release` passaram (11/11, 3.80 s) e o preset `dev` voltou a 11/11 (5.12 s); `cla
 com 34 avisos únicos e 0 erros; `git clang-format --diff HEAD` está limpo. `qmllint` e
 `flatpak-builder` não estão instalados, PyYAML não está disponível localmente e GitHub
 Actions não corre localmente; assinatura de artefactos e revisão formal de licenças de
-terceiros exigem decisão/credenciais. Fases 7 e 8 permanecem por concluir — XWayland e os
-backends GNOME/Sway/Hyprland exigem ambientes ou POCs não disponíveis. Ver
+terceiros exigem decisão/credenciais. Nessa altura as Fases 7 e 8 permaneciam por concluir;
+a Fase 7 acrescentou depois adaptadores de investigação (secção acima), mas **sem POC real** —
+XWayland e os backends GNOME/Sway/Hyprland continuam a exigir ambientes não disponíveis. Ver
 `docs/RELEASE_CHECKLIST.md` para os itens ainda em aberto.

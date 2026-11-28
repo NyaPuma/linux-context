@@ -1,0 +1,60 @@
+#pragma once
+
+#include "domain/ports/window_manager_backend.h"
+
+#include <QByteArray>
+#include <QList>
+#include <QObject>
+#include <QSet>
+#include <QString>
+#include <functional>
+#include <optional>
+
+class QLocalSocket;
+class QTimer;
+
+// Adaptador Hyprland IPC somente leitura: um comando por conexão, sem movimentos nem fábrica.
+class HyprlandBackend final : public QObject, public WindowManagerBackend {
+  public:
+    explicit HyprlandBackend(QObject* parent = nullptr);
+
+    [[nodiscard]] QString backendId() const override;
+    [[nodiscard]] QSet<Capability> capabilities() const override;
+    [[nodiscard]] QString backendVersion() const override;
+    [[nodiscard]] QString lastError() const override;
+
+    void initialize(std::function<void(CapabilityStatus)> callback) override;
+    void listWindows(std::function<void(BackendResult)> callback) override;
+    void listDisplays(std::function<void(BackendResult)> callback) override;
+    void captureLayout(std::function<void(BackendResult)> callback) override;
+    void restoreLayout(const WindowLayout& layout,
+                       std::function<void(BackendResult)> callback) override;
+
+  private:
+    using ResponseCallback = std::function<void(bool, const QByteArray&)>;
+    struct Request {
+        QByteArray command;
+        ResponseCallback callback;
+    };
+
+    void request(QByteArray command, ResponseCallback callback);
+    void pump();
+    void openSocket();
+    void writeRequest();
+    void readResponse();
+    void finishResponse();
+    void complete();
+    void failAll(const QString& error);
+    void closeSocket();
+    void diagnostics(const QString& message, std::function<void(BackendResult)> callback);
+
+    QLocalSocket* m_socket = nullptr;
+    QTimer* m_timeout = nullptr;
+    QString m_socketPath;
+    QString m_version;
+    QString m_lastError;
+    QSet<Capability> m_capabilities;
+    QByteArray m_buffer;
+    QList<Request> m_queue;
+    std::optional<Request> m_current;
+};

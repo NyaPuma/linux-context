@@ -5,7 +5,7 @@ Estado: protótipo técnico — versão `0.1.0`
 
 Linux Context permite preparar, guardar e recuperar contextos de trabalho locais: aplicações, projectos, ficheiros, disposições de janelas e automatizações associadas a cada actividade.
 
-> Esta é uma versão de protótipo, não uma aplicação final. Inclui gestão de contextos em SQLite, lançamento seguro com pré-visualização e confirmação, importação/exportação JSON versionada (esquema 4), editor visual de layouts com perfis por saída e regras explícitas, restauro de janelas por identidade persistente com protocolo KWin v2, instância única, personalização, motor de automatizações com variáveis/condições/gatilhos/permissões/repetição e uma API de plugins declarativa. O ciclo fechar→reabrir→restaurar foi exercitado em Plasma Wayland real e o protocolo foi sondado num KWin virtual com dois ecrãs; **dois monitores físicos não foram validados**, e `listDisplays`/restauro por perfil não foram corridos num compositor real (são `unit-tested`). Os atalhos globais por contexto são gravados com `KF6::GlobalAccel` e activam sempre pelo diálogo de confirmação; cada contexto tem um menu de acções rápidas. Há uma CLI e exemplos para autores de manifestos de plugins, que continuam **declarativos** (nenhum código é executado). Não há suporte validado para outros compositores, carregamento de código nativo de plugins, sincronização remota nem telemetria. Ver `docs/ROADMAP.md`, `docs/capability-matrix.md`, ADR-0006 a ADR-0009 e `docs/decisions/ADR-0010-extensibility.md`.
+> Esta é uma versão de protótipo, não uma aplicação final. Inclui gestão de contextos em SQLite, lançamento seguro com pré-visualização e confirmação, importação/exportação JSON versionada (esquema 4), editor visual de layouts com perfis por saída e regras explícitas, restauro de janelas por identidade persistente com protocolo KWin v2, instância única, personalização, motor de automatizações com variáveis/condições/gatilhos/permissões/repetição e uma API de plugins declarativa. O ciclo fechar→reabrir→restaurar foi exercitado em Plasma Wayland real e o protocolo foi sondado num KWin virtual com dois ecrãs; **dois monitores físicos não foram validados**, e `listDisplays`/restauro por perfil não foram corridos num compositor real (são `unit-tested`). Os atalhos globais por contexto são gravados com `KF6::GlobalAccel` e activam sempre pelo diálogo de confirmação; cada contexto tem um menu de acções rápidas. Há uma CLI e exemplos para autores de manifestos de plugins, que continuam **declarativos** (nenhum código é executado). Não há suporte validado para outros compositores, carregamento de código nativo de plugins, sincronização remota nem telemetria. A Fase 7 acrescentou adaptadores **de investigação** para Sway/i3 e Hyprland (IPC documentado, testado contra servidor falso) e um adaptador GNOME que reporta `Unsupported`; nenhum está ligado em produção e nenhum tem prova de conceito em sessão real. Ver `docs/ROADMAP.md`, `docs/capability-matrix.md`, ADR-0006 a ADR-0010 e `docs/decisions/ADR-0011-portability.md`.
 
 ## Objectivos do produto
 
@@ -35,7 +35,7 @@ A escolha é explicada em `docs/TOOLING_AND_MCP.md` e nas decisões em `docs/dec
 
 ## Estado do protótipo
 
-- [x] Estrutura CMake/ECM/KF6 e 19 alvos CTest aprovados.
+- [x] Estrutura CMake/ECM/KF6 e 21 alvos CTest aprovados.
 - [x] Interface Kirigami completa (gestão, acções do contexto, preferências, automatizações, plugins).
 - [x] Modelo de lista ligado a QML.
 - [x] Repositório SQLite com migrações transaccionais.
@@ -54,7 +54,8 @@ A escolha é explicada em `docs/TOOLING_AND_MCP.md` e nas decisões em `docs/dec
 - [x] Metadados AppStream, ícone, template de tradução, manifesto Flatpak (esqueleto) e CI.
 - [x] Editor visual de layouts (formulário, não canvas), perfis por saída/resolução guardados no workspace, regras do utilizador por igualdade exacta, mapeamento para áreas de trabalho virtuais e detecção de layouts incompatíveis com falha explícita (Fase 4; `unit-tested`, interface vista em Wayland real). Limitações: `listDisplays` e restauro por perfil não corridos em KWin real; sem apagar perfis/regras na interface; `saveLayoutDraft` não é transaccional; campos escuros no tema `Light`. Ver ADR-0008.
 - [ ] Validação real com dois monitores físicos, escala mista e janelas GTK/XWayland/transitórias com perfis; `listDisplays` e restauro por perfil em KWin real.
-- [ ] Backends GNOME, wlroots/Hyprland e Sway.
+- [x] Adaptadores **de investigação** Sway/i3, Hyprland e GNOME (Fase 7): IPC documentado e testes com servidor falso; sem factory, sem movimento de janelas e sem capacidades globais anunciadas (ADR-0011).
+- [ ] Suporte validado a Sway, Hyprland e GNOME em sessão real — exige prova de conceito por compositor; nesta máquina só existe Plasma Wayland.
 - [ ] Carregamento/execução de plugins nativos (a API continua declarativa; exige nova decisão de segurança).
 - [ ] Validação de conflito real de atalho entre processos e de alterações feitas no kcm do Plasma enquanto a app corre.
 - [ ] Artefactos assinados e pacotes nativos publicados.
@@ -129,7 +130,7 @@ Depois repete a instalação. Evita misturar uma actualização parcial do Arch/
 │   ├── presentation/           # Modelos Qt expostos a QML
 │   ├── qml/                    # Interface Kirigami
 │   └── main.cpp
-├── tests/                      # Testes C++ (19 alvos CTest)
+├── tests/                      # Testes C++ (21 alvos CTest)
 ├── tools/plugin_tool.cpp       # CLI de validação/geração de manifestos (build-only)
 ├── examples/plugins/           # Dois manifestos declarativos de exemplo
 ├── org.linuxcontext.LinuxContext.desktop
@@ -187,7 +188,19 @@ foram validados com `build/dev/bin/plugin_tool --validate`. As capturas `docs/sc
 (documentadas em `docs/screenshots/README.md`) mostram o menu de acções rápidas e os diálogos em
 Plasma Wayland real; nenhuma captura nova foi feita nesta entrega, e não há prova de conflito real
 de atalho entre processos nem de execução de plugins. Decisões e limitações em
-`docs/decisions/ADR-0010-extensibility.md`. Não foi iniciada a Fase 7 (outros compositores).
+`docs/decisions/ADR-0010-extensibility.md`.
+
+A Fase 7 fechou em 2026-11-28 com código e testes de investigação, **sem POC real**: Sway/i3 e
+Hyprland leem IPC documentado (`i3-ipc` e comandos `hyprctl -j` sobre socket local) e devolvem
+`Unsupported` para captura/restauro; o adaptador GNOME devolve `Unsupported` em todas as operações.
+`ctest --preset dev` e `ctest --preset release` passaram **21/21** (15,34 s e 15,15 s);
+`git clang-format --diff HEAD`, `clang-tidy`/`clazy-standalone` (26 ficheiros, compile DB filtrada,
+0 erros), `qmllint -E` e os validadores `appstreamcli`/`desktop-file-validate`/`msgfmt` correram
+sem erros. Comandos e saídas em `docs/TESTING.md` e `docs/evidence/phase7-final-qa.log`. Os quatro
+graus de evidência mantêm-se: os testes com servidor IPC falso são `unit-tested`, **não** prova de
+compositor; nenhuma sessão Sway/Hyprland/GNOME foi executada (`unverified`). Decisões, fontes IPC
+confirmadas e próximos passos de POC em `docs/decisions/ADR-0011-portability.md`. A Fase 8
+(lançamento) só deve começar depois dessas POCs.
 
 A revisão 0.1.0 corrigiu a utilização de `signals`/`slots`/`emit` incompatível com `QT_NO_KEYWORDS`
 (usar `Q_SIGNALS`, `Q_SLOTS` e `Q_EMIT`) e a inclusão explícita de `QQmlContext`. Ver `docs/BUILD_FIXES.md`.

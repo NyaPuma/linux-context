@@ -308,6 +308,8 @@ add_executable(tst_desktop_environment
     ../src/infrastructure/desktop_environment.h
     ../src/infrastructure/compositor_backends.cpp
     ../src/infrastructure/compositor_backends.h
+    ../src/infrastructure/gnome/gnome_backend.cpp
+    ../src/infrastructure/gnome/gnome_backend.h
     ../src/domain/ports/window_manager_backend.h
     ../src/domain/window_layout.h
 )
@@ -497,3 +499,51 @@ target_link_libraries(tst_plugin_tool
 
 add_test(NAME plugin-tool COMMAND tst_plugin_tool)
 set_tests_properties(plugin-tool PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+add_executable(tst_sway_backend
+    tst_sway_backend.cpp
+    ../src/infrastructure/sway/sway_backend.cpp
+    ../src/infrastructure/sway/sway_backend.h
+    ../src/domain/ports/window_manager_backend.h
+    ../src/domain/window_layout.h
+    ../src/domain/window_identity.h
+)
+
+target_include_directories(tst_sway_backend
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src
+)
+
+target_link_libraries(tst_sway_backend
+    PRIVATE
+        Qt6::Core
+        Qt6::Network
+        Qt6::Test
+)
+
+add_test(NAME sway-backend COMMAND tst_sway_backend)
+set_tests_properties(sway-backend PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+add_executable(tst_hyprland_backend
+    tst_hyprland_backend.cpp
+    ../src/infrastructure/hyprland/hyprland_backend.cpp
+    ../src/infrastructure/hyprland/hyprland_backend.h
+    ../src/domain/ports/window_manager_backend.h
+    ../src/domain/window_layout.h
+    ../src/domain/window_identity.h
+)
+
+target_include_directories(tst_hyprland_backend
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src
+)
+
+target_link_libraries(tst_hyprland_backend
+    PRIVATE
+        Qt6::Core
+        Qt6::Network
+        Qt6::Test
+)
+
+add_test(NAME hyprland-backend COMMAND tst_hyprland_backend)
+set_tests_properties(hyprland-backend PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
