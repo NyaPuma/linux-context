@@ -1,6 +1,7 @@
 #include "domain/ports/window_manager_backend.h"
 #include "infrastructure/compositor_backends.h"
 #include "infrastructure/desktop_environment.h"
+#include "infrastructure/gnome/gnome_backend.h"
 
 #include <QByteArray>
 #include <QMap>
@@ -15,6 +16,16 @@ constexpr const char* kVariables[] = {"XDG_CURRENT_DESKTOP", "XDG_SESSION_TYPE",
 
 void setVariable(const char* name, const QString& value) {
     qputenv(name, value.toUtf8());
+}
+
+void verifyUnsupported(const BackendResult& result) {
+    QCOMPARE(int(result.status), int(CapabilityStatus::Unsupported));
+    QVERIFY2(result.message.contains(QStringLiteral("extensão do Shell")),
+             qPrintable(result.message));
+    QVERIFY2(result.message.contains(QStringLiteral("prova de conceito")),
+             qPrintable(result.message));
+    QVERIFY(result.windows.isEmpty());
+    QVERIFY(result.displays.isEmpty());
 }
 
 } // namespace
@@ -39,6 +50,7 @@ class DesktopEnvironmentTest final : public QObject {
     void unknownWithoutUsableSignals();
     void plasmaWaylandHasTheValidatedCapabilities();
     void unprovenCompositorsHaveNoCapabilities();
+    void gnomeBackendIsExplicitlyUnsupported();
 
   private:
     QMap<QByteArray, QByteArray> m_saved;
@@ -174,11 +186,46 @@ void DesktopEnvironmentTest::plasmaWaylandHasTheValidatedCapabilities() {
 }
 
 void DesktopEnvironmentTest::unprovenCompositorsHaveNoCapabilities() {
+    // Mesmo com os adaptadores Sway/Hyprland presentes, a matriz global não os activa.
     for (Compositor compositor : {Compositor::PlasmaX11, Compositor::GnomeWayland, Compositor::Sway,
                                   Compositor::Hyprland, Compositor::Unknown}) {
         QVERIFY2(CompositorBackends::capabilities(compositor).isEmpty(),
                  "sem prova de conceito, nenhuma capacidade de janela pode ser anunciada");
     }
+}
+
+void DesktopEnvironmentTest::gnomeBackendIsExplicitlyUnsupported() {
+    GnomeBackend backend;
+    QCOMPARE(backend.backendId(), QStringLiteral("gnome-unsupported"));
+    QVERIFY(backend.backendVersion().isEmpty());
+    QVERIFY(backend.capabilities().isEmpty());
+
+    CapabilityStatus initStatus = CapabilityStatus::Supported;
+    QString initError;
+    backend.initialize([&](CapabilityStatus status) {
+        initStatus = status;
+        initError = backend.lastError();
+    });
+    QCOMPARE(int(initStatus), int(CapabilityStatus::Unsupported));
+    QVERIFY2(initError.contains(QStringLiteral("extensão do Shell")), qPrintable(initError));
+
+    bool called = false;
+    const auto check = [&](const BackendResult& result) {
+        called = true;
+        verifyUnsupported(result);
+    };
+    backend.listWindows(check);
+    QVERIFY(called);
+    called = false;
+    backend.listDisplays(check);
+    QVERIFY(called);
+    called = false;
+    backend.captureLayout(check);
+    QVERIFY(called);
+    called = false;
+    const WindowLayout layout;
+    backend.restoreLayout(layout, check);
+    QVERIFY(called);
 }
 
 QTEST_MAIN(DesktopEnvironmentTest)

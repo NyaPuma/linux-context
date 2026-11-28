@@ -39,6 +39,29 @@ compositor sem backend validado. GNOME, Sway e Hyprland **não** têm prova de c
 não devem ser anunciados como suporte completo. As linhas abaixo descrevem apenas Plasma Wayland
 e, quando uma capacidade não foi exercitada em sessão múltipla, o limite está indicado.
 
+## Matriz Fase 7 — compositor / versão / capacidade
+
+Os quatro graus de evidência usados abaixo são os definidos em `## Graus de evidência` e em
+ADR-0007: `unit-tested`, `simulated backend`, `actual compositor verification` e `unverified`.
+Um servidor IPC falso em QtTest prova apenas o protocolo implementado; **nenhum** servidor falso é
+evidência de Sway, Hyprland ou GNOME reais. `backendVersion()` expõe apenas a versão sondada pelo
+adaptador (Sway/Hyprland via IPC; GNOME devolve vazio) — nenhuma versão destes compositores foi
+observada em sessão real nesta máquina.
+
+| Compositor / versão observada | Capacidade | Grau de evidência | Próximo passo para POC |
+|---|---|---|---|
+| KWin 6.8.3, protocolo `org.linuxcontext.kwin.v2` (Plasma Wayland) | `EnumerateWindows`, `MoveResizeWindows`, `SwitchVirtualDesktop`, `MoveWindowBetweenDesktops`, `IdentifyDisplays` | `actual compositor verification`, com os limites abaixo: 1 monitor físico e 2 ecrãs apenas em KWin virtual | Validar em 2 monitores físicos, escala mista, `listDisplays` e restauro por perfil na sessão real |
+| Sway/i3 IPC — versão lida por `GET_VERSION`, **nenhuma versão real observada** | `EnumerateWindows` e `IdentifyDisplays` via `GET_TREE`, `GET_OUTPUTS`, `GET_WORKSPACES`: apenas no backend | `unit-tested` contra IPC falso; compositor real `unverified` | Abrir sessão Sway real, conferir mapeamento de `window_properties` e outputs; só depois decidir se `RUN_COMMAND` é seguro |
+| Sway/i3 IPC (idem) | `MoveResizeWindows`, `SwitchVirtualDesktop`, `MoveWindowBetweenDesktops`, `captureLayout`/`restoreLayout` | `unverified` — devolvem `Unsupported`; nenhum `RUN_COMMAND` enviado | Definir comandos permitidos e testá-los em sessão isolada antes de qualquer escrita |
+| Hyprland IPC — versão lida por `j/version`, **nenhuma versão real observada** | `EnumerateWindows` e `IdentifyDisplays` via `j/clients`, `j/monitors`, `j/workspaces`: apenas no backend | `unit-tested` contra IPC falso; compositor real `unverified` | Abrir sessão Hyprland real, confirmar o esquema actual de `clients`/`monitors` e comparar com os campos mapeados |
+| Hyprland IPC (idem) | `MoveResizeWindows`, `SwitchVirtualDesktop`, `MoveWindowBetweenDesktops`, `captureLayout`/`restoreLayout` | `unverified` — devolvem `Unsupported`; nenhum `dispatch` enviado | Verificar a sintaxe Lua de `dispatch` da versão real antes de propor escrita; sem POC não há activação |
+| GNOME Shell (sem versão sondada; sem API documentada de janelas sem extensão) | Todas: `initialize` e todas as operações devolvem `Unsupported` com `backendId()` `gnome-unsupported` | `unverified`; nenhuma prova de conceito realizada e nenhum serviço D-Bus registado ou chamado | Decidir e validar uma extensão do Shell com API documentada e consentimento explícito; repetir POC em sessão GNOME real |
+
+Não há linha Fase 7 com `simulated backend`: o único simulador novo é o servidor IPC local dos
+testes (`unit-tested`). Os adaptadores Sway/Hyprland/GNOME não são registados nem seleccionados em
+produção; `CompositorBackends::capabilities()` continua a devolver conjunto vazio para todos os
+não-Plasma (teste `unprovenCompositorsHaveNoCapabilities`).
+
 ## Protocolo
 
 - Nome/versão: `org.linuxcontext.kwin.v2`, versão `2`. A versão 1 é recusada nos dois lados
