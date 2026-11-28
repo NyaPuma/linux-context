@@ -64,6 +64,9 @@ add_executable(tst_workspace_serializer
     ../src/domain/layout_profile.h
     ../src/domain/user_match_rule.h
     ../src/domain/automation.h
+    ../src/domain/automation_action.h
+    ../src/domain/automation_condition.h
+    ../src/domain/automation_variable.h
 )
 
 target_include_directories(tst_workspace_serializer
@@ -91,6 +94,10 @@ add_executable(tst_schema_migrations
     ../src/domain/window_layout.h
     ../src/domain/layout_profile.h
     ../src/domain/user_match_rule.h
+    ../src/domain/automation.h
+    ../src/domain/automation_action.h
+    ../src/domain/automation_condition.h
+    ../src/domain/automation_variable.h
 )
 
 target_include_directories(tst_schema_migrations
@@ -246,6 +253,8 @@ add_executable(tst_automation_engine
     ../src/domain/ports/application_launcher.h
     ../src/domain/automation.h
     ../src/domain/automation_action.h
+    ../src/domain/automation_condition.h
+    ../src/domain/automation_variable.h
     ../src/domain/launch_entry.h
     ../src/domain/window_layout.h
     ../src/domain/workspace.h

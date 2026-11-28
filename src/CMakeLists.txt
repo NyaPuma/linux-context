@@ -31,6 +31,8 @@ target_sources(linux-context
         domain/ports/window_manager_backend.h
         domain/automation.h
         domain/automation_action.h
+        domain/automation_condition.h
+        domain/automation_variable.h
         domain/plugin_manifest.h
         infrastructure/automation_repository.h
         infrastructure/automation_repository.cpp
