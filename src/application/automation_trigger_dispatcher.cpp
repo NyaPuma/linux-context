@@ -23,7 +23,17 @@ bool consentValid(const Automation& automation) {
 }
 
 bool insideAllowedRoots(const QString& path) {
-    const QString clean = QDir::cleanPath(path);
+    // canonicalFilePath resolve symlinks: um atalho dentro de $HOME não pode apontar para fora.
+    const QFileInfo info(path);
+    QString canonical = info.canonicalFilePath();
+    if (canonical.isEmpty()) {
+        // O ficheiro ainda não existe (é o que o gatilho espera): resolve a pasta-mãe.
+        const QString parent = QFileInfo(info.absolutePath()).canonicalFilePath();
+        if (!parent.isEmpty()) {
+            canonical = QDir(parent).filePath(info.fileName());
+        }
+    }
+    const QString clean = QDir::cleanPath(canonical.isEmpty() ? path : canonical);
     QStringList roots{QDir::homePath()};
     for (const auto location :
          {QStandardPaths::AppDataLocation, QStandardPaths::AppLocalDataLocation}) {
@@ -33,7 +43,9 @@ bool insideAllowedRoots(const QString& path) {
         }
     }
     for (const QString& root : roots) {
-        const QString cleanRoot = QDir::cleanPath(root);
+        const QFileInfo rootInfo(root);
+        const QString rootCanonical = rootInfo.canonicalFilePath();
+        const QString cleanRoot = QDir::cleanPath(rootCanonical.isEmpty() ? root : rootCanonical);
         if (clean == cleanRoot || clean.startsWith(cleanRoot + QStringLiteral("/"))) {
             return true;
         }
@@ -175,7 +187,7 @@ void AutomationTriggerDispatcher::registerFileAppeared(const QString& workspaceI
             m_paths.insert(automation.id, resolved);
             m_automations.insert(automation.id, automation);
             if (QFileInfo::exists(resolved)) {
-                m_seenPaths.insert(resolved);
+                m_seenPaths[automation.id].insert(resolved);
             }
         } else {
             delete watcher;
@@ -207,14 +219,15 @@ void AutomationTriggerDispatcher::onDirectoryChanged(const QString& automationId
     if (path.isEmpty()) {
         return;
     }
+    QSet<QString>& seen = m_seenPaths[automationId];
     if (!QFileInfo::exists(path)) {
-        m_seenPaths.remove(path);
+        seen.remove(path);
         return;
     }
-    if (m_seenPaths.contains(path)) {
+    if (seen.contains(path)) {
         return;
     }
-    m_seenPaths.insert(path);
+    seen.insert(path);
     fire(automationId);
 }
 
