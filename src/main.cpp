@@ -1,5 +1,6 @@
 #include "application/activation_service.h"
 #include "application/automation_engine.h"
+#include "application/automation_trigger_dispatcher.h"
 #include "application/instance_controller.h"
 #include "infrastructure/automation_repository.h"
 #include "infrastructure/database.h"
@@ -24,8 +25,7 @@
 #include <QQuickStyle>
 #include <QStandardPaths>
 
-int main(int argc, char* argv[])
-{
+int main(int argc, char* argv[]) {
     KIconTheme::initTheme();
 
     QApplication app(argc, argv);
@@ -49,7 +49,8 @@ int main(int argc, char* argv[])
     }
 
     const QString dataDirectory = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    const QString databasePath = QDir(dataDirectory).filePath(QStringLiteral("linux-context.sqlite3"));
+    const QString databasePath =
+        QDir(dataDirectory).filePath(QStringLiteral("linux-context.sqlite3"));
 
     WorkspaceRepository repository(databasePath);
     QString initializationError;
@@ -96,6 +97,9 @@ int main(int argc, char* argv[])
     automationEngine.setConfirmationCallback(
         [&settingsModel](const QString&) { return settingsModel.confirmBeforeActivate(); });
 
+    AutomationTriggerDispatcher triggerDispatcher(&repository, &automationEngine);
+    triggerDispatcher.registerTriggers();
+
     QQmlApplicationEngine engine;
     KLocalization::setupLocalizedContext(&engine);
     engine.rootContext()->setContextProperty(QStringLiteral("instanceController"),
@@ -105,6 +109,8 @@ int main(int argc, char* argv[])
                                              &activationService);
     engine.rootContext()->setContextProperty(QStringLiteral("settingsModel"), &settingsModel);
     engine.rootContext()->setContextProperty(QStringLiteral("automationEngine"), &automationEngine);
+    engine.rootContext()->setContextProperty(QStringLiteral("automationTriggers"),
+                                             &triggerDispatcher);
     engine.rootContext()->setContextProperty(QStringLiteral("pluginRegistry"), &pluginRegistry);
     engine.loadFromModule(QStringLiteral("org.linuxcontext.app"), QStringLiteral("Main"));
 
@@ -115,6 +121,7 @@ int main(int argc, char* argv[])
 
     const int exitCode = app.exec();
 
+    triggerDispatcher.shutdown();
     windowBackend.shutdown();
     return exitCode;
 }

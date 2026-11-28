@@ -411,3 +411,41 @@ target_link_libraries(tst_instance_controller
 
 add_test(NAME instance-controller COMMAND tst_instance_controller)
 set_tests_properties(instance-controller PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+add_executable(tst_automation_triggers
+    tst_automation_triggers.cpp
+    ../src/application/automation_engine.cpp
+    ../src/application/automation_engine.h
+    ../src/application/automation_trigger_dispatcher.cpp
+    ../src/application/automation_trigger_dispatcher.h
+    ../src/infrastructure/automation_repository.cpp
+    ../src/infrastructure/automation_repository.h
+    ../src/infrastructure/database.h
+    ../src/infrastructure/database.cpp
+    ../src/infrastructure/workspace_repository.h
+    ../src/infrastructure/workspace_repository.cpp
+    ../src/domain/ports/application_launcher.h
+    ../src/domain/automation.h
+    ../src/domain/automation_action.h
+    ../src/domain/automation_condition.h
+    ../src/domain/automation_variable.h
+    ../src/domain/launch_entry.h
+    ../src/domain/window_layout.h
+    ../src/domain/workspace.h
+)
+
+target_include_directories(tst_automation_triggers
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src
+)
+
+target_link_libraries(tst_automation_triggers
+    PRIVATE
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Sql
+        Qt6::Test
+)
+
+add_test(NAME automation-triggers COMMAND tst_automation_triggers)
+set_tests_properties(automation-triggers PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
