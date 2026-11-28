@@ -14,7 +14,7 @@ Itens em aberto mantêm-se por fazer.
 ## Qualidade
 
 - [x] Build limpo em Debug e Release. `cmake --preset dev`/`cmake --build --preset dev` e `cmake --preset release`/`cmake --build --preset release` concluídos sem erros na Task 13.
-- [x] CTest aprovados: 11/11 em `ctest --preset dev --output-on-failure` e 11/11 em `ctest --preset release --output-on-failure`; QML verificado em sessão Wayland real, sem suíte QML automatizada.
+- [x] CTest aprovados: 19/19 em `ctest --preset dev --output-on-failure` e 19/19 em `ctest --preset release --output-on-failure` (estado actual; os 11/11 da Task 13 ficam apenas na secção histórica de evidência abaixo); QML verificado em sessão Wayland real, sem suíte QML automatizada.
 - [ ] Testes na versão mínima e versão actual de Plasma suportadas. Só KWin 6.8.3 / Plasma actual foi exercitado.
 - [ ] Testes em Wayland e XWayland. Só Wayland nativo foi testado; XWayland serve apenas como comparação, nunca como base de conclusão.
 - [x] Validação de importação/exportação e actualização da base de dados: testes do serializador e das migrações, exportação exercitada em sessão real. Sem upgrade a partir de uma versão já publicada (0.1.0 é a primeira).

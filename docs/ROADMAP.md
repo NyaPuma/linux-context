@@ -188,8 +188,8 @@ nem executado código de plugin.
 
 **Fix wave final:** `kglobalaccel` passou a constar do README e do CI; os testes de atalhos globais
 têm costura em memória e saltam (`QSKIP`) apenas os dois casos que exigem `kglobalacceld`, mantendo
-19/19 em dev (7,11 s) e release (8,99 s) e 19/19 sem daemon (8,92 s; `global-shortcuts`: 10 passam,
-2 saltam). Graus de evidência e limitações corrigidos em `docs/capability-matrix.md`,
+19/19 em dev (7,11 s) e release (8,99 s) e 19/19 sem daemon (8,92 s; `global-shortcuts`: 8 casos
+passam e 2 saltam — os `Totals: 10 passed` do Qt Test incluem `initTestCase`/`cleanupTestCase`). Graus de evidência e limitações corrigidos em `docs/capability-matrix.md`,
 `docs/TESTING.md`, `docs/SECURITY_AUDIT.md`, `docs/PLATFORM_SUPPORT.md` e
 `docs/decisions/ADR-0010-extensibility.md`; relatório completo no SDD da Task 4.
 
