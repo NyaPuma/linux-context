@@ -468,6 +468,7 @@ target_include_directories(tst_global_shortcuts
 target_link_libraries(tst_global_shortcuts
     PRIVATE
         Qt6::Core
+        Qt6::DBus
         Qt6::Gui
         Qt6::Test
         Qt6::Widgets

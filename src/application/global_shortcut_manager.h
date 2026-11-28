@@ -26,6 +26,8 @@ class GlobalShortcutManager : public QObject {
     bool setShortcut(const QString& workspaceId, const QString& sequence);
     bool clearShortcut(const QString& workspaceId);
     void sync(const QStringList& workspaceIds);
+    // Apenas para limpeza explícita (testes e remoção/arquivação de contexto).
+    void unregisterAll();
 
   Q_SIGNALS:
     void globalActivationRequested(const QString& workspaceId);
@@ -37,12 +39,14 @@ class GlobalShortcutManager : public QObject {
     // Testes substituem esta verificação sem registar atalhos de outros processos.
     [[nodiscard]] virtual bool isGlobalShortcutAvailable(const QKeySequence& sequence,
                                                          const QString& component) const;
+    virtual bool registerShortcut(QAction* action, const QKeySequence& sequence);
 
   private:
     void removeAction(const QString& workspaceId);
     void setError(const QString& message);
 
     QHash<QString, QAction*> m_actions;
+    QHash<QString, QMetaObject::Connection> m_triggerConnections;
     QHash<QString, QString> m_sequences;
     QHash<QString, QString> m_names;
     QString m_errorMessage;
