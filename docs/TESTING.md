@@ -714,7 +714,13 @@ cmake --preset release && cmake --build --preset release -j 4 && ctest --preset 
 A adição de `validateRejectsOversizedManifest` aumenta os casos de `plugin-tool` para 6; o número
 de alvos CTest continua 19. `global-shortcuts` cobre registo/leitura/remoção, conflito interno e
 por seam, idempotência, read-back vazio, persistência após destruir o manager, despacho D-Bus via
-`getComponent`/`invokeShortcut` e remoção por `sync()`.
+`getComponent`/`invokeShortcut` e remoção por `sync()`. Os casos de conflito, idempotência,
+validação e remoção usam agora uma costura de registo/leitura em memória (`storedShortcut`,
+`autoloadShortcut` e `removeStoredShortcuts` são virtuais protegidos) e correm mesmo sem daemon;
+os dois casos que exigem o serviço real (`dbusDispatchRequestsActivation` e
+`restoredShortcutPersistsWithoutConflict`) detectam `org.kde.kglobalaccel` em
+`ListNames` e terminam com `QSKIP` quando o serviço não existe — 10 passam e 2 saltam
+(`dbus-run-session -- build/dev/bin/tst_global_shortcuts`: `Totals: 10 passed, 0 failed, 2 skipped`).
 
 ### Formatação, análise estática e validadores
 
@@ -793,8 +799,14 @@ algumas dessas observações não têm artefacto cometido (detalhes no relatóri
   D-Bus), CLI (inválido/válido/template/oversizado), migrações, motor e restante núcleo.
 - `simulated backend`: substituição do virtual `isGlobalShortcutAvailable` no teste de conflito;
   nenhum roubo de tecla entre processos reais.
-- `actual compositor verification`: menu e diálogos em Plasma Wayland real (`task2-*.png`) e
-  arranque da aplicação com atalhos sem erros de runtime; confirmações de activação/remoção mantidas.
+- `actual compositor verification`: apenas o menu e as confirmações em Plasma Wayland real
+  (`task2-*.png`); a ordem de `Tab` ficou observada na árvore AT-SPI, sem artefacto cometido.
+- `smoke / sem erros de runtime`: arranque com XDG isolado sob `timeout -s TERM 8s` (saída vazia,
+  exit 124) — não é verificação visual nem prova de comportamento do compositor.
+- `unit-tested` com daemon vivo: persistência e despacho D-Bus de atalhos usam o `kglobalacceld`
+  da sessão, sem Plasma Wayland. Sem o serviço `org.kde.kglobalaccel`, os dois casos reais são
+  `QSKIP` e os outros nove correm com a costura de registo em memória (incluindo conflito,
+  idempotência e validação).
 - `unverified`: conflito real com outra aplicação, alteração no kcm enquanto a app corre, tema
   escuro/escala 150 % e setas/Enter no menu, plugins executados, Fase 7 (outros compositores) e
   todas as limitações anteriores já registadas nas secções das fases 3–5.
