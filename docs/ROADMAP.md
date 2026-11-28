@@ -140,13 +140,58 @@ iniciar GNOME/Sway/Hyprland nem execução de plugins.
 
 - [x] Temas e variantes visuais: `System`/`Light`/`Dark`, densidade `Comfortable`/`Compact` e apresentação `List`/`Grid`, com preferências guardadas em KConfig.
 - [x] Confirmação configurável antes de activar e atalho local configurável para o primeiro contexto.
-- [ ] Atalhos globais configuráveis (o atalho local já existe; falta registo com `GlobalAccel`).
-- [ ] Acções rápidas e menus contextuais.
+- [x] Atalhos globais configuráveis: `GlobalShortcutManager` com `KF6::GlobalAccel`, objectName estável por contexto, recusa de duplicados/conflitos externos, `sync()` no arranque e após alterações da lista, e gravação pelo mesmo diálogo de confirmação do atalho local.
+- [x] Acções rápidas e menus contextuais.
 - [x] API de plugins com versão e capacidades declaradas (metadados JSON, `apiVersion` 1).
-- [ ] Ferramentas de desenvolvimento e exemplos de plugins.
+- [x] Ferramentas de desenvolvimento e exemplos de plugins.
 - [x] Gestão de confiança e desactivação de extensões (confiança explícita, activação por plugin, persistência em KConfig do utilizador).
 
-**Estado parcial (Task 10):** manifestos descobertos em `$XDG_DATA_HOME/linuxcontext/plugins/*.json` são limitados a 256 KiB, validados (ID reverse-DNS, `apiVersion` 1, lista fechada de capacidades) e apresentados na página **Plugins** com origem, autor e capacidades. Confiar exige diálogo de aviso; confiar não activa e retirar a confiança desactiva. O estado fica em `$XDG_CONFIG_HOME/linuxcontext-pluginsrc`. **Nenhum código nativo de plugin é carregado ou executado nesta fase** — a API é declarativa. Configuração de plugins, exemplos, ferramentas e carregamento executado permanecem por fazer.
+**Estado (concluído em 2026-11-28, Tasks 1-4, código em `8acd690..365dc65`; decisão em
+`docs/decisions/ADR-0010-extensibility.md`):** manifestos descobertos em
+`$XDG_DATA_HOME/linuxcontext/plugins/*.json` são limitados a 256 KiB (limite partilhado com a CLI
+em `PluginManifest::maxManifestBytes`), validados (ID reverse-DNS, `apiVersion` 1, lista fechada
+de capacidades), com IDs duplicados ignorados na descoberta, e apresentados na página **Plugins**.
+Confiar exige diálogo de aviso; confiar não activa e retirar a confiança desactiva. O estado fica em
+`$XDG_CONFIG_HOME/linuxcontext-pluginsrc`. **Nenhum código nativo de plugin é carregado ou
+executado** — a API é declarativa e a execução permanece por decidir.
+
+**Task 1 — atalhos globais:** gravados por contexto em Preferências com `KF6::GlobalAccel` e
+disparados pelo mesmo fluxo de pré-visualização/confirmação da activação normal (o manager emite
+`globalActivationRequested`, o QML encaminha para `activateWorkspace`). Não há atalho por omissão;
+duplicados internos e sequências ocupadas por outras aplicações são recusados sem as roubar; a
+persistência é lida após registo e testada com um novo manager. `sync()` no arranque e após
+`modelReset` restaura/remove acções. Conflito real entre processos, alteração no kcm em tempo real
+e o nome de componente personalizado permanecem `unverified`/por testar (a seam virtual cobre a
+decisão de conflito).
+
+**Task 2 — acções rápidas:** cada contexto tem um botão «Acções rápidas» e um menu contextual por
+clique direito com activar, capturar, repor, favorito, duplicar, arquivar/restaurar e remover, na
+mesma ordem. As acções chamam apenas os invokables e diálogos já existentes; activar usa a
+pré-visualização/confirmação e remover usa o diálogo de confirmação. QML não acrescenta regras de
+negócio. `actual compositor verification` em Plasma Wayland real com capturas em
+`docs/screenshots/task2-*.png`; detalhes e limitações em `.superpowers/sdd/2026-11-27-extension-completion/task-2-report.md`. Não foram exercitados tema escuro, escala 150 %, setas/Enter dentro do menu nem todas as observações AT-SPI têm artefacto cometido.
+
+**Task 3 — ferramentas de plugins:** `tools/plugin_tool.cpp` (binário `build/dev/bin/plugin_tool`)
+reutiliza `PluginManifest::parse` e o limite de 256 KiB em `--validate` e `--template`, sem
+carregar código; a rejeição de IDs duplicados pertence apenas à descoberta. Dois manifestos
+declarativos em `examples/plugins/` e o guia em `docs/PLUGIN_DEVELOPMENT.md` documentam campos,
+`apiVersion` 1, capacidades e confiança. Verificado com `ctest --preset dev` e validação dos
+exemplos pela CLI.
+
+**QA final (Task 4):** dev **19/19** (7,06 s) e release **19/19** (6,76 s); `git clang-format` e
+`git diff --check` limpos, `clang-tidy`/`clazy-standalone` com compile DB filtrada sem erros,
+`qmllint -E` sem erros de sintaxe (645 avisos conhecidos) e validadores `appstreamcli`/
+`desktop-file-validate`/`msgfmt`/`node --check` limpos; exemplos validados pela CLI. Nenhuma captura
+nova: as evidências `task2-*.png` são as da Task 2. Comandos, saídas e graus de evidência em
+`docs/TESTING.md`; decisões em `docs/decisions/ADR-0010-extensibility.md`. Não foi iniciada a Fase 7
+nem executado código de plugin.
+
+**Fix wave final:** `kglobalaccel` passou a constar do README e do CI; os testes de atalhos globais
+têm costura em memória e saltam (`QSKIP`) apenas os dois casos que exigem `kglobalacceld`, mantendo
+19/19 em dev (7,11 s) e release (8,99 s) e 19/19 sem daemon (8,92 s; `global-shortcuts`: 8 casos
+passam e 2 saltam — os `Totals: 10 passed` do Qt Test incluem `initTestCase`/`cleanupTestCase`). Graus de evidência e limitações corrigidos em `docs/capability-matrix.md`,
+`docs/TESTING.md`, `docs/SECURITY_AUDIT.md`, `docs/PLATFORM_SUPPORT.md` e
+`docs/decisions/ADR-0010-extensibility.md`; relatório completo no SDD da Task 4.
 
 **Saída:** ecossistema extensível sem acoplar o core aos plugins.
 

@@ -123,9 +123,80 @@ Kirigami.ScrollablePage {
 
                 Controls.Label {
                     Layout.fillWidth: true
-                    text: i18n("O atalho actua enquanto a janela da aplicação tiver foco; atalhos globais exigem integração adicional.")
+                    text: i18n("O atalho local actua enquanto a janela da aplicação tiver foco.")
                     color: Kirigami.Theme.disabledTextColor
                     wrapMode: Text.WordWrap
+                }
+            }
+        }
+
+        Controls.GroupBox {
+            Layout.fillWidth: true
+            title: i18n("Atalhos globais por contexto")
+            visible: settingsModel.globalShortcutContexts.length > 0
+
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: Kirigami.Units.largeSpacing
+                spacing: Kirigami.Units.mediumSpacing
+
+                Controls.Label {
+                    Layout.fillWidth: true
+                    text: i18n("Os atalhos globais funcionam sem foco na aplicação e seguem a confirmação definida acima.")
+                    color: Kirigami.Theme.disabledTextColor
+                    wrapMode: Text.WordWrap
+                }
+
+                Repeater {
+                    model: settingsModel.globalShortcutContexts
+
+                    delegate: RowLayout {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        spacing: Kirigami.Units.smallSpacing
+
+                        Controls.Label {
+                            Layout.fillWidth: true
+                            text: modelData.name
+                            elide: Text.ElideRight
+                            Accessible.name: text
+                        }
+
+                        Controls.TextField {
+                            id: globalShortcutField
+                            Layout.preferredWidth: Kirigami.Units.gridUnit * 14
+                            text: modelData.shortcut
+                            placeholderText: i18n("Vazio desactiva")
+                            onEditingFinished: {
+                                if (text.length === 0) {
+                                    settingsModel.clearGlobalShortcut(modelData.id)
+                                } else {
+                                    settingsModel.setGlobalShortcut(modelData.id, text)
+                                }
+                                // Mostrar sempre o valor que o daemon manteve, não o introduzido.
+                                text = modelData.shortcut
+                            }
+                            Accessible.name: i18n("Atalho global para %1", modelData.name)
+                        }
+
+                        Controls.Button {
+                            text: i18n("Limpar")
+                            icon.name: "edit-clear"
+                            display: Controls.AbstractButton.IconOnly
+                            enabled: modelData.shortcut.length > 0
+                            onClicked: settingsModel.clearGlobalShortcut(modelData.id)
+                            Accessible.name: i18n("Limpar atalho global de %1", modelData.name)
+                        }
+                    }
+                }
+
+                Controls.Label {
+                    Layout.fillWidth: true
+                    visible: settingsModel.globalShortcutError.length > 0
+                    text: settingsModel.globalShortcutError
+                    color: Kirigami.Theme.negativeTextColor
+                    wrapMode: Text.WordWrap
+                    Accessible.name: text
                 }
             }
         }

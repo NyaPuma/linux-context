@@ -13,6 +13,8 @@ target_sources(linux-context
         application/automation_engine.cpp
         application/automation_trigger_dispatcher.h
         application/automation_trigger_dispatcher.cpp
+        application/global_shortcut_manager.h
+        application/global_shortcut_manager.cpp
         application/instance_controller.h
         application/instance_controller.cpp
         application/layout_compatibility.h
@@ -94,6 +96,7 @@ target_link_libraries(linux-context
         Qt6::QuickDialogs2QuickImpl
         Qt6::Sql
         Qt6::Widgets
+        KF6::GlobalAccel
         KF6::I18n
         KF6::I18nQml
         KF6::CoreAddons

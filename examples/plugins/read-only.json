@@ -1,0 +1,12 @@
+{
+  "id": "org.linuxcontext.exemplo.leitura",
+  "name": "Leitura de contexto (exemplo)",
+  "version": "0.1.0",
+  "author": "Comunidade Linux Context",
+  "license": "MIT",
+  "apiVersion": 1,
+  "capabilities": [
+    "workspace.read"
+  ],
+  "description": "Exemplo declarativo: lê metadados do contexto. Não contém nem executa código."
+}

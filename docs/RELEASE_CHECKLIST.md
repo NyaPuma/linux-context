@@ -14,12 +14,13 @@ Itens em aberto mantêm-se por fazer.
 ## Qualidade
 
 - [x] Build limpo em Debug e Release. `cmake --preset dev`/`cmake --build --preset dev` e `cmake --preset release`/`cmake --build --preset release` concluídos sem erros na Task 13.
-- [x] CTest aprovados: 11/11 em `ctest --preset dev --output-on-failure` e 11/11 em `ctest --preset release --output-on-failure`; QML verificado em sessão Wayland real, sem suíte QML automatizada.
+- [x] CTest aprovados: 19/19 em `ctest --preset dev --output-on-failure` e 19/19 em `ctest --preset release --output-on-failure` (estado actual; os 11/11 da Task 13 ficam apenas na secção histórica de evidência abaixo); QML verificado em sessão Wayland real, sem suíte QML automatizada.
 - [ ] Testes na versão mínima e versão actual de Plasma suportadas. Só KWin 6.8.3 / Plasma actual foi exercitado.
 - [ ] Testes em Wayland e XWayland. Só Wayland nativo foi testado; XWayland serve apenas como comparação, nunca como base de conclusão.
 - [x] Validação de importação/exportação e actualização da base de dados: testes do serializador e das migrações, exportação exercitada em sessão real. Sem upgrade a partir de uma versão já publicada (0.1.0 é a primeira).
 - [ ] Revisão formal das dependências e licenças de terceiros por fazer. Na Task 13, `clang-tidy` e `clazy-standalone` analisaram apenas `src/*.cpp` (17 ficheiros, o mesmo âmbito do CI), não `tests/*.cpp`: 149 avisos/0 erros no clang-tidy e 34 avisos únicos/0 erros de compilação no clazy-standalone. Nenhum aviso novo veio das linhas alteradas nesse âmbito (`src/*.cpp`); `tests/*.cpp` não foi analisado estaticamente.
 - [ ] Nenhum erro crítico nos logs. Verificado informalmente nas fases de UI/backend; não repetido como verificação sistemática nesta fase.
+- [x] Dependência KDE declarada: `kglobalaccel` está no README e na lista de pacotes do CI, porque `CMakeLists.txt` exige `find_package(KF6 COMPONENTS GlobalAccel)`; nome do pacote confirmado em Arch/CachyOS com `pacman -Qi kglobalaccel`. Sem o daemon, os dois casos de D-Bus/persistência real saltam com `QSKIP` e os restantes correm com a costura de registo em memória.
 
 ## Segurança e privacidade
 

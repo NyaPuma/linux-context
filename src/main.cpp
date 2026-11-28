@@ -1,6 +1,7 @@
 #include "application/activation_service.h"
 #include "application/automation_engine.h"
 #include "application/automation_trigger_dispatcher.h"
+#include "application/global_shortcut_manager.h"
 #include "application/instance_controller.h"
 #include "infrastructure/automation_repository.h"
 #include "infrastructure/database.h"
@@ -17,6 +18,7 @@
 #include <KLocalizedQmlContext>
 #include <KLocalizedString>
 #include <KSharedConfig>
+#include <QAbstractItemModel>
 #include <QApplication>
 #include <QDir>
 #include <QLoggingCategory>
@@ -60,6 +62,21 @@ int main(int argc, char* argv[]) {
     }
 
     WorkspaceListModel workspaceModel(&repository);
+
+    GlobalShortcutManager globalShortcuts;
+    const auto syncGlobalShortcuts = [&repository, &globalShortcuts]() {
+        QString error;
+        const QList<Workspace> workspaces = repository.listAll(false, &error);
+        QStringList ids;
+        for (const Workspace& workspace : workspaces) {
+            globalShortcuts.setWorkspaceName(workspace.id, workspace.name);
+            ids.append(workspace.id);
+        }
+        globalShortcuts.sync(ids);
+    };
+    syncGlobalShortcuts();
+    QObject::connect(&workspaceModel, &QAbstractItemModel::modelReset, &app, syncGlobalShortcuts);
+
     ProcessLauncher launcher;
     KWinWindowBackend windowBackend;
     QObject::connect(&app, &QCoreApplication::aboutToQuit, &windowBackend,
@@ -71,7 +88,7 @@ int main(int argc, char* argv[]) {
     const KSharedConfigPtr preferencesConfig =
         KSharedConfig::openConfig(QStringLiteral("linuxcontextrc"));
     Settings settings(preferencesConfig.data());
-    SettingsModel settingsModel(&settings);
+    SettingsModel settingsModel(&settings, &globalShortcuts);
     QApplication::setPalette(settingsModel.applicationPalette());
     QObject::connect(&settings, &Settings::changed, &app, [&settingsModel]() {
         QApplication::setPalette(settingsModel.applicationPalette());
@@ -108,6 +125,7 @@ int main(int argc, char* argv[]) {
     engine.rootContext()->setContextProperty(QStringLiteral("activationService"),
                                              &activationService);
     engine.rootContext()->setContextProperty(QStringLiteral("settingsModel"), &settingsModel);
+    engine.rootContext()->setContextProperty(QStringLiteral("globalShortcuts"), &globalShortcuts);
     engine.rootContext()->setContextProperty(QStringLiteral("automationEngine"), &automationEngine);
     engine.rootContext()->setContextProperty(QStringLiteral("automationTriggers"),
                                              &triggerDispatcher);
