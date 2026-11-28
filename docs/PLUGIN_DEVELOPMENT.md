@@ -39,19 +39,23 @@ Exemplo mínimo:
 
 ## Ferramenta de linha de comando
 
-O alvo CMake `plugin_tool` (gerado em `build/dev/plugin_tool`) usa exactamente o mesmo analisador
-`PluginManifest::parse` da aplicação, pelo que a validação não diverge da descoberta:
+O alvo CMake `plugin_tool` (gerado em `build/dev/bin/plugin_tool`) usa exactamente o mesmo analisador
+`PluginManifest::parse` e a mesma constante `PluginManifest::maxManifestBytes` (256 KiB) da
+aplicação. Assim, `--validate` aplica o mesmo limite de tamanho e as mesmas regras de campo da
+descoberta:
 
 ```sh
 plugin_tool --validate examples/plugins/read-only.json   # exit 0 se válido, 1 se inválido
 plugin_tool --template org.exemplo.relatorio "Relatório"  # escreve JSON na saída padrão
 ```
 
-`--validate` imprime o erro e o caminho do ficheiro na saída de erro quando falha. `--template`
-valida `id` e `name` com o mesmo analisador, usa `version=0.1.0`, `license=MIT`, `apiVersion=1`,
+`--validate` imprime o erro e o caminho do ficheiro na saída de erro quando falha, incluindo
+ficheiros acima de 256 KiB (a CLI lê o tamanho antes de `readAll()`). `--template` valida `id` e
+`name` com o mesmo analisador, usa `version=0.1.0`, `license=MIT`, `apiVersion=1`,
 `capabilities=["workspace.read"]` e `author=$USER` (ou `desconhecido` se `USER` estiver vazio).
 Nenhum argumento ou argumento inválido termina com `exit 1`. A ferramenta não carrega nem executa
-código de plugin.
+código de plugin. A rejeição de **IDs duplicados** é feita apenas na descoberta, que compara vários
+ficheiros; a CLI valida um manifesto de cada vez e não mantém esse conjunto.
 
 ## Instalação e confiança
 

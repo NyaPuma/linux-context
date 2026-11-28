@@ -58,6 +58,7 @@ class PluginToolTest final : public QObject {
   private Q_SLOTS:
     void validateAcceptsValidManifest();
     void validateReportsInvalidManifest();
+    void validateRejectsOversizedManifest();
     void templateOutputIsParseable();
     void templateRejectsInvalidId();
     void missingArgumentsFail();
@@ -103,6 +104,23 @@ void PluginToolTest::validateReportsInvalidManifest() {
     QVERIFY(errors.contains(QByteArrayLiteral("manifesto inválido")));
     QVERIFY(errors.contains(QByteArrayLiteral("Identificador reverse-DNS inválido")));
     QVERIFY(errors.contains(QByteArrayLiteral("docs/PLUGIN_DEVELOPMENT.md")));
+}
+
+void PluginToolTest::validateRejectsOversizedManifest() {
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const QByteArray oversized(PluginManifest::maxManifestBytes + 1, ' ');
+    const QByteArray path = writeManifest(directory, oversized);
+    QVERIFY(!path.isEmpty());
+
+    QByteArray output;
+    QByteArray errors;
+    int exitCode = -1;
+    QVERIFY(runTool({QStringLiteral("--validate"), QString::fromUtf8(path)}, &output, &errors,
+                    &exitCode));
+    QCOMPARE(exitCode, 1);
+    QVERIFY(output.isEmpty());
+    QVERIFY(errors.contains(QByteArrayLiteral("demasiado grande")));
 }
 
 void PluginToolTest::templateOutputIsParseable() {

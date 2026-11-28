@@ -98,8 +98,20 @@ botão "Repetir" foram exercitados em Plasma Wayland real nas capturas `p5-autom
 (obtidas na Task 4), mas **nenhum gatilho automático foi observado a disparar no compositor**; o
 motor e o dispatcher são `unit-tested` (17/17 alvos em dev e release). `setDesktop` continua sem
 backend de áreas de trabalho e falha explicitamente. Não há atalhos globais nem execução de
-plugins nesta fase. Decisões e limitações em
+plugins nesta fase (ver Fase 6 abaixo). Decisões e limitações em
 `docs/decisions/ADR-0009-automation-completion.md`.
+
+**Fase 6 (atalhos globais, acções rápidas e plugins):** os atalhos globais usam
+`KF6::GlobalAccel` e, portanto, o `kglobalacceld` da sessão KDE — não há daemon próprio nem
+comportamento reivindicado noutros ambientes. Dependem de registo explícito pelo utilizador em
+Preferências; não há atalho por omissão, conflitos com outras aplicações são recusados (não
+roubados) e a activação passa pelo diálogo de confirmação existente. A gravação é verificada por
+leitura (`KGlobalAccel::shortcut`) e a persistência foi exercitada em Plasma Wayland real com o
+mesmo `applicationName`; um conflito real entre processos e alterações feitas no kcm em tempo real
+não foram verificados (`unverified`). O menu de acções rápidas é independente do compositor e foi
+exercitado em Wayland real (`task2-*.png`); tema escuro, escala 150 % e navegação por setas dentro
+do menu não foram exercitados. Os plugins permanecem declarativos: nenhum código é executado.
+Decisões e limitações em `docs/decisions/ADR-0010-extensibility.md`.
 
 **Limitações concretas:** o nome do agente é exclusivo por sessão. Pela política de instância
 única, a segunda instância chama `org.linuxcontext.App.Raise()`, levanta a primeira janela e termina

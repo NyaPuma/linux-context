@@ -17,6 +17,13 @@ int validate(const QString& path, QTextStream& out, QTextStream& err) {
                    .arg(path, file.errorString());
         return 1;
     }
+    // Mesmo limite da descoberta: não ler ficheiros que a aplicação rejeitaria.
+    if (file.size() > PluginManifest::maxManifestBytes) {
+        err << QStringLiteral("plugin_tool: manifesto demasiado grande '%1' (limite: %2 bytes)\n")
+                   .arg(path)
+                   .arg(PluginManifest::maxManifestBytes);
+        return 1;
+    }
     QString error;
     const std::optional<PluginManifest> manifest = PluginManifest::parse(file.readAll(), &error);
     if (!manifest) {

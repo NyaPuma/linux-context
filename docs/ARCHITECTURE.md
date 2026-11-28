@@ -81,6 +81,13 @@ automatização é relida para detectar revogação de consentimento; os estados
 explícitos e expostos ao QML. Qualquer alteração de configuração incrementa `consentRevision` e
 revoga o consentimento gravado, que só pode ser renovado por um novo guardar sem alterações.
 
+`GlobalShortcutManager` (Fase 6) detém um `QAction` por contexto (`linux-context-workspace-<uuid>`)
+e usa `KF6::GlobalAccel` para gravar, ler e remover sequências; `sync(ids)` restaura as sequências
+gravadas e remove acções de contextos ausentes. Não chama `ActivationService`: emite
+`globalActivationRequested(id)`, que a apresentação encaminha pelo fluxo de confirmação existente.
+`isGlobalShortcutAvailable()` é o contrato de conflito (sem roubo de tecla); os testes substituem
+esse virtual. Decisão em `docs/decisions/ADR-0010-extensibility.md`.
+
 ### Ports / interfaces
 
 Contratos como `ApplicationLauncher`, `WindowManagerBackend`, `VirtualDesktopBackend` e `DisplayBackend`. Não devolver classes específicas de KWin ou GNOME através destas interfaces.
@@ -94,7 +101,10 @@ Implementações concretas: SQLite, descoberta de aplicações `.desktop`, D-Bus
 
 ### Presentation
 
-Modelos Qt e propriedades apresentadas ao QML. Não deve conter SQL, comandos de sistema ou regras centrais de activação. O editor de layouts (`LayoutEditor.qml`) usa invokables de `WorkspaceListModel` para listar, validar (`validateLayoutDraft`) e gravar (`saveLayoutDraft`) perfis/regras; os ids recebidos são regenerados quando não pertencem ao workspace pedido e o `workspaceId` da chamada é sempre autoritativo. `saveLayoutDraft` valida antes de escrever, mas não é transaccional: uma falha a meio pode deixar escrita parcial (limitação em ADR-0008). O editor de automatizações (`AutomationEditor.qml`) usa invokables de `AutomationEngine` (`createId`, `buildDraft`, `validateAutomationDraft`, `saveAutomationDraft`, `consentValid`, `repeat`, `runDraft`) e a context property `automationTriggers`; o QML monta mapas/listas e mostra estados vazio/erro/sucesso, mas toda a validação de nomes, operadores, permissões, caminho, intervalo e referências de condição vive em C++. `consentValid()` faz uma leitura SQLite curta na thread da interface (limitação em ADR-0009).
+Modelos Qt e propriedades apresentadas ao QML. `SettingsModel` expõe `globalShortcutContexts`,
+`setGlobalShortcut` e `clearGlobalShortcut` como fachada do `GlobalShortcutManager`; o menu de
+acções rápidas em `Main.qml` apenas encaminha para invokables e diálogos existentes — nenhuma
+regra de negócio foi acrescentada em QML. Não deve conter SQL, comandos de sistema ou regras centrais de activação. O editor de layouts (`LayoutEditor.qml`) usa invokables de `WorkspaceListModel` para listar, validar (`validateLayoutDraft`) e gravar (`saveLayoutDraft`) perfis/regras; os ids recebidos são regenerados quando não pertencem ao workspace pedido e o `workspaceId` da chamada é sempre autoritativo. `saveLayoutDraft` valida antes de escrever, mas não é transaccional: uma falha a meio pode deixar escrita parcial (limitação em ADR-0008). O editor de automatizações (`AutomationEditor.qml`) usa invokables de `AutomationEngine` (`createId`, `buildDraft`, `validateAutomationDraft`, `saveAutomationDraft`, `consentValid`, `repeat`, `runDraft`) e a context property `automationTriggers`; o QML monta mapas/listas e mostra estados vazio/erro/sucesso, mas toda a validação de nomes, operadores, permissões, caminho, intervalo e referências de condição vive em C++. `consentValid()` faz uma leitura SQLite curta na thread da interface (limitação em ADR-0009).
 
 ## 3. Persistência
 
@@ -121,6 +131,9 @@ Modelos Qt e propriedades apresentadas ao QML. Não deve conter SQL, comandos de
   usa `schemaVersion: 4` com `variables`/`conditions`/`triggerConfig`/`permissions`; importação
   aceita 1–4, rejeita versões futuras e verifica referências órfãs antes de gravar. Decisão em
   `docs/decisions/ADR-0009-automation-completion.md`.
+- Atalhos globais não vivem em SQLite: `KGlobalAccel` guarda as sequências no `kglobalacceld` do
+  KDE, por componente e objectName estável; a aplicação só lê o que o daemon devolve e não escreve
+  um ficheiro próprio. Dependência e limitação em ADR-0010.
 
 ## 4. Integração com o ambiente gráfico
 
@@ -164,7 +177,14 @@ Resolver aplicações através de ficheiros `.desktop` e usar `QProcess` com exe
 
 ## 6. Plugins
 
-O sistema de plugins deve ser acrescentado apenas depois de estabilizar os contratos internos. Preferir uma API versionada, metadados declarativos e permissões explícitas. Plugins nativos são código executável com os privilégios do utilizador: devem ser tratados como software de confiança, não como scripts inofensivos.
+A API é versionada (`apiVersion` 1), declarativa e com permissões/capacidades explícitas.
+`PluginManifest::parse` é o único analisador: é usado por `PluginRegistry::discover()` e por
+`tools/plugin_tool.cpp` (`--validate`/`--template`), que partilham também o limite de 256 KiB
+(`PluginManifest::maxManifestBytes`). `PluginRegistry` guarda confiança/activação em KConfig do
+utilizador; a descoberta rejeita IDs duplicados e a CLI valida um ficheiro de cada vez.
+`examples/plugins/*.json` são manifestos de exemplo. **Nenhum código de plugin é carregado ou
+executado**: plugins nativos executariam código com os privilégios do utilizador e exigiriam uma
+nova decisão de segurança e versão de API (ADR-0001, ADR-0010).
 
 ## 7. Concorrência
 
@@ -189,7 +209,10 @@ com migrações versionadas em transacção (`schema_migrations`, agora até à 
 repositório SQLite e backend KWin v2 com `listDisplays`. A Fase 4 acrescenta o editor de formulário
 e o restauro por perfil compatível (ADR-0008); a Fase 5 acrescenta variáveis, condições,
 `AutomationEngine`, `AutomationTriggerDispatcher`, permissões por acção, consentimento por revisão
-e repetição segura, com migração SQLite 6 (ADR-0009). No shutdown
+e repetição segura, com migração SQLite 6 (ADR-0009). A Fase 6 acrescenta
+`GlobalShortcutManager` (KF6::GlobalAccel), a fachada em `SettingsModel`, o menu de acções rápidas
+em `Main.qml` e a CLI `plugin_tool` com exemplos — todos os metadados, sem execução de plugins
+(ADR-0010). No shutdown
 limpo, `main.cpp` desregista os serviços e descarrega o script pelo caminho completo usado no
 carregamento, sem afectar scripts alheios. O QML continua dedicado à apresentação: o estado do
 backend, o progresso do restauro e `raiseRequested` chegam por propriedades/sinais expostos por
@@ -205,5 +228,9 @@ foi exercitada em Wayland real; perfis, regras e `listDisplays` são `unit-teste
 graus: motor, gatilhos, migração 6 e esquema 4 são `unit-tested` (17/17 alvos em dev e release);
 a interface do editor de automatizações, incluindo gravação e "Repetir", foi exercitada em
 Plasma Wayland real nas capturas `p5-automation-*.png` (obtidas na Task 4, não nesta task de QA);
-os gatilhos automáticos não foram observados a disparar no compositor (`unverified`). Limitações
-e comandos em `docs/TESTING.md`, `docs/SECURITY_AUDIT.md`, ADR-0008 e ADR-0009.
+os gatilhos automáticos não foram observados a disparar no compositor (`unverified`). A Fase 6
+mantém os mesmos graus: gestor de atalhos e CLI são `unit-tested` (persistência e despacho D-Bus
+incluídos), o menu e os diálogos são `actual compositor verification` (`task2-*.png` em Plasma
+Wayland real); conflito real entre processos, leitura de alterações do kcm em tempo real, plugins
+executados e tema escuro/escala 150 % no menu permanecem `unverified`. Limitações e comandos em
+`docs/TESTING.md`, `docs/SECURITY_AUDIT.md`, ADR-0008, ADR-0009 e ADR-0010.

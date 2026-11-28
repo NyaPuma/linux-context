@@ -26,7 +26,8 @@ class GlobalShortcutManager : public QObject {
     bool setShortcut(const QString& workspaceId, const QString& sequence);
     bool clearShortcut(const QString& workspaceId);
     void sync(const QStringList& workspaceIds);
-    // Apenas para limpeza explícita (testes e remoção/arquivação de contexto).
+    // Remove as sequências de todos os contextos, mas mantém os QAction. Só para testes:
+    // remoção/arquivação em produção usa sync()/removeAction().
     void unregisterAll();
 
   Q_SIGNALS:
