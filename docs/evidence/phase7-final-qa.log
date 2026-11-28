@@ -1,0 +1,147 @@
+Fase 7 — QA final, 2026-11-28, worktree phase7-portability (HEAD 2876ab4)
+Comandos executados nesta sessão; saídas reais redirecionadas. Ferramentas: LLVM/Clang 23.1.5, CMake 4.5.1, Qt 6.12.1.
+
+$ cmake --preset dev
+ * Qt6QmlCompilerPlusPrivateTools (required version >= 6.12.1)
+
+-- Configuring done (0.9s)
+-- Generating done (0.2s)
+-- Build files have been written to: /home/puma/.local/share/opencode/worktree/c6eb2c/phase7-portability/build/dev
+$ cmake --build --preset dev -j 4
+ninja: no work to do.
+$ ctest --preset dev --output-on-failure
+Test project /home/puma/.local/share/opencode/worktree/c6eb2c/phase7-portability/build/dev
+      Start  1: appstreamtest
+ 1/21 Test  #1: appstreamtest ....................   Passed    0.01 sec
+      Start  2: workspace-repository
+ 2/21 Test  #2: workspace-repository .............   Passed    0.07 sec
+      Start  3: workspace-list-model
+ 3/21 Test  #3: workspace-list-model .............   Passed    0.07 sec
+      Start  4: workspace-serializer
+ 4/21 Test  #4: workspace-serializer .............   Passed    0.10 sec
+      Start  5: schema-migrations
+ 5/21 Test  #5: schema-migrations ................   Passed    0.06 sec
+      Start  6: activation-service
+ 6/21 Test  #6: activation-service ...............   Passed    0.71 sec
+      Start  7: window-protocol
+ 7/21 Test  #7: window-protocol ..................   Passed    0.73 sec
+      Start  8: layout-compatibility
+ 8/21 Test  #8: layout-compatibility .............   Passed    0.01 sec
+      Start  9: settings
+ 9/21 Test  #9: settings .........................   Passed    0.04 sec
+      Start 10: automation-engine
+10/21 Test #10: automation-engine ................   Passed    3.40 sec
+      Start 11: plugin-registry
+11/21 Test #11: plugin-registry ..................   Passed    0.01 sec
+      Start 12: desktop-environment
+12/21 Test #12: desktop-environment ..............   Passed    0.01 sec
+      Start 13: window-identity
+13/21 Test #13: window-identity ..................   Passed    0.01 sec
+      Start 14: window-matcher
+14/21 Test #14: window-matcher ...................   Passed    0.40 sec
+      Start 15: window-startup-tracker
+15/21 Test #15: window-startup-tracker ...........   Passed    0.19 sec
+      Start 16: instance-controller
+16/21 Test #16: instance-controller ..............   Passed    0.01 sec
+      Start 17: automation-triggers
+17/21 Test #17: automation-triggers ..............   Passed    1.15 sec
+      Start 18: global-shortcuts
+18/21 Test #18: global-shortcuts .................   Passed    0.09 sec
+      Start 19: plugin-tool
+19/21 Test #19: plugin-tool ......................   Passed    0.04 sec
+      Start 20: sway-backend
+20/21 Test #20: sway-backend .....................   Passed    3.93 sec
+      Start 21: hyprland-backend
+21/21 Test #21: hyprland-backend .................   Passed    4.29 sec
+
+100% tests passed out of 21
+
+Total Test time (real) =  15.34 sec
+
+$ cmake --preset release
+ * Qt6QmlCompilerPlusPrivateTools (required version >= 6.12.1)
+
+-- Configuring done (0.9s)
+-- Generating done (0.2s)
+-- Build files have been written to: /home/puma/.local/share/opencode/worktree/c6eb2c/phase7-portability/build/release
+$ cmake --build --preset release -j 4
+ninja: no work to do.
+$ ctest --preset release --output-on-failure
+Test project /home/puma/.local/share/opencode/worktree/c6eb2c/phase7-portability/build/release
+      Start  1: appstreamtest
+ 1/21 Test  #1: appstreamtest ....................   Passed    0.01 sec
+      Start  2: workspace-repository
+ 2/21 Test  #2: workspace-repository .............   Passed    0.07 sec
+      Start  3: workspace-list-model
+ 3/21 Test  #3: workspace-list-model .............   Passed    0.06 sec
+      Start  4: workspace-serializer
+ 4/21 Test  #4: workspace-serializer .............   Passed    0.10 sec
+      Start  5: schema-migrations
+ 5/21 Test  #5: schema-migrations ................   Passed    0.06 sec
+      Start  6: activation-service
+ 6/21 Test  #6: activation-service ...............   Passed    0.70 sec
+      Start  7: window-protocol
+ 7/21 Test  #7: window-protocol ..................   Passed    0.72 sec
+      Start  8: layout-compatibility
+ 8/21 Test  #8: layout-compatibility .............   Passed    0.01 sec
+      Start  9: settings
+ 9/21 Test  #9: settings .........................   Passed    0.04 sec
+      Start 10: automation-engine
+10/21 Test #10: automation-engine ................   Passed    3.40 sec
+      Start 11: plugin-registry
+11/21 Test #11: plugin-registry ..................   Passed    0.01 sec
+      Start 12: desktop-environment
+12/21 Test #12: desktop-environment ..............   Passed    0.01 sec
+      Start 13: window-identity
+13/21 Test #13: window-identity ..................   Passed    0.01 sec
+      Start 14: window-matcher
+14/21 Test #14: window-matcher ...................   Passed    0.06 sec
+      Start 15: window-startup-tracker
+15/21 Test #15: window-startup-tracker ...........   Passed    0.19 sec
+      Start 16: instance-controller
+16/21 Test #16: instance-controller ..............   Passed    0.01 sec
+      Start 17: automation-triggers
+17/21 Test #17: automation-triggers ..............   Passed    1.13 sec
+      Start 18: global-shortcuts
+18/21 Test #18: global-shortcuts .................   Passed    0.09 sec
+      Start 19: plugin-tool
+19/21 Test #19: plugin-tool ......................   Passed    0.04 sec
+      Start 20: sway-backend
+20/21 Test #20: sway-backend .....................   Passed    4.13 sec
+      Start 21: hyprland-backend
+21/21 Test #21: hyprland-backend .................   Passed    4.29 sec
+
+100% tests passed out of 21
+
+Total Test time (real) =  15.15 sec
+
+$ git clang-format --diff HEAD  ;  git diff --check
+no modified files to format
+(exit 0 para ambos)
+
+$ /usr/lib/qt6/bin/qmllint -E src/qml/*.qml
+exit=0 Error=0 Warning=774
+$ appstreamcli validate --no-net org.linuxcontext.LinuxContext.metainfo.xml
+
+✔ Validação bem sucedida: redundante: 1
+$ desktop-file-validate org.linuxcontext.LinuxContext.desktop
+exit=0
+$ msgfmt --check --check-header -o /dev/null po/linux-context.pot
+po/linux-context.pot:8: aviso: o campo de cabeçalho "PO-Revision-Date" ainda tem o valor inicial predefinido
+po/linux-context.pot:8: aviso: o campo de cabeçalho "Last-Translator" ainda tem o valor inicial predefinido
+po/linux-context.pot:8: aviso: o campo de cabeçalho "Language-Team" ainda tem o valor inicial predefinido
+po/linux-context.pot:8: aviso: o campo de cabeçalho "Language" ainda tem o valor inicial predefinido
+$ node --check src/infrastructure/kwin/script/contents/code/main.js
+exit=0
+
+compile DB filtrada: /tmp/opencode/p7qa/compile-db/compile_commands.json (127 entradas, -mno-direct-extern-access removido em 127)
+clang-tidy -p <db> --quiet --warnings-as-errors= $(find src -name "*.cpp" | sort)  [26 ficheiros]
+  exit=0; 282 linhas warning; 0 erros
+clazy-standalone -p <db> $(find src -name "*.cpp" | sort)  [26 ficheiros]
+  exit=0; 426 linhas warning; 0 erros
+
+Fontes IPC confirmadas nesta sessão (webfetch/curl):
+  https://i3wm.org/docs/ipc.html (HTTP 200; framing, GET_TREE/OUTPUTS/WORKSPACES/VERSION/RUN_COMMAND)
+  https://raw.githubusercontent.com/hyprwm/Hyprland/main/hyprctl/src/main.cpp
+  https://raw.githubusercontent.com/hyprwm/Hyprland/main/docs/hyprctl.1.rst
+Nenhuma sessão Sway/Hyprland/GNOME real foi executada; servidores IPC falsos em QtTest são unit-tested.

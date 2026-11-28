@@ -816,3 +816,94 @@ algumas dessas observações não têm artefacto cometido (detalhes no relatóri
 
 Limitações e disposição em `docs/decisions/ADR-0010-extensibility.md`, `docs/SECURITY_AUDIT.md`
 (§5.2 e tabela da Fase 6), `docs/capability-matrix.md` e no relatório final da Task 4.
+
+## Fase 7 — conclusão da portabilidade investigatória (QA final, 2026-11-28)
+
+Comandos executados neste worktree (`phase7-portability`, HEAD `2876ab4` antes da documentação),
+com saídas reais — nada abaixo é extrapolado de fases anteriores. As cópias integralmente
+redireccionadas estão em `docs/evidence/phase7-final-qa.log`. Os quatro graus de evidência mantêm
+o significado definido em ADR-0007; **servidor IPC falso é `unit-tested`, não evidência de
+compositor**. Decisão completa em `docs/decisions/ADR-0011-portability.md`.
+
+### Configure, build e testes (grafo `unit-tested`)
+
+```text
+cmake --preset dev && cmake --build --preset dev -j 4 && ctest --preset dev --output-on-failure
+  exit 0; -- Configuring done (0.9s); -- Generating done (0.2s)
+  aviso do configure: pacote OPCIONAL Qt6QmlCompilerPlusPrivateTools (>= 6.12.1) não encontrado
+  build dev: "ninja: no work to do." (directório já compilado; sem recompilação nesta execução)
+  100% tests passed out of 21; Total Test time (real) =  15.37 sec
+    1/21 appstreamtest,  2/21 workspace-repository, 3/21 workspace-list-model,
+    4/21 workspace-serializer, 5/21 schema-migrations, 6/21 activation-service,
+    7/21 window-protocol, 8/21 layout-compatibility, 9/21 settings,
+   10/21 automation-engine, 11/21 plugin-registry, 12/21 desktop-environment,
+   13/21 window-identity, 14/21 window-matcher, 15/21 window-startup-tracker,
+   16/21 instance-controller, 17/21 automation-triggers,
+   18/21 global-shortcuts, 19/21 plugin-tool,
+   20/21 sway-backend (4.19 sec), 21/21 hyprland-backend (4.14 sec)
+cmake --preset release && cmake --build --preset release -j 4 && ctest --preset release --output-on-failure
+  exit 0; -- Configuring done (1.0s); -- Generating done (0.2s)
+  build release: [34/34] (recompilação real dos alvos alterados)
+  100% tests passed out of 21; Total Test time (real) =  15.10 sec
+    sway-backend 4.14 sec; hyprland-backend 4.29 sec
+```
+
+Os dois alvos novos usam `QLocalServer`/`QLocalSocket` com o framing documentado: `sway-backend`
+cobre versão/capacidades, árvore, outputs/workspaces, JSON inválido, versão fora do intervalo,
+ID inseguro, timeout, payload excessivo e `Unsupported` em captura/restauro; `hyprland-backend`
+cobre versão, `clients`, `monitors`, workspaces inválidos, limite de payload, falha de ligação e
+`Unsupported`. `desktop-environment` inclui `gnomeBackendIsExplicitlyUnsupported` (id, versão
+vazia, capacidades vazias e cinco entradas de API com `Unsupported` síncrono) e
+`unprovenCompositorsHaveNoCapabilities`. Nenhum destes testes usa compositor real.
+
+### Formatação, análise estática e validadores
+
+```text
+git clang-format --diff HEAD   -> exit 0; "no modified files to format"
+git diff --check               -> exit 0
+compile DB filtrada (/tmp/opencode/p7qa/compile-db/compile_commands.json):
+  127 entradas; -mno-direct-extern-access removido em 127 (flag exclusiva do GCC, como no CI)
+clang-tidy -p <db> --quiet --warnings-as-errors= $(find src -name '*.cpp' | sort)
+  (26 ficheiros src/**/*.cpp)   -> exit 0; 282 linhas "warning:"; 0 erros
+clazy-standalone -p <db> $(find src -name '*.cpp' | sort)
+  (mesmos 26 ficheiros)         -> exit 0; 426 linhas "warning:"; 0 erros
+/usr/lib/qt6/bin/qmllint -E src/qml/*.qml
+  exit 0; 0 linhas "Error:"; 774 linhas "Warning:" (principalmente `unqualified access` de
+  context properties injectadas por C++); qmllint não está no PATH
+appstreamcli validate --no-net org.linuxcontext.LinuxContext.metainfo.xml
+  exit 0; "✔ Validação bem sucedida: redundante: 1"
+desktop-file-validate org.linuxcontext.LinuxContext.desktop -> exit 0, sem saída
+msgfmt --check --check-header -o /dev/null po/linux-context.pot
+  exit 0; 4 avisos de cabeçalho predefinido
+node --check src/infrastructure/kwin/script/contents/code/main.js -> exit 0
+```
+
+Ferramentas LLVM/Clang 23.1.5, CMake 4.5.1, Qt 6.12.1. `clang-tidy`/`clazy-standalone`
+analisaram os 26 ficheiros `src/**/*.cpp` com a compile DB do preset `dev` filtrada; os avisos são
+principalmente de estilo/complexidade pré-existentes e nenhum é erro. Com a compile DB **original**
+o clang rejeita `-mno-direct-extern-access` (limitação de ferramenta, não do código). A Task 3 não
+tinha executado `clang-tidy` nem build release; ambos foram feitos nesta Task 4. QML não mudou nesta
+fase, mas `qmllint -E` foi executado na mesma ronda.
+
+### Fontes IPC confirmadas e limitação de evidência
+
+Consultadas nesta sessão (2026-11-28): <https://i3wm.org/docs/ipc.html> (HTTP 200) e, no
+repositório oficial `hyprwm/Hyprland`, `hyprctl/src/main.cpp` e `docs/hyprctl.1.rst`. As fontes
+confirmam framing `i3-ipc`, `GET_TREE`/`GET_OUTPUTS`/`GET_WORKSPACES`/`GET_VERSION`, o socket
+`AF_UNIX` do `hyprctl`, o prefixo `j/` e a sintaxe Lua de `dispatch`. Isto é documentação de
+protocolo, **não** execução em compositor.
+
+- `unit-tested`: contratos e validação dos três adaptadores contra servidor IPC falso (21/21
+  alvos); matriz vazia para não-Plasma.
+- `simulated backend`: nenhum simulador novo — os únicos simuladores são os já existentes; o
+  servidor IPC local dos testes pertence a `unit-tested`.
+- `actual compositor verification`: apenas Plasma Wayland em fases anteriores; **nenhuma**
+  captura ou execução de Sway, Hyprland ou GNOME nesta fase.
+- `unverified`: sessões reais de Sway, Hyprland e GNOME; a ausência de D-Bus no GNOME foi
+  verificada por código e teste de callbacks síncronos, **sem** barramento espião.
+
+Não foi aberta qualquer aplicação nem feita captura nova nesta task: os adaptadores não têm UI nem
+wiring em produção. Carry-forwards dispostos em ADR-0011 e `docs/SECURITY_AUDIT.md` (secção da
+Fase 7): truncamento do `boundedInt()` e rejeição tudo-ou-nada de IDs no Sway,
+`resourceName == resourceClass` e parsing fail-closed de workspaces no Hyprland, GNOME sem spy
+D-Bus, nenhuma sessão real e QA estático/release feito na Task 4.
