@@ -3,7 +3,7 @@
 ## Entrega
 
 - `src/infrastructure/hyprland/hyprland_backend.h/.cpp`: `HyprlandBackend final : QObject, WindowManagerBackend`.
-- `tests/tst_hyprland_backend.cpp`: 9 slots de teste com `QLocalServer`/`QLocalSocket` falso; alvo `hyprland-backend` em `tests/CMakeLists.txt` (o QtTest reportava 11 `PASS` incluindo `initTestCase`/`cleanupTestCase`).
+- `tests/tst_hyprland_backend.cpp`: 11 slots de teste com `QLocalServer`/`QLocalSocket` falso; alvo `hyprland-backend` em `tests/CMakeLists.txt` (o QtTest reporta 13 `PASS` incluindo `initTestCase`/`cleanupTestCase`).
 - Nenhuma alteração a `main.cpp`, fábrica, KWin, UI, dependências ou roadmap de suporte.
 
 ## Protocolo implementado
@@ -42,7 +42,7 @@ fechada após cada resposta.
 - Falha confirmada antes da implementação: configure/build com o teste novo e sem o cabeçalho
   falhou em `tests/CMakeLists.txt:525` (`Cannot find source file`).
 - `cmake --preset dev && cmake --build --preset dev -j 4`: limpo, sem avisos do compilador.
-- `ctest --preset dev`: **21/21** aprovados em 15,09 s (inclui `hyprland-backend` com 9 slots, 11 `PASS` com `initTestCase`/`cleanupTestCase`).
+- `ctest --preset dev`: **21/21** aprovados em 15,09 s (inclui `hyprland-backend` com 11 slots, 13 `PASS` com `initTestCase`/`cleanupTestCase`).
 - `clang-format -i` nos três ficheiros C++; `git diff --check` limpo.
 - `clang-tidy -p build/dev` não concluiu: o clang local rejeita `-mno-direct-extern-access` do
   compile DB gerado pelo GCC (erro de frontend, não do código). Avisos restantes são os mesmos
