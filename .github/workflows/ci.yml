@@ -23,7 +23,7 @@ jobs:
           pacman -Syu --noconfirm --needed \
             base-devel cmake ninja extra-cmake-modules \
             qt6-base qt6-declarative qt6-tools \
-            kirigami ki18n kcoreaddons kiconthemes kconfig kcolorscheme \
+            kirigami ki18n kcoreaddons kiconthemes kconfig kcolorscheme kglobalaccel \
             qqc2-desktop-style breeze \
             clang appstream desktop-file-utils gettext python-yaml git
 

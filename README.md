@@ -67,7 +67,7 @@ Instala primeiro apenas as dependências necessárias para compilar a aplicaçã
 sudo pacman -S --needed \
   base-devel cmake ninja git extra-cmake-modules \
   qt6-base qt6-declarative qt6-tools \
-  kirigami ki18n kcoreaddons kiconthemes qqc2-desktop-style
+  kirigami ki18n kcoreaddons kiconthemes kglobalaccel qqc2-desktop-style
 ```
 
 As ferramentas de desenvolvimento adicionais são opcionais e devem ser instaladas separadamente:
