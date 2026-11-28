@@ -24,7 +24,9 @@ class AutomationTriggerDispatcher final : public QObject {
                                          QObject* parent = nullptr);
     ~AutomationTriggerDispatcher() override;
 
-    Q_INVOKABLE void registerTriggers();
+    // false reconstrói apenas os observadores: o editor usa-o ao gravar para não relançar
+    // SessionStart em todos os workspaces. A inicialização da app chama com true.
+    Q_INVOKABLE void registerTriggers(bool fireSessionStart = true);
     [[nodiscard]] QVariantList registeredTriggers() const;
     void shutdown();
 
@@ -40,7 +42,8 @@ class AutomationTriggerDispatcher final : public QObject {
         QString status;
     };
 
-    void registerAutomation(const QString& workspaceId, const Automation& automation);
+    void registerAutomation(const QString& workspaceId, const Automation& automation,
+                            bool fireSessionStart);
     void registerFileAppeared(const QString& workspaceId, const Automation& automation);
     void registerTimer(const QString& workspaceId, const Automation& automation);
     void onDirectoryChanged(const QString& automationId);

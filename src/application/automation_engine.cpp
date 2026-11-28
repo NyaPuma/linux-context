@@ -1,5 +1,7 @@
 #include "automation_engine.h"
 
+#include "application/automation_path_guard.h"
+
 #include <QDesktopServices>
 #include <QDir>
 #include <QElapsedTimer>
@@ -7,7 +9,6 @@
 #include <QLoggingCategory>
 #include <QMetaType>
 #include <QRegularExpression>
-#include <QStandardPaths>
 #include <QTimer>
 #include <QUrl>
 #include <QUuid>
@@ -49,25 +50,6 @@ bool safeResolvedText(const QString& text) {
 bool safeVariableText(const QString& value) {
     // Texto vazio é um valor legítimo (IsSet/IsUnset precisam de o distinguir).
     return safeResolvedText(value);
-}
-
-bool pathInsideAllowedRoots(const QString& path) {
-    if (!QDir::isAbsolutePath(path)) {
-        return false;
-    }
-    const QString clean = QDir::cleanPath(path);
-    QStringList roots{QDir::homePath()};
-    const QString data = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
-    if (!data.isEmpty()) {
-        roots.append(data);
-    }
-    for (const QString& root : roots) {
-        const QString cleanRoot = QDir::cleanPath(root);
-        if (clean == cleanRoot || clean.startsWith(cleanRoot + QStringLiteral("/"))) {
-            return true;
-        }
-    }
-    return false;
 }
 
 QString reservedValue(const QString& name, const EngineState& state, bool* found) {
@@ -466,7 +448,7 @@ bool AutomationEngine::validTriggerConfig(const Automation& automation, QString*
                               error)) {
             return false;
         }
-        if (!QDir::isAbsolutePath(resolved) || !pathInsideAllowedRoots(resolved)) {
+        if (!QDir::isAbsolutePath(resolved) || !AutomationPathGuard::insideAllowedRoots(resolved)) {
             return rejectDraft(error,
                                QStringLiteral("Caminho do gatilho fora das raízes permitidas."));
         }
@@ -601,7 +583,7 @@ bool AutomationEngine::readDraft(const QVariantMap& draft, const QStringList& en
             (void)reservedValue(variableName, EngineState{}, &reserved);
             if (!op.has_value() || (!reserved && !names.contains(variableName)) ||
                 (!id.isEmpty() && !safeInputText(id)) || (!id.isEmpty() && ids.contains(id)) ||
-                !safeVariableText(value)) {
+                !safeInputText(value)) {
                 return rejectDraft(error, QStringLiteral("Condição inválida: %1.").arg(id));
             }
             AutomationCondition condition;
@@ -952,7 +934,7 @@ bool AutomationEngine::validVariable(const AutomationVariable& variable, QString
         return true;
     }
     case AutomationVariableKind::Path:
-        if (!pathInsideAllowedRoots(variable.value)) {
+        if (!AutomationPathGuard::insideAllowedRoots(variable.value)) {
             *error =
                 QStringLiteral("variável Path fora das raízes permitidas: %1").arg(variable.name);
             return false;
@@ -1153,7 +1135,8 @@ void AutomationEngine::executeNext(const QString& runId) {
             return;
         }
     }
-    if (action.confirmBeforeRun) {
+    // setDesktop já exige sempre a sua própria confirmação: não perguntar duas vezes.
+    if (action.confirmBeforeRun && action.type != QStringLiteral("setDesktop")) {
         const QString description = QStringLiteral("Executar %1: %2?").arg(action.type, target);
         if (!m_confirmation || !m_confirmation(description)) {
             recordStep(runId, QStringLiteral("Falha: acção sem confirmação."), true);
@@ -1318,7 +1301,7 @@ QList<AutomationAction> AutomationEngine::decodeActions(const QStringList& encod
     QList<AutomationAction> actions;
     for (const QString& encoded : encodedActions) {
         const QStringList parts = encoded.split(u'|');
-        if (parts.size() < 2 || parts.at(0).trimmed().isEmpty()) {
+        if (parts.size() < 2 || parts.size() > 6 || parts.at(0).trimmed().isEmpty()) {
             if (errors != nullptr) {
                 errors->append(QStringLiteral("Acção inválida: %1").arg(encoded));
             }

@@ -7,14 +7,14 @@
   endurecimento D-Bus/`0600`, ciclo real e validação de dois ecrãs em KWin virtual. Acrescenta a
   Fase 4 neste branch (`086efb4..b024551` + fecho de QA): perfis, regras do utilizador, editor,
   migração 5 e esquema 3; decisões em ADR-0008. Acrescenta a Fase 5 em `phase5-automation`
-  (`64da716..bbdb209`): variáveis/condições orientadas a dados, gatilhos com consentimento,
+  (`64da716..bbdb209`, documentação final em `ee21b49`): variáveis/condições orientadas a dados, gatilhos com consentimento,
   permissões por acção, repetição segura, migração 6 e esquema 4; decisões em ADR-0009.
 - Método: revisão estática dirigida ao código, com verificação do comportamento em tempo de
   execução já registada nas fases anteriores (sessão Plasma Wayland real com KWin 6.8.3, incluindo
   KWin virtual com dois ecrãs) e nos testes automáticos (16/16 em dev e release na QA da Fase 4).
   A Fase 4 é `unit-tested` e a interface do editor foi vista em Wayland real; `listDisplays` e o
   restauro por perfil não foram exercitados num compositor real. A Fase 5 é `unit-tested`
-  (17/17 alvos em dev e release; `automation-engine` 29 casos e `automation-triggers` 11 casos)
+  (17/17 alvos em dev e release; `automation-engine` 32 casos e `automation-triggers` 12 casos)
   e o editor foi exercitado em Plasma Wayland real na Task 4; os gatilhos automáticos não foram
   observados a disparar no compositor.
   **Não** foi feito fuzzing, teste de intrusão, revisão por terceiros nem execução de Flatpak/CI
@@ -449,8 +449,8 @@ significa evidência observada; `Aceite` é uma decisão de MVP, não uma confir
 | 5.1 | `consentValid()` faz leitura SQLite síncrona na thread da interface | Aceite / Documentado | Consulta curta e local, usada como única fonte da regra na UI; não foi medida em carga e pode atrasar um frame se o repositório ficar lento. Não há chamada de rede nem I/O longo; ADR-0009. |
 | 5.1 | `repeat()` não funciona para runs de sessões anteriores do motor | Aceite / Documentado | O histórico persistido não inclui a fonte do run (`m_runSources` em memória); a repetição falha fechada com erro explícito em vez de reutilizar dados incompletos. ADR-0009. |
 | 5.1 | Repetição de rascunho recusada | Decisão de segurança | Sem registo gravado não há como reavaliar consentimento/permissões; mensagem «Guarde a automatização primeiro.» (`draftRepeatIsRefusedInProduction`). |
-| 5.1 | `setDesktop` sem backend; sem execução de plugins nem atalhos globais | Fora do âmbito / Verificado como falha explícita | A acção pede confirmação e falha com «troca de área de trabalho indisponível». Plugins continuam declarativos e o atalho é app-local (Fase 6, não iniciada). |
-| 5.1 | Gatilhos automáticos não observados no compositor | `unverified` | `unit-tested` (11 casos em `automation-triggers`) e lista de registos visível na interface em Wayland real (`p5-automation-*.png`, capturas da Task 4); nenhum disparo automático foi provocado em Plasma Wayland nesta task. |
+| 5.1 | `setDesktop` sem backend; sem execução de plugins nem atalhos globais | Fora do âmbito / Verificado como falha explícita | A acção pede confirmação e falha com «troca de área de trabalho indisponível». Plugins continuam declarativos e o atalho é app-local; atalhos globais e execução de plugins da Fase 6 não iniciados. |
+| 5.1 | Gatilhos automáticos não observados no compositor | `unverified` | `unit-tested` (12 casos em `automation-triggers`) e lista de registos visível na interface em Wayland real (`p5-automation-*.png`, capturas da Task 4); nenhum disparo automático foi provocado em Plasma Wayland nesta task. |
 | 5.1 | `clang-tidy` com compile DB original | Ferramenta / sem erro de código | Termina com código 1 apenas por `unknown argument: '-mno-direct-extern-access'` (flag GCC). Com a compile DB filtrada usada no CI, 0 erros; saídas reais em `docs/TESTING.md`. |
 
 Referências de linha desactualizadas foram corrigidas nesta secção (`activation_service.cpp`,

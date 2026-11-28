@@ -573,8 +573,8 @@ mantêm a paleta escura. Nada disto é anunciado como concluído.
 
 ## Fase 5 — conclusão da automatização (QA final, 2026-11-28)
 
-Comandos executados neste branch (`phase5-automation`, HEAD `bbdb209`), com saídas reais — nada
-abaixo é extrapolado de execuções anteriores. Os quatro graus de evidência mantêm o significado
+Comandos executados neste branch (`phase5-automation`, HEAD `ee21b49`; código da Fase 5 em
+`64da716..bbdb209`), com saídas reais — nada abaixo é extrapolado de execuções anteriores. Os quatro graus de evidência mantêm o significado
 definido em ADR-0007 e aplicado sem alteração em ADR-0008 e ADR-0009.
 
 ### Configure, build e testes (grafo `unit-tested`)
@@ -582,7 +582,7 @@ definido em ADR-0007 e aplicado sem alteração em ADR-0008 e ADR-0009.
 ```text
 cmake --preset dev && cmake --build --preset dev -j 4 && ctest --preset dev --output-on-failure
   exit 0; -- Configuring done; -- Generating done
-  100% tests passed out of 17; Total Test time (real) =   6.54 sec
+  100% tests passed out of 17; Total Test time (real) =   7.46 sec
     1/17 appstreamtest,  2/17 workspace-repository, 3/17 workspace-list-model,
     4/17 workspace-serializer, 5/17 schema-migrations, 6/17 activation-service,
     7/17 window-protocol, 8/17 layout-compatibility, 9/17 settings,
@@ -590,12 +590,14 @@ cmake --preset dev && cmake --build --preset dev -j 4 && ctest --preset dev --ou
    13/17 window-identity, 14/17 window-matcher, 15/17 window-startup-tracker,
    16/17 instance-controller, 17/17 automation-triggers
 cmake --preset release && cmake --build --preset release -j 4 && ctest --preset release --output-on-failure
-  exit 0; 100% tests passed out of 17; Total Test time (real) =   6.24 sec
+  exit 0; 100% tests passed out of 17; Total Test time (real) =   6.54 sec
 ```
 
 Contagens directas dos binários em `build/dev/bin` (saída `Totals:`): `tst_automation_engine`
-**29 passed, 0 failed**, `tst_automation_triggers` **11 passed, 0 failed**,
-`tst_workspace_serializer` **28 passed, 0 failed** e `tst_schema_migrations` **20 passed, 0 failed**.
+**32 passed, 0 failed**, `tst_automation_triggers` **12 passed, 0 failed**,
+`tst_workspace_serializer` **29 passed, 0 failed** e `tst_schema_migrations` **20 passed, 0 failed**.
+As saídas completas das quatro contagens ficaram guardadas em
+`docs/evidence/p5-final-binary-totals.log`.
 A cobertura nova inclui substituição válida/desconhecida/malformada, revalidação após substituição,
 os quatro operadores de condição e reservados `lc.*`, permissões v0/v1, confirmação, repetição de
 `Completed` com novo UUID, cooldown/reentrância, recusa de rascunho, revogação de consentimento,

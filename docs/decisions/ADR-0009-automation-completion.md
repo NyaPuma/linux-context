@@ -43,12 +43,16 @@ Cada registo é listado na interface com o seu workspace e estado explícito
 (`active`, `trigger path unavailable`, `trigger path invalid`, `trigger interval invalid`).
 
 - `SessionStart` dispara no registo e é global por decisão: não se inventa um workspace corrente.
+  Só a inicialização da aplicação chama `registerTriggers(true)`; o editor chama
+  `registerTriggers(false)` ao gravar, para reconstruir observadores sem relançar sessões.
 - `FileAppeared` resolve `${nome}` no `triggerPath`, revalida o resultado (incluindo raiz
   permitida após substituição e canonicalização de symlinks) e vigia a **pasta-mãe** com
   `QFileSystemWatcher`, filtrando pelo nome do ficheiro. Um ficheiro já existente no registo é
   marcado como visto; só uma nova aparição dispara. Pasta inexistente ou `addPath()` falhado
   resulta em `trigger path unavailable`, sem watcher.
-- `Timer` usa `QTimer` periódico com intervalo limitado a 60 000–86 400 000 ms.
+- `Timer` usa `QTimer` periódico e aceita apenas intervalos entre 60 000 e 86 400 000 ms; valores
+  fora desse intervalo ficam `trigger interval invalid` e não criam timer (não são silenciosamente
+  ajustados).
 - `Manual` mantém o contrato anterior; o consentimento extra continua a ser exigido pelo motor
   para `FileAppeared`/`Timer` e pelo dispatcher para todos os gatilhos automáticos.
 
@@ -121,7 +125,7 @@ escrita (`rejectsDanglingAutomationReferences`). Ver ADR-0006 e ADR-0008 para as
   QML na thread da interface. A consulta é local e pequena, mas não é assíncrona — se o
   repositório ficar lento, pode atrasar um frame. Não foi medida em carga.
 - **Registos estáticos:** após `registerTriggers()`, alterar gatilho/caminho/intervalo revoga o
-  consentimento e a releitura bloqueia disparos, mas só uma nova chamada a `registerTriggers()`
+  consentimento e a releitura bloqueia disparos, mas só uma nova chamada a `registerTriggers(false)`
   (o editor fá-la ao guardar) aplica o novo tipo de observador. Não há hot-reload automático.
 - **`SessionStart` global:** dispara todas as automações activas com consentimento válido, em
   todos os workspaces. A interface lista o workspace de cada registo para transparência; não
@@ -135,6 +139,27 @@ escrita (`rejectsDanglingAutomationReferences`). Ver ADR-0006 e ADR-0008 para as
   código 1 por `unknown argument: '-mno-direct-extern-access'` (flag exclusiva do GCC), com 0
   erros de código. A compile DB filtrada, igual à do CI, termina sem erros; a contagem real está
   em `docs/TESTING.md`.
+
+## Correcções da ronda final (2026-11-28)
+
+- **Disparo repetido por gravação:** `registerTriggers(bool fireSessionStart)` separa a reconstrução
+  dos observadores do disparo de `SessionStart`; o editor passa `false` e `main.cpp` passa `true`.
+  O cooldown deixa de ser a única barreira. Teste: `savingRebuildsTriggersWithoutRefiringSessionStart`.
+- **Validação de caminhos:** `AutomationPathGuard` canonicaliza symlinks numa única implementação
+  usada por motor, dispatcher e serialização. O serializador resolve `${nome}` para uma raiz
+  permitida antes de exigir caminho absoluto, fechando o ciclo exportar→importar de esquema 4
+  (`schema4VariableTriggerPathRoundTrips`).
+- **Valores de condição:** a validação de rascunho usa `safeInputText` (aceita `${`, continua a
+  rejeitar `..`, caracteres de shell e nova linha), alinhada com `evaluateConditions()` e com a
+  importação (`draftValidationAcceptsPlaceholderConditionValue`).
+- **Codificação de acções:** mais de seis campos agora é recusado explicitamente, em vez de ser
+  aceite sem as opções extra (`overlongEncodedActionIsRejected`).
+- **Confirmação:** `setDesktop` pede apenas a confirmação específica, mesmo com
+  `confirmBeforeRun` activo (`setDesktopAsksOnceEvenWithGenericConfirmation`).
+- **Execução no editor:** com uma automatização gravada carregada, o botão primário executa a
+  gravada e muda de etiqueta; o botão da lista continua disponível.
+- **Intervalo de temporizador:** valores fora do intervalo são sinalizados, não clampados
+  (`timerOutOfRangeIsFlaggedAndValidFires`).
 
 ## Consequências
 

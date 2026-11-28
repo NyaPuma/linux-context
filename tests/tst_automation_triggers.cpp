@@ -189,6 +189,42 @@ class AutomationTriggersTest final : public QObject {
         QVERIFY(fixture.launcher.targets.contains(QStringLiteral("app-other")));
     }
 
+    void savingRebuildsTriggersWithoutRefiringSessionStart() {
+        Fixture fixture;
+        QVERIFY2(fixture.valid, qPrintable(fixture.error));
+        fixture.engine.setCooldownMs(0);
+        const auto other =
+            fixture.repository.create(QStringLiteral("Outro"), QString(), &fixture.error);
+        QVERIFY2(other.has_value(), qPrintable(fixture.error));
+
+        Automation first =
+            makeAutomation(QStringLiteral("save-start-a"), fixture.workspaceId,
+                           QStringLiteral("sessionStart"), QStringLiteral("app-save-a"));
+        Automation second =
+            makeAutomation(QStringLiteral("save-start-b"), other->id,
+                           QStringLiteral("session_start"), QStringLiteral("app-save-b"));
+        QVERIFY2(fixture.repository.saveAutomation(first, &fixture.error),
+                 qPrintable(fixture.error));
+        QVERIFY2(fixture.repository.saveAutomation(second, &fixture.error),
+                 qPrintable(fixture.error));
+
+        QSignalSpy finished(&fixture.engine, &AutomationEngine::runFinished);
+        fixture.dispatcher.registerTriggers();
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 2, 3000);
+
+        // O editor chama registerTriggers(false) depois de gravar: observadores novos, sem disparo.
+        fixture.dispatcher.registerTriggers(false);
+        QTest::qWait(200);
+        QCOMPARE(finished.count(), 2);
+        QCOMPARE(fixture.launcher.targets,
+                 (QStringList{QStringLiteral("app-save-a"), QStringLiteral("app-save-b")}));
+
+        // O arranque da aplicação continua a disparar uma vez por automatização consentida.
+        fixture.dispatcher.registerTriggers(true);
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 4, 3000);
+        QCOMPARE(fixture.launcher.targets.size(), 4);
+    }
+
     void fileAppearedWatchesParentAndFiresOnce() {
         Fixture fixture;
         QVERIFY2(fixture.valid, qPrintable(fixture.error));
@@ -286,14 +322,20 @@ class AutomationTriggersTest final : public QObject {
         QVERIFY(fixture.launcher.targets.isEmpty());
     }
 
-    void timerClampsIntervalAndFires() {
+    void timerOutOfRangeIsFlaggedAndValidFires() {
         Fixture fixture;
         QVERIFY2(fixture.valid, qPrintable(fixture.error));
         Automation timerAutomation =
             makeAutomation(QStringLiteral("timer-ok"), fixture.workspaceId, QStringLiteral("timer"),
                            QStringLiteral("app-timer"));
-        timerAutomation.triggerIntervalMs = kMinAutomationIntervalMs / 2;
+        timerAutomation.triggerIntervalMs = kMinAutomationIntervalMs;
         QVERIFY2(fixture.repository.saveAutomation(timerAutomation, &fixture.error),
+                 qPrintable(fixture.error));
+        Automation shortTimer =
+            makeAutomation(QStringLiteral("timer-short"), fixture.workspaceId,
+                           QStringLiteral("timer"), QStringLiteral("app-short"));
+        shortTimer.triggerIntervalMs = kMinAutomationIntervalMs / 2;
+        QVERIFY2(fixture.repository.saveAutomation(shortTimer, &fixture.error),
                  qPrintable(fixture.error));
         Automation longTimer = makeAutomation(QStringLiteral("timer-long"), fixture.workspaceId,
                                               QStringLiteral("timer"), QStringLiteral("app-long"));
@@ -303,18 +345,22 @@ class AutomationTriggersTest final : public QObject {
 
         QSignalSpy finished(&fixture.engine, &AutomationEngine::runFinished);
         fixture.dispatcher.registerTriggers();
-        QTimer* shortTimer = timerFor(fixture.dispatcher, timerAutomation.id);
-        QTimer* longTimerHandle = timerFor(fixture.dispatcher, longTimer.id);
-        QVERIFY(shortTimer != nullptr);
-        QVERIFY(longTimerHandle != nullptr);
-        QCOMPARE(shortTimer->interval(), kMinAutomationIntervalMs);
-        QCOMPARE(longTimerHandle->interval(), kMaxAutomationIntervalMs);
+        QCOMPARE(statusFor(fixture.dispatcher, shortTimer.id),
+                 QStringLiteral("trigger interval invalid"));
+        QCOMPARE(statusFor(fixture.dispatcher, longTimer.id),
+                 QStringLiteral("trigger interval invalid"));
+        QCOMPARE(statusFor(fixture.dispatcher, timerAutomation.id), QStringLiteral("active"));
+        QVERIFY(timerFor(fixture.dispatcher, shortTimer.id) == nullptr);
+        QVERIFY(timerFor(fixture.dispatcher, longTimer.id) == nullptr);
+        QTimer* validTimer = timerFor(fixture.dispatcher, timerAutomation.id);
+        QVERIFY(validTimer != nullptr);
+        QCOMPARE(validTimer->interval(), kMinAutomationIntervalMs);
 
         // Acelera apenas o QTimer real para não esperar 60 s no teste.
-        shortTimer->stop();
-        shortTimer->setSingleShot(true);
-        shortTimer->setInterval(10);
-        shortTimer->start();
+        validTimer->stop();
+        validTimer->setSingleShot(true);
+        validTimer->setInterval(10);
+        validTimer->start();
         QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 3000);
         QCOMPARE(finished.at(0).at(0).value<AutomationRun>().status, QStringLiteral("Completed"));
         QCOMPARE(fixture.launcher.targets, (QStringList{QStringLiteral("app-timer")}));
