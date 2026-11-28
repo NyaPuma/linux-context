@@ -11,6 +11,8 @@ target_sources(linux-context
         application/activation_service.cpp
         application/automation_engine.h
         application/automation_engine.cpp
+        application/automation_trigger_dispatcher.h
+        application/automation_trigger_dispatcher.cpp
         application/instance_controller.h
         application/instance_controller.cpp
         application/layout_compatibility.h

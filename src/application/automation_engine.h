@@ -38,6 +38,7 @@ class AutomationEngine final : public QObject {
                               Callback callback = {}, bool consentGiven = false);
     [[nodiscard]] QString repeat(const QString& runId);
     [[nodiscard]] EngineState engineState() const;
+    [[nodiscard]] static TriggerKind triggerKindOf(const QString& trigger);
     void setCooldownMs(int cooldownMs);
     void cancel(const QString& runId);
     [[nodiscard]] QList<AutomationRun> history() const;
@@ -100,7 +101,6 @@ class AutomationEngine final : public QObject {
                                                  QString* error);
     [[nodiscard]] static bool permissionsAllowed(const Automation& automation,
                                                  const AutomationAction& action, QString* error);
-    [[nodiscard]] static TriggerKind triggerKindOf(const QString& trigger);
     [[nodiscard]] static bool needsConsent(TriggerKind kind);
     static QList<AutomationAction> decodeActions(const QStringList& encodedActions,
                                                  QStringList* errors,
