@@ -1,7 +1,12 @@
 #include "application/global_shortcut_manager.h"
 
 #include <QAction>
+#include <QCoreApplication>
+#include <QDBusInterface>
+#include <QDBusObjectPath>
+#include <QDBusReply>
 #include <QKeySequence>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QUuid>
 #include <QtTest>
@@ -37,6 +42,14 @@ class ConflictingManager final : public GlobalShortcutManager {
     }
 };
 
+// Simula o daemon a devolver zero teclas após o registo.
+class EmptyKeptManager final : public GlobalShortcutManager {
+  protected:
+    bool registerShortcut(QAction* action, const QKeySequence&) override {
+        return GlobalShortcutManager::registerShortcut(action, QKeySequence());
+    }
+};
+
 } // namespace
 
 class GlobalShortcutsTest final : public QObject {
@@ -46,13 +59,18 @@ class GlobalShortcutsTest final : public QObject {
     void registerReadChangeClear();
     void duplicateInsideAppRejected();
     void externalConflictRejected();
+    void unchangedSequenceIsNotAConflict();
+    void keptSequenceIsReadBack();
     void activationRequestedWithoutServiceCall();
+    void dbusDispatchRequestsActivation();
+    void restoredShortcutPersistsWithoutConflict();
     void syncRemovesMissingAndArchived();
     void emptySequenceRejected();
 };
 
 void GlobalShortcutsTest::registerReadChangeClear() {
     GlobalShortcutManager manager;
+    const auto cleanup = qScopeGuard([&manager]() { manager.unregisterAll(); });
     const QString id = uniqueWorkspaceId();
     manager.sync({id});
 
@@ -76,6 +94,7 @@ void GlobalShortcutsTest::registerReadChangeClear() {
 
 void GlobalShortcutsTest::duplicateInsideAppRejected() {
     GlobalShortcutManager manager;
+    const auto cleanup = qScopeGuard([&manager]() { manager.unregisterAll(); });
     const QString first = uniqueWorkspaceId();
     const QString second = uniqueWorkspaceId();
     manager.sync({first, second});
@@ -92,6 +111,7 @@ void GlobalShortcutsTest::duplicateInsideAppRejected() {
 
 void GlobalShortcutsTest::externalConflictRejected() {
     ConflictingManager manager;
+    const auto cleanup = qScopeGuard([&manager]() { manager.unregisterAll(); });
     const QString id = uniqueWorkspaceId();
     manager.sync({id});
 
@@ -99,6 +119,32 @@ void GlobalShortcutsTest::externalConflictRejected() {
     QVERIFY(manager.shortcut(id).isEmpty());
     QVERIFY(!manager.errorMessage().isEmpty());
     QVERIFY(manager.findChild<QAction*>(actionName(id)) != nullptr);
+}
+
+void GlobalShortcutsTest::unchangedSequenceIsNotAConflict() {
+    ConflictingManager manager;
+    manager.externalConflict = false;
+    const auto cleanup = qScopeGuard([&manager]() { manager.unregisterAll(); });
+    const QString id = uniqueWorkspaceId();
+    manager.sync({id});
+    QVERIFY(manager.setShortcut(id, sequence(29)));
+
+    // A mesma sequência já é nossa: não deve voltar a ser verificada como conflito externo.
+    manager.externalConflict = true;
+    QVERIFY(manager.setShortcut(id, sequence(29)));
+    QVERIFY(manager.errorMessage().isEmpty());
+    QCOMPARE(manager.shortcut(id), canonical(sequence(29)));
+}
+
+void GlobalShortcutsTest::keptSequenceIsReadBack() {
+    EmptyKeptManager manager;
+    const auto cleanup = qScopeGuard([&manager]() { manager.unregisterAll(); });
+    const QString id = uniqueWorkspaceId();
+    manager.sync({id});
+
+    QVERIFY(!manager.setShortcut(id, sequence(30)));
+    QVERIFY(manager.shortcut(id).isEmpty());
+    QVERIFY(!manager.errorMessage().isEmpty());
 }
 
 void GlobalShortcutsTest::activationRequestedWithoutServiceCall() {
@@ -114,6 +160,56 @@ void GlobalShortcutsTest::activationRequestedWithoutServiceCall() {
     action->trigger();
     QCOMPARE(activationSpy.count(), 1);
     QCOMPARE(activationSpy.takeFirst().at(0).toString(), id);
+}
+
+void GlobalShortcutsTest::dbusDispatchRequestsActivation() {
+    GlobalShortcutManager manager;
+    const auto cleanup = qScopeGuard([&manager]() { manager.unregisterAll(); });
+    const QString id = uniqueWorkspaceId();
+    manager.sync({id});
+    QVERIFY(manager.setShortcut(id, sequence(31)));
+
+    QDBusInterface accel(QStringLiteral("org.kde.kglobalaccel"), QStringLiteral("/kglobalaccel"),
+                         QStringLiteral("org.kde.KGlobalAccel"));
+    QVERIFY(accel.isValid());
+    const QDBusReply<QDBusObjectPath> pathReply =
+        accel.call(QStringLiteral("getComponent"), QCoreApplication::applicationName());
+    QVERIFY2(pathReply.isValid(), qPrintable(pathReply.error().message()));
+
+    QDBusInterface component(QStringLiteral("org.kde.kglobalaccel"), pathReply.value().path(),
+                             QStringLiteral("org.kde.kglobalaccel.Component"));
+    QVERIFY(component.isValid());
+
+    QSignalSpy activationSpy(&manager, &GlobalShortcutManager::globalActivationRequested);
+    const QDBusReply<void> invoked =
+        component.call(QStringLiteral("invokeShortcut"), actionName(id));
+    QVERIFY2(invoked.isValid(), qPrintable(invoked.error().message()));
+    QTRY_COMPARE(activationSpy.count(), 1);
+    QCOMPARE(activationSpy.takeFirst().at(0).toString(), id);
+}
+
+void GlobalShortcutsTest::restoredShortcutPersistsWithoutConflict() {
+    const QString id = uniqueWorkspaceId();
+    const QString key = sequence(32);
+    {
+        GlobalShortcutManager manager;
+        QSignalSpy errors(&manager, &GlobalShortcutManager::errorMessageChanged);
+        manager.sync({id});
+        QVERIFY(manager.setShortcut(id, key));
+        QCOMPARE(manager.shortcut(id), canonical(key));
+        QCOMPARE(errors.count(), 0);
+    }
+
+    // O destructor não desregista: um novo manager com o mesmo objectName deve recuperar a tecla.
+    {
+        GlobalShortcutManager manager;
+        const auto cleanup = qScopeGuard([&manager]() { manager.unregisterAll(); });
+        QSignalSpy errors(&manager, &GlobalShortcutManager::errorMessageChanged);
+        manager.sync({id});
+        QCOMPARE(manager.shortcut(id), canonical(key));
+        QVERIFY(manager.errorMessage().isEmpty());
+        QCOMPARE(errors.count(), 0);
+    }
 }
 
 void GlobalShortcutsTest::syncRemovesMissingAndArchived() {
@@ -138,12 +234,11 @@ void GlobalShortcutsTest::syncRemovesMissingAndArchived() {
         QCOMPARE(manager.shortcut(kept), canonical(sequence(25)));
     }
 
-    // removeAllShortcuts no destructor: um novo manager com o mesmo objectName não recupera a
-    // sequência.
     {
         GlobalShortcutManager manager;
+        const auto cleanup = qScopeGuard([&manager]() { manager.unregisterAll(); });
         manager.sync({kept, removed, archived});
-        QVERIFY(manager.shortcut(kept).isEmpty());
+        QCOMPARE(manager.shortcut(kept), canonical(sequence(25)));
         QVERIFY(manager.shortcut(removed).isEmpty());
         QVERIFY(manager.shortcut(archived).isEmpty());
     }
@@ -151,6 +246,7 @@ void GlobalShortcutsTest::syncRemovesMissingAndArchived() {
 
 void GlobalShortcutsTest::emptySequenceRejected() {
     GlobalShortcutManager manager;
+    const auto cleanup = qScopeGuard([&manager]() { manager.unregisterAll(); });
     const QString id = uniqueWorkspaceId();
     manager.sync({id});
     QVERIFY(manager.setShortcut(id, sequence(28)));
