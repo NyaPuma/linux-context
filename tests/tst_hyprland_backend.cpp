@@ -163,7 +163,9 @@ class HyprlandBackendTest final : public QObject {
     void rejectsErrorPrefix();
     void rejectsInvalidJson();
     void rejectsOversizedPayload();
+    void rejectsInvalidWorkspaces();
     void reportsTimeout();
+    void surfacesConnectionFailures();
     void versionUnavailableDisablesEnumeration();
     void captureAndRestoreAreUnsupported();
 
@@ -280,6 +282,7 @@ void HyprlandBackendTest::mapsWindowsFromClients() {
     QCOMPARE(first.id, QStringLiteral("0x1234abcd")); // apenas da sessão
     QCOMPARE(first.title, QStringLiteral("Firefox — Linux Context"));
     QCOMPARE(first.resourceClass, QStringLiteral("firefox"));
+    QCOMPARE(first.resourceName, QStringLiteral("firefox"));
     QCOMPARE(first.appId, QStringLiteral("firefox"));
     QCOMPARE(first.geometry, QRect(10, 20, 800, 600));
     QCOMPARE(first.desktop, 1);
@@ -290,6 +293,8 @@ void HyprlandBackendTest::mapsWindowsFromClients() {
 
     const WindowInfo& second = result.windows.at(1);
     QCOMPARE(second.id, QStringLiteral("0x5678ef01"));
+    QCOMPARE(second.resourceClass, QStringLiteral("Alacritty"));
+    QCOMPARE(second.resourceName, QStringLiteral("Alacritty"));
     QCOMPARE(second.desktop, 2);
     QCOMPARE(second.screen, 1);
     QVERIFY(second.outputName.isEmpty());
@@ -368,10 +373,38 @@ void HyprlandBackendTest::rejectsInvalidJson() {
 }
 
 void HyprlandBackendTest::rejectsOversizedPayload() {
-    m_server.setRawResponse(kVersionCommand, QByteArray(2 * 1024 * 1024, 'x'));
+    // Acima do limite de 4 MiB, não apenas um payload grande e válido.
+    m_server.setRawResponse(kVersionCommand, QByteArray(4 * 1024 * 1024 + 1, 'x'));
     HyprlandBackend backend;
     QCOMPARE(initialize(backend), CapabilityStatus::Unavailable);
     QVERIFY(backend.backendVersion().isEmpty());
+    QVERIFY(backend.lastError().contains(QStringLiteral("demasiado grande")));
+}
+
+void HyprlandBackendTest::rejectsInvalidWorkspaces() {
+    HyprlandBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+
+    m_server.setRawResponse(kWorkspacesCommand, QByteArrayLiteral("{invalid"));
+    BackendResult result = listDisplays(backend);
+    QCOMPARE(result.status, CapabilityStatus::Failed);
+    QVERIFY(result.displays.isEmpty());
+    QVERIFY(result.message.contains(QStringLiteral("workspaces")));
+
+    m_server.clearRawResponse(kWorkspacesCommand);
+    QByteArray oversized = "[";
+    for (int i = 0; i < 2001; ++i) {
+        if (i > 0) {
+            oversized.append(',');
+        }
+        oversized.append("{\"monitor\":\"eDP-1\"}");
+    }
+    oversized.append(']');
+    m_server.setRawResponse(kWorkspacesCommand, oversized);
+    result = listDisplays(backend);
+    QCOMPARE(result.status, CapabilityStatus::Failed);
+    QVERIFY(result.displays.isEmpty());
+    QVERIFY(result.message.contains(QStringLiteral("demasiadas workspaces")));
 }
 
 void HyprlandBackendTest::reportsTimeout() {
@@ -386,6 +419,15 @@ void HyprlandBackendTest::reportsTimeout() {
     const BackendResult result = listWindows(backend);
     QCOMPARE(result.status, CapabilityStatus::Failed);
     QVERIFY(!result.message.isEmpty());
+}
+
+void HyprlandBackendTest::surfacesConnectionFailures() {
+    m_server.reset(socketPath()); // socket removido: a ligação falha antes de connected()
+    HyprlandBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Unavailable);
+    const QString error = backend.lastError();
+    QVERIFY(error.contains(QStringLiteral("Hyprland IPC")));
+    QVERIFY(!error.contains(QStringLiteral("tempo limite")));
 }
 
 void HyprlandBackendTest::versionUnavailableDisablesEnumeration() {
