@@ -74,3 +74,11 @@ As capturas `task2-*` foram obtidas em 2026-11-28 na sessão Plasma Wayland real
 `screenshot_after_ms`), com `XDG_DATA_HOME`/`XDG_CONFIG_HOME` isolados e uma cópia do base de
 dados do utilizador; `grim` continua sem protocolo de captura nesta sessão. A árvore AT-SPI foi
 lida com `enable_accessibility=true` e reposta pelo `session_stop`.
+
+**QA final (Task 4):** não foi feita nenhuma verificação visual nova e nenhuma captura foi acrescentada —
+as imagens `task2-*` acima são as capturas reais da Task 2, reutilizadas como evidência. As capturas
+cobrem o menu aberto por botão e clique direito e os diálogos de activação/remoção; **não** cobrem
+tema escuro, escala 150 %, navegação por setas/Enter dentro do menu nem todas as observações AT-SPI
+(nomes/estados e ordem de `Tab`, que ficaram apenas nos relatórios da Task 2). A Task 1 não conseguiu
+capturar a página de Preferências com os atalhos globais porque `grim` falha nesta sessão. Ver
+`docs/TESTING.md` e ADR-0010.

@@ -1,0 +1,56 @@
+# Fase 6 final QA — saídas reais (2026-11-28)
+
+## ctest dev
+18/19 Test #18: global-shortcuts .................   Passed    0.10 sec
+      Start 19: plugin-tool
+19/19 Test #19: plugin-tool ......................   Passed    0.04 sec
+
+100% tests passed out of 19
+
+Total Test time (real) =   7.06 sec
+EXIT 03-ctest-dev = 0
+
+## ctest release
+      Start 19: plugin-tool
+19/19 Test #19: plugin-tool ......................   Passed    0.04 sec
+
+100% tests passed out of 19
+
+Total Test time (real) =   6.76 sec
+EXIT 06-ctest-release = 0
+
+## git clang-format
+===== 17-git-clang-format =====
+clang-format did not modify any files
+EXIT 17-git-clang-format = 0
+
+## appstreamcli
+===== 13-appstreamcli =====
+
+✔ Validação bem sucedida: redundante: 1
+EXIT 13-appstreamcli = 0
+
+## desktop-file-validate
+===== 14-desktop-file-validate =====
+EXIT 14-desktop-file-validate = 0
+
+## msgfmt
+===== 15-msgfmt =====
+po/linux-context.pot:8: aviso: o campo de cabeçalho "PO-Revision-Date" ainda tem o valor inicial predefinido
+po/linux-context.pot:8: aviso: o campo de cabeçalho "Last-Translator" ainda tem o valor inicial predefinido
+po/linux-context.pot:8: aviso: o campo de cabeçalho "Language-Team" ainda tem o valor inicial predefinido
+po/linux-context.pot:8: aviso: o campo de cabeçalho "Language" ainda tem o valor inicial predefinido
+EXIT 15-msgfmt = 0
+
+## plugin_tool --validate
+===== 19-plugin-tool-validate =====
+-- validate examples/plugins/automation.json
+plugin_tool: manifesto válido: examples/plugins/automation.json (org.linuxcontext.exemplo.automacao)
+EXIT = 0
+-- validate examples/plugins/read-only.json
+plugin_tool: manifesto válido: examples/plugins/read-only.json (org.linuxcontext.exemplo.leitura)
+EXIT = 0
+
+## runtime smoke
+timeout -s TERM 8s env XDG_DATA_HOME=... XDG_CONFIG_HOME=... build/dev/bin/linux-context
+exit=124 (timeout), stdout/stderr vazios
