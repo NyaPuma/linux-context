@@ -19,6 +19,10 @@ validação da Fase 4.
 | `task5-editor-error-dark.png` | Editor com perfil inválido (`x;rm`): erro C++ «Nome do perfil inválido.» visível. |
 | `task5-editor-success-dark.png` | Editor com um perfil e **uma regra do utilizador** carregados do SQLite e **zero regras de janela**; mostra «Rascunho válido. Nada foi guardado.» após `Validar` — não é uma captura de gravação. |
 | `task5-editor-light.png` | Tema `Light` aplicado à página do editor; os campos mantêm a paleta do estilo KDE (limitação já presente nas outras páginas). O tema foi reposto para `System` depois da captura. |
+| `task2-context-menu.png` | Fase 6, menu aberto pelo botão «Acções rápidas»: sete acções na ordem activar, capturar, repor, favorito, duplicar, arquivar, remover, com ícones e nome longo do contexto elidido no cartão. |
+| `task2-context-menu-right-click.png` | O mesmo menu aberto por clique direito no cartão, posicionado no cursor. |
+| `task2-activate-confirmation.png` | «Activar contexto» abriu o diálogo existente «Confirmar acções»; o cartão mostra ★ após a alternação de favorito pelo menu. |
+| `task2-remove-confirmation.png` | «Remover» abriu o diálogo de confirmação existente com o nome do contexto; a remoção não foi confirmada. |
 
 Nenhuma captura deste directório mostra o estado «Disposição guardada.» (sucesso de `Guardar`).
 A mensagem «Disposição guardada.» foi observada na sessão real e confirmada no SQLite, mas não
@@ -64,3 +68,9 @@ Escala 150 %: acrescentar `QT_SCALE_FACTOR=1.5` ao comando anterior.
 sintaxe (avisos de `unqualified access` para propriedades injectadas por C++), o `qmlcachegen`
 correu durante `cmake --build --preset dev/release` e a interface foi executada em Wayland real.
 Ver `docs/TESTING.md` para os resultados completos e limitações.
+
+As capturas `task2-*` foram obtidas em 2026-11-28 na sessão Plasma Wayland real com o backend
+`screenshot2` do MCP `kwin-mcp` (`session_connect` → `screenshot`/`mouse_click` com
+`screenshot_after_ms`), com `XDG_DATA_HOME`/`XDG_CONFIG_HOME` isolados e uma cópia do base de
+dados do utilizador; `grim` continua sem protocolo de captura nesta sessão. A árvore AT-SPI foi
+lida com `enable_accessibility=true` e reposta pelo `session_stop`.
