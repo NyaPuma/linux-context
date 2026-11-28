@@ -3,6 +3,7 @@
 #include <QByteArray>
 #include <QFile>
 #include <QProcess>
+#include <QString>
 #include <QTemporaryDir>
 #include <QtTest>
 
@@ -14,7 +15,7 @@ namespace {
 
 bool runTool(const QStringList& arguments, QByteArray* output, QByteArray* errors, int* exitCode) {
     QProcess process;
-    process.start(QLatin1String(PLUGIN_TOOL_PATH), arguments);
+    process.start(QString::fromUtf8(PLUGIN_TOOL_PATH), arguments);
     if (!process.waitForStarted(10000)) {
         return false;
     }
