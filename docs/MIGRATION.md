@@ -34,7 +34,9 @@ são ignoradas e os timestamps não mudam.
 
 O arranque aplica as migrações pendentes antes de abrir a interface; se falhar, a
 aplicação regista `Falha ao inicializar a base de dados: <motivo>` e termina com
-código 1. Ficheiros SQLite e de configuração são criados com permissões `0600`.
+código 1. Os ficheiros SQLite e de configuração são criados com permissões `0600` **em modo
+best-effort**: se `QFile::setPermissions` falhar, a aplicação regista o aviso
+`Falha ao aplicar 0600: <caminho>` e continua (não há garantia absoluta da permissão).
 
 ### Rollback em caso de falha
 

@@ -25,7 +25,7 @@ está disponível neste ambiente, pelo que `qtpaths6 --query QT_VERSION` não pr
 |---|---|---|---|---|
 | `qt6-base` | 6.12.1-1.1 | GPL-3.0-only, LGPL-3.0-only, LicenseRef-Qt-Commercial, Qt-GPL-exception-1.0 | QtCore, QtDBus, QtGui, QtNetwork, QtSql, QtTest, QtWidgets — núcleo, persistência, D-Bus e testes | `LC_ALL=C pacman -Qi qt6-base` |
 | `qt6-declarative` | 6.12.1-1.1 | GPL-3.0-only, LGPL-3.0-only, LicenseRef-Qt-Commercial, Qt-GPL-exception-1.0 | QML, QtQuick, Quick Controls 2 e Quick Dialogs (interface) | `LC_ALL=C pacman -Qi qt6-declarative` |
-| `qt6-tools` | 6.12.1-1.1 | GPL-3.0-only, LGPL-3.0-only, LicenseRef-Qt-Commercial, Qt-GPL-exception-1.0 | Ferramentas Qt de build/introspecção QML usadas pelo CMake/ECM | `LC_ALL=C pacman -Qi qt6-tools` |
+| `qt6-tools` | 6.12.1-1.1 | GPL-3.0-only, LGPL-3.0-only, LicenseRef-Qt-Commercial, Qt-GPL-exception-1.0 | Ferramentas Qt instaladas no ambiente (`qmllint`, `qmlcachegen`), disponíveis para validação QML; o `CMakeLists.txt` não cita explicitamente este pacote | `LC_ALL=C pacman -Qi qt6-tools` |
 | `kirigami` | 6.32.0-1.1 | LGPL-2.0-only, LGPL-3.0-only | Framework de interface QML (Kirigami) | `LC_ALL=C pacman -Qi kirigami` |
 | `ki18n` | 6.32.0-1.1 | LGPL-2.0-only, LGPL-3.0-only | Internacionalização (`KF6::I18n`, `KF6::I18nQml`) | `LC_ALL=C pacman -Qi ki18n` |
 | `kcoreaddons` | 6.32.0-1.1 | LGPL-2.0-only, LGPL-3.0-only | Utilitários centrais do KDE Frameworks | `LC_ALL=C pacman -Qi kcoreaddons` |

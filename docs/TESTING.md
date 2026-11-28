@@ -907,3 +907,85 @@ wiring em produção. Carry-forwards dispostos em ADR-0011 e `docs/SECURITY_AUDI
 Fase 7): truncamento do `boundedInt()` e rejeição tudo-ou-nada de IDs no Sway,
 `resourceName == resourceClass` e parsing fail-closed de workspaces no Hyprland, GNOME sem spy
 D-Bus, nenhuma sessão real e QA estático/release feito na Task 4.
+
+## Fase 8 — conclusão do processo de release (QA final, 2026-11-28)
+
+Comandos executados neste worktree (`phase8-release`), com saídas reais — nada abaixo é
+extrapolado de fases anteriores. Ambiente: CachyOS/Arch, GCC 16.2.1, LLVM/Clang 23.1.5,
+CMake 4.5.1, Qt 6.12.1, KF6 6.32.0, Plasma Wayland com KWin 6.8.3. Os logs completos destas
+execuções ficaram em `/tmp/opencode/phase8qa/` (ficheiros locais, não artefactos versionados);
+o comportamento a seguir na publicação está em `docs/RELEASE_PROCESS.md`. Nesta task não houve
+alteração de código C++/QML, apenas documentação — não foi aberta a aplicação nem feita qualquer
+captura nova.
+
+### Configure, build e testes (grafo `unit-tested`)
+
+```text
+cmake --preset dev && cmake --build --preset dev -j 4 && ctest --preset dev --output-on-failure
+  exit 0; 100% tests passed out of 21; Total Test time (real) =  16.87 sec
+   1/21 appstreamtest,  2/21 workspace-repository, 3/21 workspace-list-model,
+   4/21 workspace-serializer, 5/21 schema-migrations, 6/21 activation-service,
+   7/21 window-protocol, 8/21 layout-compatibility, 9/21 settings,
+  10/21 automation-engine, 11/21 plugin-registry, 12/21 desktop-environment,
+  13/21 window-identity, 14/21 window-matcher, 15/21 window-startup-tracker,
+  16/21 instance-controller, 17/21 automation-triggers, 18/21 global-shortcuts,
+  19/21 plugin-tool, 20/21 sway-backend (4.82 sec), 21/21 hyprland-backend (4.32 sec)
+cmake --preset release && cmake --build --preset release -j 4 && ctest --preset release --output-on-failure
+  exit 0; 100% tests passed out of 21; Total Test time (real) =  18.91 sec
+    (sway-backend 5.00 sec; hyprland-backend 4.42 sec)
+```
+
+Os slots de upgrade v1→v6 e rollback da Task 1 continuam no alvo `schema-migrations`; o número
+de alvos CTest não mudou (21). Nenhuma suíte QML automatizada existe: a interface foi
+verificada em Wayland real nas fases anteriores.
+
+### Formatação, análise estática e validadores
+
+```text
+clang-format --dry-run --Werror tests/tst_schema_migrations.cpp -> exit 0
+git clang-format --diff HEAD  -> exit 0; "no modified files to format"
+git diff --check              -> exit 0
+compile DB filtrada (/tmp/opencode/phase8qa/compile-db/compile_commands.json):
+   126 entradas; -mno-direct-extern-access removido em 126 (flag exclusiva do GCC, como no CI)
+clang-tidy -p <db> --quiet --warnings-as-errors= $(find src -name '*.cpp' | sort)
+   (26 ficheiros src/**/*.cpp)   -> exit 0; 283 linhas "warning:"; 0 erros
+   (execução em 4 grupos paralelos, por ficheiro; 4 ficheiros interrompidos por sinal foram
+   repetidos isoladamente — todos terminaram exit 0)
+clazy-standalone -p <db> $(find src -name '*.cpp' | sort)
+   (mesmos 26 ficheiros)         -> exit 0; 418 linhas "warning:"; 0 erros
+/usr/lib/qt6/bin/qmllint -E src/qml/*.qml
+   exit 0; 0 linhas "Error:"; 774 linhas "Warning:" (principalmente `unqualified access` de
+   context properties injectadas por C++); qmllint não está no PATH
+appstreamcli validate --no-net org.linuxcontext.LinuxContext.metainfo.xml
+   exit 0; "✔ Validação bem sucedida: redundante: 1"
+desktop-file-validate org.linuxcontext.LinuxContext.desktop -> exit 0, sem saída
+msgfmt --check --check-header -o /dev/null po/linux-context.pot
+   exit 0; 4 avisos de cabeçalho predefinido
+node --check src/infrastructure/kwin/script/contents/code/main.js -> exit 0
+python3 JSON check (CMakePresets.json) -> OK
+build/dev/bin/plugin_tool --validate examples/plugins/automation.json
+   exit 0; "plugin_tool: manifesto válido: ... (org.linuxcontext.exemplo.automacao)"
+build/dev/bin/plugin_tool --validate examples/plugins/read-only.json
+   exit 0; "plugin_tool: manifesto válido: ... (org.linuxcontext.exemplo.leitura)"
+LC_ALL=C pacman --version -> "Pacman v7.1.0 - libalpm v16.0.1" (transcrita no relatório Task 2)
+kwin_wayland --version    -> "kwin 6.8.3" (kwin_x11 não está disponível nesta máquina)
+```
+
+Com a compile DB **original**, o clang rejeita apenas `-mno-direct-extern-access`
+(limitação de ferramenta, não do código). O wrapper `clazy` 1.17 não aceita `-p`/`--quiet`,
+pelo que se usou `clazy-standalone`. Para não repetir a limitação metodológica da Fase 6 (a
+execução com vários ficheiros de uma só vez pode reportar apenas os avisos do primeiro), o
+`clang-tidy` foi corrido **por ficheiro**, em quatro grupos paralelos, cobrindo os 26 fontes.
+As duas linhas com a palavra `error:` no log agregado são código (`QJsonParseError::NoError`),
+não diagnósticos. Nenhum erro de código foi reportado pelas duas ferramentas.
+
+### O que não foi executado
+
+`git tag -s`/assinatura de artefactos (sem chave/identidade decidida e sem artefactos
+publicados), `sha256sum` de artefactos publicados (não existem), build Flatpak
+(`flatpak-builder` ausente; manifesto é esqueleto), GitHub Actions (só corre no GitHub),
+validação YAML local (módulo Python `yaml` ausente), outras distribuições e compositores
+(não disponíveis nesta máquina), revisão jurídica formal das licenças e redistribuição de
+dependências. A identidade/reverse-DNS/domínio permanece **bloqueada**; ver
+`docs/RELEASE_PROCESS.md` e `docs/RELEASE_CHECKLIST.md`. Nenhum resultado de servidor IPC falso
+é apresentado como prova de compositor.

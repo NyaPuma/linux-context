@@ -234,12 +234,15 @@ próxima fase recomendada é a Fase 8 (lançamento) **apenas após** POC real po
 
 ## Fase 8 — lançamento
 
-- [x] Auditoria de segurança e privacidade (`docs/SECURITY_AUDIT.md`); revisão formal de dependências por fazer.
-- [ ] Testes de upgrade de base de dados e recuperação. As migrações são testadas isoladamente; não existe upgrade a partir de uma versão publicada.
-- [x] AppStream metainfo, ícone SVG e template de tradução instalados e validados; guia de utilizador dedicado por fazer.
-- [ ] Flatpak e pacotes nativos para distribuições prioritárias. Existe apenas o esqueleto `flatpak/org.linuxcontext.LinuxContext.yaml`, sem build executado.
-- [ ] CI, artefactos assinados e processo de release. O workflow `.github/workflows/ci.yml` foi criado, mas não foi executado localmente; não há artefactos assinados.
-- [ ] Política de suporte e recolha de bugs sem telemetria obrigatória. `docs/PLATFORM_SUPPORT.md` descreve o suporte actual; falta definir o canal de bugs.
+- [x] Auditoria de segurança e privacidade (`docs/SECURITY_AUDIT.md`) e revisão das licenças **declaradas pelos pacotes instalados** com evidência real em `docs/DEPENDENCIES.md` (16 pacotes). A revisão jurídica formal e a redistribuição de dependências permanecem fora do âmbito.
+- [x] Testes de upgrade de base de dados e recuperação: v1 representativa → v6 com workspaces/layouts/perfis/regras/automações preservados e rollback explícito em JSON corrompido (Migração 4). Não existe BD v1 publicada, logo não há upgrade a partir de uma release real.
+- [x] AppStream metainfo, ícone SVG, template de tradução, guia de utilizador, notas de versão e guia de migração presentes e validados.
+- [x] Processo de release documentado em `docs/RELEASE_PROCESS.md`, com comandos reproduzíveis de build/teste/validação, `git tag -s` e `sha256sum`, e com os itens não executados assinalados.
+- [x] Política de suporte e canal de bugs sem telemetria obrigatória: `docs/SUPPORT_POLICY.md` e GitHub Issues derivado do remote real.
+- [ ] **Bloqueado:** nome, identificador reverse-DNS e domínio confirmados. `org.linuxcontext.LinuxContext` e `linuxcontext.org` são provisórios; sem isso não há publicação.
+- [ ] Flatpak e pacotes nativos para distribuições prioritárias. Existe apenas o esqueleto `flatpak/org.linuxcontext.LinuxContext.yaml`; `flatpak-builder` não está instalado e nenhum build correu. Só Arch/CachyOS foi testado.
+- [ ] CI remoto e artefactos assinados. O workflow `.github/workflows/ci.yml` existe mas o GitHub Actions não corre localmente (validação YAML local falhou por falta do módulo `yaml`); não há chave de assinatura nem artefactos publicados.
+- [ ] POCs reais em GNOME/Sway/Hyprland e Plasma X11 (Fase 7): sem sessões executadas; nenhum suporte é reivindicado.
 
 **Estado parcial (Task 13):** metainfo validado com `appstreamcli validate --no-net`
 («Validação bem sucedida: redundante: 1»), `desktop-file-validate` limpo, `msgfmt --check
@@ -251,8 +254,21 @@ release` passaram (11/11, 3.80 s) e o preset `dev` voltou a 11/11 (5.12 s); `cla
 (compile DB filtrada, 17 ficheiros) terminou com 149 avisos e 0 erros e `clazy-standalone`
 com 34 avisos únicos e 0 erros; `git clang-format --diff HEAD` está limpo. `qmllint` e
 `flatpak-builder` não estão instalados, PyYAML não está disponível localmente e GitHub
-Actions não corre localmente; assinatura de artefactos e revisão formal de licenças de
-terceiros exigem decisão/credenciais. Nessa altura as Fases 7 e 8 permaneciam por concluir;
-a Fase 7 acrescentou depois adaptadores de investigação (secção acima), mas **sem POC real** —
-XWayland e os backends GNOME/Sway/Hyprland continuam a exigir ambientes não disponíveis. Ver
-`docs/RELEASE_CHECKLIST.md` para os itens ainda em aberto.
+Actions não corre localmente; assinatura de artefactos exige credenciais e a revisão **jurídica**
+das licenças (a revisão das licenças declaradas foi concluída na Task 2) exige decisão. Nessa
+altura as Fases 7 e 8 permaneciam por concluir; a Fase 7 acrescentou depois adaptadores de
+investigação (secção acima), mas **sem POC real** — XWayland e os backends GNOME/Sway/Hyprland
+continuam a exigir ambientes não disponíveis.
+
+**Estado final (Task 4, 2026-11-28):** preparação de lançamento concluída no ramo
+`phase8-release`, com evidência real — `cmake --preset dev` + build + `ctest --preset dev
+--output-on-failure` **21/21** (16,87 s) e `release` **21/21** (18,91 s); `clang-format
+--dry-run --Werror`, `git clang-format --diff HEAD` e `git diff --check` limpos; `clang-tidy` e
+`clazy-standalone` sobre 26 ficheiros `src/**/*.cpp` com compile DB filtrada (126 entradas,
+0 erros); `/usr/lib/qt6/bin/qmllint -E` sem erros de sintaxe; `appstreamcli`,
+`desktop-file-validate`, `msgfmt` (4 avisos de cabeçalho), `node --check` e
+`plugin_tool --validate examples/plugins/*.json` sem erros. Comandos e saídas em
+`docs/TESTING.md` e disposição no checklist. **Não** foram executados `git tag -s`/assinatura,
+Flatpak, CI remoto, validação YAML local nem testes noutras distribuições — ver
+`docs/RELEASE_PROCESS.md`. A identidade/domínio e as POCs por compositor permanecem bloqueados;
+a publicação não aconteceu nesta fase.

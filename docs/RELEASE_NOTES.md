@@ -17,7 +17,8 @@ Wayland via script `org.linuxcontext.kwin.v2`; personalização (tema, densidade
 confirmação, atalho local); atalhos globais por contexto com `KF6::GlobalAccel`;
 automatizações com variáveis, condições, gatilhos com consentimento, permissões e
 histórico; API de plugins declarativa e CLI `plugin_tool`; instância única, limites D-Bus
-e permissões `0600` em SQLite/KConfig.
+e permissões `0600` em SQLite/KConfig (best-effort: se a aplicação falhar, regista o aviso
+`Falha ao aplicar 0600: <caminho>`).
 
 Qualidade nesta versão: `ctest --preset dev` **21/21** (confirmado nas Tasks 1 e 2 da
 Fase 8; 21/21 também em dev e release no fecho da Fase 7); teste completo de upgrade de
@@ -54,7 +55,9 @@ Comandos e saídas completos de build, estática e validadores em `docs/TESTING.
   servidor IPC falso (`unit-tested`), sem prova de conceito em sessão real. Nenhum é
   seleccionado em produção. Plasma X11 e outros ambientes: `por validar`.
 - Flatpak (manifesto esqueleto), GitHub Actions (não executado localmente), outros
-  compositores/distribuições, artefactos assinados e customizações de topic e licenças.
+  compositores/distribuições, artefactos assinados, revisão jurídica formal das licenças e
+  redistribuição de dependências. O termo «topic» (usado em versões anteriores destas notas)
+  referia-se a estes tickets/assuntos em aberto — nenhum deles está resolvido nesta versão.
 
 ## Graus de evidência (quatro níveis explícitos)
 
