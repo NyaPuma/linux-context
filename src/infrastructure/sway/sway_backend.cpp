@@ -249,9 +249,10 @@ bool countWorkspaces(const QByteArray& payload, QList<DisplayInfo>& displays, QS
             setError(error, QStringLiteral("workspace Sway inválida"));
             return false;
         }
-        const QString output = value.toObject().value(QStringLiteral("output")).toString();
-        if (output.isEmpty()) {
-            continue;
+        QString output;
+        if (!textOf(value.toObject().value(QStringLiteral("output")), output)) {
+            setError(error, QStringLiteral("output de workspace Sway inválido"));
+            return false;
         }
         for (DisplayInfo& display : displays) {
             if (display.name == output) {

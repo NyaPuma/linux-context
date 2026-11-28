@@ -53,7 +53,7 @@ achados da revisão do backend Sway, um do Hyprland e a ausência de QA estátic
    fornece; `title`, `desktop` e `outputName` vêm dos campos documentados acima.
 6. **Validação fail-closed nas fronteiras IPC.** Caminho de socket validado, payload limitado
    (4 MiB), contagem de nós/itens limitada, timeouts e cancelamento, JSON e tipos obrigatórios
-   verificados. Duas limitações conhecidas ficam registadas, não escondidas:
+   verificados. Três limitações conhecidas ficam registadas, não escondidas:
    - Sway: `boundedInt()` trunca componentes fraccionários (`static_cast<int>`) em geometria/num
      de workspace; IDs ausentes, não-numéricos, com mais de 4096 caracteres ou fora de
      `[0, 2^53-1]` são recusados em bloco (`parseWindows()` devolve vazio com erro —

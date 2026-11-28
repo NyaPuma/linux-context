@@ -420,6 +420,15 @@ void SwayBackendTest::rejectsInvalidWorkspacesJson() {
     result = listDisplays(backend);
     QCOMPARE(result.status, CapabilityStatus::Failed);
     QVERIFY(result.message.contains(QStringLiteral("workspace")));
+
+    for (const QByteArray& invalid :
+         {QByteArrayLiteral("[{\"num\":1}]"), QByteArrayLiteral("[{\"output\":\"\"}]"),
+          QByteArrayLiteral("[{\"output\":7}]")}) {
+        m_server.setResponse(kGetWorkspaces, invalid);
+        const BackendResult invalidResult = listDisplays(backend);
+        QCOMPARE(invalidResult.status, CapabilityStatus::Failed);
+        QVERIFY(invalidResult.message.contains(QStringLiteral("output")));
+    }
 }
 
 void SwayBackendTest::rejectsUnsafeWindowIds() {
