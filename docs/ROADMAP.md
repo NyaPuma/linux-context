@@ -143,14 +143,16 @@ iniciar GNOME/Sway/Hyprland nem execução de plugins.
 - [x] Atalhos globais configuráveis: `GlobalShortcutManager` com `KF6::GlobalAccel`, objectName estável por contexto, recusa de duplicados/conflitos externos, `sync()` no arranque e após alterações da lista, e gravação pelo mesmo diálogo de confirmação do atalho local.
 - [x] Acções rápidas e menus contextuais.
 - [x] API de plugins com versão e capacidades declaradas (metadados JSON, `apiVersion` 1).
-- [ ] Ferramentas de desenvolvimento e exemplos de plugins.
+- [x] Ferramentas de desenvolvimento e exemplos de plugins.
 - [x] Gestão de confiança e desactivação de extensões (confiança explícita, activação por plugin, persistência em KConfig do utilizador).
 
-**Estado parcial (Task 10):** manifestos descobertos em `$XDG_DATA_HOME/linuxcontext/plugins/*.json` são limitados a 256 KiB, validados (ID reverse-DNS, `apiVersion` 1, lista fechada de capacidades) e apresentados na página **Plugins** com origem, autor e capacidades. Confiar exige diálogo de aviso; confiar não activa e retirar a confiança desactiva. O estado fica em `$XDG_CONFIG_HOME/linuxcontext-pluginsrc`. **Nenhum código nativo de plugin é carregado ou executado nesta fase** — a API é declarativa. Configuração de plugins, exemplos, ferramentas e carregamento executado permanecem por fazer.
+**Estado parcial (Task 10):** manifestos descobertos em `$XDG_DATA_HOME/linuxcontext/plugins/*.json` são limitados a 256 KiB, validados (ID reverse-DNS, `apiVersion` 1, lista fechada de capacidades) e apresentados na página **Plugins** com origem, autor e capacidades. Confiar exige diálogo de aviso; confiar não activa e retirar a confiança desactiva. O estado fica em `$XDG_CONFIG_HOME/linuxcontext-pluginsrc`. **Nenhum código nativo de plugin é carregado ou executado nesta fase** — a API é declarativa. Exemplos e ferramentas de validação/geração estão documentados em `docs/PLUGIN_DEVELOPMENT.md`; apenas o carregamento de código executado permanece por fazer.
 
 **Estado parcial (Task 1 — extensão Fase 6):** os atalhos globais são gravados por contexto em Preferências e disparados pelo mesmo fluxo de pré-visualização/confirmação da activação normal. Não há atalho por omissão; duplicados internos e sequências ocupadas por outras aplicações são recusados sem as roubar. Não é possível verificar no compositor um conflito real com outro processo nem capturar ecrã nesta sessão (o KWin não expõe o protocolo de captura ao `grim`).
 
 **Task 2 — acções rápidas:** cada contexto tem um botão «Acções rápidas» e um menu contextual por clique direito com activar, capturar, repor, favorito, duplicar, arquivar/restaurar e remover, na mesma ordem. As acções chamam apenas os invokables e diálogos já existentes; activar usa a pré-visualização/confirmação e remover usa o diálogo de confirmação. QML não acrescenta regras de negócio. Verificado em Plasma Wayland real com capturas em `docs/screenshots/task2-*.png`; detalhes e limitações em `.superpowers/sdd/2026-11-27-extension-completion/task-2-report.md`.
+
+**Task 3 — ferramentas de plugins:** `tools/plugin_tool.cpp` reutiliza `PluginManifest::parse` em `--validate` e `--template`, sem carregar código; dois manifestos declarativos em `examples/plugins/` e o guia em `docs/PLUGIN_DEVELOPMENT.md` documentam campos, `apiVersion` 1, capacidades e confiança. Verificado com `ctest --preset dev` (19/19) e validação dos exemplos pela CLI.
 
 **Saída:** ecossistema extensível sem acoplar o core aos plugins.
 
