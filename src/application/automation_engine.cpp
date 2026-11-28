@@ -291,6 +291,13 @@ QString AutomationEngine::repeat(const QString& runId) {
     Automation automation = source->first;
     const bool consentGiven = source->second;
     const QString key = m_keyByRunId.value(runId);
+    if (key.startsWith(QStringLiteral("draft:"))) {
+        // Um rascunho não tem registo gravado para reavaliar consentimento/permissões.
+        setSaveError(QStringLiteral(
+            "Não é possível repetir uma execução de rascunho. Guarde a automatização primeiro."));
+        qCWarning(automationEngine) << "Repetição recusada: execução de rascunho.";
+        return {};
+    }
     QString reason;
     if (!canStart(key, &reason)) {
         setSaveError(reason);
@@ -367,12 +374,16 @@ QStringList AutomationEngine::currentLog() const {
 QVariantList AutomationEngine::runHistory() const {
     QVariantList result;
     for (const AutomationRun& run : m_runs) {
-        result.append(
-            QVariantMap{{QStringLiteral("id"), run.id},
-                        {QStringLiteral("startedAt"), run.startedAt.toString(Qt::ISODateWithMs)},
-                        {QStringLiteral("finishedAt"), run.finishedAt.toString(Qt::ISODateWithMs)},
-                        {QStringLiteral("status"), run.status},
-                        {QStringLiteral("log"), run.log}});
+        const bool isDraft = m_keyByRunId.value(run.id).startsWith(QStringLiteral("draft:"));
+        result.append(QVariantMap{
+            {QStringLiteral("id"), run.id},
+            {QStringLiteral("startedAt"), run.startedAt.toString(Qt::ISODateWithMs)},
+            {QStringLiteral("finishedAt"), run.finishedAt.toString(Qt::ISODateWithMs)},
+            {QStringLiteral("status"), run.status},
+            {QStringLiteral("log"), run.log},
+            {QStringLiteral("isDraft"), isDraft},
+            {QStringLiteral("repeatable"), !isDraft && m_runSources.contains(run.id) &&
+                                               run.status == QStringLiteral("Completed")}});
     }
     return result;
 }
@@ -466,6 +477,22 @@ bool AutomationEngine::validTriggerConfig(const Automation& automation, QString*
         (automation.triggerIntervalMs < kMinAutomationIntervalMs ||
          automation.triggerIntervalMs > kMaxAutomationIntervalMs)) {
         return rejectDraft(error, QStringLiteral("Intervalo do temporizador inválido."));
+    }
+    return true;
+}
+
+bool AutomationEngine::validConditionReferences(const Automation& automation, QString* error) {
+    QStringList ids;
+    for (const AutomationCondition& condition : automation.conditions) {
+        ids.append(condition.id);
+    }
+    for (const AutomationAction& action : automation.actions) {
+        for (const QString& id : action.conditions) {
+            if (!ids.contains(id)) {
+                return rejectDraft(
+                    error, QStringLiteral("Acção referencia condição inexistente: %1.").arg(id));
+            }
+        }
     }
     return true;
 }
@@ -644,7 +671,10 @@ bool AutomationEngine::validateAutomationDraft(const QVariantMap& draft,
     candidate.triggerPath = parsed.triggerPath;
     candidate.triggerIntervalMs = parsed.triggerIntervalMs;
     candidate.variables = parsed.variables;
-    if (!validTriggerConfig(candidate, &error)) {
+    candidate.conditions = parsed.conditions;
+    candidate.actions = parsed.actions;
+    if (!validTriggerConfig(candidate, &error) ||
+        (parsed.hasConditions && !validConditionReferences(candidate, &error))) {
         setSaveError(error);
         return false;
     }
@@ -756,11 +786,16 @@ QString AutomationEngine::saveAutomationDraft(const QString& workspaceId, const 
         configChanged = configChanged || previous.triggerIntervalMs != parsed.triggerIntervalMs;
         automation.triggerIntervalMs = parsed.triggerIntervalMs;
     }
+    if (id.isEmpty()) {
+        configChanged = false; // comparações com um registo vazio não são uma alteração.
+    }
     if (configChanged) {
         ++automation.consentRevision;
+        // Uma alteração de configuração revoga sempre: só um guardar seguinte, sem alterações,
+        // pode voltar a conceder consentimento para a nova revisão.
+        automation.consentGiven = false;
         automation.consentRevisionAtGrant = -1;
-    }
-    if (parsed.hasConsent) {
+    } else if (parsed.hasConsent) {
         automation.consentGiven = parsed.consentGiven;
         automation.consentRevisionAtGrant =
             parsed.consentGiven && needsConsent(triggerKindOf(automation.trigger))
@@ -769,6 +804,10 @@ QString AutomationEngine::saveAutomationDraft(const QString& workspaceId, const 
     }
     if ((parsed.hasTriggerPath || parsed.hasInterval || parsed.hasConsent) &&
         !validTriggerConfig(automation, &error)) {
+        setSaveError(error);
+        return {};
+    }
+    if (parsed.hasConditions && !validConditionReferences(automation, &error)) {
         setSaveError(error);
         return {};
     }
@@ -877,6 +916,22 @@ void AutomationEngine::cancelRun(const QString& runId) {
 
 void AutomationEngine::clearError() {
     setSaveError({});
+}
+
+bool AutomationEngine::consentValid(const QString& workspaceId, const QString& automationId) const {
+    if (m_repository == nullptr) {
+        return false;
+    }
+    QString error;
+    const QList<Automation> automations = m_repository->automations(workspaceId, &error);
+    if (!error.isEmpty()) {
+        return false;
+    }
+    const auto found =
+        std::find_if(automations.cbegin(), automations.cend(),
+                     [&automationId](const Automation& item) { return item.id == automationId; });
+    return found != automations.cend() && found->consentGiven &&
+           found->consentRevisionAtGrant == static_cast<qint64>(found->consentRevision);
 }
 
 bool AutomationEngine::validVariable(const AutomationVariable& variable, QString* error) {

@@ -72,6 +72,7 @@ class AutomationEngine final : public QObject {
     Q_INVOKABLE QVariantList savedAutomations(const QString& workspaceId) const;
     Q_INVOKABLE void cancelRun(const QString& runId);
     Q_INVOKABLE void clearError();
+    Q_INVOKABLE bool consentValid(const QString& workspaceId, const QString& automationId) const;
 
   Q_SIGNALS:
     void runFinished(const AutomationRun& run);
@@ -137,6 +138,8 @@ class AutomationEngine final : public QObject {
     [[nodiscard]] bool readDraft(const QVariantMap& draft, const QStringList& encodedActions,
                                  DraftConfig* result, QString* error) const;
     [[nodiscard]] bool validTriggerConfig(const Automation& automation, QString* error) const;
+    [[nodiscard]] static bool validConditionReferences(const Automation& automation,
+                                                       QString* error);
 
     WorkspaceRepository* m_repository = nullptr;
     ApplicationLauncher* m_launcher = nullptr;
