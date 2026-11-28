@@ -1,20 +1,25 @@
 # Auditoria de segurança — Linux Context 0.1.0
 
-- Data: 2026-11-27
+- Data: 2026-11-28 (Fase 5 acrescentada; auditoria base de 2026-11-27 mantida abaixo)
 - Âmbito: todo o código C++/QML do branch `phase32-real-validation`, incluindo a embalagem, a ronda
   de correcções finais de 2026-11-26, a Fase 3.1 (identidade persistente e restauro fiável,
   `55730dc..34dfcda`) e toda a Fase 3.2 (`ca75f00..25ee669`): matching global, instância única,
   endurecimento D-Bus/`0600`, ciclo real e validação de dois ecrãs em KWin virtual. Acrescenta a
   Fase 4 neste branch (`086efb4..b024551` + fecho de QA): perfis, regras do utilizador, editor,
-  migração 5 e esquema 3; decisões em ADR-0008.
+  migração 5 e esquema 3; decisões em ADR-0008. Acrescenta a Fase 5 em `phase5-automation`
+  (`64da716..bbdb209`): variáveis/condições orientadas a dados, gatilhos com consentimento,
+  permissões por acção, repetição segura, migração 6 e esquema 4; decisões em ADR-0009.
 - Método: revisão estática dirigida ao código, com verificação do comportamento em tempo de
   execução já registada nas fases anteriores (sessão Plasma Wayland real com KWin 6.8.3, incluindo
   KWin virtual com dois ecrãs) e nos testes automáticos (16/16 em dev e release na QA da Fase 4).
   A Fase 4 é `unit-tested` e a interface do editor foi vista em Wayland real; `listDisplays` e o
-  restauro por perfil não foram exercitados num compositor real.
+  restauro por perfil não foram exercitados num compositor real. A Fase 5 é `unit-tested`
+  (17/17 alvos em dev e release; `automation-engine` 29 casos e `automation-triggers` 11 casos)
+  e o editor foi exercitado em Plasma Wayland real na Task 4; os gatilhos automáticos não foram
+  observados a disparar no compositor.
   **Não** foi feito fuzzing, teste de intrusão, revisão por terceiros nem execução de Flatpak/CI
-  nesta máquina. As afirmações abaixo distinguem "verificado" de "por fazer"; a secção final
-  «Disposição final dos riscos residuais» atribui um estado a cada achado em aberto.
+  nesta máquina. As afirmações abaixo distinguem "verificado" de "por fazer"; as secções de
+  disposição final atribuem um estado a cada achado em aberto.
 
 ## Resumo
 
@@ -27,6 +32,7 @@
 | Plugins | Apenas metadados declarativos; confiança explícita; manifestos até 256 KiB | Confiança ligada ao ID, não ao conteúdo |
 | Dados locais | SQLite/KConfig do utilizador; sem rede; `0600` explícito em SQLite, `-wal`, `-shm` e KConfig após `sync()` | `-wal`/`-shm` recriados depois dependem do `umask`; directório partilhado com outros UIDs fora do controlo da aplicação; script KWin `0644` por necessidade do compositor |
 | Perfis/regras (Fase 4) | Validação em C++, `safeRuleText`, igualdade exacta, compatibilidade falha fechada, FK só para `workspaces`; remoção ligada na UI e limitada ao workspace | `saveLayoutDraft` não transaccional (escrita parcial); `userRuleId` em selector não passa por `safeRuleText` (é id de ligação validado em C++); razão `user-rule:<id>` é contrato de facto; botões novos não revalidados por AT-SPI |
+| Automatização (Fase 5) | Dados orientados a dados (sem expressões), revalidação após substituição, condições por id, consentimento por revisão, permissões v1 *fail-closed*, repetição só de `Completed` com novo UUID, migração 6/esquema 4 transaccionais | Ids órfãos em registos legados recusados ao regravar; aviso de consentimento impreciso para automatização nova; `consentValid()` lê SQLite na thread da interface; `repeat()` não funciona após reinício do motor; `setDesktop` sem backend; gatilhos automáticos não observados no compositor |
 
 Não há código de plugin nativo, telemetria, sincronização remota, conta, `sudo` ou serviço root.
 
@@ -332,6 +338,51 @@ palavras-passe ou segredos em SQLite.
 - As migrações são testadas isoladamente (`schema-migrations`); não existe ainda actualização a
   partir de uma versão publicada, porque 0.1.0 ainda não foi lançada.
 
+## 5.1 Automatização (Fase 5, 2026-11-28)
+
+**Verificado.** `resolveVariables()` (`src/application/automation_engine.cpp`) aceita apenas
+`${nome}` com `[A-Za-z_][A-Za-z0-9_]*` ou os reservados `lc.lastRunStatus`/`lc.lastActionIndex`
+(estes últimos fornecidos por `EngineState`, não graváveis). Placeholders desconhecidos/mal
+formados falham com log. A entrada e a string resolvida são revalidadas (≤256 caracteres, sem
+`..`, `;`, `|`, `` ` ``, `$()` ou newline, e sem `${` por resolver); variáveis `Path` são
+absolutas e ficam dentro de `$HOME`/pasta de dados da aplicação **depois** da substituição, e
+`Number` exige `toDouble()` finito. O backend de lançamento volta a validar o valor resolvido
+(`tst_activation_service.cpp`), pelo que uma variável não pode introduzir um argumento de shell.
+Condições (`Equals`/`NotEquals`/`IsSet`/`IsUnset`) são avaliadas por id antes de cada acção: uma
+condição falsa regista `acção ignorada: condição`; id/variável/valor ausente falha fechado.
+Nada é avaliado como código; não há expressões, regex ou QML com lógica de negócio.
+
+Permissões: `permissionsVersion == 0` preserva as automações migradas (comportamento anterior,
+com `setDesktop` ainda sujeito a confirmação); a versão 1 exige que cada `requiredPermissions`
+seja um nome válido e esteja em `grantedPermissions` — uma lista vazia não exige concessão.
+Novas gravações usam 1. `setDesktop` exige confirmação em ambos os modos e falha explicitamente
+enquanto não existir backend de áreas de trabalho; nenhuma acção eleva privilégios. O editor mostra
+o aviso antes de gravar uma acção `setDesktop`.
+
+Consentimento: qualquer alteração de gatilho/caminho/intervalo/acções/variáveis/condições/permissões
+incrementa `consentRevision` e força `consentGiven=false`/`consentRevisionAtGrant=-1`. O editor
+mostra o estado gravado via `consentValid()`, a única fonte da regra. O dispatcher regista apenas
+automações activas com consentimento válido, em todos os workspaces, e relê cada automatização
+antes de disparar — revogação ou desactivação posterior bloqueia o disparo. `FileAppeared` vigia a
+pasta-mãe com `QFileSystemWatcher`, filtra pelo nome do ficheiro e canonicaliza symlinks para
+impedir alvos fora das raízes permitidas; sem pasta, o estado é `trigger path unavailable` e não
+há watcher. `Timer` limita o intervalo a 60 000–86 400 000 ms.
+
+Repetição: `repeat(runId)` exige `Completed`, recusa `Cancelled`/`Failed`/`Refused`, cria novo
+UUID, relê a automatização gravada e reavalia consentimento/permissões/cooldown. Reentrância é
+impedida por chave estável (`automation.id` ou `draft:<uuid>`) com cooldown de 5 s em relógio
+monotónico; o histórico é limitado a 50 runs. Persistência: migração 6 transaccional com rollback
+(migra v5 para `permissionsVersion = 0`) e exportação `schemaVersion: 4` que aceita 1–4, rejeita
+versões futuras e verifica referências de condição órfãs antes de gravar
+(`migration6PreservesV5AutomationsAsLegacy`, `migration6RollsBackOnFailure`,
+`rejectsDanglingAutomationReferences`, `draftRepeatIsRefusedInProduction`).
+
+**Riscos residuosos (disposição na tabela abaixo):** registos legados com ids de condição órfãos
+são recusados ao regravar (sem saneamento na migração 6); a mensagem de consentimento é imprecisa
+numa automatização nova; `consentValid()` lê SQLite na thread da interface; `repeat()` depende de
+uma fonte em memória e não funciona após reinício; rascunhos não são repetíveis por decisão de
+segurança; os gatilhos automáticos carecem de observação em compositor real.
+
 ## 6. Qualidade do processo (achados deferidos relevantes para release)
 
 - Existe deriva de formatação pré-existente: 74 violações em 8 ficheiros de
@@ -389,6 +440,19 @@ significa evidência observada; `Aceite` é uma decisão de MVP, não uma confir
 | 3.3 | `listDisplays`, restauro por perfil, dois monitores físicos, escala mista, GTK/XWayland | Não verificado (`unverified`) | `ctest` 16/16 em dev e release + `node --check`; interface do editor em Wayland real. Nenhuma prova de compositor para inventário/perfis; ver `docs/capability-matrix.md`. |
 | 3.3 | Campos escuros no tema `Light` | Diferido (UX) | `task5-editor-light.png` mostra a limitação pré-existente do estilo KDE; a validação C++ não é afectada. |
 
+## Disposição dos riscos residuais da Fase 5 (2026-11-28)
+
+| § | Achado residual | Estado | Disposição e evidência |
+|---|---|---|---|
+| 5.1 | Ids de condição órfãos em automatização legada ao regravar | Aceite / Documentado | `validConditionReferences()` recusa a gravação com mensagem accionável; a migração 6 não faz saneamento de dados e não existe migração de limpeza. A importação de esquema 4 já verifica as referências antes de gravar (`rejectsDanglingAutomationReferences`). Sem dados de uma versão publicada para medir incidência; ADR-0009. |
+| 5.1 | Aviso de consentimento impreciso para automatização nova | Aceite / Documentado | A mensagem «Configuração alterada: consentimento revogado…» também aparece no primeiro guardar com gatilho que exige consentimento. O comportamento de revogação/exigência está correcto; apenas o texto é enganador. ADR-0009. |
+| 5.1 | `consentValid()` faz leitura SQLite síncrona na thread da interface | Aceite / Documentado | Consulta curta e local, usada como única fonte da regra na UI; não foi medida em carga e pode atrasar um frame se o repositório ficar lento. Não há chamada de rede nem I/O longo; ADR-0009. |
+| 5.1 | `repeat()` não funciona para runs de sessões anteriores do motor | Aceite / Documentado | O histórico persistido não inclui a fonte do run (`m_runSources` em memória); a repetição falha fechada com erro explícito em vez de reutilizar dados incompletos. ADR-0009. |
+| 5.1 | Repetição de rascunho recusada | Decisão de segurança | Sem registo gravado não há como reavaliar consentimento/permissões; mensagem «Guarde a automatização primeiro.» (`draftRepeatIsRefusedInProduction`). |
+| 5.1 | `setDesktop` sem backend; sem execução de plugins nem atalhos globais | Fora do âmbito / Verificado como falha explícita | A acção pede confirmação e falha com «troca de área de trabalho indisponível». Plugins continuam declarativos e o atalho é app-local (Fase 6, não iniciada). |
+| 5.1 | Gatilhos automáticos não observados no compositor | `unverified` | `unit-tested` (11 casos em `automation-triggers`) e lista de registos visível na interface em Wayland real (`p5-automation-*.png`, capturas da Task 4); nenhum disparo automático foi provocado em Plasma Wayland nesta task. |
+| 5.1 | `clang-tidy` com compile DB original | Ferramenta / sem erro de código | Termina com código 1 apenas por `unknown argument: '-mno-direct-extern-access'` (flag GCC). Com a compile DB filtrada usada no CI, 0 erros; saídas reais em `docs/TESTING.md`. |
+
 Referências de linha desactualizadas foram corrigidas nesta secção (`activation_service.cpp`,
 `automation_engine.cpp`, `xdg_desktop_entry.cpp`, `workspace_serializer.cpp`,
 `workspace_repository.cpp`, `plugin_registry.cpp`, `main.cpp`, `kwin_window_backend.h`) e as
@@ -405,12 +469,17 @@ atribuição global conservadora com falha explícita, verificação de UID e li
 achados que podiam ser fechados e deu estado aos restantes na tabela acima; nenhum risco
 `Não verificado` é apresentado como protecção existente. A Fase 4 acrescentou validação em C++ para
 perfis/regras, igualdade exacta, compatibilidade falha fechada e esquema/migração versionados, com
-os riscos próprios registados em §3.3 e na tabela final. A QA registou **16/16** alvos em dev e
-release, 0 erros de análise estática e validadores limpos (`docs/TESTING.md`).
+os riscos próprios registados em §3.3 e na tabela final. A Fase 5 acrescentou dados orientados a
+dados (sem expressões), condições por id, consentimento por revisão, permissões v1 *fail-closed*,
+repetição só de `Completed` e migração 6/esquema 4 versionados, com os riscos dispostos na tabela
+da Fase 5 e em ADR-0009. A QA final da Fase 5 registou **17/17** alvos em dev e release, 0 erros
+de análise estática com compile DB filtrada e validadores limpos (`docs/TESTING.md`).
 
 Antes de uma publicação ampla devem ser priorizados: vinculação da confiança ao conteúdo dos
 manifestos (antes de qualquer plugin nativo), validação com dois monitores físicos, escala mista e
-janelas GTK/XWayland/transitórias, um ponto de reaplicação de permissões para `-wal`/`-shm`, e os
-três fechos da Fase 4 (remoção na interface, gravação composta transaccional e `listDisplays` em
-KWin real). A próxima fase recomendada é a validação real multi-monitor/escala mista e o
-endurecimento da edição — sem iniciar backends GNOME/Sway/Hyprland nem execução de plugins.
+janelas GTK/XWayland/transitórias, um ponto de reaplicação de permissões para `-wal`/`-shm`, os
+fechos da Fase 4 (gravação composta transaccional e `listDisplays` em KWin real) e os limites da
+Fase 5 (saneamento de ids órfãos, texto do aviso de consentimento, leitura síncrona em `consentValid()`
+e repetição após reinício do motor). A próxima fase recomendada é a Fase 6 — atalhos globais via
+`GlobalAccel` e execução de plugins apenas com decisão de segurança explícita — sem iniciar
+backends GNOME/Sway/Hyprland.

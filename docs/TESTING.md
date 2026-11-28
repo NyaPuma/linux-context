@@ -570,3 +570,113 @@ ligados em C++/QML e têm cobertura `unit-tested`, mas a sua interação não fo
 em Wayland real; `saveLayoutDraft` não é transaccional e pode deixar escrita parcial; uma recaptura
 substitui as regras do perfil corrente e reporta isso em `layoutStatus`; no tema `Light` os campos
 mantêm a paleta escura. Nada disto é anunciado como concluído.
+
+## Fase 5 — conclusão da automatização (QA final, 2026-11-28)
+
+Comandos executados neste branch (`phase5-automation`, HEAD `bbdb209`), com saídas reais — nada
+abaixo é extrapolado de execuções anteriores. Os quatro graus de evidência mantêm o significado
+definido em ADR-0007 e aplicado sem alteração em ADR-0008 e ADR-0009.
+
+### Configure, build e testes (grafo `unit-tested`)
+
+```text
+cmake --preset dev && cmake --build --preset dev -j 4 && ctest --preset dev --output-on-failure
+  exit 0; -- Configuring done; -- Generating done
+  100% tests passed out of 17; Total Test time (real) =   6.54 sec
+    1/17 appstreamtest,  2/17 workspace-repository, 3/17 workspace-list-model,
+    4/17 workspace-serializer, 5/17 schema-migrations, 6/17 activation-service,
+    7/17 window-protocol, 8/17 layout-compatibility, 9/17 settings,
+   10/17 automation-engine, 11/17 plugin-registry, 12/17 desktop-environment,
+   13/17 window-identity, 14/17 window-matcher, 15/17 window-startup-tracker,
+   16/17 instance-controller, 17/17 automation-triggers
+cmake --preset release && cmake --build --preset release -j 4 && ctest --preset release --output-on-failure
+  exit 0; 100% tests passed out of 17; Total Test time (real) =   6.24 sec
+```
+
+Contagens directas dos binários em `build/dev/bin` (saída `Totals:`): `tst_automation_engine`
+**29 passed, 0 failed**, `tst_automation_triggers` **11 passed, 0 failed**,
+`tst_workspace_serializer` **28 passed, 0 failed** e `tst_schema_migrations` **20 passed, 0 failed**.
+A cobertura nova inclui substituição válida/desconhecida/malformada, revalidação após substituição,
+os quatro operadores de condição e reservados `lc.*`, permissões v0/v1, confirmação, repetição de
+`Completed` com novo UUID, cooldown/reentrância, recusa de rascunho, revogação de consentimento,
+validação e isolamento do editor, migração 6 com rollback, esquema 4 com importação de 1–4 e
+rejeição de referências órfãs, e observadores de ficheiro/temporizador com consentimento revogado.
+
+### Formatação, análise estática e validadores
+
+```text
+git clang-format --diff HEAD            -> exit 0; "no modified files to format"
+git diff --check                        -> exit 0
+clang-tidy -p /tmp/opencode/phase5qa/compile-db --quiet --warnings-as-errors=
+  (22 ficheiros src/*.cpp; compile DB filtrada como no CI: -mno-direct-extern-access removido)
+  exit 0; 260 linhas "warning:", 0 erros (101 mensagens únicas, maioria estilo/complexidade
+  pré-existente: trailing comma, parâmetros por valor, complexidade cognitiva)
+clazy-standalone -p /tmp/opencode/phase5qa/compile-db (mesmos 22 ficheiros src/*.cpp)
+  exit 0; 373 linhas "warning:", 0 erros (14 mensagens únicas; 130 linhas são ruído
+  -Wunknown-warning-option / -Wlogical-op de flag GCC)
+/usr/lib/qt6/bin/qmllint -E src/qml/*.qml
+  exit 0; 0 linhas "Error:"; 736 avisos (734 `unqualified` de context properties injectadas
+  por C++, 1 `missing-property`, 1 `Quick.layout-positioning`); a contagem de 22 linhas com
+  a palavra "error" é apenas código como `clearError`/`errorMessage`, não diagnósticos
+  (`qmllint` não está no PATH; o caminho real é /usr/lib/qt6/bin/qmllint)
+appstreamcli validate --no-net org.linuxcontext.LinuxContext.metainfo.xml
+  exit 0; "✔ Validação bem sucedida: redundante: 1"
+desktop-file-validate org.linuxcontext.LinuxContext.desktop -> exit 0; sem saída
+msgfmt --check --check-header -o /dev/null po/linux-context.pot
+  exit 0; 4 avisos de cabeçalho predefinido
+node --check src/infrastructure/kwin/script/contents/code/main.js -> exit 0
+python3 JSON check (CMakePresets.json) -> OK
+
+# Verificação da causa do código de saída 1 com a compile DB original:
+clang-tidy -p build/dev --quiet --warnings-as-errors= src/main.cpp
+  exit 1; único "error:" é "unknown argument: '-mno-direct-extern-access'
+  [clang-diagnostic-error]" (flag exclusiva do GCC). Com a DB filtrada, este ficheiro
+  e os restantes 21 terminam sem erros.
+```
+
+### Evidência visual (capturas da Task 4; nenhuma captura nova nesta task)
+
+Sessão da Task 4: `XDG_SESSION_TYPE=wayland`, `WAYLAND_DISPLAY=wayland-1`,
+`XDG_CURRENT_DESKTOP=KDE`, KWin 6.8.3, acessibilidade ligada, com `XDG_DATA_HOME`/`XDG_CONFIG_HOME`
+isolados. **Nesta Task 5 não foi aberta a aplicação nem feita qualquer verificação visual nova**;
+as quatro imagens abaixo são cópias das capturas reais obtidas na Task 4 e guardadas agora em
+`docs/screenshots/` para não dependerem de directórios temporários.
+
+| Captura (origem em `/tmp/kwin-mcp-screenshots-*`) | O que mostra |
+|---|---|
+| `docs/screenshots/p5-automation-editor-fixwave.png` (`ipfun3m2/screenshot_20261128_134317.png`) | Página **Automatizações** com secções de variáveis, condições, gatilho/consentimento, permissões concedidas e por acção, estados vazios e botões desactivados até haver uma acção. |
+| `docs/screenshots/p5-automation-condition-ids.png` (`ipfun3m2/screenshot_20261128_134741.png`) | Variável `alvo`, duas condições com UUIDs completos e campo de IDs de condição na acção, vindos do SQLite. |
+| `docs/screenshots/p5-automation-trigger-selection.png` (`ipfun3m2/screenshot_20261128_135535.png`) | Selecção do gatilho (`Manual`, `Início de sessão`, `Ficheiro criado`, `Temporizador`) com variável e condição carregadas. |
+| `docs/screenshots/p5-automation-saved-run-history.png` (`b8v4v372/screenshot_20261128_130334.png`) | «Automatização guardada.», revisão de consentimento, item na lista e histórico com um run `Completed` e botão **Repetir**. |
+
+A Task 4 também verificou em Wayland real (via AT-SPI, com `ydotool` apenas para o ponteiro) a
+alternância Light/Dark na página do editor e o fluxo completo: criar contexto, abrir
+automatizações, adicionar variável/acção, guardar, executar rascunho e gravada, e carregar o
+histórico; «Repetir» criou um novo run (`13:06:10.634Z`) a partir de um run gravado concluído.
+A alteração de gatilho seguida de consentimento no mesmo guardar revogou o consentimento
+(mensagem de aviso e caixa reposta); um segundo guardar voltou a gravar
+`consentRevisionAtGrant`. Nenhum erro ficou no log da aplicação nesses fluxos. Capturas adicionais
+da Task 4: `/tmp/kwin-mcp-screenshots-b8v4v372/screenshot_20261128_125155_000_700ms.png` (editor,
+tema claro/estados vazios) e `.../screenshot_20261128_131054.png` (tema escuro). Estes caminhos
+temporários não são cópias versionadas; as quatro imagens copiadas para `docs/screenshots/` são a
+referência estável.
+
+### Graus de evidência da Fase 5 e por fazer
+
+- `unit-tested`: 17/17 alvos em dev e release; motor, gatilhos, migração 6, esquema 4, permissões,
+  consentimento por revisão e repetição.
+- `simulated backend`: launcher/repositório falsos nos testes C++ do motor e do dispatcher, com
+  bases SQLite temporárias, pasteiras reais e `QTimer`.
+- `actual compositor verification`: apenas a interface do editor de automatizações e o fluxo de
+  gravação/repetição em Plasma Wayland real (capturas acima, obtidas na Task 4). Nenhum gatilho
+  automático foi disparado no compositor nesta fase.
+- `unverified`: disparo automático de `SessionStart`/`FileAppeared`/`Timer` em Plasma Wayland,
+  repetição após reinício do motor, dois monitores físicos, escala mista, GTK/XWayland/transitórias,
+  plugins executados e atalhos globais. Nada disto é anunciado como suporte validado.
+
+Limitações documentadas em ADR-0009 e na disposição final de `docs/SECURITY_AUDIT.md`: ids de
+condição órfãos em registos legados são recusados ao regravar (sem migração de saneamento), o aviso
+de consentimento é impreciso para automatização nova, `consentValid()` faz leitura SQLite na thread
+da interface, `repeat()` não funciona para runs de sessões anteriores do motor e recusa rascunhos
+por decisão de segurança, `setDesktop` continua sem backend, e `clang-tidy` com a compile DB
+original falha apenas pela flag GCC-only `-mno-direct-extern-access` (0 erros de código).
