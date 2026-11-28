@@ -2,7 +2,7 @@
 
 Estado em 2026-11-28 (versão `0.1.0`, branch `phase8-release`). Só está marcado o que tem código,
 teste ou evidência real produzida neste repositório; as secções de evidência registam os comandos
-executados na Task 13 e nas Tasks 1–3 da Fase 8. Itens em aberto mantêm-se por fazer ou **bloqueados**.
+executados na Task 13 e nas Tasks 1–4 da Fase 8. Itens em aberto mantêm-se por fazer ou **bloqueados**.
 
 ## Produto
 
@@ -14,7 +14,7 @@ executados na Task 13 e nas Tasks 1–3 da Fase 8. Itens em aberto mantêm-se po
 
 ## Qualidade
 
-- [x] Build limpo em Debug e Release. `cmake --preset dev`/`cmake --build --preset dev` e `cmake --preset release`/`cmake --build --preset release` concluídos sem erros na Task 13.
+- [x] Build limpo em Debug e Release. `cmake --preset dev`/`cmake --build --preset dev` e `cmake --preset release`/`cmake --build --preset release` concluídos sem erros na Task 13 e repetidos com sucesso na Task 4.
 - [x] CTest aprovados: **21/21** em `ctest --preset dev --output-on-failure` e **21/21** em `ctest --preset release --output-on-failure` na QA final da Fase 8 (16,87 s e 18,91 s; Tasks 1 e 2 também registaram 21/21 em dev). Os 11/11 da Task 13 e os 19/19 da Fase 6 ficam apenas na secção histórica de evidência abaixo. Sem suíte QML automatizada: a interface foi verificada em sessão Wayland real.
 - [ ] Testes na versão mínima e versão actual de Plasma suportadas. Só KWin 6.8.3 / Plasma actual foi exercitado.
 - [ ] Testes em Wayland e XWayland. Só Wayland nativo foi testado; XWayland serve apenas como comparação, nunca como base de conclusão.
@@ -50,7 +50,7 @@ Comandos executados de verdade, com os respectivos resultados:
 - `clazy`: o wrapper `clazy` 1.17 falha com `unsupported option '-p'`/`unknown argument '--quiet'` neste ambiente; `clazy-standalone -p /tmp/compile-db` sobre os mesmos 17 ficheiros correu com exit 0, **34 avisos únicos, 0 erros de compilação** (principalmente `range-loop-detach` e `empty-qstringliteral`), com ruído de `-Wlogical-op` (flag só do GCC) sem impacto.
 - `appstreamcli validate --no-net org.linuxcontext.LinuxContext.metainfo.xml` — exit 0, «Validação bem sucedida: redundante: 1». `desktop-file-validate org.linuxcontext.LinuxContext.desktop` — exit 0, sem saída. `msgfmt --check --check-header -o /dev/null po/linux-context.pot` — exit 0, 4 avisos de cabeçalho ainda com valores iniciais (`PO-Revision-Date`, `Last-Translator`, `Language-Team`, `Language`). `python3 -c 'import json; json.load(open("CMakePresets.json"))'` — exit 0.
 - `git clang-format --diff HEAD` — «clang-format did not modify any files», exit 0 (diff de formatação limpo).
-- **Não executados / indisponíveis (sem sucesso inventado):** `qmllint` não está no `PATH` mas existe em `/usr/lib/qt6/bin/qmllint` e correu na verificação final da Fase 8 (ver secção abaixo); `flatpak-builder` não está instalado (`command -v` não encontra); a validação YAML com PyYAML falhou localmente com `ModuleNotFoundError: No module named 'yaml'` (o CI instala `python-yaml`), pelo que os dois ficheiros YAML não foram validados por parser nesta máquina; GitHub Actions não é executável localmente; build Flatpak não executado; assinatura de artefactos exige chave/credenciais, e a revisão **jurídica formal** das licenças (incluindo a redistribuição de dependências) exige decisão — a revisão com evidência das licenças declaradas já foi concluída (item «Qualidade» acima); XWayland e backends GNOME/Sway/Hyprland exigem ambientes ou POCs não disponíveis. As fases 7 e 8 da roadmap permanecem por concluir.
+- **Não executados / indisponíveis (sem sucesso inventado):** `qmllint` não está no `PATH` mas existe em `/usr/lib/qt6/bin/qmllint` e correu na verificação final da Fase 8 (ver secção abaixo); `flatpak-builder` não está instalado (`command -v` não encontra); a validação YAML com PyYAML falhou localmente com `ModuleNotFoundError: No module named 'yaml'` (o CI instala `python-yaml`), pelo que os dois ficheiros YAML não foram validados por parser nesta máquina; GitHub Actions não é executável localmente; build Flatpak não executado; assinatura de artefactos exige chave/credenciais, e a revisão **jurídica formal** das licenças (incluindo a redistribuição de dependências) exige decisão — a revisão com evidência das licenças declaradas já foi concluída (item «Qualidade» acima); XWayland e backends GNOME/Sway/Hyprland exigem ambientes ou POCs não disponíveis. Nessa altura as fases 7 e 8 da roadmap permaneciam por concluir.
 
 ## Evidência produzida nas Tasks 1–3 da Fase 8 (2026-11-28)
 

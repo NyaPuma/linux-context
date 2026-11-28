@@ -230,13 +230,14 @@ evidência (ADR-0007) mantêm-se: servidor IPC falso é `unit-tested`, nunca evi
 Decisões e fontes em `docs/decisions/ADR-0011-portability.md`.
 
 **Saída:** investigação e contratos IPC testados, sem reivindicar cobertura Linux mais ampla;
-próxima fase recomendada é a Fase 8 (lançamento) **apenas após** POC real por compositor.
+a preparação da Fase 8 (lançamento) ficou concluída, mas a publicação depende de POC real por
+compositor.
 
 ## Fase 8 — lançamento
 
 - [x] Auditoria de segurança e privacidade (`docs/SECURITY_AUDIT.md`) e revisão das licenças **declaradas pelos pacotes instalados** com evidência real em `docs/DEPENDENCIES.md` (16 pacotes). A revisão jurídica formal e a redistribuição de dependências permanecem fora do âmbito.
 - [x] Testes de upgrade de base de dados e recuperação: v1 representativa → v6 com workspaces/layouts/perfis/regras/automações preservados e rollback explícito em JSON corrompido (Migração 4). Não existe BD v1 publicada, logo não há upgrade a partir de uma release real.
-- [x] AppStream metainfo, ícone SVG, template de tradução, guia de utilizador, notas de versão e guia de migração presentes e validados.
+- [x] Metadados validados por ferramenta: AppStream metainfo, ícone SVG e template de tradução (POT). Guia de utilizador, notas de versão e guia de migração presentes e revistos por leitura, não validados por ferramenta.
 - [x] Processo de release documentado em `docs/RELEASE_PROCESS.md`, com comandos reproduzíveis de build/teste/validação, `git tag -s` e `sha256sum`, e com os itens não executados assinalados.
 - [x] Política de suporte e canal de bugs sem telemetria obrigatória: `docs/SUPPORT_POLICY.md` e GitHub Issues derivado do remote real.
 - [ ] **Bloqueado:** nome, identificador reverse-DNS e domínio confirmados. `org.linuxcontext.LinuxContext` e `linuxcontext.org` são provisórios; sem isso não há publicação.

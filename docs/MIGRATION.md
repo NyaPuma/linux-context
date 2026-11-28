@@ -15,7 +15,10 @@ upgrade constrói uma base de dados v1 **representativa**, à mão, com três wo
 (incluindo descrição vazia e acentuação/Unicode), aplica todas as migrações até v6 e
 verifica os dados. Ver `tests/tst_schema_migrations.cpp`, slots
 `upgradesRepresentativeV1DatabaseThroughV6()` e
-`recoversFromCorruptLayoutRowWithRollback()`.
+`recoversFromCorruptLayoutRowWithRollback()`. A fixture v1 é sem versão registada (nenhuma linha
+em `schema_migrations`), pelo que o slot prova a transição de uma estrutura em forma v1 até v6 e
+a reaplicação da migração 1; os percursos de retoma com versão já registada são exercitados pelas
+fixtures v3/v4 nos slots de rollback; não existe BD v1 publicada.
 
 ## Migrações SQLite 1 → 6
 

@@ -914,7 +914,8 @@ Comandos executados neste worktree (`phase8-release`), com saídas reais — nad
 extrapolado de fases anteriores. Ambiente: CachyOS/Arch, GCC 16.2.1, LLVM/Clang 23.1.5,
 CMake 4.5.1, Qt 6.12.1, KF6 6.32.0, Plasma Wayland com KWin 6.8.3. Os logs completos destas
 execuções ficaram em `/tmp/opencode/phase8qa/` (ficheiros locais, não artefactos versionados);
-o comportamento a seguir na publicação está em `docs/RELEASE_PROCESS.md`. Nesta task não houve
+uma transcrição versionada das saídas está em `docs/evidence/phase8-final-qa.log`.
+O comportamento a seguir na publicação está em `docs/RELEASE_PROCESS.md`. Nesta task não houve
 alteração de código C++/QML, apenas documentação — não foi aberta a aplicação nem feita qualquer
 captura nova.
 

@@ -31,7 +31,9 @@ release: 100% tests passed out of 21   (Total Test time (real) =  18.91 sec)
 
 Os 21 alvos são os mesmos em dev e release; os slots de upgrade/recuperação da Fase 8 foram
 acrescentados ao alvo existente `schema-migrations`, sem novo alvo CTest. Saídas completas em
-`docs/TESTING.md` (secção da Fase 8).
+`docs/TESTING.md` (secção da Fase 8); a transcrição versionada está em
+`docs/evidence/phase8-final-qa.log`. Os logs crus ficam em `/tmp/opencode/phase8qa/` e não são
+versionados.
 
 ## 2. Formatação e análise estática
 
@@ -63,6 +65,23 @@ PY
 FILES=$(find src -name '*.cpp' | sort)
 clang-tidy -p /tmp/opencode/phase8qa/compile-db --quiet --warnings-as-errors= $FILES
 clazy-standalone -p /tmp/opencode/phase8qa/compile-db $FILES
+```
+
+Nesta máquina a invocação única do `clang-tidy` com os 26 ficheiros é demasiado lenta. A variante
+reproduzível usada na verificação final analisa um ficheiro por invocação, em quatro grupos
+paralelos, sem alterar CHECKS nem compile database:
+
+```sh
+FILES=$(find src -name '*.cpp' | sort)
+printf '%s\n' $FILES | split -n l/4 -d - /tmp/opencode/phase8qa/tidy-group-
+for group in /tmp/opencode/phase8qa/tidy-group-*; do
+  while read -r file; do
+    clang-tidy -p /tmp/opencode/phase8qa/compile-db --quiet --warnings-as-errors= "$file" \
+      >> /tmp/opencode/phase8qa/clang-tidy-final-summary.log 2>&1
+  done < "$group" &
+done
+wait
+# Repetir isoladamente os ficheiros interrompidos por sinal (4 nesta verificação)
 ```
 
 Nesta verificação a compile database tinha 126 entradas (126 filtradas); os 26 ficheiros
