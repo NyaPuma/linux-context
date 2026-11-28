@@ -10,6 +10,7 @@
 #include <QPair>
 #include <QStringList>
 #include <QVariantList>
+#include <QVariantMap>
 #include <functional>
 
 // Estado de leitura exposto às condições como lc.lastRunStatus / lc.lastActionIndex.
@@ -36,7 +37,7 @@ class AutomationEngine final : public QObject {
     // Entrada para gatilhos automáticos: reentrância e cooldown por chave estável.
     [[nodiscard]] QString run(const Automation& automation, const QString& guardKey,
                               Callback callback = {}, bool consentGiven = false);
-    [[nodiscard]] QString repeat(const QString& runId);
+    Q_INVOKABLE QString repeat(const QString& runId);
     [[nodiscard]] EngineState engineState() const;
     [[nodiscard]] static TriggerKind triggerKindOf(const QString& trigger);
     void setCooldownMs(int cooldownMs);
@@ -49,11 +50,18 @@ class AutomationEngine final : public QObject {
     void setConfirmationCallback(std::function<bool(const QString&)> callback);
     void setSaveError(const QString& message);
 
+    Q_INVOKABLE QString createId() const;
+    Q_INVOKABLE bool triggerRequiresConsent(const QString& trigger) const;
+    Q_INVOKABLE bool validateAutomationDraft(const QVariantMap& draft,
+                                             const QStringList& encodedActions);
+    Q_INVOKABLE QString saveAutomationDraft(const QString& workspaceId, const QString& id,
+                                            const QVariantMap& draft,
+                                            const QStringList& encodedActions);
+    QString runDraft(const QString& workspaceId, const QString& name, const QString& trigger,
+                     const QStringList& encodedActions, bool consentGiven);
     Q_INVOKABLE QString runDraft(const QString& workspaceId, const QString& name,
                                  const QString& trigger, const QStringList& encodedActions,
-                                 bool consentGiven);
-    QString runDraft(const QString& workspaceId, const QString& name, const QString& trigger,
-                     const QStringList& encodedActions, bool consentGiven, const QString& draftId);
+                                 bool consentGiven, const QString& draftId);
     Q_INVOKABLE QString runSaved(const QString& workspaceId, const QString& automationId,
                                  bool consentGiven);
     Q_INVOKABLE QString saveAutomation(const QString& workspaceId, const QString& id,
@@ -63,6 +71,7 @@ class AutomationEngine final : public QObject {
                                          bool consentGiven) const;
     Q_INVOKABLE QVariantList savedAutomations(const QString& workspaceId) const;
     Q_INVOKABLE void cancelRun(const QString& runId);
+    Q_INVOKABLE void clearError();
 
   Q_SIGNALS:
     void runFinished(const AutomationRun& run);
@@ -79,6 +88,26 @@ class AutomationEngine final : public QObject {
         EngineState state;
         int index = 0;
         bool failed = false;
+    };
+
+    // Campos ausentes do mapa significam "preservar" numa edição; presentes são validados.
+    struct DraftConfig final {
+        QString name;
+        QString trigger;
+        QString triggerPath;
+        int triggerIntervalMs = 0;
+        bool consentGiven = false;
+        QList<AutomationVariable> variables;
+        QList<AutomationCondition> conditions;
+        QStringList grantedPermissions;
+        QList<AutomationAction> actions;
+        QList<bool> actionHasExtras;
+        bool hasTriggerPath = false;
+        bool hasInterval = false;
+        bool hasConsent = false;
+        bool hasVariables = false;
+        bool hasConditions = false;
+        bool hasPermissions = false;
     };
 
     QString createPending(const Automation& automation, const QString& key, Callback callback,
@@ -105,6 +134,9 @@ class AutomationEngine final : public QObject {
     static QList<AutomationAction> decodeActions(const QStringList& encodedActions,
                                                  QStringList* errors,
                                                  QList<bool>* hasExtras = nullptr);
+    [[nodiscard]] bool readDraft(const QVariantMap& draft, const QStringList& encodedActions,
+                                 DraftConfig* result, QString* error) const;
+    [[nodiscard]] bool validTriggerConfig(const Automation& automation, QString* error) const;
 
     WorkspaceRepository* m_repository = nullptr;
     ApplicationLauncher* m_launcher = nullptr;

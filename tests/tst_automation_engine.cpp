@@ -6,12 +6,15 @@
 #include "infrastructure/workspace_repository.h"
 
 #include <QDir>
+#include <QMetaObject>
 #include <QSignalSpy>
 #include <QStringList>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTimer>
 #include <QUuid>
+#include <QVariantList>
+#include <QVariantMap>
 #include <algorithm>
 #include <functional>
 
@@ -83,6 +86,18 @@ const AutomationRun* findRun(const QList<AutomationRun>& runs, const QString& id
         }
     }
     return nullptr;
+}
+
+QVariantMap draftMap(const QString& name, const QString& trigger, int interval = 0,
+                     bool consent = false) {
+    QVariantMap result;
+    result.insert(QStringLiteral("name"), name);
+    result.insert(QStringLiteral("trigger"), trigger);
+    if (interval > 0) {
+        result.insert(QStringLiteral("triggerIntervalMs"), interval);
+    }
+    result.insert(QStringLiteral("consentGiven"), consent);
+    return result;
 }
 
 struct EngineFixture final {
@@ -994,6 +1009,191 @@ class AutomationEngineTest final : public QObject {
         QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 3000);
         QCOMPARE(finished.at(0).at(0).value<AutomationRun>().status, QStringLiteral("Completed"));
         QCOMPARE(fixture.launcher.targets, QStringList{QStringLiteral("app-free")});
+    }
+
+    void draftValidationRejectsUnsafeFields() {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        Database database(directory.filePath(QStringLiteral("engine.sqlite3")));
+        QString error;
+        QVERIFY2(database.initialize(&error), qPrintable(error));
+        WorkspaceRepository repository(&database);
+        QVERIFY2(repository.initialize(&error), qPrintable(error));
+        const auto workspace = repository.create(QStringLiteral("Validação"), QString(), &error);
+        QVERIFY2(workspace.has_value(), qPrintable(error));
+
+        AutomationEngine engine(&repository, nullptr, nullptr);
+        const QStringList actions =
+            encode(action(QStringLiteral("launch"), QStringLiteral("app-v")));
+        QVariantMap valid = draftMap(QStringLiteral("Válida"), QStringLiteral("manual"));
+        valid.insert(QStringLiteral("variables"),
+                     QVariantList{QVariantMap{{QStringLiteral("name"), QStringLiteral("alvo")},
+                                              {QStringLiteral("kind"), QStringLiteral("Text")},
+                                              {QStringLiteral("value"), QStringLiteral("abc")}}});
+        QVERIFY2(engine.validateAutomationDraft(valid, actions), qPrintable(engine.saveError()));
+        QVERIFY(engine.saveError().isEmpty());
+
+        const auto rejected = [&engine, &valid, &actions](const QString& key,
+                                                          const QVariant& value) {
+            QVariantMap invalid = valid;
+            invalid.insert(key, value);
+            return !engine.validateAutomationDraft(invalid, actions) &&
+                   !engine.saveError().isEmpty();
+        };
+        QVERIFY(
+            rejected(QStringLiteral("variables"),
+                     QVariantList{QVariantMap{{QStringLiteral("name"), QStringLiteral("1alvo")},
+                                              {QStringLiteral("kind"), QStringLiteral("Text")},
+                                              {QStringLiteral("value"), QStringLiteral("abc")}}}));
+        QVERIFY(
+            rejected(QStringLiteral("variables"),
+                     QVariantList{QVariantMap{{QStringLiteral("name"), QStringLiteral("alvo")},
+                                              {QStringLiteral("kind"), QStringLiteral("Text")},
+                                              {QStringLiteral("value"), QStringLiteral("a;b")}}}));
+        QVERIFY(rejected(
+            QStringLiteral("variables"),
+            QVariantList{QVariantMap{{QStringLiteral("name"), QStringLiteral("conta")},
+                                     {QStringLiteral("kind"), QStringLiteral("Number")},
+                                     {QStringLiteral("value"), QStringLiteral("não-numero")}}}));
+        QVERIFY(
+            rejected(QStringLiteral("variables"),
+                     QVariantList{QVariantMap{{QStringLiteral("name"), QStringLiteral("pasta")},
+                                              {QStringLiteral("kind"), QStringLiteral("Path")},
+                                              {QStringLiteral("value"), QStringLiteral("/etc")}}}));
+        QVERIFY(rejected(
+            QStringLiteral("conditions"),
+            QVariantList{QVariantMap{{QStringLiteral("id"), QStringLiteral("c-1")},
+                                     {QStringLiteral("variableName"), QStringLiteral("alvo")},
+                                     {QStringLiteral("op"), QStringLiteral("Regex")},
+                                     {QStringLiteral("value"), QString()}}}));
+        QVERIFY(rejected(QStringLiteral("conditions"),
+                         QVariantList{QVariantMap{
+                             {QStringLiteral("id"), QStringLiteral("c-1")},
+                             {QStringLiteral("variableName"), QStringLiteral("desconhecida")},
+                             {QStringLiteral("op"), QStringLiteral("Equals")},
+                             {QStringLiteral("value"), QString()}}}));
+        QVERIFY(
+            rejected(QStringLiteral("grantedPermissions"), QStringList{QStringLiteral("root")}));
+        QVERIFY(rejected(QStringLiteral("triggerPath"), QStringLiteral("/etc/alvo.txt")));
+        QVERIFY(!engine.validateAutomationDraft(
+            draftMap(QStringLiteral("Temporizado"), QStringLiteral("timer"), 1000), actions));
+        QVERIFY(!engine.saveError().isEmpty());
+        QVERIFY(repository.automations(workspace->id, &error).isEmpty());
+    }
+
+    void draftSavePersistsConfigurationAndWorkspaceIsolation() {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        Database database(directory.filePath(QStringLiteral("engine.sqlite3")));
+        QString error;
+        QVERIFY2(database.initialize(&error), qPrintable(error));
+        WorkspaceRepository repository(&database);
+        QVERIFY2(repository.initialize(&error), qPrintable(error));
+        const auto first = repository.create(QStringLiteral("Primeiro"), QString(), &error);
+        const auto second = repository.create(QStringLiteral("Segundo"), QString(), &error);
+        QVERIFY2(first.has_value() && second.has_value(), qPrintable(error));
+
+        AutomationEngine engine(&repository, nullptr, nullptr);
+        const QString conditionId = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        QVariantMap draft =
+            draftMap(QStringLiteral("Temporizada"), QStringLiteral("timer"), 120000, true);
+        draft.insert(QStringLiteral("workspaceId"), second->id);
+        draft.insert(QStringLiteral("triggerPath"),
+                     QString(QDir::homePath() + QStringLiteral("/lc-draft-entrada.txt")));
+        draft.insert(QStringLiteral("variables"),
+                     QVariantList{QVariantMap{{QStringLiteral("name"), QStringLiteral("pasta")},
+                                              {QStringLiteral("kind"), QStringLiteral("Path")},
+                                              {QStringLiteral("value"), QDir::homePath()}}});
+        draft.insert(QStringLiteral("conditions"),
+                     QVariantList{QVariantMap{
+                         {QStringLiteral("id"), conditionId},
+                         {QStringLiteral("variableName"), QStringLiteral("lc.lastRunStatus")},
+                         {QStringLiteral("op"), QStringLiteral("IsSet")},
+                         {QStringLiteral("value"), QString()}}});
+        draft.insert(QStringLiteral("grantedPermissions"), QStringList{QStringLiteral("launch")});
+
+        AutomationAction encoded = action(QStringLiteral("launch"), QStringLiteral("app-draft"));
+        encoded.conditions = {conditionId};
+        encoded.requiredPermissions = {QStringLiteral("launch")};
+        encoded.confirmBeforeRun = true;
+        const QString id = engine.saveAutomationDraft(first->id, {}, draft, encode(encoded));
+        QVERIFY2(!id.isEmpty(), qPrintable(engine.saveError()));
+        QVERIFY(repository.automations(second->id, &error).isEmpty());
+
+        QList<Automation> stored = repository.automations(first->id, &error);
+        QCOMPARE(stored.size(), 1);
+        const Automation& saved = stored.constFirst();
+        QCOMPARE(saved.triggerPath,
+                 QString(QDir::homePath() + QStringLiteral("/lc-draft-entrada.txt")));
+        QCOMPARE(saved.triggerIntervalMs, 120000);
+        QVERIFY(saved.consentGiven);
+        QCOMPARE(saved.consentRevisionAtGrant, static_cast<qint64>(saved.consentRevision));
+        QCOMPARE(saved.permissionsVersion, 1);
+        QCOMPARE(saved.grantedPermissions, (QStringList{QStringLiteral("launch")}));
+        QCOMPARE(saved.variables.size(), 1);
+        QCOMPARE(saved.conditions.first().id, conditionId);
+        QCOMPARE(saved.actions.first().conditions, (QStringList{conditionId}));
+        QCOMPARE(saved.actions.first().requiredPermissions,
+                 (QStringList{QStringLiteral("launch")}));
+        QVERIFY(saved.actions.first().confirmBeforeRun);
+
+        const quint64 revision = saved.consentRevision;
+        QVERIFY(!engine.saveAutomationDraft(first->id, id, draft, encode(encoded)).isEmpty());
+        stored = repository.automations(first->id, &error);
+        QCOMPARE(stored.constFirst().consentRevision, revision);
+
+        QVariantMap changed = draft;
+        changed.insert(QStringLiteral("trigger"), QStringLiteral("manual"));
+        changed.insert(QStringLiteral("consentGiven"), false);
+        QVERIFY(!engine.saveAutomationDraft(first->id, id, changed, encode(encoded)).isEmpty());
+        stored = repository.automations(first->id, &error);
+        QCOMPARE(stored.constFirst().consentRevision, revision + 1);
+        QCOMPARE(stored.constFirst().consentRevisionAtGrant, -1);
+        QVERIFY(!stored.constFirst().consentGiven);
+    }
+
+    void editorInvokablesAreExposedToQml() {
+        EngineFixture fixture;
+        fixture.engine.setCooldownMs(0);
+        QString id;
+        QVERIFY(QMetaObject::invokeMethod(&fixture.engine, "createId", Q_RETURN_ARG(QString, id)));
+        QVERIFY(!QUuid::fromString(id).isNull());
+
+        bool needsConsent = false;
+        QVERIFY(QMetaObject::invokeMethod(&fixture.engine, "triggerRequiresConsent",
+                                          Q_RETURN_ARG(bool, needsConsent),
+                                          Q_ARG(QString, QStringLiteral("timer"))));
+        QVERIFY(needsConsent);
+
+        QVariantMap draft = draftMap(QStringLiteral("Rascunho"), QStringLiteral("manual"));
+        const QStringList actions =
+            encode(action(QStringLiteral("launch"), QStringLiteral("app-qml")));
+        bool accepted = false;
+        QVERIFY(QMetaObject::invokeMethod(&fixture.engine, "validateAutomationDraft",
+                                          Q_RETURN_ARG(bool, accepted), Q_ARG(QVariantMap, draft),
+                                          Q_ARG(QStringList, actions)));
+        QVERIFY(accepted);
+
+        const QString stableId = id;
+        QString runId;
+        QVERIFY(QMetaObject::invokeMethod(
+            &fixture.engine, "runDraft", Q_RETURN_ARG(QString, runId),
+            Q_ARG(QString, QStringLiteral("ws-qml")), Q_ARG(QString, QStringLiteral("Rascunho")),
+            Q_ARG(QString, QStringLiteral("manual")), Q_ARG(QStringList, actions),
+            Q_ARG(bool, false), Q_ARG(QString, stableId)));
+        QVERIFY(!runId.isEmpty());
+        QTRY_COMPARE_WITH_TIMEOUT(fixture.engine.history().size(), 1, 3000);
+        QCOMPARE(fixture.engine.history().constFirst().status, QStringLiteral("Completed"));
+
+        QString repeatedId;
+        QVERIFY(QMetaObject::invokeMethod(
+            &fixture.engine, "repeat", Q_RETURN_ARG(QString, repeatedId), Q_ARG(QString, runId)));
+        QVERIFY(!repeatedId.isEmpty());
+        QVERIFY(QMetaObject::invokeMethod(&fixture.engine, "repeat",
+                                          Q_RETURN_ARG(QString, repeatedId),
+                                          Q_ARG(QString, QStringLiteral("inexistente"))));
+        QVERIFY(repeatedId.isEmpty());
+        QVERIFY(!fixture.engine.saveError().isEmpty());
     }
 };
 

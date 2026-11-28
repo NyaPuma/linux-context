@@ -55,6 +55,6 @@ class AutomationTriggerDispatcher final : public QObject {
     QHash<QString, QTimer*> m_timers;
     QHash<QString, QString> m_paths;
     QHash<QString, Automation> m_automations;
-    QSet<QString> m_seenPaths;
+    QHash<QString, QSet<QString>> m_seenPaths;
     QList<Registration> m_registrations;
 };

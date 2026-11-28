@@ -404,6 +404,58 @@ class AutomationTriggersTest final : public QObject {
         QTest::qWait(100);
         QCOMPARE(finished.count(), 0);
     }
+
+    void samePathFiresForEachAutomation() {
+        Fixture fixture;
+        QVERIFY2(fixture.valid, qPrintable(fixture.error));
+        QTemporaryDir watched(QDir::homePath() + QStringLiteral("/lc-trigger-XXXXXX"));
+        QVERIFY(watched.isValid());
+
+        Automation first =
+            makeAutomation(QStringLiteral("file-shared-a"), fixture.workspaceId,
+                           QStringLiteral("fileAppeared"), QStringLiteral("app-shared-a"));
+        first.triggerPath = watched.path() + QStringLiteral("/entrada.txt");
+        Automation second = first;
+        second.id = QStringLiteral("file-shared-b");
+        second.actions.first().target = QStringLiteral("app-shared-b");
+        QVERIFY2(fixture.repository.saveAutomation(first, &fixture.error),
+                 qPrintable(fixture.error));
+        QVERIFY2(fixture.repository.saveAutomation(second, &fixture.error),
+                 qPrintable(fixture.error));
+
+        QSignalSpy finished(&fixture.engine, &AutomationEngine::runFinished);
+        fixture.dispatcher.registerTriggers();
+        QCOMPARE(statusFor(fixture.dispatcher, first.id), QStringLiteral("active"));
+        QCOMPARE(statusFor(fixture.dispatcher, second.id), QStringLiteral("active"));
+
+        touch(first.triggerPath);
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 2, 3000);
+        QVERIFY(fixture.launcher.targets.contains(QStringLiteral("app-shared-a")));
+        QVERIFY(fixture.launcher.targets.contains(QStringLiteral("app-shared-b")));
+    }
+
+    void symlinkOutsideAllowedRootIsRejected() {
+        Fixture fixture;
+        QVERIFY2(fixture.valid, qPrintable(fixture.error));
+        QTemporaryDir outside(QStringLiteral("/tmp/lc-outside-XXXXXX"));
+        QVERIFY(outside.isValid());
+        QTemporaryDir linkDirectory(QDir::homePath() + QStringLiteral("/lc-link-XXXXXX"));
+        QVERIFY(linkDirectory.isValid());
+        const QString linkPath = linkDirectory.path() + QStringLiteral("/atalho");
+        QVERIFY2(QFile::link(outside.path(), linkPath), qPrintable(linkDirectory.errorString()));
+
+        Automation automation =
+            makeAutomation(QStringLiteral("file-symlink"), fixture.workspaceId,
+                           QStringLiteral("fileAppeared"), QStringLiteral("app-symlink"));
+        automation.triggerPath = linkPath + QStringLiteral("/entrada.txt");
+        QVERIFY2(fixture.repository.saveAutomation(automation, &fixture.error),
+                 qPrintable(fixture.error));
+
+        fixture.dispatcher.registerTriggers();
+        QCOMPARE(statusFor(fixture.dispatcher, automation.id),
+                 QStringLiteral("trigger path invalid"));
+        QVERIFY(fixture.dispatcher.findChildren<QFileSystemWatcher*>().isEmpty());
+    }
 };
 
 QTEST_MAIN(AutomationTriggersTest)

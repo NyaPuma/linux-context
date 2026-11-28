@@ -5,6 +5,7 @@
 #include <QElapsedTimer>
 #include <QFileInfo>
 #include <QLoggingCategory>
+#include <QMetaType>
 #include <QRegularExpression>
 #include <QStandardPaths>
 #include <QTimer>
@@ -79,6 +80,92 @@ QString reservedValue(const QString& name, const EngineState& state, bool* found
     }
     *found = false;
     return {};
+}
+
+bool rejectDraft(QString* error, const QString& message) {
+    *error = message;
+    return false;
+}
+
+bool readStringField(const QVariantMap& source, const QString& key, int maxLength, QString* target,
+                     QString* error) {
+    const QVariant value = source.value(key);
+    if (!value.isValid()) {
+        return true;
+    }
+    if (value.typeId() != QMetaType::QString || value.toString().size() > maxLength) {
+        return rejectDraft(error, QStringLiteral("Campo '%1' inválido.").arg(key));
+    }
+    *target = value.toString();
+    return true;
+}
+
+bool readIntFieldValue(const QVariant& value, int minimum, int maximum, int* target,
+                       QString* error) {
+    bool ok = false;
+    const qint64 number = value.toLongLong(&ok);
+    if (!ok || value.typeId() == QMetaType::Bool || value.typeId() == QMetaType::QString ||
+        number < minimum || number > maximum) {
+        return rejectDraft(error, QStringLiteral("Valor numérico inválido."));
+    }
+    *target = static_cast<int>(number);
+    return true;
+}
+
+bool readBoolFieldValue(const QVariant& value, bool* target, QString* error) {
+    if (value.typeId() != QMetaType::Bool) {
+        return rejectDraft(error, QStringLiteral("Valor lógico inválido."));
+    }
+    *target = value.toBool();
+    return true;
+}
+
+bool readStringListValue(const QVariant& value, QStringList* target, QString* error) {
+    if (!value.isValid()) {
+        return true;
+    }
+    if (value.typeId() == QMetaType::QStringList) {
+        *target = value.toStringList();
+        return true;
+    }
+    if (value.typeId() != QMetaType::QVariantList) {
+        return rejectDraft(error, QStringLiteral("Lista de valores inválida."));
+    }
+    for (const QVariant& item : value.toList()) {
+        if (item.typeId() != QMetaType::QString) {
+            return rejectDraft(error, QStringLiteral("Lista de valores inválida."));
+        }
+        target->append(item.toString());
+    }
+    return true;
+}
+
+bool variablesDiffer(const QList<AutomationVariable>& lhs, const QList<AutomationVariable>& rhs) {
+    if (lhs.size() != rhs.size()) {
+        return true;
+    }
+    for (qsizetype index = 0; index < lhs.size(); ++index) {
+        if (lhs.at(index).name != rhs.at(index).name || lhs.at(index).kind != rhs.at(index).kind ||
+            lhs.at(index).value != rhs.at(index).value) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool conditionsDiffer(const QList<AutomationCondition>& lhs,
+                      const QList<AutomationCondition>& rhs) {
+    if (lhs.size() != rhs.size()) {
+        return true;
+    }
+    for (qsizetype index = 0; index < lhs.size(); ++index) {
+        if (lhs.at(index).id != rhs.at(index).id ||
+            lhs.at(index).variableName != rhs.at(index).variableName ||
+            lhs.at(index).op != rhs.at(index).op || lhs.at(index).value != rhs.at(index).value) {
+            return true;
+        }
+    }
+    return false;
 }
 
 } // namespace
@@ -189,12 +276,14 @@ QString AutomationEngine::run(const Automation& automation, Callback callback, b
 }
 
 QString AutomationEngine::repeat(const QString& runId) {
+    setSaveError({});
     const auto source = m_runSources.constFind(runId);
     const auto previous =
         std::find_if(m_runs.cbegin(), m_runs.cend(),
                      [&runId](const AutomationRun& run) { return run.id == runId; });
     if (source == m_runSources.cend() || previous == m_runs.cend() ||
         previous->status != QStringLiteral("Completed")) {
+        setSaveError(QStringLiteral("Só é possível repetir uma execução concluída."));
         qCWarning(automationEngine) << "Repetição recusada: execução inexistente ou não concluída.";
         return {};
     }
@@ -204,6 +293,7 @@ QString AutomationEngine::repeat(const QString& runId) {
     const QString key = m_keyByRunId.value(runId);
     QString reason;
     if (!canStart(key, &reason)) {
+        setSaveError(reason);
         qCWarning(automationEngine) << reason;
         return {};
     }
@@ -213,6 +303,7 @@ QString AutomationEngine::repeat(const QString& runId) {
         QString error;
         const QList<Automation> stored = m_repository->automations(automation.workspaceId, &error);
         if (!error.isEmpty()) {
+            setSaveError(QStringLiteral("Não foi possível validar a automatização para repetir."));
             qCWarning(automationEngine)
                 << "Repetição recusada: erro ao ler automatizações:" << error;
             return {};
@@ -222,6 +313,7 @@ QString AutomationEngine::repeat(const QString& runId) {
                 return item.id == automation.id;
             });
         if (found == stored.cend()) {
+            setSaveError(QStringLiteral("A automatização indicada já não existe."));
             qCWarning(automationEngine) << "Repetição recusada: automatização inexistente.";
             return {};
         }
@@ -230,6 +322,7 @@ QString AutomationEngine::repeat(const QString& runId) {
     const TriggerKind kind = triggerKindOf(automation.trigger);
     if (needsConsent(kind) && consentGiven &&
         automation.consentRevisionAtGrant != static_cast<qint64>(automation.consentRevision)) {
+        setSaveError(QStringLiteral("Gatilho requer consentimento actualizado."));
         return refuseRun(automation, key,
                          QStringLiteral("Gatilho requer consentimento actualizado."));
     }
@@ -345,48 +438,262 @@ void AutomationEngine::setSaveError(const QString& message) {
     Q_EMIT saveErrorChanged();
 }
 
-QString AutomationEngine::saveAutomation(const QString& workspaceId, const QString& id,
-                                         const QString& name, const QString& trigger,
-                                         const QStringList& encodedActions) {
+QString AutomationEngine::createId() const {
+    return QUuid::createUuid().toString(QUuid::WithoutBraces);
+}
+
+bool AutomationEngine::triggerRequiresConsent(const QString& trigger) const {
+    return needsConsent(triggerKindOf(trigger));
+}
+
+bool AutomationEngine::validTriggerConfig(const Automation& automation, QString* error) const {
+    const TriggerKind kind = triggerKindOf(automation.trigger);
+    if (!automation.triggerPath.trimmed().isEmpty()) {
+        EngineState state;
+        QString resolved;
+        if (!resolveVariables(automation.triggerPath, automation.variables, state, &resolved,
+                              error)) {
+            return false;
+        }
+        if (!QDir::isAbsolutePath(resolved) || !pathInsideAllowedRoots(resolved)) {
+            return rejectDraft(error,
+                               QStringLiteral("Caminho do gatilho fora das raízes permitidas."));
+        }
+    } else if (kind == TriggerKind::FileAppeared) {
+        return rejectDraft(error, QStringLiteral("Gatilho de ficheiro exige um caminho."));
+    }
+    if (automation.triggerIntervalMs > 0 &&
+        (automation.triggerIntervalMs < kMinAutomationIntervalMs ||
+         automation.triggerIntervalMs > kMaxAutomationIntervalMs)) {
+        return rejectDraft(error, QStringLiteral("Intervalo do temporizador inválido."));
+    }
+    return true;
+}
+
+bool AutomationEngine::readDraft(const QVariantMap& draft, const QStringList& encodedActions,
+                                 DraftConfig* result, QString* error) const {
+    DraftConfig parsed;
+    if (!readStringField(draft, QStringLiteral("name"), 128, &parsed.name, error) ||
+        parsed.name.trimmed().isEmpty()) {
+        if (error->isEmpty()) {
+            *error = QStringLiteral("A automatização precisa de um nome.");
+        }
+        return false;
+    }
+    if (!readStringField(draft, QStringLiteral("trigger"), 32, &parsed.trigger, error)) {
+        return false;
+    }
+    parsed.trigger = parsed.trigger.trimmed().toLower();
+    const TriggerKind kind = triggerKindOf(parsed.trigger);
+    if (kind == TriggerKind::Manual && parsed.trigger != QStringLiteral("manual")) {
+        return rejectDraft(error, QStringLiteral("Gatilho desconhecido."));
+    }
+
+    parsed.hasTriggerPath = draft.contains(QStringLiteral("triggerPath"));
+    if (parsed.hasTriggerPath &&
+        !readStringField(draft, QStringLiteral("triggerPath"), 256, &parsed.triggerPath, error)) {
+        return false;
+    }
+    parsed.hasInterval = draft.contains(QStringLiteral("triggerIntervalMs"));
+    if (parsed.hasInterval &&
+        !readIntFieldValue(draft.value(QStringLiteral("triggerIntervalMs")), 0,
+                           kMaxAutomationIntervalMs, &parsed.triggerIntervalMs, error)) {
+        return false;
+    }
+    parsed.hasConsent = draft.contains(QStringLiteral("consentGiven"));
+    if (parsed.hasConsent && !readBoolFieldValue(draft.value(QStringLiteral("consentGiven")),
+                                                 &parsed.consentGiven, error)) {
+        return false;
+    }
+
+    parsed.hasVariables = draft.contains(QStringLiteral("variables"));
+    if (parsed.hasVariables) {
+        const QVariant raw = draft.value(QStringLiteral("variables"));
+        if (raw.typeId() != QMetaType::QVariantList) {
+            return rejectDraft(error, QStringLiteral("Variáveis inválidas."));
+        }
+        QStringList names;
+        for (const QVariant& item : raw.toList()) {
+            if (item.typeId() != QMetaType::QVariantMap) {
+                return rejectDraft(error, QStringLiteral("Cada variável tem de ser um objecto."));
+            }
+            const QVariantMap object = item.toMap();
+            QString name;
+            QString kindName;
+            QString value;
+            if (!readStringField(object, QStringLiteral("name"), 64, &name, error) ||
+                !readStringField(object, QStringLiteral("kind"), 16, &kindName, error) ||
+                !readStringField(object, QStringLiteral("value"), 256, &value, error)) {
+                return false;
+            }
+            const auto variableKind = automationVariableKindFromName(kindName);
+            if (name.isEmpty() || names.contains(name) || !variableKind.has_value()) {
+                return rejectDraft(error, QStringLiteral("Variável inválida: %1.").arg(name));
+            }
+            AutomationVariable variable;
+            variable.name = name;
+            variable.kind = *variableKind;
+            variable.value = value;
+            if (!validVariable(variable, error)) {
+                return false;
+            }
+            names.append(name);
+            parsed.variables.append(variable);
+        }
+    }
+
+    parsed.hasConditions = draft.contains(QStringLiteral("conditions"));
+    if (parsed.hasConditions) {
+        const QVariant raw = draft.value(QStringLiteral("conditions"));
+        if (raw.typeId() != QMetaType::QVariantList) {
+            return rejectDraft(error, QStringLiteral("Condições inválidas."));
+        }
+        QStringList ids;
+        QStringList names;
+        for (const AutomationVariable& variable : parsed.variables) {
+            names.append(variable.name);
+        }
+        for (const QVariant& item : raw.toList()) {
+            if (item.typeId() != QMetaType::QVariantMap) {
+                return rejectDraft(error, QStringLiteral("Cada condição tem de ser um objecto."));
+            }
+            const QVariantMap object = item.toMap();
+            QString id;
+            QString variableName;
+            QString opName;
+            QString value;
+            if (!readStringField(object, QStringLiteral("id"), 64, &id, error) ||
+                !readStringField(object, QStringLiteral("variableName"), 64, &variableName,
+                                 error) ||
+                !readStringField(object, QStringLiteral("op"), 16, &opName, error) ||
+                !readStringField(object, QStringLiteral("value"), 256, &value, error)) {
+                return false;
+            }
+            const auto op = automationConditionOpFromName(opName);
+            bool reserved = false;
+            (void)reservedValue(variableName, EngineState{}, &reserved);
+            if (!op.has_value() || (!reserved && !names.contains(variableName)) ||
+                (!id.isEmpty() && !safeInputText(id)) || (!id.isEmpty() && ids.contains(id)) ||
+                !safeVariableText(value)) {
+                return rejectDraft(error, QStringLiteral("Condição inválida: %1.").arg(id));
+            }
+            AutomationCondition condition;
+            condition.id = id;
+            condition.variableName = variableName;
+            condition.op = *op;
+            condition.value = value;
+            ids.append(id);
+            parsed.conditions.append(condition);
+        }
+    }
+
+    parsed.hasPermissions = draft.contains(QStringLiteral("grantedPermissions"));
+    if (parsed.hasPermissions &&
+        !readStringListValue(draft.value(QStringLiteral("grantedPermissions")),
+                             &parsed.grantedPermissions, error)) {
+        return false;
+    }
+    for (const QString& permission : parsed.grantedPermissions) {
+        if (!automationPermissionFromName(permission).has_value()) {
+            return rejectDraft(error,
+                               QStringLiteral("Permissão desconhecida: %1.").arg(permission));
+        }
+    }
+
+    QStringList errors;
+    parsed.actions = decodeActions(encodedActions, &errors, &parsed.actionHasExtras);
+    if (!errors.isEmpty()) {
+        return rejectDraft(error, errors.join(QStringLiteral("; ")));
+    }
+    if (parsed.actions.isEmpty()) {
+        return rejectDraft(error,
+                           QStringLiteral("A automatização precisa de pelo menos uma acção."));
+    }
+    static const QStringList types{QStringLiteral("delay"), QStringLiteral("launch"),
+                                   QStringLiteral("openUrl"), QStringLiteral("setDesktop")};
+    for (const AutomationAction& candidate : parsed.actions) {
+        if (!types.contains(candidate.type)) {
+            return rejectDraft(
+                error, QStringLiteral("Tipo de acção desconhecido: %1").arg(candidate.type));
+        }
+        if (candidate.type == QStringLiteral("delay")) {
+            if (candidate.delayMs < 0 || candidate.delayMs > kMaxAutomationDelayMs) {
+                return rejectDraft(error, QStringLiteral("Atraso fora do intervalo permitido."));
+            }
+            if (!candidate.target.isEmpty()) {
+                return rejectDraft(error, QStringLiteral("Acção de atraso não pode ter destino."));
+            }
+        } else if (!safeTarget(candidate.target)) {
+            return rejectDraft(error, QStringLiteral("Destino de acção inválido."));
+        }
+    }
+    *result = parsed;
+    return true;
+}
+
+bool AutomationEngine::validateAutomationDraft(const QVariantMap& draft,
+                                               const QStringList& encodedActions) {
+    DraftConfig parsed;
+    QString error;
+    if (!readDraft(draft, encodedActions, &parsed, &error)) {
+        setSaveError(error);
+        return false;
+    }
+    Automation candidate;
+    candidate.trigger = parsed.trigger;
+    candidate.triggerPath = parsed.triggerPath;
+    candidate.triggerIntervalMs = parsed.triggerIntervalMs;
+    candidate.variables = parsed.variables;
+    if (!validTriggerConfig(candidate, &error)) {
+        setSaveError(error);
+        return false;
+    }
+    setSaveError({});
+    return true;
+}
+
+QString AutomationEngine::saveAutomationDraft(const QString& workspaceId, const QString& id,
+                                              const QVariantMap& draft,
+                                              const QStringList& encodedActions) {
     if (m_repository == nullptr || workspaceId.trimmed().isEmpty()) {
         setSaveError(QStringLiteral("Contexto ou serviço de dados indisponível."));
         return {};
     }
-    if (name.trimmed().isEmpty()) {
-        setSaveError(QStringLiteral("A automatização precisa de um nome."));
-        return {};
-    }
-    if (triggerKindOf(trigger) == TriggerKind::Manual &&
-        trigger.trimmed() != QStringLiteral("manual")) {
-        setSaveError(QStringLiteral("Gatilho desconhecido."));
+    DraftConfig parsed;
+    QString error;
+    if (!readDraft(draft, encodedActions, &parsed, &error)) {
+        setSaveError(error);
         return {};
     }
 
-    QStringList errors;
-    QList<bool> hasExtras;
-    QList<AutomationAction> actions = decodeActions(encodedActions, &errors, &hasExtras);
-    if (actions.isEmpty()) {
-        errors.append(QStringLiteral("A automatização precisa de pelo menos uma acção."));
-    }
-    static const QStringList types{QStringLiteral("delay"), QStringLiteral("launch"),
-                                   QStringLiteral("openUrl"), QStringLiteral("setDesktop")};
-    for (const AutomationAction& action : actions) {
-        if (!types.contains(action.type)) {
-            errors.append(QStringLiteral("Tipo de acção desconhecido: %1").arg(action.type));
-        } else if (action.type == QStringLiteral("delay")) {
-            if (action.delayMs < 0 || action.delayMs > kMaxAutomationDelayMs) {
-                errors.append(QStringLiteral("Atraso fora do intervalo permitido."));
-            }
-            if (!action.target.isEmpty()) {
-                errors.append(QStringLiteral("Acção de atraso não pode ter destino."));
-            }
-        } else if (!safeTarget(action.target)) {
-            errors.append(QStringLiteral("Destino de acção inválido."));
+    Automation automation;
+    Automation previous;
+    if (id.isEmpty()) {
+        automation.id = createId();
+        automation.permissionsVersion = 1;
+    } else {
+        const QList<Automation> stored = m_repository->automations(workspaceId);
+        const auto found = std::find_if(stored.cbegin(), stored.cend(),
+                                        [&id](const Automation& item) { return item.id == id; });
+        if (found == stored.cend()) {
+            setSaveError(QStringLiteral("A automatização indicada já não existe."));
+            return {};
         }
+        automation = *found;
+        previous = automation;
     }
-    if (!errors.isEmpty()) {
-        setSaveError(errors.join(QStringLiteral("; ")));
-        return {};
+    for (qsizetype index = 0; index < parsed.actions.size(); ++index) {
+        if ((index >= parsed.actionHasExtras.size() || !parsed.actionHasExtras.at(index)) &&
+            index < previous.actions.size()) {
+            // Canal antigo (tipo|destino|atraso): mantém as opções já gravadas.
+            parsed.actions[index].conditions = previous.actions.at(index).conditions;
+            parsed.actions[index].requiredPermissions =
+                previous.actions.at(index).requiredPermissions;
+            parsed.actions[index].confirmBeforeRun = previous.actions.at(index).confirmBeforeRun;
+        }
+        if (!id.isEmpty() && index < previous.actions.size()) {
+            parsed.actions[index].id = previous.actions.at(index).id;
+        }
     }
 
     const auto actionsDiffer = [](const QList<AutomationAction>& lhs,
@@ -407,51 +714,64 @@ QString AutomationEngine::saveAutomation(const QString& workspaceId, const QStri
         return false;
     };
 
-    Automation automation;
+    automation.workspaceId = workspaceId; // O cliente nunca escolhe o contexto de gravação.
+    automation.name = parsed.name.trimmed();
+    automation.trigger = parsed.trigger;
+    automation.actions = parsed.actions;
     if (id.isEmpty()) {
-        automation.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
-    } else {
-        const QList<Automation> stored = m_repository->automations(workspaceId);
-        const auto found = std::find_if(stored.cbegin(), stored.cend(),
-                                        [&id](const Automation& item) { return item.id == id; });
-        if (found == stored.cend()) {
-            setSaveError(QStringLiteral("A automatização indicada já não existe."));
-            return {};
-        }
-        automation = *found;
+        automation.permissionsVersion = 1;
     }
-    // O editor envia só tipo/destino/atraso: preserva os campos que não enviou e evita
-    // revogar consentimento por uma edição que não altera permissões/condições.
-    for (qsizetype index = 0; index < actions.size(); ++index) {
-        if (index >= hasExtras.size() || hasExtras.at(index) ||
-            index >= automation.actions.size()) {
-            continue;
+    bool configChanged = !id.isEmpty() && (previous.trigger != automation.trigger ||
+                                           actionsDiffer(previous.actions, automation.actions));
+    if (parsed.hasVariables) {
+        for (AutomationVariable& variable : parsed.variables) {
+            if (variable.id.isEmpty()) {
+                variable.id = createId();
+            }
         }
-        const AutomationAction& storedAction = automation.actions.at(index);
-        actions[index].conditions = storedAction.conditions;
-        actions[index].requiredPermissions = storedAction.requiredPermissions;
-        actions[index].confirmBeforeRun = storedAction.confirmBeforeRun;
+        configChanged = configChanged || variablesDiffer(previous.variables, parsed.variables);
+        automation.variables = parsed.variables;
     }
-    if (!id.isEmpty()) {
-        for (qsizetype index = 0; index < qMin(actions.size(), automation.actions.size());
-             ++index) {
-            actions[index].id = automation.actions.at(index).id;
+    if (parsed.hasConditions) {
+        for (AutomationCondition& condition : parsed.conditions) {
+            if (condition.id.isEmpty()) {
+                condition.id = createId();
+            }
         }
+        configChanged = configChanged || conditionsDiffer(previous.conditions, parsed.conditions);
+        automation.conditions = parsed.conditions;
     }
-    const QString newTrigger = trigger.trimmed().toLower();
-    const bool configChanged =
-        automation.trigger != newTrigger || actionsDiffer(automation.actions, actions);
-    automation.workspaceId = workspaceId;
-    automation.name = name.trimmed();
-    automation.trigger = newTrigger;
-    automation.actions = actions;
-    // Uma edição existente não apaga variáveis, condições, permissões nem consentimento.
-    if (!id.isEmpty() && configChanged) {
+    if (parsed.hasPermissions) {
+        automation.grantedPermissions = parsed.grantedPermissions;
+        automation.permissionsVersion = 1;
+        configChanged = configChanged ||
+                        previous.grantedPermissions != automation.grantedPermissions ||
+                        previous.permissionsVersion != automation.permissionsVersion;
+    }
+    if (parsed.hasTriggerPath) {
+        configChanged = configChanged || previous.triggerPath != parsed.triggerPath;
+        automation.triggerPath = parsed.triggerPath;
+    }
+    if (parsed.hasInterval) {
+        configChanged = configChanged || previous.triggerIntervalMs != parsed.triggerIntervalMs;
+        automation.triggerIntervalMs = parsed.triggerIntervalMs;
+    }
+    if (configChanged) {
         ++automation.consentRevision;
         automation.consentRevisionAtGrant = -1;
     }
-
-    QString error;
+    if (parsed.hasConsent) {
+        automation.consentGiven = parsed.consentGiven;
+        automation.consentRevisionAtGrant =
+            parsed.consentGiven && needsConsent(triggerKindOf(automation.trigger))
+                ? static_cast<qint64>(automation.consentRevision)
+                : -1;
+    }
+    if ((parsed.hasTriggerPath || parsed.hasInterval || parsed.hasConsent) &&
+        !validTriggerConfig(automation, &error)) {
+        setSaveError(error);
+        return {};
+    }
     if (!m_repository->saveAutomation(automation, &error)) {
         setSaveError(error.isEmpty() ? QStringLiteral("Não foi possível guardar a automatização.")
                                      : error);
@@ -459,6 +779,15 @@ QString AutomationEngine::saveAutomation(const QString& workspaceId, const QStri
     }
     setSaveError({});
     return automation.id;
+}
+
+QString AutomationEngine::saveAutomation(const QString& workspaceId, const QString& id,
+                                         const QString& name, const QString& trigger,
+                                         const QStringList& encodedActions) {
+    return saveAutomationDraft(
+        workspaceId, id,
+        QVariantMap{{QStringLiteral("name"), name}, {QStringLiteral("trigger"), trigger}},
+        encodedActions);
 }
 
 QStringList AutomationEngine::previewDraft(const QStringList& encodedActions,
@@ -498,16 +827,56 @@ QVariantList AutomationEngine::savedAutomations(const QString& workspaceId) cons
         return result;
     }
     for (const Automation& automation : automations) {
-        result.append(QVariantMap{{QStringLiteral("id"), automation.id},
-                                  {QStringLiteral("name"), automation.name},
-                                  {QStringLiteral("trigger"), automation.trigger},
-                                  {QStringLiteral("enabled"), automation.enabled}});
+        QVariantList actions;
+        for (const AutomationAction& action : automation.actions) {
+            actions.append(
+                QVariantMap{{QStringLiteral("type"), action.type},
+                            {QStringLiteral("target"), action.target},
+                            {QStringLiteral("delayMs"), action.delayMs},
+                            {QStringLiteral("conditions"), action.conditions},
+                            {QStringLiteral("requiredPermissions"), action.requiredPermissions},
+                            {QStringLiteral("confirmBeforeRun"), action.confirmBeforeRun}});
+        }
+        QVariantList variables;
+        for (const AutomationVariable& variable : automation.variables) {
+            variables.append(
+                QVariantMap{{QStringLiteral("id"), variable.id},
+                            {QStringLiteral("name"), variable.name},
+                            {QStringLiteral("kind"), automationVariableKindName(variable.kind)},
+                            {QStringLiteral("value"), variable.value}});
+        }
+        QVariantList conditions;
+        for (const AutomationCondition& condition : automation.conditions) {
+            conditions.append(
+                QVariantMap{{QStringLiteral("id"), condition.id},
+                            {QStringLiteral("variableName"), condition.variableName},
+                            {QStringLiteral("op"), automationConditionOpName(condition.op)},
+                            {QStringLiteral("value"), condition.value}});
+        }
+        result.append(QVariantMap{
+            {QStringLiteral("id"), automation.id},
+            {QStringLiteral("name"), automation.name},
+            {QStringLiteral("trigger"), automation.trigger},
+            {QStringLiteral("enabled"), automation.enabled},
+            {QStringLiteral("triggerPath"), automation.triggerPath},
+            {QStringLiteral("triggerIntervalMs"), automation.triggerIntervalMs},
+            {QStringLiteral("consentGiven"), automation.consentGiven},
+            {QStringLiteral("consentRevision"), static_cast<qint64>(automation.consentRevision)},
+            {QStringLiteral("consentRevisionAtGrant"), automation.consentRevisionAtGrant},
+            {QStringLiteral("grantedPermissions"), automation.grantedPermissions},
+            {QStringLiteral("variables"), variables},
+            {QStringLiteral("conditions"), conditions},
+            {QStringLiteral("actions"), actions}});
     }
     return result;
 }
 
 void AutomationEngine::cancelRun(const QString& runId) {
     cancel(runId);
+}
+
+void AutomationEngine::clearError() {
+    setSaveError({});
 }
 
 bool AutomationEngine::validVariable(const AutomationVariable& variable, QString* error) {
