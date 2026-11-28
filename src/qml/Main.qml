@@ -357,6 +357,101 @@ Kirigami.ApplicationWindow {
                     Accessible.name: i18n("Contexto %1", workspaceCard.name)
                     Accessible.description: workspaceCard.description
 
+                    function activate() {
+                        root.activateWorkspace(workspaceCard.workspaceId)
+                    }
+
+                    function captureLayout() {
+                        activationService.captureWorkspaceLayout(workspaceCard.workspaceId)
+                    }
+
+                    function restoreLayout() {
+                        activationService.restoreWorkspaceLayout(workspaceCard.workspaceId)
+                    }
+
+                    function toggleFavorite() {
+                        workspaceModel.toggleFavorite(workspaceCard.workspaceId)
+                    }
+
+                    function duplicate() {
+                        workspaceModel.duplicateWorkspace(workspaceCard.workspaceId)
+                    }
+
+                    function toggleArchive() {
+                        workspaceModel.archiveWorkspace(workspaceCard.workspaceId,
+                                                        !workspaceCard.archived)
+                    }
+
+                    function requestRemoval() {
+                        removeDialog.workspaceId = workspaceCard.workspaceId
+                        removeDialog.workspaceName = workspaceCard.name
+                        removeDialog.open()
+                    }
+
+                    Controls.Menu {
+                        id: workspaceMenu
+                        Accessible.name: i18n("Acções rápidas do contexto %1", workspaceCard.name)
+
+                        Controls.MenuItem {
+                            text: i18n("Activar contexto")
+                            icon.name: "system-run"
+                            activeFocusOnTab: true
+                            Accessible.name: text
+                            onTriggered: workspaceCard.activate()
+                        }
+
+                        Controls.MenuItem {
+                            text: i18n("Capturar janelas")
+                            icon.name: "window-new"
+                            activeFocusOnTab: true
+                            Accessible.name: text
+                            onTriggered: workspaceCard.captureLayout()
+                        }
+
+                        Controls.MenuItem {
+                            text: i18n("Repor janelas")
+                            icon.name: "edit-undo"
+                            activeFocusOnTab: true
+                            Accessible.name: text
+                            onTriggered: workspaceCard.restoreLayout()
+                        }
+
+                        Controls.MenuItem {
+                            text: workspaceCard.favorite ? i18n("Remover dos favoritos")
+                                                         : i18n("Adicionar aos favoritos")
+                            icon.name: workspaceCard.favorite ? "star" : "star-outline"
+                            activeFocusOnTab: true
+                            Accessible.name: text
+                            onTriggered: workspaceCard.toggleFavorite()
+                        }
+
+                        Controls.MenuItem {
+                            text: i18n("Duplicar")
+                            icon.name: "edit-copy"
+                            activeFocusOnTab: true
+                            Accessible.name: text
+                            onTriggered: workspaceCard.duplicate()
+                        }
+
+                        Controls.MenuItem {
+                            text: workspaceCard.archived ? i18n("Restaurar") : i18n("Arquivar")
+                            icon.name: workspaceCard.archived ? "edit-undo" : "archive"
+                            activeFocusOnTab: true
+                            Accessible.name: text
+                            onTriggered: workspaceCard.toggleArchive()
+                        }
+
+                        Controls.MenuItem {
+                            text: i18n("Remover")
+                            icon.name: "edit-delete"
+                            activeFocusOnTab: true
+                            Accessible.name: text
+                            onTriggered: workspaceCard.requestRemoval()
+                        }
+                    }
+
+                    Controls.ContextMenu.menu: workspaceMenu
+
                     RowLayout {
                         anchors.fill: parent
                         spacing: Kirigami.Units.largeSpacing * root.densityScale
@@ -417,6 +512,20 @@ Kirigami.ApplicationWindow {
                         }
 
                         Controls.ToolButton {
+                            id: quickActionsButton
+                            text: i18n("Acções rápidas")
+                            icon.name: "application-menu"
+                            display: Controls.AbstractButton.IconOnly
+                            activeFocusOnTab: true
+                            Accessible.name: text
+                            Accessible.description: i18n("Abre o menu de acções do contexto")
+                            onClicked: workspaceMenu.popup(quickActionsButton,
+                                                           Qt.point(0, quickActionsButton.height))
+                            Controls.ToolTip.visible: hovered
+                            Controls.ToolTip.text: text
+                        }
+
+                        Controls.ToolButton {
                             text: i18n("Subir")
                             icon.name: "go-up"
                             display: Controls.AbstractButton.IconOnly
@@ -446,7 +555,7 @@ Kirigami.ApplicationWindow {
                             display: Controls.AbstractButton.IconOnly
                             activeFocusOnTab: true
                             Accessible.name: text
-                            onClicked: workspaceModel.toggleFavorite(workspaceCard.workspaceId)
+                            onClicked: workspaceCard.toggleFavorite()
                             Controls.ToolTip.visible: hovered
                             Controls.ToolTip.text: i18n("Alternar favorito")
                         }
@@ -473,7 +582,7 @@ Kirigami.ApplicationWindow {
                             display: Controls.AbstractButton.IconOnly
                             activeFocusOnTab: true
                             Accessible.name: text
-                            onClicked: workspaceModel.duplicateWorkspace(workspaceCard.workspaceId)
+                            onClicked: workspaceCard.duplicate()
                             Controls.ToolTip.visible: hovered
                             Controls.ToolTip.text: i18n("Duplicar contexto")
                         }
@@ -514,7 +623,7 @@ Kirigami.ApplicationWindow {
                             display: Controls.AbstractButton.IconOnly
                             activeFocusOnTab: true
                             Accessible.name: text
-                            onClicked: root.activateWorkspace(workspaceCard.workspaceId)
+                            onClicked: workspaceCard.activate()
                             Controls.ToolTip.visible: hovered
                             Controls.ToolTip.text: text
                         }
@@ -525,7 +634,7 @@ Kirigami.ApplicationWindow {
                             display: Controls.AbstractButton.IconOnly
                             activeFocusOnTab: true
                             Accessible.name: text
-                            onClicked: activationService.captureWorkspaceLayout(workspaceCard.workspaceId)
+                            onClicked: workspaceCard.captureLayout()
                             Controls.ToolTip.visible: hovered
                             Controls.ToolTip.text: i18n("Guarda a disposição actual das janelas")
                         }
@@ -536,7 +645,7 @@ Kirigami.ApplicationWindow {
                             display: Controls.AbstractButton.IconOnly
                             activeFocusOnTab: true
                             Accessible.name: text
-                            onClicked: activationService.restoreWorkspaceLayout(workspaceCard.workspaceId)
+                            onClicked: workspaceCard.restoreLayout()
                             Controls.ToolTip.visible: hovered
                             Controls.ToolTip.text: i18n("Repõe a disposição guardada, se existir")
                         }
@@ -559,8 +668,7 @@ Kirigami.ApplicationWindow {
                             display: Controls.AbstractButton.IconOnly
                             activeFocusOnTab: true
                             Accessible.name: text
-                            onClicked: workspaceModel.archiveWorkspace(workspaceCard.workspaceId,
-                                                                       !workspaceCard.archived)
+                            onClicked: workspaceCard.toggleArchive()
                             Controls.ToolTip.visible: hovered
                             Controls.ToolTip.text: text
                         }
@@ -571,11 +679,7 @@ Kirigami.ApplicationWindow {
                             display: Controls.AbstractButton.IconOnly
                             activeFocusOnTab: true
                             Accessible.name: text
-                            onClicked: {
-                                removeDialog.workspaceId = workspaceCard.workspaceId
-                                removeDialog.workspaceName = workspaceCard.name
-                                removeDialog.open()
-                            }
+                            onClicked: workspaceCard.requestRemoval()
                             Controls.ToolTip.visible: hovered
                             Controls.ToolTip.text: i18n("Remover contexto")
                         }
