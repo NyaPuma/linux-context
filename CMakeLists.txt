@@ -34,6 +34,7 @@ find_package(Qt6 6.8 REQUIRED COMPONENTS
 )
 
 find_package(KF6 REQUIRED COMPONENTS
+    GlobalAccel
     Kirigami
     I18n
     CoreAddons

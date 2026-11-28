@@ -23,6 +23,13 @@ Kirigami.ApplicationWindow {
         }
     }
 
+    Connections {
+        target: globalShortcuts
+        function onGlobalActivationRequested(workspaceId) {
+            root.activateWorkspace(workspaceId)
+        }
+    }
+
     property bool gridView: settingsModel.viewMode === "Grid"
     property real densityScale: settingsModel.density === "Compact" ? 0.8 : 1
     property real cardWidth: gridView
