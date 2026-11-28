@@ -510,6 +510,8 @@ bool validateAutomation(const QJsonValue& value, int schemaVersion, QSet<QString
     if (!isBool(automation, QStringLiteral("enabled"), where, error)) {
         return false;
     }
+    QSet<QString> variableNames;
+    QSet<QString> localConditionIds;
     if (schemaVersion >= 4) {
         if (!isArray(automation, QStringLiteral("variables"), where, error) ||
             !isArray(automation, QStringLiteral("conditions"), where, error) ||
@@ -518,7 +520,6 @@ bool validateAutomation(const QJsonValue& value, int schemaVersion, QSet<QString
             return false;
         }
         QSet<QString> variableIds;
-        QSet<QString> variableNames;
         for (const QJsonValue& variable : automation.value(QStringLiteral("variables")).toArray()) {
             if (!validateVariable(variable, error)) {
                 return false;
@@ -537,6 +538,19 @@ bool validateAutomation(const QJsonValue& value, int schemaVersion, QSet<QString
             if (!validateCondition(condition, conditionIds, error)) {
                 return false;
             }
+            const QJsonObject object = condition.toObject();
+            if (object.value(QStringLiteral("automationId")).toString() !=
+                automation.value(QStringLiteral("id")).toString()) {
+                return invalid(
+                    error,
+                    fieldError(where, QStringLiteral("a condição pertence a outra automatização")));
+            }
+            if (!variableNames.contains(object.value(QStringLiteral("variableName")).toString())) {
+                return invalid(
+                    error, fieldError(where, QStringLiteral(
+                                                 "a condição refere uma variável inexistente")));
+            }
+            localConditionIds.insert(object.value(QStringLiteral("id")).toString());
         }
     }
     static const QStringList actionBaseKeys{QStringLiteral("id"), QStringLiteral("type"),
@@ -570,6 +584,11 @@ bool validateAutomation(const QJsonValue& value, int schemaVersion, QSet<QString
                 if (id.toString().isEmpty() || !safeRuleText(id.toString())) {
                     return invalid(error,
                                    fieldError(where, QStringLiteral("id de condição inválido")));
+                }
+                if (!localConditionIds.contains(id.toString())) {
+                    return invalid(
+                        error, fieldError(where, QStringLiteral(
+                                                     "a acção refere uma condição inexistente")));
                 }
             }
             for (const QJsonValue& item :

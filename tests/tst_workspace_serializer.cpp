@@ -430,6 +430,7 @@ class WorkspaceSerializerTest final : public QObject {
     void rejectsInvalidTriggerConfigAndPermissions();
     void rejectsInvalidExtendedActionFields();
     void repositoryVariablesAndConditionsRoundTrip();
+    void rejectsDanglingAutomationReferences();
 };
 
 void WorkspaceSerializerTest::roundTripExportValidateImport() {
@@ -1439,6 +1440,46 @@ void WorkspaceSerializerTest::repositoryVariablesAndConditionsRoundTrip() {
              0);
     QCOMPARE(tableRowCount(database, QStringLiteral("SELECT COUNT(*) FROM automation_conditions")),
              0);
+}
+
+void WorkspaceSerializerTest::rejectsDanglingAutomationReferences() {
+    const QJsonObject base = rootObject(sampleExport());
+    QString error;
+    QVERIFY2(WorkspaceSerializer::validate(QJsonDocument(base).toJson(), &error),
+             qPrintable(error));
+
+    struct Case final {
+        QJsonObject data;
+        QString reason;
+    };
+    const QList<Case> cases{
+        {withAutomationField(base, QStringLiteral("conditions"),
+                             QJsonArray{QStringLiteral("cond-inexistente")}),
+         QStringLiteral("condição inexistente")},
+        {withAutomationArrayField(base, QStringLiteral("conditions"),
+                                  QStringLiteral("automationId"), QStringLiteral("outra")),
+         QStringLiteral("outra automatização")},
+        {withAutomationArrayField(base, QStringLiteral("conditions"),
+                                  QStringLiteral("variableName"), QStringLiteral("inexistente")),
+         QStringLiteral("variável inexistente")},
+    };
+    for (const Case& item : cases) {
+        const QByteArray data = QJsonDocument(item.data).toJson(QJsonDocument::Compact);
+        QString failure;
+        QVERIFY(!WorkspaceSerializer::validate(data, &failure));
+        QVERIFY2(failure.contains(item.reason), qPrintable(failure));
+    }
+
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    Database database(directory.filePath(QStringLiteral("test.sqlite3")));
+    WorkspaceRepository repository(&database);
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+    const QByteArray invalid =
+        QJsonDocument(cases.constFirst().data).toJson(QJsonDocument::Compact);
+    QVERIFY(!WorkspaceSerializer::importWorkspace(invalid, &repository, &error).has_value());
+    QVERIFY2(error.contains(QStringLiteral("condição inexistente")), qPrintable(error));
+    QCOMPARE(tableRowCount(database, QStringLiteral("SELECT COUNT(*) FROM automations")), 0);
 }
 
 QTEST_GUILESS_MAIN(WorkspaceSerializerTest)
