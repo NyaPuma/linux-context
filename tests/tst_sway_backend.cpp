@@ -193,7 +193,9 @@ class SwayBackendTest final : public QObject {
     void mapsWindowsFromTree();
     void mapsDisplaysAndWorkspaceCounts();
     void rejectsInvalidVersionJson();
+    void rejectsInsaneVersionNumbers();
     void rejectsInvalidTreeJson();
+    void rejectsUnsafeWindowIds();
     void reportsTimeout();
     void versionUnavailableDisablesEnumeration();
     void captureAndRestoreAreUnsupported();
@@ -318,7 +320,7 @@ void SwayBackendTest::mapsDisplaysAndWorkspaceCounts() {
 
     const DisplayInfo& first = result.displays.first();
     QCOMPARE(first.name, QStringLiteral("DP-1"));
-    QCOMPARE(first.serialNumber, QStringLiteral("ABC123"));
+    QVERIFY(first.serialNumber.isEmpty());
     QCOMPARE(first.width, 1920);
     QCOMPARE(first.height, 1080);
     QCOMPARE(first.scale, 2.0);
@@ -326,6 +328,7 @@ void SwayBackendTest::mapsDisplaysAndWorkspaceCounts() {
 
     const DisplayInfo& second = result.displays.at(1);
     QCOMPARE(second.name, QStringLiteral("HDMI-A-1"));
+    QVERIFY(second.serialNumber.isEmpty());
     QCOMPARE(second.desktopCount, 1);
     QCOMPARE(second.scale, 1.0);
     QCOMPARE(m_server.requestCount(kGetOutputs), 1);
@@ -341,6 +344,25 @@ void SwayBackendTest::rejectsInvalidVersionJson() {
     QVERIFY(!backend.lastError().isEmpty());
 }
 
+void SwayBackendTest::rejectsInsaneVersionNumbers() {
+    SwayBackend backend;
+    m_server.setResponse(
+        kGetVersion,
+        QByteArrayLiteral(
+            "{\"major\":1e30,\"minor\":9,\"patch\":0,\"human_readable\":\"sway 1e30\"}"));
+    QCOMPARE(initialize(backend), CapabilityStatus::Unavailable);
+    QVERIFY(backend.backendVersion().isEmpty());
+
+    m_server.setResponse(kGetVersion, QByteArrayLiteral("{\"major\":1.5,\"minor\":9,\"patch\":0}"));
+    QCOMPARE(initialize(backend), CapabilityStatus::Unavailable);
+    QVERIFY(backend.backendVersion().isEmpty());
+
+    m_server.setResponse(kGetVersion,
+                         QByteArrayLiteral("{\"major\":1001,\"minor\":9,\"patch\":0}"));
+    QCOMPARE(initialize(backend), CapabilityStatus::Unavailable);
+    QVERIFY(backend.backendVersion().isEmpty());
+}
+
 void SwayBackendTest::rejectsInvalidTreeJson() {
     SwayBackend backend;
     QCOMPARE(initialize(backend), CapabilityStatus::Supported);
@@ -349,6 +371,24 @@ void SwayBackendTest::rejectsInvalidTreeJson() {
     QCOMPARE(result.status, CapabilityStatus::Failed);
     QVERIFY(result.windows.isEmpty());
     QVERIFY(!result.message.isEmpty());
+}
+
+void SwayBackendTest::rejectsUnsafeWindowIds() {
+    SwayBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+    m_server.setResponse(kGetTree, QByteArrayLiteral(R"({
+      "id":1,"type":"root","nodes":[{"id":10,"type":"output","nodes":[
+        {"id":100,"type":"workspace","num":1,"output":"DP-1","nodes":[
+          {"id":9007199254740993,"type":"con","window":42,
+           "rect":{"x":0,"y":0,"width":100,"height":100},
+           "window_properties":{"class":"firefox","instance":"Firefox"}}
+        ]}
+      ]}]
+    })"));
+    const BackendResult result = listWindows(backend);
+    QCOMPARE(result.status, CapabilityStatus::Failed);
+    QVERIFY(result.windows.isEmpty());
+    QVERIFY(result.message.contains(QStringLiteral("ID")));
 }
 
 void SwayBackendTest::reportsTimeout() {
