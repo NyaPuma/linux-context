@@ -23,6 +23,7 @@ find_package(Qt6 6.8 REQUIRED COMPONENTS
     Core
     DBus
     Gui
+    Network
     Qml
     Quick
     QuickControls2
