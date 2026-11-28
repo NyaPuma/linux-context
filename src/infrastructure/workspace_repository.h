@@ -55,6 +55,19 @@ class WorkspaceRepository final {
     [[nodiscard]] QList<Automation> automations(const QString& workspaceId,
                                                 QString* error = nullptr) const;
     bool saveAutomation(const Automation& automation, QString* error = nullptr);
+    [[nodiscard]] QList<AutomationVariable> variables(const QString& automationId,
+                                                      QString* error = nullptr) const;
+    // Devolve o id gravado (gerado quando a variável não traz um).
+    [[nodiscard]] QString saveVariable(const QString& automationId,
+                                       const AutomationVariable& variable,
+                                       QString* error = nullptr);
+    bool removeVariable(const QString& automationId, const QString& id, QString* error = nullptr);
+    [[nodiscard]] QList<AutomationCondition> conditions(const QString& automationId,
+                                                        QString* error = nullptr) const;
+    [[nodiscard]] QString saveCondition(const QString& automationId,
+                                        const AutomationCondition& condition,
+                                        QString* error = nullptr);
+    bool removeCondition(const QString& automationId, const QString& id, QString* error = nullptr);
     [[nodiscard]] QList<LayoutProfile> profiles(const QString& workspaceId,
                                                 QString* error = nullptr) const;
     bool saveProfile(const LayoutProfile& profile, QString* error = nullptr);
@@ -73,6 +86,10 @@ class WorkspaceRepository final {
                             QString* error) const;
     bool insertAutomation(const Automation& automation, const QString& workspaceId,
                           QString* error) const;
+    bool insertVariable(const QString& automationId, const AutomationVariable& variable,
+                        QString* error) const;
+    bool insertCondition(const QString& automationId, const AutomationCondition& condition,
+                         QString* error) const;
     bool insertProfile(const LayoutProfile& profile, const QString& workspaceId,
                        QString* error) const;
     bool insertUserRule(const UserMatchRule& rule, const QString& workspaceId,
