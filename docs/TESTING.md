@@ -573,7 +573,8 @@ mantêm a paleta escura. Nada disto é anunciado como concluído.
 
 ## Fase 5 — conclusão da automatização (QA final, 2026-11-28)
 
-Comandos executados neste branch (`phase5-automation`, HEAD `ee21b49`; código da Fase 5 em
+Comandos executados neste branch (`phase5-automation`, HEAD `5afdaf8`; QA inicial da Fase 5 em
+`ee21b49`, ronda final de correcções, tempos e contagens abaixo em `5afdaf8`; código da Fase 5 em
 `64da716..bbdb209`), com saídas reais — nada abaixo é extrapolado de execuções anteriores. Os quatro graus de evidência mantêm o significado
 definido em ADR-0007 e aplicado sem alteração em ADR-0008 e ADR-0009.
 
@@ -582,7 +583,7 @@ definido em ADR-0007 e aplicado sem alteração em ADR-0008 e ADR-0009.
 ```text
 cmake --preset dev && cmake --build --preset dev -j 4 && ctest --preset dev --output-on-failure
   exit 0; -- Configuring done; -- Generating done
-  100% tests passed out of 17; Total Test time (real) =   7.46 sec
+  100% tests passed out of 17; Total Test time (real) =   6.90 sec
     1/17 appstreamtest,  2/17 workspace-repository, 3/17 workspace-list-model,
     4/17 workspace-serializer, 5/17 schema-migrations, 6/17 activation-service,
     7/17 window-protocol, 8/17 layout-compatibility, 9/17 settings,
@@ -595,7 +596,7 @@ cmake --preset release && cmake --build --preset release -j 4 && ctest --preset 
 
 Contagens directas dos binários em `build/dev/bin` (saída `Totals:`): `tst_automation_engine`
 **32 passed, 0 failed**, `tst_automation_triggers` **12 passed, 0 failed**,
-`tst_workspace_serializer` **29 passed, 0 failed** e `tst_schema_migrations` **20 passed, 0 failed**.
+`tst_workspace_serializer` **30 passed, 0 failed** e `tst_schema_migrations` **20 passed, 0 failed**.
 As saídas completas das quatro contagens ficaram guardadas em
 `docs/evidence/p5-final-binary-totals.log`.
 A cobertura nova inclui substituição válida/desconhecida/malformada, revalidação após substituição,

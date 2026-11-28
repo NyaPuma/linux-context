@@ -404,7 +404,8 @@ bool validateCondition(const QJsonValue& value, QSet<QString>* conditionIds, QSt
     return true;
 }
 
-bool validateTriggerConfig(const QJsonValue& value, QString* error) {
+bool validateTriggerConfig(const QJsonValue& value, const QSet<QString>& variableNames,
+                           QString* error) {
     const QString where = QStringLiteral("triggerConfig");
     if (!value.isObject()) {
         return invalid(error, fieldError(where, QStringLiteral("deve ser um objecto")));
@@ -430,6 +431,18 @@ bool validateTriggerConfig(const QJsonValue& value, QString* error) {
          (interval < kMinAutomationIntervalMs || interval > kMaxAutomationIntervalMs)) ||
         revision < 0 || revisionAtGrant < -1) {
         return invalid(error, fieldError(where, QStringLiteral("configuração inválida")));
+    }
+    static const QRegularExpression placeholder(
+        QStringLiteral(R"(\$\{([A-Za-z_][A-Za-z0-9_]*)\})"));
+    QRegularExpressionMatchIterator matches = placeholder.globalMatch(path);
+    while (matches.hasNext()) {
+        const QString name = matches.next().captured(1);
+        if (!variableNames.contains(name)) {
+            return invalid(
+                error, fieldError(where, QStringLiteral("o caminho do gatilho refere uma variável "
+                                                        "inexistente: %1")
+                                             .arg(name)));
+        }
     }
     return true;
 }
@@ -497,7 +510,6 @@ bool validateAutomation(const QJsonValue& value, int schemaVersion, QSet<QString
     if (schemaVersion >= 4) {
         if (!isArray(automation, QStringLiteral("variables"), where, error) ||
             !isArray(automation, QStringLiteral("conditions"), where, error) ||
-            !validateTriggerConfig(automation.value(QStringLiteral("triggerConfig")), error) ||
             !validatePermissions(automation.value(QStringLiteral("permissions")), error)) {
             return false;
         }
@@ -514,6 +526,10 @@ bool validateAutomation(const QJsonValue& value, int schemaVersion, QSet<QString
             }
             variableIds.insert(id);
             variableNames.insert(name);
+        }
+        if (!validateTriggerConfig(automation.value(QStringLiteral("triggerConfig")), variableNames,
+                                   error)) {
+            return false;
         }
         for (const QJsonValue& condition :
              automation.value(QStringLiteral("conditions")).toArray()) {
