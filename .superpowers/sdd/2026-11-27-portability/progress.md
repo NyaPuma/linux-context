@@ -41,4 +41,6 @@ Sem contradições entre tarefas.
 - [x] Task 3 — GNOME/matriz — complete (commits 567a3aa..2876ab4, fix round clean); ctest 21/21, matriz não-Plasma vazia.
 - Task 3: minor (carry-forward): GNOME sem wiring, sem D-Bus spy; clang-tidy/relase para Task 4; contagem 20+1 esclarecida.
 - FINAL REVIEW — 0 Critical, 2 Important (Sway fail-open; Qt Network/sway em produção contra ADR), 6 Minor. Ruling: uma wave única com todos + correcção dos números de QA da Task 4; re-revisão depois.
+- Fix waves 2b67e3c e de61b0a: todos os achados ADDRESSED, re-revisões limpas; ctest dev/release 21/21. Estado: 4/4 tarefas completas, pronto para merge/push.
+- Riscos finais aceites: nenhum POC real noutro compositor; adaptadores não ligados à UI; IPC falso é `unit-tested` apenas; Sway/Hyprland/GNOME `unverified`.
 - [x] Task 4 — docs/QA/final (BASE 2876ab4; fix wave concluída — relatório em `task-4-report.md`)
