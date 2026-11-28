@@ -72,5 +72,5 @@ não existe recolha automática nem serviço remoto.
 `linuxcontext.org` e a identidade de developer nos metadados AppStream são
 **provisórios/bloqueados** até confirmação de domínio, marca e colisão de nomes.
 Enquanto isso, a publicação formal está bloqueada; não se assume que a identidade
-está resolvida. Flatpak, customiza e assinatura de artefactos também não foram
+está resolvida. Flatpak, customização e assinatura de artefactos também não foram
 executados — não são apresentados como suporte.
