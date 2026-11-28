@@ -11,6 +11,7 @@
 #include <QRect>
 #include <QStringList>
 #include <QTimer>
+#include <cmath>
 #include <utility>
 
 namespace {
@@ -20,6 +21,8 @@ constexpr quint32 kMaxPayloadBytes = 4U * 1024U * 1024U;
 constexpr int kMaxNodes = 5000;
 constexpr int kMaxDepth = 32;
 constexpr qsizetype kHeaderSize = 14;
+constexpr double kMaxSafeInteger = 9007199254740991.0; // 2^53 - 1
+constexpr double kMaxVersionPart = 1000.0;
 
 quint32 readU32(const QByteArray& data, qsizetype offset) {
     quint32 value = 0;
@@ -49,14 +52,32 @@ int boundedInt(const QJsonValue& value, int fallback) {
     return static_cast<int>(number);
 }
 
-QString idToString(const QJsonValue& value) {
-    if (value.isDouble()) {
-        return QString::number(value.toDouble(), 'f', 0);
+bool saneVersionPart(const QJsonValue& value) {
+    if (!value.isDouble()) {
+        return false;
     }
+    const double number = value.toDouble();
+    return std::isfinite(number) && number >= 0.0 && number <= kMaxVersionPart &&
+           number == std::floor(number);
+}
+
+// Devolve true quando o ID existe; invalid sinaliza número fora do intervalo exacto do double.
+bool idToString(const QJsonValue& value, QString& id, bool& invalid) {
     if (value.isString()) {
-        return value.toString();
+        id = value.toString();
+        return true;
     }
-    return {};
+    if (!value.isDouble()) {
+        return false;
+    }
+    const double number = value.toDouble();
+    if (!std::isfinite(number) || number < 0.0 || number > kMaxSafeInteger ||
+        number != std::floor(number)) {
+        invalid = true;
+        return false;
+    }
+    id = QString::number(static_cast<qint64>(number));
+    return true;
 }
 
 QRect rectOf(const QJsonObject& node) {
@@ -69,7 +90,7 @@ QRect rectOf(const QJsonObject& node) {
 }
 
 void collectWindows(const QJsonObject& node, int desktop, int screen, const QString& outputName,
-                    QList<WindowInfo>& windows, int depth, int& visited) {
+                    QList<WindowInfo>& windows, int depth, int& visited, bool& invalidId) {
     if (depth > kMaxDepth || visited > kMaxNodes) {
         return;
     }
@@ -99,7 +120,7 @@ void collectWindows(const QJsonObject& node, int desktop, int screen, const QStr
         const QJsonObject properties = node.value(QStringLiteral("window_properties")).toObject();
         WindowInfo info;
         // ID do contentor Sway é válido apenas nesta sessão; nunca é usado como chave persistida.
-        info.id = idToString(node.value(QStringLiteral("id")));
+        idToString(node.value(QStringLiteral("id")), info.id, invalidId);
         info.resourceClass = properties.value(QStringLiteral("class")).toString();
         info.resourceName = properties.value(QStringLiteral("instance")).toString();
         info.appId = info.resourceClass.isEmpty() ? info.resourceName : info.resourceClass;
@@ -121,7 +142,7 @@ void collectWindows(const QJsonObject& node, int desktop, int screen, const QStr
                 continue;
             }
             collectWindows(child.toObject(), nextDesktop, nextScreen, nextOutput, windows,
-                           depth + 1, visited);
+                           depth + 1, visited, invalidId);
         }
     };
     descend(node.value(QStringLiteral("nodes")).toArray());
@@ -139,7 +160,14 @@ QList<WindowInfo> parseWindows(const QByteArray& payload, QString* error) {
     }
     QList<WindowInfo> windows;
     int visited = 0;
-    collectWindows(document.object(), -1, -1, {}, windows, 0, visited);
+    bool invalidId = false;
+    collectWindows(document.object(), -1, -1, {}, windows, 0, visited, invalidId);
+    if (invalidId) {
+        if (error != nullptr) {
+            *error = QStringLiteral("ID de janela Sway fora do intervalo seguro");
+        }
+        return {};
+    }
     return windows;
 }
 
@@ -163,7 +191,7 @@ QList<DisplayInfo> parseDisplays(const QByteArray& payload, QString* error) {
         if (display.name.isEmpty()) {
             continue;
         }
-        display.serialNumber = object.value(QStringLiteral("serial")).toString();
+        // Sem POC da identidade do monitor, serial fica vazio: outputName identifica a saída.
         const QJsonObject rect = object.value(QStringLiteral("rect")).toObject();
         display.width = boundedInt(rect.value(QStringLiteral("width")), 0);
         display.height = boundedInt(rect.value(QStringLiteral("height")), 0);
@@ -372,33 +400,38 @@ void SwayBackend::initialize(std::function<void(CapabilityStatus)> callback) {
         callback(CapabilityStatus::Unavailable);
         return;
     }
-    request(RequestType::GetVersion, [this, callback = std::move(callback)](
-                                         bool ok, const QByteArray& payload) {
-        if (!ok) {
-            callback(CapabilityStatus::Unavailable);
-            return;
-        }
-        QJsonParseError parseError;
-        const QJsonDocument document = QJsonDocument::fromJson(payload, &parseError);
-        const QJsonObject object = document.object();
-        const QJsonValue major = object.value(QStringLiteral("major"));
-        const QJsonValue minor = object.value(QStringLiteral("minor"));
-        if (parseError.error != QJsonParseError::NoError || !document.isObject() ||
-            !major.isDouble() || !minor.isDouble() || major.toInt() < 0 || minor.toInt() < 0) {
-            m_lastError = QStringLiteral("versão Sway ilegível");
-            callback(CapabilityStatus::Unavailable);
-            return;
-        }
-        const QString readable = object.value(QStringLiteral("human_readable")).toString();
-        m_version = readable.isEmpty()
-                        ? QStringLiteral("%1.%2.%3")
-                              .arg(major.toInt())
-                              .arg(minor.toInt())
-                              .arg(boundedInt(object.value(QStringLiteral("patch")), 0))
-                        : readable;
-        m_capabilities = {Capability::EnumerateWindows, Capability::IdentifyDisplays};
-        callback(CapabilityStatus::Supported);
-    });
+    request(RequestType::GetVersion,
+            [this, callback = std::move(callback)](bool ok, const QByteArray& payload) {
+                if (!ok) {
+                    callback(CapabilityStatus::Unavailable);
+                    return;
+                }
+                QJsonParseError parseError;
+                const QJsonDocument document = QJsonDocument::fromJson(payload, &parseError);
+                const QJsonObject object = document.object();
+                const QJsonValue major = object.value(QStringLiteral("major"));
+                const QJsonValue minor = object.value(QStringLiteral("minor"));
+                const QJsonValue patch = object.value(QStringLiteral("patch"));
+                const bool patchOk =
+                    patch.isUndefined() || patch.isNull() || saneVersionPart(patch);
+                if (parseError.error != QJsonParseError::NoError || !document.isObject() ||
+                    !saneVersionPart(major) || !saneVersionPart(minor) || !patchOk) {
+                    m_lastError = QStringLiteral("versão Sway ilegível");
+                    callback(CapabilityStatus::Unavailable);
+                    return;
+                }
+                const QString readable = object.value(QStringLiteral("human_readable")).toString();
+                const int patchNumber = patchOk && !patch.isUndefined() && !patch.isNull()
+                                            ? static_cast<int>(patch.toDouble())
+                                            : 0;
+                m_version = readable.isEmpty() ? QStringLiteral("%1.%2.%3")
+                                                     .arg(static_cast<int>(major.toDouble()))
+                                                     .arg(static_cast<int>(minor.toDouble()))
+                                                     .arg(patchNumber)
+                                               : readable;
+                m_capabilities = {Capability::EnumerateWindows, Capability::IdentifyDisplays};
+                callback(CapabilityStatus::Supported);
+            });
 }
 
 void SwayBackend::listWindows(std::function<void(BackendResult)> callback) {
