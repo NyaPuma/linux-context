@@ -17,6 +17,11 @@ constexpr auto workspaceColumns =
     "id, name, description, created_at, icon_name, accent_color, tags, "
     "favorite, archived, sort_order, updated_at";
 
+constexpr auto automationColumns =
+    "id, workspace_id, name, trigger, enabled, actions, trigger_path, trigger_interval_ms, "
+    "consent_given, consent_revision, consent_revision_at_grant, granted_permissions, "
+    "permissions_version";
+
 QString selectStatement(bool includeArchived) {
     return QStringLiteral("SELECT %1 FROM workspaces%2 ORDER BY sort_order, created_at")
         .arg(QString::fromLatin1(workspaceColumns),
@@ -72,6 +77,10 @@ QString actionsToJson(const QList<AutomationAction>& actions) {
         object.insert(QStringLiteral("type"), action.type);
         object.insert(QStringLiteral("target"), action.target);
         object.insert(QStringLiteral("delayMs"), action.delayMs);
+        object.insert(QStringLiteral("conditions"), QJsonArray::fromStringList(action.conditions));
+        object.insert(QStringLiteral("requiredPermissions"),
+                      QJsonArray::fromStringList(action.requiredPermissions));
+        object.insert(QStringLiteral("confirmBeforeRun"), action.confirmBeforeRun);
         array.append(object);
     }
     return objectArrayToJson(array);
@@ -113,6 +122,11 @@ QList<AutomationAction> actionsFromJson(const QString& json) {
         action.type = object.value(QStringLiteral("type")).toString();
         action.target = object.value(QStringLiteral("target")).toString();
         action.delayMs = static_cast<int>(object.value(QStringLiteral("delayMs")).toInteger());
+        action.conditions =
+            tagsFromJson(objectArrayToJson(object.value(QStringLiteral("conditions")).toArray()));
+        action.requiredPermissions = tagsFromJson(
+            objectArrayToJson(object.value(QStringLiteral("requiredPermissions")).toArray()));
+        action.confirmBeforeRun = object.value(QStringLiteral("confirmBeforeRun")).toBool();
         actions.append(action);
     }
     return actions;
@@ -575,18 +589,51 @@ bool WorkspaceRepository::insertAutomation(const Automation& automation, const Q
                                            QString* error) const {
     QSqlQuery query(m_database->database());
     query.prepare(QStringLiteral(
-        "INSERT INTO automations (id, workspace_id, name, trigger, enabled, actions) "
-        "VALUES (:id, :workspace_id, :name, :trigger, :enabled, :actions)"));
+        "INSERT INTO automations (id, workspace_id, name, trigger, enabled, actions, trigger_path, "
+        "trigger_interval_ms, consent_given, consent_revision, consent_revision_at_grant, "
+        "granted_permissions, permissions_version) "
+        "VALUES (:id, :workspace_id, :name, :trigger, :enabled, :actions, :trigger_path, "
+        ":trigger_interval_ms, :consent_given, :consent_revision, :consent_revision_at_grant, "
+        ":granted_permissions, :permissions_version)"));
     query.bindValue(QStringLiteral(":id"), automation.id);
     query.bindValue(QStringLiteral(":workspace_id"), workspaceId);
     query.bindValue(QStringLiteral(":name"), nonNull(automation.name));
     query.bindValue(QStringLiteral(":trigger"), nonNull(automation.trigger));
     query.bindValue(QStringLiteral(":enabled"), automation.enabled ? 1 : 0);
     query.bindValue(QStringLiteral(":actions"), actionsToJson(automation.actions));
+    query.bindValue(QStringLiteral(":trigger_path"), nonNull(automation.triggerPath));
+    query.bindValue(QStringLiteral(":trigger_interval_ms"), automation.triggerIntervalMs);
+    query.bindValue(QStringLiteral(":consent_given"), automation.consentGiven ? 1 : 0);
+    query.bindValue(QStringLiteral(":consent_revision"),
+                    static_cast<qint64>(automation.consentRevision));
+    query.bindValue(QStringLiteral(":consent_revision_at_grant"),
+                    automation.consentRevisionAtGrant);
+    query.bindValue(QStringLiteral(":granted_permissions"),
+                    tagsToJson(automation.grantedPermissions));
+    query.bindValue(QStringLiteral(":permissions_version"), automation.permissionsVersion);
 
     if (!query.exec()) {
         setError(error, query.lastError().text());
         return false;
+    }
+    for (const AutomationVariable& source : automation.variables) {
+        AutomationVariable variable = source;
+        if (variable.id.isEmpty()) {
+            variable.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        }
+        if (!insertVariable(automation.id, variable, error)) {
+            return false;
+        }
+    }
+    for (const AutomationCondition& source : automation.conditions) {
+        AutomationCondition condition = source;
+        if (condition.id.isEmpty()) {
+            condition.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        }
+        condition.automationId = automation.id;
+        if (!insertCondition(automation.id, condition, error)) {
+            return false;
+        }
     }
     return true;
 }
@@ -794,8 +841,9 @@ QList<Automation> WorkspaceRepository::automations(const QString& workspaceId,
         return automations;
     }
     QSqlQuery query(m_database->database());
-    query.prepare(QStringLiteral("SELECT id, name, trigger, enabled, actions FROM automations "
-                                 "WHERE workspace_id = :workspace_id ORDER BY id"));
+    query.prepare(
+        QStringLiteral("SELECT %1 FROM automations WHERE workspace_id = :workspace_id ORDER BY id")
+            .arg(QString::fromLatin1(automationColumns)));
     query.bindValue(QStringLiteral(":workspace_id"), workspaceId);
     if (!query.exec()) {
         setError(error, query.lastError().text());
@@ -804,10 +852,20 @@ QList<Automation> WorkspaceRepository::automations(const QString& workspaceId,
     while (query.next()) {
         Automation automation;
         automation.id = query.value(0).toString();
-        automation.name = query.value(1).toString();
-        automation.trigger = query.value(2).toString();
-        automation.enabled = query.value(3).toInt() != 0;
-        automation.actions = actionsFromJson(query.value(4).toString());
+        automation.workspaceId = query.value(1).toString();
+        automation.name = query.value(2).toString();
+        automation.trigger = query.value(3).toString();
+        automation.enabled = query.value(4).toInt() != 0;
+        automation.actions = actionsFromJson(query.value(5).toString());
+        automation.triggerPath = query.value(6).toString();
+        automation.triggerIntervalMs = query.value(7).toInt();
+        automation.consentGiven = query.value(8).toInt() != 0;
+        automation.consentRevision = static_cast<quint64>(query.value(9).toULongLong());
+        automation.consentRevisionAtGrant = query.value(10).toLongLong();
+        automation.grantedPermissions = tagsFromJson(query.value(11).toString());
+        automation.permissionsVersion = query.value(12).toInt();
+        automation.variables = variables(automation.id, error);
+        automation.conditions = conditions(automation.id, error);
         automations.append(automation);
     }
     return automations;
@@ -824,6 +882,7 @@ bool WorkspaceRepository::saveAutomation(const Automation& automation, QString* 
         return false;
     }
     QSqlQuery query(database);
+    // As tabelas de variáveis/condições têm ON DELETE CASCADE para a automatização.
     query.prepare(QStringLiteral("DELETE FROM automations WHERE id = :id"));
     query.bindValue(QStringLiteral(":id"), automation.id);
     if (!query.exec()) {
@@ -842,6 +901,166 @@ bool WorkspaceRepository::saveAutomation(const Automation& automation, QString* 
         const QString message = database.lastError().text();
         database.rollback();
         setError(error, message);
+        return false;
+    }
+    return true;
+}
+
+QList<AutomationVariable> WorkspaceRepository::variables(const QString& automationId,
+                                                         QString* error) const {
+    QList<AutomationVariable> result;
+    if (!m_initialized) {
+        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        return result;
+    }
+    QSqlQuery query(m_database->database());
+    query.prepare(QStringLiteral("SELECT id, name, kind, value FROM automation_variables "
+                                 "WHERE automation_id = :id ORDER BY name"));
+    query.bindValue(QStringLiteral(":id"), automationId);
+    if (!query.exec()) {
+        setError(error, query.lastError().text());
+        return result;
+    }
+    while (query.next()) {
+        AutomationVariable variable;
+        variable.id = query.value(0).toString();
+        variable.name = query.value(1).toString();
+        variable.kind = automationVariableKindFromName(query.value(2).toString())
+                            .value_or(AutomationVariableKind::Text);
+        variable.value = query.value(3).toString();
+        result.append(variable);
+    }
+    return result;
+}
+
+bool WorkspaceRepository::insertVariable(const QString& automationId,
+                                         const AutomationVariable& variable, QString* error) const {
+    QSqlQuery query(m_database->database());
+    query.prepare(QStringLiteral("INSERT OR REPLACE INTO automation_variables "
+                                 "(id, automation_id, name, kind, value) "
+                                 "VALUES (:id, :automation_id, :name, :kind, :value)"));
+    query.bindValue(QStringLiteral(":id"), variable.id);
+    query.bindValue(QStringLiteral(":automation_id"), automationId);
+    query.bindValue(QStringLiteral(":name"), nonNull(variable.name));
+    query.bindValue(QStringLiteral(":kind"), automationVariableKindName(variable.kind));
+    query.bindValue(QStringLiteral(":value"), nonNull(variable.value));
+    if (!query.exec()) {
+        setError(error, query.lastError().text());
+        return false;
+    }
+    return true;
+}
+
+QString WorkspaceRepository::saveVariable(const QString& automationId,
+                                          const AutomationVariable& variable, QString* error) {
+    if (!m_initialized) {
+        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        return {};
+    }
+    AutomationVariable stored = variable;
+    stored.id =
+        variable.id.isEmpty() ? QUuid::createUuid().toString(QUuid::WithoutBraces) : variable.id;
+    if (!insertVariable(automationId, stored, error)) {
+        return {};
+    }
+    return stored.id;
+}
+
+bool WorkspaceRepository::removeVariable(const QString& automationId, const QString& id,
+                                         QString* error) {
+    if (!m_initialized) {
+        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        return false;
+    }
+    QSqlQuery query(m_database->database());
+    query.prepare(QStringLiteral("DELETE FROM automation_variables "
+                                 "WHERE automation_id = :automation_id AND id = :id"));
+    query.bindValue(QStringLiteral(":automation_id"), automationId);
+    query.bindValue(QStringLiteral(":id"), id);
+    if (!query.exec()) {
+        setError(error, query.lastError().text());
+        return false;
+    }
+    return true;
+}
+
+QList<AutomationCondition> WorkspaceRepository::conditions(const QString& automationId,
+                                                           QString* error) const {
+    QList<AutomationCondition> result;
+    if (!m_initialized) {
+        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        return result;
+    }
+    QSqlQuery query(m_database->database());
+    query.prepare(
+        QStringLiteral("SELECT id, automation_id, variable_name, op, value "
+                       "FROM automation_conditions WHERE automation_id = :id ORDER BY id"));
+    query.bindValue(QStringLiteral(":id"), automationId);
+    if (!query.exec()) {
+        setError(error, query.lastError().text());
+        return result;
+    }
+    while (query.next()) {
+        AutomationCondition condition;
+        condition.id = query.value(0).toString();
+        condition.automationId = query.value(1).toString();
+        condition.variableName = query.value(2).toString();
+        condition.op = automationConditionOpFromName(query.value(3).toString())
+                           .value_or(AutomationConditionOp::Equals);
+        condition.value = query.value(4).toString();
+        result.append(condition);
+    }
+    return result;
+}
+
+bool WorkspaceRepository::insertCondition(const QString& automationId,
+                                          const AutomationCondition& condition,
+                                          QString* error) const {
+    QSqlQuery query(m_database->database());
+    query.prepare(QStringLiteral("INSERT OR REPLACE INTO automation_conditions "
+                                 "(id, automation_id, variable_name, op, value) "
+                                 "VALUES (:id, :automation_id, :variable_name, :op, :value)"));
+    query.bindValue(QStringLiteral(":id"), condition.id);
+    query.bindValue(QStringLiteral(":automation_id"), automationId);
+    query.bindValue(QStringLiteral(":variable_name"), nonNull(condition.variableName));
+    query.bindValue(QStringLiteral(":op"), automationConditionOpName(condition.op));
+    query.bindValue(QStringLiteral(":value"), nonNull(condition.value));
+    if (!query.exec()) {
+        setError(error, query.lastError().text());
+        return false;
+    }
+    return true;
+}
+
+QString WorkspaceRepository::saveCondition(const QString& automationId,
+                                           const AutomationCondition& condition, QString* error) {
+    if (!m_initialized) {
+        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        return {};
+    }
+    AutomationCondition stored = condition;
+    stored.id =
+        condition.id.isEmpty() ? QUuid::createUuid().toString(QUuid::WithoutBraces) : condition.id;
+    stored.automationId = automationId;
+    if (!insertCondition(automationId, stored, error)) {
+        return {};
+    }
+    return stored.id;
+}
+
+bool WorkspaceRepository::removeCondition(const QString& automationId, const QString& id,
+                                          QString* error) {
+    if (!m_initialized) {
+        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        return false;
+    }
+    QSqlQuery query(m_database->database());
+    query.prepare(QStringLiteral("DELETE FROM automation_conditions "
+                                 "WHERE automation_id = :automation_id AND id = :id"));
+    query.bindValue(QStringLiteral(":automation_id"), automationId);
+    query.bindValue(QStringLiteral(":id"), id);
+    if (!query.exec()) {
+        setError(error, query.lastError().text());
         return false;
     }
     return true;

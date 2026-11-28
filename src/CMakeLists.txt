@@ -11,6 +11,8 @@ target_sources(linux-context
         application/activation_service.cpp
         application/automation_engine.h
         application/automation_engine.cpp
+        application/automation_trigger_dispatcher.h
+        application/automation_trigger_dispatcher.cpp
         application/instance_controller.h
         application/instance_controller.cpp
         application/layout_compatibility.h
@@ -31,6 +33,8 @@ target_sources(linux-context
         domain/ports/window_manager_backend.h
         domain/automation.h
         domain/automation_action.h
+        domain/automation_condition.h
+        domain/automation_variable.h
         domain/plugin_manifest.h
         infrastructure/automation_repository.h
         infrastructure/automation_repository.cpp

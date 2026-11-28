@@ -1,4 +1,5 @@
 #include "application/workspace_serializer.h"
+#include "domain/automation.h"
 #include "domain/layout_profile.h"
 #include "domain/user_match_rule.h"
 #include "domain/window_identity.h"
@@ -6,10 +7,12 @@
 #include "infrastructure/workspace_repository.h"
 
 #include <QDateTime>
+#include <QDir>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSqlQuery>
+#include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QtTest>
 
@@ -85,6 +88,22 @@ QList<Automation> sampleAutomations() {
     action.type = QStringLiteral("openUrl");
     action.target = QStringLiteral("https://example.test");
     action.delayMs = 250;
+    action.conditions = {QStringLiteral("cond-1")};
+    action.requiredPermissions = {QStringLiteral("openUrl")};
+    action.confirmBeforeRun = true;
+
+    AutomationVariable variable;
+    variable.id = QStringLiteral("var-1");
+    variable.name = QStringLiteral("destino");
+    variable.kind = AutomationVariableKind::Text;
+    variable.value = QStringLiteral("https://example.test");
+
+    AutomationCondition condition;
+    condition.id = QStringLiteral("cond-1");
+    condition.automationId = QStringLiteral("automation-1");
+    condition.variableName = QStringLiteral("destino");
+    condition.op = AutomationConditionOp::Equals;
+    condition.value = QStringLiteral("https://example.test");
 
     Automation automation;
     automation.id = QStringLiteral("automation-1");
@@ -92,6 +111,15 @@ QList<Automation> sampleAutomations() {
     automation.trigger = QStringLiteral("manual");
     automation.enabled = true;
     automation.actions = {action};
+    automation.variables = {variable};
+    automation.conditions = {condition};
+    automation.grantedPermissions = {QStringLiteral("openUrl")};
+    automation.permissionsVersion = 1;
+    automation.triggerPath = QDir::homePath() + QStringLiteral("/entrada");
+    automation.triggerIntervalMs = 60000;
+    automation.consentGiven = true;
+    automation.consentRevision = 3;
+    automation.consentRevisionAtGrant = 3;
     return {automation};
 }
 
@@ -146,13 +174,39 @@ QByteArray sampleSchema3Export() {
         .toJson(QJsonDocument::Compact);
 }
 
-// Esquemas antigos não têm perfis nem regras; a importação preenche os valores por omissão.
+// Esquemas antigos não têm perfis, regras nem extensões de automatização.
 QJsonObject asLegacyRoot(const QJsonObject& root, int version) {
     QJsonObject result = root;
     result.insert(QStringLiteral("schemaVersion"), version);
     QJsonObject workspace = result.value(QStringLiteral("workspace")).toObject();
-    workspace.remove(QStringLiteral("profiles"));
-    workspace.remove(QStringLiteral("matchRules"));
+    if (version < 3) {
+        workspace.remove(QStringLiteral("profiles"));
+        workspace.remove(QStringLiteral("matchRules"));
+    }
+    if (version < 4) {
+        QJsonArray automations = workspace.value(QStringLiteral("automations")).toArray();
+        for (qsizetype index = 0; index < automations.size(); ++index) {
+            QJsonObject automation = automations.at(index).toObject();
+            for (const QString& key :
+                 {QStringLiteral("variables"), QStringLiteral("conditions"),
+                  QStringLiteral("triggerConfig"), QStringLiteral("permissions")}) {
+                automation.remove(key);
+            }
+            QJsonArray actions = automation.value(QStringLiteral("actions")).toArray();
+            for (qsizetype actionIndex = 0; actionIndex < actions.size(); ++actionIndex) {
+                QJsonObject action = actions.at(actionIndex).toObject();
+                for (const QString& key :
+                     {QStringLiteral("conditions"), QStringLiteral("requiredPermissions"),
+                      QStringLiteral("confirmBeforeRun")}) {
+                    action.remove(key);
+                }
+                actions.replace(actionIndex, action);
+            }
+            automation.insert(QStringLiteral("actions"), actions);
+            automations.replace(index, automation);
+        }
+        workspace.insert(QStringLiteral("automations"), automations);
+    }
     result.insert(QStringLiteral("workspace"), workspace);
     return result;
 }
@@ -278,6 +332,68 @@ QJsonObject withSelectorField(const QJsonObject& root, const QString& field,
     return withWindowField(root, QStringLiteral("selector"), selector);
 }
 
+QJsonObject withAutomationRootField(const QJsonObject& root, const QString& field,
+                                    const QJsonValue& value) {
+    QJsonObject result = root;
+    QJsonObject workspace = result.value(QStringLiteral("workspace")).toObject();
+    QJsonArray automations = workspace.value(QStringLiteral("automations")).toArray();
+    QJsonObject automation = automations.isEmpty() ? QJsonObject() : automations.at(0).toObject();
+    if (value.isNull()) {
+        automation.remove(field);
+    } else {
+        automation.insert(field, value);
+    }
+    if (automations.isEmpty()) {
+        automations.append(automation);
+    } else {
+        automations.replace(0, automation);
+    }
+    workspace.insert(QStringLiteral("automations"), automations);
+    result.insert(QStringLiteral("workspace"), workspace);
+    return result;
+}
+
+QJsonObject withAutomationSectionField(const QJsonObject& root, const QString& section,
+                                       const QString& field, const QJsonValue& value) {
+    QJsonObject automation = root.value(QStringLiteral("workspace"))
+                                 .toObject()
+                                 .value(QStringLiteral("automations"))
+                                 .toArray()
+                                 .at(0)
+                                 .toObject();
+    QJsonObject object = automation.value(section).toObject();
+    if (value.isNull()) {
+        object.remove(field);
+    } else {
+        object.insert(field, value);
+    }
+    automation.insert(section, object);
+    return withAutomationRootField(root, section, automation.value(section));
+}
+
+QJsonObject withAutomationArrayField(const QJsonObject& root, const QString& section,
+                                     const QString& field, const QJsonValue& value) {
+    QJsonObject automation = root.value(QStringLiteral("workspace"))
+                                 .toObject()
+                                 .value(QStringLiteral("automations"))
+                                 .toArray()
+                                 .at(0)
+                                 .toObject();
+    QJsonArray array = automation.value(section).toArray();
+    QJsonObject item = array.isEmpty() ? QJsonObject() : array.at(0).toObject();
+    if (value.isNull()) {
+        item.remove(field);
+    } else {
+        item.insert(field, value);
+    }
+    if (array.isEmpty()) {
+        array.append(item);
+    } else {
+        array.replace(0, item);
+    }
+    return withAutomationRootField(root, section, array);
+}
+
 int tableRowCount(const Database& database, const QString& statement) {
     QSqlQuery query(statement, database.database());
     return query.next() ? query.value(0).toInt() : -1;
@@ -301,13 +417,22 @@ class WorkspaceSerializerTest final : public QObject {
     void automationActionsRoundTripWithTargetAndDelay();
     void acceptsLegacyAutomationActions();
     void rejectsInvalidAutomationActionsAndAppearance();
-    void exportsSchema3WithSelectorsAndRoundTrips();
+    void exportsSchema4WithSelectorsAndRoundTrips();
     void importsSchema1LegacyLayoutMigratingSelector();
-    void rejectsFutureSchemaVersionWithActionableMessage();
     void rejectsUnknownSelectorKeysAndWrongTypes();
-    void exportsSchema3WithProfilesAndRulesRoundTrip();
+    void exportsSchema4WithProfilesAndRulesRoundTrip();
     void importsOlderSchemasMigratingMissingProfilesAndRules();
     void rejectsInvalidProfilesAndUserRules();
+    void exportsSchema4WithVariablesConditionsAndPermissionsRoundTrip();
+    void schema4VariableTriggerPathRoundTrips();
+    void triggerPathRequiresDeclaredVariables();
+    void importsOlderSchemasWithoutAutomationExtensions();
+    void rejectsSchema5WithActionableMessage();
+    void rejectsInvalidVariablesAndConditions();
+    void rejectsInvalidTriggerConfigAndPermissions();
+    void rejectsInvalidExtendedActionFields();
+    void repositoryVariablesAndConditionsRoundTrip();
+    void rejectsDanglingAutomationReferences();
 };
 
 void WorkspaceSerializerTest::roundTripExportValidateImport() {
@@ -573,7 +698,8 @@ void WorkspaceSerializerTest::automationActionsRoundTripWithTargetAndDelay() {
 }
 
 void WorkspaceSerializerTest::acceptsLegacyAutomationActions() {
-    QJsonObject object = rootObject(sampleExport());
+    QJsonObject object = asLegacyRoot(rootObject(sampleExport()), 1);
+    object = withWindowField(object, QStringLiteral("selector"), QJsonValue(QJsonValue::Null));
     object = withAutomationField(object, QStringLiteral("target"), QJsonValue(QJsonValue::Null));
     object = withAutomationField(object, QStringLiteral("delayMs"), QJsonValue(QJsonValue::Null));
     const QByteArray data = QJsonDocument(object).toJson(QJsonDocument::Compact);
@@ -623,10 +749,10 @@ void WorkspaceSerializerTest::rejectsInvalidAutomationActionsAndAppearance() {
         &error));
 }
 
-void WorkspaceSerializerTest::exportsSchema3WithSelectorsAndRoundTrips() {
+void WorkspaceSerializerTest::exportsSchema4WithSelectorsAndRoundTrips() {
     const QByteArray data = sampleExport();
     const QJsonObject root = rootObject(data);
-    QCOMPARE(root.value(QStringLiteral("schemaVersion")).toInt(), 3);
+    QCOMPARE(root.value(QStringLiteral("schemaVersion")).toInt(), 4);
 
     const QJsonObject exportedSelector = root.value(QStringLiteral("workspace"))
                                              .toObject()
@@ -749,15 +875,15 @@ void WorkspaceSerializerTest::importsSchema1LegacyLayoutMigratingSelector() {
              rule.windowId);
 }
 
-void WorkspaceSerializerTest::rejectsFutureSchemaVersionWithActionableMessage() {
-    QJsonObject root = rootObject(sampleSchema3Export());
-    root.insert(QStringLiteral("schemaVersion"), 4);
+void WorkspaceSerializerTest::rejectsSchema5WithActionableMessage() {
+    QJsonObject root = rootObject(sampleExport());
+    root.insert(QStringLiteral("schemaVersion"), 5);
     const QByteArray data = QJsonDocument(root).toJson(QJsonDocument::Compact);
 
     QString error;
     QVERIFY(!WorkspaceSerializer::validate(data, &error));
-    QVERIFY2(error.contains(QStringLiteral("4")), qPrintable(error));
-    QVERIFY2(error.contains(QStringLiteral("1, 2 e 3")), qPrintable(error));
+    QVERIFY2(error.contains(QStringLiteral("5")), qPrintable(error));
+    QVERIFY2(error.contains(QStringLiteral("1, 2, 3 e 4")), qPrintable(error));
     QVERIFY(!WorkspaceSerializer::importWorkspace(data, nullptr, &error).has_value());
     QVERIFY2(!error.isEmpty(), "a importação tem de explicar a rejeição");
 }
@@ -786,10 +912,10 @@ void WorkspaceSerializerTest::rejectsUnknownSelectorKeysAndWrongTypes() {
     }
 }
 
-void WorkspaceSerializerTest::exportsSchema3WithProfilesAndRulesRoundTrip() {
+void WorkspaceSerializerTest::exportsSchema4WithProfilesAndRulesRoundTrip() {
     const QByteArray data = sampleSchema3Export();
     const QJsonObject root = rootObject(data);
-    QCOMPARE(root.value(QStringLiteral("schemaVersion")).toInt(), 3);
+    QCOMPARE(root.value(QStringLiteral("schemaVersion")).toInt(), 4);
 
     const QJsonObject workspace = root.value(QStringLiteral("workspace")).toObject();
     const QJsonArray profileValues = workspace.value(QStringLiteral("profiles")).toArray();
@@ -958,6 +1084,482 @@ void WorkspaceSerializerTest::rejectsInvalidProfilesAndUserRules() {
     QVERIFY(!WorkspaceSerializer::validate(QJsonDocument(unknownKey).toJson(QJsonDocument::Compact),
                                            &error));
     QVERIFY2(error.contains(QStringLiteral("chave desconhecida")), qPrintable(error));
+}
+
+void WorkspaceSerializerTest::exportsSchema4WithVariablesConditionsAndPermissionsRoundTrip() {
+    const QByteArray data = sampleExport();
+    const QJsonObject root = rootObject(data);
+    QCOMPARE(root.value(QStringLiteral("schemaVersion")).toInt(), 4);
+
+    const QJsonObject automation = root.value(QStringLiteral("workspace"))
+                                       .toObject()
+                                       .value(QStringLiteral("automations"))
+                                       .toArray()
+                                       .at(0)
+                                       .toObject();
+    QVERIFY(automation.contains(QStringLiteral("variables")));
+    QVERIFY(automation.contains(QStringLiteral("conditions")));
+    QVERIFY(automation.contains(QStringLiteral("triggerConfig")));
+    QVERIFY(automation.contains(QStringLiteral("permissions")));
+
+    const QJsonObject variable =
+        automation.value(QStringLiteral("variables")).toArray().at(0).toObject();
+    QCOMPARE(variable.value(QStringLiteral("id")).toString(), QStringLiteral("var-1"));
+    QCOMPARE(variable.value(QStringLiteral("name")).toString(), QStringLiteral("destino"));
+    QCOMPARE(variable.value(QStringLiteral("kind")).toString(), QStringLiteral("Text"));
+    QCOMPARE(variable.value(QStringLiteral("value")).toString(),
+             QStringLiteral("https://example.test"));
+
+    const QJsonObject condition =
+        automation.value(QStringLiteral("conditions")).toArray().at(0).toObject();
+    QCOMPARE(condition.value(QStringLiteral("id")).toString(), QStringLiteral("cond-1"));
+    QCOMPARE(condition.value(QStringLiteral("automationId")).toString(),
+             QStringLiteral("automation-1"));
+    QCOMPARE(condition.value(QStringLiteral("variableName")).toString(), QStringLiteral("destino"));
+    QCOMPARE(condition.value(QStringLiteral("op")).toString(), QStringLiteral("Equals"));
+
+    const QJsonObject triggerConfig = automation.value(QStringLiteral("triggerConfig")).toObject();
+    QCOMPARE(triggerConfig.value(QStringLiteral("path")).toString(),
+             QDir::homePath() + QStringLiteral("/entrada"));
+    QCOMPARE(triggerConfig.value(QStringLiteral("intervalMs")).toInt(), 60000);
+    QVERIFY(triggerConfig.value(QStringLiteral("consentGiven")).toBool());
+    QCOMPARE(triggerConfig.value(QStringLiteral("consentRevision")).toInt(), 3);
+    QCOMPARE(triggerConfig.value(QStringLiteral("consentRevisionAtGrant")).toInt(), 3);
+
+    const QJsonObject permissions = automation.value(QStringLiteral("permissions")).toObject();
+    QCOMPARE(permissions.value(QStringLiteral("permissionsVersion")).toInt(), 1);
+    QCOMPARE(permissions.value(QStringLiteral("grantedPermissions")).toArray().at(0).toString(),
+             QStringLiteral("openUrl"));
+
+    const QJsonObject action =
+        automation.value(QStringLiteral("actions")).toArray().at(0).toObject();
+    QCOMPARE(action.value(QStringLiteral("conditions")).toArray().at(0).toString(),
+             QStringLiteral("cond-1"));
+    QCOMPARE(action.value(QStringLiteral("requiredPermissions")).toArray().at(0).toString(),
+             QStringLiteral("openUrl"));
+    QVERIFY(action.value(QStringLiteral("confirmBeforeRun")).toBool());
+
+    QString error;
+    QVERIFY2(WorkspaceSerializer::validate(data, &error), qPrintable(error));
+
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    Database database(directory.filePath(QStringLiteral("test.sqlite3")));
+    WorkspaceRepository repository(&database);
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+    QVERIFY2(WorkspaceSerializer::importWorkspace(data, &repository, &error).has_value(),
+             qPrintable(error));
+
+    const QList<Automation> automations = repository.automations(sampleWorkspace().id, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(automations.size(), 1);
+    const Automation& stored = automations.constFirst();
+    QCOMPARE(stored.variables.size(), 1);
+    QCOMPARE(stored.variables.first().id, QStringLiteral("var-1"));
+    QCOMPARE(stored.variables.first().name, QStringLiteral("destino"));
+    QCOMPARE(stored.variables.first().kind, AutomationVariableKind::Text);
+    QCOMPARE(stored.conditions.size(), 1);
+    QCOMPARE(stored.conditions.first().id, QStringLiteral("cond-1"));
+    QCOMPARE(stored.conditions.first().automationId, QStringLiteral("automation-1"));
+    QCOMPARE(stored.conditions.first().op, AutomationConditionOp::Equals);
+    QCOMPARE(stored.actions.first().conditions, QStringList{QStringLiteral("cond-1")});
+    QCOMPARE(stored.actions.first().requiredPermissions, QStringList{QStringLiteral("openUrl")});
+    QVERIFY(stored.actions.first().confirmBeforeRun);
+    QCOMPARE(stored.grantedPermissions, QStringList{QStringLiteral("openUrl")});
+    QCOMPARE(stored.permissionsVersion, 1);
+    QCOMPARE(stored.triggerPath, QDir::homePath() + QStringLiteral("/entrada"));
+    QCOMPARE(stored.triggerIntervalMs, 60000);
+    QVERIFY(stored.consentGiven);
+    QCOMPARE(stored.consentRevision, 3ULL);
+    QCOMPARE(stored.consentRevisionAtGrant, 3);
+    QCOMPARE(tableRowCount(database, QStringLiteral("SELECT COUNT(*) FROM automation_variables")),
+             1);
+    QCOMPARE(tableRowCount(database, QStringLiteral("SELECT COUNT(*) FROM automation_conditions")),
+             1);
+
+    const QByteArray reexported =
+        QJsonDocument(WorkspaceSerializer::exportWorkspace(sampleWorkspace(), sampleEntries(),
+                                                           sampleLayout(), automations, {}, {}))
+            .toJson(QJsonDocument::Compact);
+    QVERIFY2(WorkspaceSerializer::validate(reexported, &error), qPrintable(error));
+    QCOMPARE(rootObject(reexported), root);
+}
+
+void WorkspaceSerializerTest::schema4VariableTriggerPathRoundTrips() {
+    QList<Automation> automations = sampleAutomations();
+    Automation& automation = automations.first();
+    AutomationVariable folder;
+    folder.id = QStringLiteral("var-pasta");
+    folder.name = QStringLiteral("pasta");
+    folder.kind = AutomationVariableKind::Path;
+    folder.value = QDir::homePath();
+    automation.variables.append(folder);
+    automation.triggerPath = QStringLiteral("${pasta}/entrada.txt");
+
+    const QByteArray data =
+        QJsonDocument(WorkspaceSerializer::exportWorkspace(sampleWorkspace(), sampleEntries(),
+                                                           sampleLayout(), automations, {}, {}))
+            .toJson(QJsonDocument::Compact);
+    QCOMPARE(rootObject(data).value(QStringLiteral("schemaVersion")).toInt(), 4);
+    QString error;
+    QVERIFY2(WorkspaceSerializer::validate(data, &error), qPrintable(error));
+
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    Database database(directory.filePath(QStringLiteral("test.sqlite3")));
+    WorkspaceRepository repository(&database);
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+    const auto importedWorkspace = WorkspaceSerializer::importWorkspace(data, &repository, &error);
+    QVERIFY2(importedWorkspace.has_value(), qPrintable(error));
+    const QList<Automation> stored = repository.automations(importedWorkspace->id, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(stored.size(), 1);
+    QCOMPARE(stored.first().triggerPath, QStringLiteral("${pasta}/entrada.txt"));
+
+    const QByteArray reexported =
+        QJsonDocument(WorkspaceSerializer::exportWorkspace(sampleWorkspace(), sampleEntries(),
+                                                           sampleLayout(), stored, {}, {}))
+            .toJson(QJsonDocument::Compact);
+    QVERIFY2(WorkspaceSerializer::validate(reexported, &error), qPrintable(error));
+
+    QJsonObject unsafe = rootObject(data);
+    QJsonObject workspace = unsafe.value(QStringLiteral("workspace")).toObject();
+    QJsonArray automationValues = workspace.value(QStringLiteral("automations")).toArray();
+    QJsonObject triggerConfig =
+        automationValues.at(0).toObject().value(QStringLiteral("triggerConfig")).toObject();
+    triggerConfig.insert(QStringLiteral("path"), QStringLiteral("${pasta}/../../etc/passwd"));
+    QJsonObject unsafeAutomation = automationValues.at(0).toObject();
+    unsafeAutomation.insert(QStringLiteral("triggerConfig"), triggerConfig);
+    automationValues.replace(0, unsafeAutomation);
+    workspace.insert(QStringLiteral("automations"), automationValues);
+    unsafe.insert(QStringLiteral("workspace"), workspace);
+    QVERIFY(!WorkspaceSerializer::validate(QJsonDocument(unsafe).toJson(QJsonDocument::Compact),
+                                           &error));
+}
+
+void WorkspaceSerializerTest::triggerPathRequiresDeclaredVariables() {
+    const QJsonObject base = rootObject(sampleExport());
+    QString error;
+    const QJsonObject declared =
+        withAutomationSectionField(base, QStringLiteral("triggerConfig"), QStringLiteral("path"),
+                                   QStringLiteral("${destino}/entrada.txt"));
+    QVERIFY2(WorkspaceSerializer::validate(QJsonDocument(declared).toJson(QJsonDocument::Compact),
+                                           &error),
+             qPrintable(error));
+
+    const QJsonObject undeclared =
+        withAutomationSectionField(base, QStringLiteral("triggerConfig"), QStringLiteral("path"),
+                                   QStringLiteral("${inexistente}/entrada.txt"));
+    QVERIFY(!WorkspaceSerializer::validate(QJsonDocument(undeclared).toJson(QJsonDocument::Compact),
+                                           &error));
+    QVERIFY2(error.contains(QStringLiteral("inexistente")), qPrintable(error));
+
+    // Nomes reservados com ponto não são placeholders válidos e falham na validação do caminho.
+    const QJsonObject reserved =
+        withAutomationSectionField(base, QStringLiteral("triggerConfig"), QStringLiteral("path"),
+                                   QStringLiteral("${lc.lastRunStatus}/entrada.txt"));
+    QVERIFY(!WorkspaceSerializer::validate(QJsonDocument(reserved).toJson(QJsonDocument::Compact),
+                                           &error));
+    QVERIFY(!error.isEmpty());
+}
+
+void WorkspaceSerializerTest::importsOlderSchemasWithoutAutomationExtensions() {
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    for (const int version : {1, 2, 3}) {
+        QJsonObject root = asLegacyRoot(rootObject(sampleExport()), version);
+        if (version == 1) {
+            root = withWindowField(root, QStringLiteral("selector"), QJsonValue(QJsonValue::Null));
+        }
+        const QByteArray data = QJsonDocument(root).toJson(QJsonDocument::Compact);
+
+        QString error;
+        QVERIFY2(WorkspaceSerializer::validate(data, &error), qPrintable(error));
+        Database database(directory.filePath(QStringLiteral("legacy-%1.sqlite3").arg(version)));
+        WorkspaceRepository repository(&database);
+        QVERIFY2(repository.initialize(&error), qPrintable(error));
+        QVERIFY2(WorkspaceSerializer::importWorkspace(data, &repository, &error).has_value(),
+                 qPrintable(error));
+
+        const QList<Automation> automations = repository.automations(sampleWorkspace().id, &error);
+        QVERIFY2(error.isEmpty(), qPrintable(error));
+        QCOMPARE(automations.size(), 1);
+        const Automation& stored = automations.constFirst();
+        QVERIFY(stored.variables.isEmpty());
+        QVERIFY(stored.conditions.isEmpty());
+        QVERIFY(stored.grantedPermissions.isEmpty());
+        QCOMPARE(stored.permissionsVersion, 0); // Legado mantém o comportamento anterior.
+        QVERIFY(stored.triggerPath.isEmpty());
+        QCOMPARE(stored.triggerIntervalMs, 0);
+        QVERIFY(!stored.consentGiven);
+        QCOMPARE(stored.consentRevision, 0ULL);
+        QCOMPARE(stored.consentRevisionAtGrant, -1);
+        QVERIFY(stored.actions.first().conditions.isEmpty());
+        QVERIFY(stored.actions.first().requiredPermissions.isEmpty());
+        QVERIFY(!stored.actions.first().confirmBeforeRun);
+    }
+}
+
+void WorkspaceSerializerTest::rejectsInvalidVariablesAndConditions() {
+    const QJsonObject base = rootObject(sampleExport());
+    QList<QJsonObject> invalid;
+    invalid.append(withAutomationArrayField(base, QStringLiteral("variables"),
+                                            QStringLiteral("unexpected"), true));
+    invalid.append(
+        withAutomationArrayField(base, QStringLiteral("variables"), QStringLiteral("kind"), 42));
+    invalid.append(withAutomationArrayField(base, QStringLiteral("variables"),
+                                            QStringLiteral("kind"), QStringLiteral("Textual")));
+    invalid.append(withAutomationArrayField(base, QStringLiteral("variables"),
+                                            QStringLiteral("name"), QStringLiteral("1má")));
+    invalid.append(withAutomationArrayField(base, QStringLiteral("variables"),
+                                            QStringLiteral("name"), QString(300, u'a')));
+    invalid.append(withAutomationArrayField(base, QStringLiteral("variables"),
+                                            QStringLiteral("value"), QStringLiteral("foo; rm")));
+    invalid.append(withAutomationArrayField(base, QStringLiteral("variables"),
+                                            QStringLiteral("value"),
+                                            QStringLiteral("linha\noutra")));
+    invalid.append(withAutomationArrayField(base, QStringLiteral("variables"),
+                                            QStringLiteral("value"), QJsonValue(QJsonValue::Null)));
+    invalid.append(withAutomationArrayField(base, QStringLiteral("conditions"),
+                                            QStringLiteral("op"), QStringLiteral("Matches")));
+    invalid.append(withAutomationArrayField(base, QStringLiteral("conditions"),
+                                            QStringLiteral("variableName"), QStringLiteral("a-b")));
+    invalid.append(withAutomationArrayField(base, QStringLiteral("conditions"),
+                                            QStringLiteral("value"), QString(300, u'x')));
+    invalid.append(withAutomationArrayField(base, QStringLiteral("conditions"),
+                                            QStringLiteral("unexpected"), true));
+    invalid.append(withAutomationRootField(base, QStringLiteral("variables"), 42));
+    invalid.append(withAutomationRootField(base, QStringLiteral("conditions"), true));
+
+    QJsonObject numberVariable = withAutomationArrayField(
+        base, QStringLiteral("variables"), QStringLiteral("kind"), QStringLiteral("Number"));
+    invalid.append(withAutomationArrayField(numberVariable, QStringLiteral("variables"),
+                                            QStringLiteral("value"), QStringLiteral("dez")));
+    QJsonObject pathVariable = withAutomationArrayField(
+        base, QStringLiteral("variables"), QStringLiteral("kind"), QStringLiteral("Path"));
+    invalid.append(withAutomationArrayField(pathVariable, QStringLiteral("variables"),
+                                            QStringLiteral("value"), QStringLiteral("relativo")));
+    invalid.append(withAutomationArrayField(pathVariable, QStringLiteral("variables"),
+                                            QStringLiteral("value"), QStringLiteral("/proc/fora")));
+
+    // Nomes de variáveis e ids de condições são únicos dentro da automatização.
+    QJsonObject automation = base.value(QStringLiteral("workspace"))
+                                 .toObject()
+                                 .value(QStringLiteral("automations"))
+                                 .toArray()
+                                 .at(0)
+                                 .toObject();
+    QJsonArray variables = automation.value(QStringLiteral("variables")).toArray();
+    variables.append(variables.at(0));
+    invalid.append(withAutomationRootField(base, QStringLiteral("variables"), variables));
+    QJsonArray conditions = automation.value(QStringLiteral("conditions")).toArray();
+    conditions.append(conditions.at(0));
+    invalid.append(withAutomationRootField(base, QStringLiteral("conditions"), conditions));
+
+    for (const QJsonObject& object : invalid) {
+        QString failure;
+        QVERIFY(!WorkspaceSerializer::validate(QJsonDocument(object).toJson(QJsonDocument::Compact),
+                                               &failure));
+        QVERIFY2(!failure.isEmpty(), "cada campo inválido tem de indicar o motivo");
+    }
+
+    const QJsonObject validNumber = withAutomationArrayField(
+        withAutomationArrayField(base, QStringLiteral("variables"), QStringLiteral("kind"),
+                                 QStringLiteral("Number")),
+        QStringLiteral("variables"), QStringLiteral("value"), QStringLiteral("12.5"));
+    QString error;
+    QVERIFY2(WorkspaceSerializer::validate(QJsonDocument(validNumber).toJson(), &error),
+             qPrintable(error));
+    const QJsonObject validPath = withAutomationArrayField(
+        withAutomationArrayField(base, QStringLiteral("variables"), QStringLiteral("kind"),
+                                 QStringLiteral("Path")),
+        QStringLiteral("variables"), QStringLiteral("value"),
+        QString(QDir::homePath() + QStringLiteral("/documentos")));
+    QVERIFY2(WorkspaceSerializer::validate(QJsonDocument(validPath).toJson(), &error),
+             qPrintable(error));
+}
+
+void WorkspaceSerializerTest::rejectsInvalidTriggerConfigAndPermissions() {
+    const QJsonObject base = rootObject(sampleExport());
+    QList<QJsonObject> invalid;
+    invalid.append(withAutomationSectionField(base, QStringLiteral("triggerConfig"),
+                                              QStringLiteral("unexpected"), true));
+    invalid.append(withAutomationSectionField(base, QStringLiteral("triggerConfig"),
+                                              QStringLiteral("intervalMs"),
+                                              QStringLiteral("60000")));
+    invalid.append(withAutomationSectionField(base, QStringLiteral("triggerConfig"),
+                                              QStringLiteral("intervalMs"), 1000));
+    invalid.append(withAutomationSectionField(base, QStringLiteral("triggerConfig"),
+                                              QStringLiteral("intervalMs"), 90000000));
+    invalid.append(withAutomationSectionField(base, QStringLiteral("triggerConfig"),
+                                              QStringLiteral("path"), QStringLiteral("relativo")));
+    invalid.append(withAutomationSectionField(base, QStringLiteral("triggerConfig"),
+                                              QStringLiteral("path"),
+                                              QStringLiteral("/proc/fora")));
+    invalid.append(withAutomationSectionField(base, QStringLiteral("triggerConfig"),
+                                              QStringLiteral("consentGiven"),
+                                              QStringLiteral("sim")));
+    invalid.append(withAutomationSectionField(base, QStringLiteral("triggerConfig"),
+                                              QStringLiteral("consentRevision"), -1));
+    invalid.append(withAutomationSectionField(base, QStringLiteral("triggerConfig"),
+                                              QStringLiteral("consentRevisionAtGrant"), -2));
+    invalid.append(withAutomationSectionField(base, QStringLiteral("permissions"),
+                                              QStringLiteral("unexpected"), true));
+    invalid.append(withAutomationSectionField(base, QStringLiteral("permissions"),
+                                              QStringLiteral("grantedPermissions"), 42));
+    invalid.append(withAutomationSectionField(base, QStringLiteral("permissions"),
+                                              QStringLiteral("grantedPermissions"),
+                                              QJsonArray{QStringLiteral("sudo")}));
+    QJsonObject automation = base.value(QStringLiteral("workspace"))
+                                 .toObject()
+                                 .value(QStringLiteral("automations"))
+                                 .toArray()
+                                 .at(0)
+                                 .toObject();
+    QJsonObject permissionsObject = automation.value(QStringLiteral("permissions")).toObject();
+    QJsonArray granted = permissionsObject.value(QStringLiteral("grantedPermissions")).toArray();
+    granted.append(granted.at(0));
+    invalid.append(
+        withAutomationRootField(base, QStringLiteral("permissions"),
+                                QJsonObject{{QStringLiteral("grantedPermissions"), granted},
+                                            {QStringLiteral("permissionsVersion"), 1}}));
+    invalid.append(withAutomationSectionField(base, QStringLiteral("permissions"),
+                                              QStringLiteral("permissionsVersion"), 2));
+    invalid.append(withAutomationSectionField(base, QStringLiteral("permissions"),
+                                              QStringLiteral("permissionsVersion"),
+                                              QStringLiteral("1")));
+
+    for (const QJsonObject& object : invalid) {
+        QString failure;
+        QVERIFY(!WorkspaceSerializer::validate(QJsonDocument(object).toJson(QJsonDocument::Compact),
+                                               &failure));
+        QVERIFY2(!failure.isEmpty(), "cada campo inválido tem de indicar o motivo");
+    }
+}
+
+void WorkspaceSerializerTest::rejectsInvalidExtendedActionFields() {
+    const QJsonObject base = rootObject(sampleExport());
+    QList<QJsonObject> invalid;
+    invalid.append(withAutomationField(base, QStringLiteral("unexpected"), true));
+    invalid.append(withAutomationField(base, QStringLiteral("conditions"), 42));
+    invalid.append(withAutomationField(base, QStringLiteral("conditions"),
+                                       QJsonArray{QStringLiteral("a;rm")}));
+    invalid.append(withAutomationField(base, QStringLiteral("requiredPermissions"), true));
+    invalid.append(withAutomationField(base, QStringLiteral("requiredPermissions"),
+                                       QJsonArray{QStringLiteral("sudo")}));
+    invalid.append(
+        withAutomationField(base, QStringLiteral("confirmBeforeRun"), QStringLiteral("sim")));
+
+    for (const QJsonObject& object : invalid) {
+        QString failure;
+        QVERIFY(!WorkspaceSerializer::validate(QJsonDocument(object).toJson(QJsonDocument::Compact),
+                                               &failure));
+        QVERIFY2(!failure.isEmpty(), "cada campo inválido tem de indicar o motivo");
+    }
+}
+
+void WorkspaceSerializerTest::repositoryVariablesAndConditionsRoundTrip() {
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    Database database(directory.filePath(QStringLiteral("test.sqlite3")));
+    WorkspaceRepository repository(&database);
+    QString error;
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+    const auto workspace = repository.create(QStringLiteral("Contexto"), QString(), &error);
+    QVERIFY2(workspace.has_value(), qPrintable(error));
+
+    Automation automation;
+    automation.id = QStringLiteral("auto-vars");
+    automation.workspaceId = workspace->id;
+    automation.name = QStringLiteral("Com variáveis");
+    automation.trigger = QStringLiteral("manual");
+    QVERIFY2(repository.saveAutomation(automation, &error), qPrintable(error));
+
+    AutomationVariable variable;
+    variable.name = QStringLiteral("alvo");
+    variable.kind = AutomationVariableKind::Number;
+    variable.value = QStringLiteral("42");
+    const QString variableId = repository.saveVariable(automation.id, variable, &error);
+    QVERIFY2(!variableId.isEmpty(), qPrintable(error));
+
+    AutomationCondition condition;
+    condition.variableName = QStringLiteral("alvo");
+    condition.op = AutomationConditionOp::NotEquals;
+    condition.value = QStringLiteral("0");
+    const QString conditionId = repository.saveCondition(automation.id, condition, &error);
+    QVERIFY2(!conditionId.isEmpty(), qPrintable(error));
+
+    const QList<AutomationVariable> variables = repository.variables(automation.id, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(variables.size(), 1);
+    QCOMPARE(variables.first().id, variableId);
+    QCOMPARE(variables.first().kind, AutomationVariableKind::Number);
+    QCOMPARE(variables.first().value, QStringLiteral("42"));
+
+    const QList<AutomationCondition> conditions = repository.conditions(automation.id, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(conditions.size(), 1);
+    QCOMPARE(conditions.first().id, conditionId);
+    QCOMPARE(conditions.first().automationId, automation.id);
+    QCOMPARE(conditions.first().op, AutomationConditionOp::NotEquals);
+    QCOMPARE(repository.automations(workspace->id, &error).constFirst().variables.size(), 1);
+    QCOMPARE(repository.automations(workspace->id, &error).constFirst().conditions.size(), 1);
+
+    QVERIFY2(repository.removeVariable(automation.id, variableId, &error), qPrintable(error));
+    QVERIFY2(repository.removeCondition(automation.id, conditionId, &error), qPrintable(error));
+    QVERIFY(repository.variables(automation.id, &error).isEmpty());
+    QVERIFY(repository.conditions(automation.id, &error).isEmpty());
+
+    QVERIFY2(!repository.saveVariable(automation.id, variable, &error).isEmpty(),
+             qPrintable(error));
+    QVERIFY2(!repository.saveCondition(automation.id, condition, &error).isEmpty(),
+             qPrintable(error));
+    QSqlQuery query(database.database());
+    QVERIFY(query.exec(QStringLiteral("DELETE FROM automations WHERE id = 'auto-vars'")));
+    QCOMPARE(tableRowCount(database, QStringLiteral("SELECT COUNT(*) FROM automation_variables")),
+             0);
+    QCOMPARE(tableRowCount(database, QStringLiteral("SELECT COUNT(*) FROM automation_conditions")),
+             0);
+}
+
+void WorkspaceSerializerTest::rejectsDanglingAutomationReferences() {
+    const QJsonObject base = rootObject(sampleExport());
+    QString error;
+    QVERIFY2(WorkspaceSerializer::validate(QJsonDocument(base).toJson(), &error),
+             qPrintable(error));
+
+    struct Case final {
+        QJsonObject data;
+        QString reason;
+    };
+    const QList<Case> cases{
+        {withAutomationField(base, QStringLiteral("conditions"),
+                             QJsonArray{QStringLiteral("cond-inexistente")}),
+         QStringLiteral("condição inexistente")},
+        {withAutomationArrayField(base, QStringLiteral("conditions"),
+                                  QStringLiteral("automationId"), QStringLiteral("outra")),
+         QStringLiteral("outra automatização")},
+        {withAutomationArrayField(base, QStringLiteral("conditions"),
+                                  QStringLiteral("variableName"), QStringLiteral("inexistente")),
+         QStringLiteral("variável inexistente")},
+    };
+    for (const Case& item : cases) {
+        const QByteArray data = QJsonDocument(item.data).toJson(QJsonDocument::Compact);
+        QString failure;
+        QVERIFY(!WorkspaceSerializer::validate(data, &failure));
+        QVERIFY2(failure.contains(item.reason), qPrintable(failure));
+    }
+
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    Database database(directory.filePath(QStringLiteral("test.sqlite3")));
+    WorkspaceRepository repository(&database);
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+    const QByteArray invalid =
+        QJsonDocument(cases.constFirst().data).toJson(QJsonDocument::Compact);
+    QVERIFY(!WorkspaceSerializer::importWorkspace(invalid, &repository, &error).has_value());
+    QVERIFY2(error.contains(QStringLiteral("condição inexistente")), qPrintable(error));
+    QCOMPARE(tableRowCount(database, QStringLiteral("SELECT COUNT(*) FROM automations")), 0);
 }
 
 QTEST_GUILESS_MAIN(WorkspaceSerializerTest)

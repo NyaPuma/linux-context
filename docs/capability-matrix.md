@@ -9,8 +9,12 @@ D-Bus e atribuição global. A Fase 4 acrescentou `listDisplays`, perfis por wor
 do utilizador por igualdade exacta, editor visual e compatibilidade falha fechada — todos
 `unit-tested`, com a interface do editor exercitada em Wayland real; **`listDisplays` não foi
 corrido contra um KWin real** e não há evidência de restauro por perfil com dois monitores físicos.
-A matriz continua limitada ao que foi realmente exercitado — ver os quatro graus de evidência no
-fim deste ficheiro e `docs/decisions/ADR-0008-layout-rules.md`.
+A Fase 5 acrescenta automatizações com variáveis/condições, gatilhos com consentimento, permissões
+e repetição: `unit-tested` (17/17 alvos em dev e release), com a interface do editor exercitada em
+Wayland real na Task 4 (`p5-automation-*.png`); **nenhum gatilho automático foi observado a
+disparar no compositor**. A matriz continua limitada ao que foi realmente exercitado — ver os
+quatro graus de evidência no fim deste ficheiro, ADR-0008 e
+`docs/decisions/ADR-0009-automation-completion.md`.
 
 ## Matriz por compositor detectado
 
@@ -85,7 +89,8 @@ e, quando uma capacidade não foi exercitada em sessão múltipla, o limite est�
 | `SwitchVirtualDesktop` | `Supported` | `switchDesktop(0, ecrã actual)` devolveu `ok` | Sessão de teste tem apenas 1 desktop; troca entre vários desktops não foi exercitada |
 | `MoveWindowBetweenDesktops` | `Supported` por API; não verificado em sessão múltipla | Script usa `window.desktops = [workspace.desktops[i]]` | Índice de desktop é posicional e pode mudar se a topologia virtual mudar; sessão de teste tem 1 desktop |
 | `IdentifyDisplays` | `Supported` por `output.name` | Sessão real: `screen = 0` = `eDP-1`. KWin virtual com 2 ecrãs: `workspace.screens` devolveu `Virtual-0` (0,0 1280x800) e `Virtual-1` (1280,0 1280x800); `list` no script v2 reportou `screen`/`outputName` correctos por janela; `move` por nome com coordenadas dentro do outro ecrã e com nome ausente (`unavailable`) observados no compositor; reordenação espacial com `kscreen-doctor` e novo `move` por nome verificado (`p32-two-outputs-final-geometry.log`) | `output.serialNumber` veio **vazio** nos ecrãs virtuais, pelo que matching por serial não foi verificado em execução; índice legado é fallback; a reordenação trocou posições mas **não** a ordem numérica de `screen`; escala mista, desconexão e **monitores físicos** não foram validados. Na Fase 4, `listDisplays`/`desktopCount` são `unit-tested` e `node --check`, mas **não foram corridos em KWin real** |
-| Perfis, regras do utilizador e compatibilidade (Fase 4) | Implementado; falha fechada antes de mover janelas | `ctest` 16/16: migração 5, esquema 3, `LayoutCompatibility` (15 casos), regras no matcher, restauro por perfil e edição com validação em C++ (`docs/screenshots/task5-*.png` mostram a interface em Wayland real) | Sem restauro por perfil em KWin real, sem dois monitores físicos, escala mista, GTK/XWayland com perfis, troca real entre vários desktops, remoção de registos na UI ou `saveLayoutDraft` transaccional |
+| Perfis, regras do utilizador e compatibilidade (Fase 4) | Implementado; falha fechada antes de mover janelas | `ctest` 16/16 na Fase 4 (17/17 na QA da Fase 5): migração 5, esquema 3, `LayoutCompatibility` (15 casos), regras no matcher, restauro por perfil e edição com validação em C++ (`docs/screenshots/task5-*.png` mostram a interface em Wayland real) | Sem restauro por perfil em KWin real, sem dois monitores físicos, escala mista, GTK/XWayland com perfis, troca real entre vários desktops, remoção de registos na UI ou `saveLayoutDraft` transaccional |
+| Automatizações (Fase 5) | Implementadas; permissões v1 *fail-closed*, consentimento por revisão e repetição só de `Completed` | `ctest` 17/17: `automation-engine` 32 casos, `automation-triggers` 12 casos, migração 6, esquema 4 e importação com verificação de referências; editor de automatizações e botão "Repetir" vistos em Wayland real (`docs/screenshots/p5-automation-*.png`, capturas da Task 4) | Gatilhos automáticos não observados a disparar no compositor; `setDesktop` sem backend de áreas de trabalho; `repeat()` indisponível após reinício do motor e para rascunhos; ids órfãos em registos legados recusados ao regravar; sem plugins executados nem atalhos globais |
 
 - `desktop` e `screen` de cada janela são opcionais no formato exportado (compatível com exports
   antigos) e reaplicados por janela no restauro; valores inválidos falham em vez de serem ignorados.
@@ -143,6 +148,18 @@ e, quando uma capacidade não foi exercitada em sessão múltipla, o limite est�
   revalidados por AT-SPI em Wayland real; `saveLayoutDraft` não é transaccional (risco de escrita
   parcial); no tema `Light` os campos do editor mantêm a paleta escura do estilo KDE
   (`task5-editor-light.png`).
+- Fase 5: os gatilhos automáticos foram exercitados com repositório SQLite, pasteiras e timers
+  reais em testes C++, e a lista de registos aparece na interface em Wayland real, mas **nenhum
+  disparo automático foi provocado no compositor** nesta fase (`unverified`). `SessionStart`
+  regista todas as automações activas com consentimento válido em todos os workspaces; a interface
+  mostra o workspace de cada registo. `FileAppeared` vigia a pasta-mãe e filtra pelo nome do
+  ficheiro; se a pasta não existir, fica `trigger path unavailable` sem watcher.
+- Fase 5: `repeat()` só aceita runs `Completed` e cria sempre novo UUID; rascunhos e runs de
+  sessões anteriores do motor são recusados por desenho/limitação. `setDesktop` continua sem
+  backend de áreas de trabalho e falha explicitamente após confirmação. Ids de condição órfãos em
+  registos legados são recusados ao regravar (sem migração de saneamento), o aviso de
+  consentimento é impreciso para automatização nova e `consentValid()` faz leitura SQLite na
+  thread da interface. Ver ADR-0009.
 
 ## Graus de evidência (não confundir)
 
@@ -151,10 +168,10 @@ Os quatro nomes abaixo são os definidos em
 
 | Grau | O que é | O que prova | O que **não** prova |
 |---|---|---|---|
-| `unit-tested` | C++/Qt Test com backend falso e compositor simulado (`ctest`: 16/16 em dev e release, QA da Fase 4) | Contratos, validação, tudo-ou-nada, matching global, `Raise()`, UID/limite D-Bus, `0600`, monitor ausente por serial/nome, migração 5, esquema 3, `listDisplays`, compatibilidade e restauro por perfil | Comportamento do KWin real; em particular o inventário `listDisplays` e o restauro por perfil não foram corridos no compositor |
-| `simulated backend` | `tests/js/kwin-restore-atomicity.cjs` com `workspace`/`callDBus` falsos e adaptadores D-Bus falsos nos testes C++ | Lógica do `main.js` e dos adaptadores sem compositor | Geometria, `output.name` e D-Bus reais |
-| `actual compositor verification` | KWin 6.8.3 real: sessão live com 1 ecrã físico `eDP-1` **e** KWin isolado `--virtual --output-count 2` com script v2 e janelas reais (a fonte de comandos Python do teste de dois ecrãs é simulada e está identificada como tal); na Fase 4, apenas a **interface do editor** foi aberta em Wayland real (`task5-*.png`, AT-SPI) | Ciclo real fechar→reabrir→restaurar (legado), `workspace.screens`, `output.name` por janela, `move` por nome com coordenadas no outro ecrã, `unavailable` com nome ausente, reordenação espacial por `kscreen-doctor` (evidência em `docs/evidence/`), navegação/validação da interface do editor | Dois monitores físicos, escala mista, ordem numérica dos ecrãs, desconexão, serial não vazio, janela activa após `Raise()`, `listDisplays` em KWin real, restauro por perfil, escrita «Disposição guardada.» capturada |
-| `unverified` | Sem execução observada neste ambiente | Nada: não deve ser apresentado como suporte | Dois monitores físicos, escala mista, `outputSerial` não vazio, topologia dinâmica, GTK/XWayland/transitórias, chamador D-Bus com UID estrangeiro real, Flatpak/CI, `listDisplays` e restauro por perfil no compositor, remoção de registos na interface |
+| `unit-tested` | C++/Qt Test com backend falso e compositor simulado (`ctest`: 16/16 na Fase 4, **17/17** em dev e release na QA da Fase 5) | Contratos, validação, tudo-ou-nada, matching global, `Raise()`, UID/limite D-Bus, `0600`, monitor ausente por serial/nome, migrações 5/6, esquemas 3/4, `listDisplays`, compatibilidade, restauro por perfil e automatizações (motor, gatilhos, consentimento, permissões, repetição) | Comportamento do KWin real; em particular o inventário `listDisplays`, o restauro por perfil e os gatilhos automáticos não foram corridos no compositor |
+| `simulated backend` | `tests/js/kwin-restore-atomicity.cjs` com `workspace`/`callDBus` falsos e adaptadores D-Bus/launcher/repositório falsos nos testes C++ | Lógica do `main.js`, dos adaptadores e do motor/dispatcher de automatizações sem compositor | Geometria, `output.name` e D-Bus reais; disparo de `FileAppeared`/`Timer` no compositor |
+| `actual compositor verification` | KWin 6.8.3 real: sessão live com 1 ecrã físico `eDP-1` **e** KWin isolado `--virtual --output-count 2` com script v2 e janelas reais (a fonte de comandos Python do teste de dois ecrãs é simulada e está identificada como tal); nas Fases 4/5, apenas a **interface dos editores** foi aberta em Wayland real (`task5-*.png`, `p5-automation-*.png`, AT-SPI na Task 4) | Ciclo real fechar→reabrir→restaurar (legado), `workspace.screens`, `output.name` por janela, `move` por nome com coordenadas no outro ecrã, `unavailable` com nome ausente, reordenação espacial por `kscreen-doctor` (evidência em `docs/evidence/`), navegação/validação das interfaces e fluxo de gravação/repetição da automatização | Dois monitores físicos, escala mista, ordem numérica dos ecrãs, desconexão, serial não vazio, janela activa após `Raise()`, `listDisplays` em KWin real, restauro por perfil, escrita «Disposição guardada.» capturada e disparo automático de gatilhos |
+| `unverified` | Sem execução observada neste ambiente | Nada: não deve ser apresentado como suporte | Dois monitores físicos, escala mista, `outputSerial` não vazio, topologia dinâmica, GTK/XWayland/transitórias, chamador D-Bus com UID estrangeiro real, Flatpak/CI, `listDisplays` e restauro por perfil no compositor, remoção de registos na interface, disparo automático de automatizações em Plasma Wayland, repetição após reinício do motor, plugins executados e atalhos globais |
 
 O MCP `kwin-mcp` instalado não expõe `output_count` em `session_start` (o parâmetro é
 ignorado); os dois ecrãs foram obtidos com `kwin_wayland --virtual --output-count 2`
