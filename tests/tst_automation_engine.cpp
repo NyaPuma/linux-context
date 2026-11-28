@@ -5,6 +5,7 @@
 #include "infrastructure/database.h"
 #include "infrastructure/workspace_repository.h"
 
+#include <QDir>
 #include <QSignalSpy>
 #include <QStringList>
 #include <QTemporaryDir>
@@ -46,6 +47,56 @@ Automation automation(const QString& trigger, const QList<AutomationAction>& act
     result.actions = actions;
     return result;
 }
+
+AutomationVariable variable(const QString& name, AutomationVariableKind kind,
+                            const QString& value) {
+    AutomationVariable result;
+    result.id = name + QStringLiteral("-id");
+    result.name = name;
+    result.kind = kind;
+    result.value = value;
+    return result;
+}
+
+AutomationCondition condition(const QString& id, const QString& variableName,
+                              AutomationConditionOp op, const QString& value = {}) {
+    AutomationCondition result;
+    result.id = id;
+    result.variableName = variableName;
+    result.op = op;
+    result.value = value;
+    return result;
+}
+
+QStringList encode(const AutomationAction& value) {
+    return {QStringList{value.type, value.target, QString::number(value.delayMs),
+                        value.conditions.join(u','), value.requiredPermissions.join(u','),
+                        value.confirmBeforeRun ? QStringLiteral("1") : QStringLiteral("0")}
+                .join(u'|')};
+}
+
+const AutomationRun* findRun(const QList<AutomationRun>& runs, const QString& id) {
+    for (const AutomationRun& run : runs) {
+        if (run.id == id) {
+            return &run;
+        }
+    }
+    return nullptr;
+}
+
+struct EngineFixture final {
+    EngineFixture() {
+        QString error;
+        QVERIFY2(database.initialize(&error), qPrintable(error));
+        QVERIFY2(history.initialize(&error), qPrintable(error));
+    }
+
+    QTemporaryDir directory;
+    Database database{directory.filePath(QStringLiteral("engine.sqlite3"))};
+    AutomationRepository history{&database};
+    FakeLauncher launcher;
+    AutomationEngine engine{nullptr, &launcher, &history};
+};
 
 } // namespace
 
@@ -378,6 +429,444 @@ class AutomationEngineTest final : public QObject {
         QCOMPARE(changed.consentRevisionAtGrant, -1);
         QCOMPARE(changed.permissionsVersion, 0);
         QCOMPARE(changed.variables.size(), 1);
+    }
+
+    void substitutionResolvesAndRejectsUnknown() {
+        EngineFixture fixture;
+        QSignalSpy finished(&fixture.engine, &AutomationEngine::runFinished);
+
+        Automation sequence =
+            automation(QStringLiteral("manual"),
+                       {action(QStringLiteral("launch"), QStringLiteral("${alvo}"))});
+        sequence.variables = {variable(QStringLiteral("alvo"), AutomationVariableKind::Text,
+                                       QStringLiteral("app-10"))};
+
+        (void)fixture.engine.run(sequence);
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 3000);
+        const AutomationRun resolved = finished.at(0).at(0).value<AutomationRun>();
+        QCOMPARE(resolved.status, QStringLiteral("Completed"));
+        QCOMPARE(fixture.launcher.targets, QStringList{QStringLiteral("app-10")});
+
+        Automation unknown = sequence;
+        unknown.actions = {action(QStringLiteral("launch"), QStringLiteral("${inexistente}"))};
+        (void)fixture.engine.run(unknown);
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 2, 3000);
+        const AutomationRun failed = finished.at(1).at(0).value<AutomationRun>();
+        QCOMPARE(failed.status, QStringLiteral("Failed"));
+        QVERIFY(failed.log.join(u' ').contains(QStringLiteral("variável indefinida")));
+        QCOMPARE(fixture.launcher.targets, QStringList{QStringLiteral("app-10")});
+
+        Automation malformed = sequence;
+        malformed.actions = {action(QStringLiteral("launch"), QStringLiteral("${}"))};
+        (void)fixture.engine.run(malformed);
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 3, 3000);
+        const AutomationRun broken = finished.at(2).at(0).value<AutomationRun>();
+        QCOMPARE(broken.status, QStringLiteral("Failed"));
+        QVERIFY(broken.log.join(u' ').contains(QStringLiteral("variável malformada")));
+    }
+
+    void resolvedVariablesAreRevalidated() {
+        EngineFixture fixture;
+        QSignalSpy finished(&fixture.engine, &AutomationEngine::runFinished);
+        const QString home = QDir::homePath();
+
+        const auto launchWith = [&](const AutomationVariable& value, const QString& target) {
+            Automation sequence =
+                automation(QStringLiteral("manual"), {action(QStringLiteral("launch"), target)});
+            sequence.variables = {value};
+            (void)fixture.engine.run(sequence);
+        };
+        const QString placeholder = QStringLiteral("${alvo}");
+        const auto lastRun = [&finished]() { return finished.last().at(0).value<AutomationRun>(); };
+
+        launchWith(variable(QStringLiteral("alvo"), AutomationVariableKind::Text,
+                            QStringLiteral("../evil")),
+                   placeholder);
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 3000);
+        QCOMPARE(lastRun().status, QStringLiteral("Failed"));
+
+        launchWith(variable(QStringLiteral("alvo"), AutomationVariableKind::Text,
+                            QStringLiteral("app;rm")),
+                   placeholder);
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 2, 3000);
+        QCOMPARE(lastRun().status, QStringLiteral("Failed"));
+
+        launchWith(
+            variable(QStringLiteral("alvo"), AutomationVariableKind::Number, QStringLiteral("abc")),
+            placeholder);
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 3, 3000);
+        QCOMPARE(lastRun().status, QStringLiteral("Failed"));
+
+        launchWith(variable(QStringLiteral("alvo"), AutomationVariableKind::Path,
+                            QStringLiteral("/etc/passwd")),
+                   placeholder);
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 4, 3000);
+        QCOMPARE(lastRun().status, QStringLiteral("Failed"));
+
+        launchWith(variable(QStringLiteral("alvo"), AutomationVariableKind::Path,
+                            home + QStringLiteral("/../etc/passwd")),
+                   placeholder);
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 5, 3000);
+        QCOMPARE(lastRun().status, QStringLiteral("Failed"));
+
+        launchWith(variable(QStringLiteral("alvo"), AutomationVariableKind::Path,
+                            home + QStringLiteral("/alvo")),
+                   placeholder);
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 6, 3000);
+        QCOMPARE(lastRun().status, QStringLiteral("Completed"));
+        QCOMPARE(fixture.launcher.targets, QStringList{home + QStringLiteral("/alvo")});
+    }
+
+    void conditionsGateActionsAndEngineStateIsReadOnly() {
+        EngineFixture fixture;
+        QSignalSpy finished(&fixture.engine, &AutomationEngine::runFinished);
+
+        (void)fixture.engine.run(automation(QStringLiteral("manual"), {}));
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 3000);
+        QCOMPARE(finished.at(0).at(0).value<AutomationRun>().status, QStringLiteral("Completed"));
+
+        Automation sequence =
+            automation(QStringLiteral("manual"),
+                       {action(QStringLiteral("launch"), QStringLiteral("app-a")),
+                        action(QStringLiteral("launch"), QStringLiteral("app-b")),
+                        action(QStringLiteral("launch"), QStringLiteral("app-c")),
+                        action(QStringLiteral("launch"), QStringLiteral("app-d")),
+                        action(QStringLiteral("launch"), QStringLiteral("${lc.lastActionIndex}"))});
+        sequence.variables = {
+            variable(QStringLiteral("modo"), AutomationVariableKind::Text, QStringLiteral("off")),
+            variable(QStringLiteral("vazia"), AutomationVariableKind::Text, {}),
+            variable(QStringLiteral("lc.lastRunStatus"), AutomationVariableKind::Text,
+                     QStringLiteral("bogus"))};
+        sequence.conditions = {
+            condition(QStringLiteral("c-skip"), QStringLiteral("modo"),
+                      AutomationConditionOp::Equals, QStringLiteral("on")),
+            condition(QStringLiteral("c-status"), QStringLiteral("lc.lastRunStatus"),
+                      AutomationConditionOp::Equals, QStringLiteral("Completed")),
+            condition(QStringLiteral("c-index"), QStringLiteral("lc.lastActionIndex"),
+                      AutomationConditionOp::Equals, QStringLiteral("2")),
+            condition(QStringLiteral("c-set"), QStringLiteral("modo"),
+                      AutomationConditionOp::IsSet),
+            condition(QStringLiteral("c-unset"), QStringLiteral("vazia"),
+                      AutomationConditionOp::IsUnset),
+            condition(QStringLiteral("c-false"), QStringLiteral("lc.lastRunStatus"),
+                      AutomationConditionOp::Equals, QStringLiteral("Failed"))};
+        sequence.actions[0].conditions = {QStringLiteral("c-skip"), QStringLiteral("c-false")};
+        sequence.actions[1].conditions = {QStringLiteral("c-status")};
+        sequence.actions[2].conditions = {QStringLiteral("c-index")};
+        sequence.actions[3].conditions = {QStringLiteral("c-set"), QStringLiteral("c-unset")};
+
+        (void)fixture.engine.run(sequence);
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 2, 3000);
+        const AutomationRun run = finished.at(1).at(0).value<AutomationRun>();
+        QCOMPARE(run.status, QStringLiteral("Completed"));
+        QCOMPARE(run.log.filter(QStringLiteral("acção ignorada: condição")).size(), 1);
+        QCOMPARE(fixture.launcher.targets,
+                 (QStringList{QStringLiteral("app-b"), QStringLiteral("app-c"),
+                              QStringLiteral("app-d"), QStringLiteral("4")}));
+    }
+
+    void conditionValuesAreResolvedAndFailClosed() {
+        EngineFixture fixture;
+        QSignalSpy finished(&fixture.engine, &AutomationEngine::runFinished);
+
+        Automation sequence = automation(
+            QStringLiteral("manual"), {action(QStringLiteral("launch"), QStringLiteral("app-c1")),
+                                       action(QStringLiteral("launch"), QStringLiteral("app-c2"))});
+        sequence.variables = {
+            variable(QStringLiteral("modo"), AutomationVariableKind::Text, QStringLiteral("on")),
+            variable(QStringLiteral("esperado"), AutomationVariableKind::Text,
+                     QStringLiteral("on"))};
+        sequence.conditions = {
+            condition(QStringLiteral("c1"), QStringLiteral("modo"), AutomationConditionOp::Equals,
+                      QStringLiteral("${esperado}")),
+            condition(QStringLiteral("c2"), QStringLiteral("modo"),
+                      AutomationConditionOp::NotEquals, QStringLiteral("${esperado}"))};
+        sequence.actions[0].conditions = {QStringLiteral("c1")};
+        sequence.actions[1].conditions = {QStringLiteral("c2")};
+        (void)fixture.engine.run(sequence);
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 3000);
+        const AutomationRun run = finished.at(0).at(0).value<AutomationRun>();
+        QCOMPARE(run.status, QStringLiteral("Completed"));
+        QCOMPARE(run.log.filter(QStringLiteral("acção ignorada: condição")).size(), 1);
+        QCOMPARE(fixture.launcher.targets, QStringList{QStringLiteral("app-c1")});
+
+        sequence.actions = {action(QStringLiteral("launch"), QStringLiteral("app-c3"))};
+        sequence.conditions.append(condition(QStringLiteral("c3"), QStringLiteral("modo"),
+                                             AutomationConditionOp::Equals,
+                                             QStringLiteral("${inexistente}")));
+        sequence.actions.first().conditions = {QStringLiteral("c3")};
+        (void)fixture.engine.run(sequence);
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 2, 3000);
+        const AutomationRun broken = finished.at(1).at(0).value<AutomationRun>();
+        QCOMPARE(broken.status, QStringLiteral("Failed"));
+        QVERIFY(broken.log.join(u' ').contains(QStringLiteral("variável indefinida")));
+        QCOMPARE(fixture.launcher.targets, QStringList{QStringLiteral("app-c1")});
+    }
+
+    void permissionsFailClosedAndLegacyDesktopConfirmable() {
+        EngineFixture fixture;
+        QSignalSpy finished(&fixture.engine, &AutomationEngine::runFinished);
+
+        Automation explicitAutomation = automation(
+            QStringLiteral("manual"), {action(QStringLiteral("launch"), QStringLiteral("app-p1"))});
+        explicitAutomation.actions.first().requiredPermissions = {QStringLiteral("launch")};
+        explicitAutomation.grantedPermissions = {};
+        explicitAutomation.permissionsVersion = 1;
+        (void)fixture.engine.run(explicitAutomation);
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 3000);
+        QCOMPARE(finished.at(0).at(0).value<AutomationRun>().status, QStringLiteral("Failed"));
+        QVERIFY(finished.at(0).at(0).value<AutomationRun>().log.join(u' ').contains(
+            QStringLiteral("permissão recusada")));
+        QVERIFY(fixture.launcher.targets.isEmpty());
+
+        Automation granted = explicitAutomation;
+        granted.grantedPermissions = {QStringLiteral("launch")};
+        (void)fixture.engine.run(granted);
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 2, 3000);
+        QCOMPARE(finished.at(1).at(0).value<AutomationRun>().status, QStringLiteral("Completed"));
+        QCOMPARE(fixture.launcher.targets, QStringList{QStringLiteral("app-p1")});
+
+        Automation invalid = granted;
+        invalid.actions.first().requiredPermissions = {QStringLiteral("sudo")};
+        (void)fixture.engine.run(invalid);
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 3, 3000);
+        QCOMPARE(finished.at(2).at(0).value<AutomationRun>().status, QStringLiteral("Failed"));
+        QCOMPARE(fixture.launcher.targets, QStringList{QStringLiteral("app-p1")});
+
+        int confirmations = 0;
+        fixture.engine.setConfirmationCallback([&confirmations](const QString&) {
+            ++confirmations;
+            return true;
+        });
+        Automation legacy = automation(QStringLiteral("manual"),
+                                       {action(QStringLiteral("setDesktop"), QStringLiteral("3"))});
+        legacy.permissionsVersion = 0;
+        (void)fixture.engine.run(legacy);
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 4, 3000);
+        QCOMPARE(confirmations, 1);
+        QVERIFY(!finished.at(3).at(0).value<AutomationRun>().log.join(u' ').contains(
+            QStringLiteral("sem confirmação")));
+
+        Automation locked = legacy;
+        locked.permissionsVersion = 1;
+        locked.actions.first().requiredPermissions = {QStringLiteral("setDesktop")};
+        (void)fixture.engine.run(locked);
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 5, 3000);
+        QVERIFY(finished.at(4).at(0).value<AutomationRun>().log.join(u' ').contains(
+            QStringLiteral("permissão recusada")));
+        QCOMPARE(confirmations, 1);
+
+        Automation needsConfirmation = granted;
+        needsConfirmation.actions.first().confirmBeforeRun = true;
+        fixture.engine.setConfirmationCallback([](const QString&) { return false; });
+        (void)fixture.engine.run(needsConfirmation);
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 6, 3000);
+        QVERIFY(finished.at(5).at(0).value<AutomationRun>().log.join(u' ').contains(
+            QStringLiteral("confirmação")));
+        QCOMPARE(fixture.launcher.targets, QStringList{QStringLiteral("app-p1")});
+    }
+
+    void repeatRequiresCompletedAndCreatesNewUuid() {
+        EngineFixture fixture;
+        fixture.engine.setCooldownMs(0);
+        QSignalSpy finished(&fixture.engine, &AutomationEngine::runFinished);
+
+        const QString completedId = fixture.engine.run(
+            automation(QStringLiteral("manual"),
+                       {action(QStringLiteral("launch"), QStringLiteral("app-repeat"))}));
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 3000);
+        const QString repeatedId = fixture.engine.repeat(completedId);
+        QVERIFY(!repeatedId.isEmpty());
+        QVERIFY(repeatedId != completedId);
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 2, 3000);
+        QCOMPARE(finished.at(1).at(0).value<AutomationRun>().status, QStringLiteral("Completed"));
+        QCOMPARE(fixture.launcher.targets,
+                 (QStringList{QStringLiteral("app-repeat"), QStringLiteral("app-repeat")}));
+
+        const QString failedId = fixture.engine.run(
+            automation(QStringLiteral("manual"), {action(QStringLiteral("rm -rf /"))}));
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 3, 3000);
+        QVERIFY(fixture.engine.repeat(failedId).isEmpty());
+
+        const QString refusedId = fixture.engine.run(
+            automation(QStringLiteral("timer"), {action(QStringLiteral("delay"), {}, 1)}));
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 4, 3000);
+        QVERIFY(fixture.engine.repeat(refusedId).isEmpty());
+
+        const QString cancelledId = fixture.engine.run(
+            automation(QStringLiteral("manual"), {action(QStringLiteral("delay"), {}, 200)}));
+        QTimer::singleShot(10, &fixture.engine,
+                           [&fixture, cancelledId] { fixture.engine.cancel(cancelledId); });
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 5, 3000);
+        QVERIFY(fixture.engine.repeat(cancelledId).isEmpty());
+        QVERIFY(fixture.engine.repeat(QStringLiteral("desconhecido")).isEmpty());
+    }
+
+    void guardedRunsEnforceReentrancyAndCooldown() {
+        EngineFixture fixture;
+        QSignalSpy finished(&fixture.engine, &AutomationEngine::runFinished);
+        const Automation busy =
+            automation(QStringLiteral("manual"), {action(QStringLiteral("delay"), {}, 150)});
+
+        const QString first = fixture.engine.run(busy, QStringLiteral("chave"));
+        const QString second = fixture.engine.run(busy, QStringLiteral("chave"));
+        QVERIFY(!first.isEmpty());
+        QVERIFY(!second.isEmpty());
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 2, 3000);
+        const QList<AutomationRun> runs = fixture.engine.history();
+        const AutomationRun* firstRun = findRun(runs, first);
+        const AutomationRun* secondRun = findRun(runs, second);
+        QVERIFY(firstRun != nullptr);
+        QVERIFY(secondRun != nullptr);
+        QCOMPARE(firstRun->status, QStringLiteral("Completed"));
+        QCOMPARE(secondRun->status, QStringLiteral("Refused"));
+        QVERIFY(secondRun->log.join(u' ').contains(QStringLiteral("em curso")));
+
+        QVERIFY(fixture.engine.repeat(first).isEmpty()); // cooldown de 5 s
+        const QString draftFirst = fixture.engine.runDraft(
+            QStringLiteral("ws-1"), QStringLiteral("Rascunho"), QStringLiteral("manual"),
+            encode(action(QStringLiteral("delay"), {}, 150)), false,
+            QStringLiteral("draft-estavel"));
+        const QString draftSecond = fixture.engine.runDraft(
+            QStringLiteral("ws-1"), QStringLiteral("Rascunho"), QStringLiteral("manual"),
+            encode(action(QStringLiteral("delay"), {}, 150)), false,
+            QStringLiteral("draft-estavel"));
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 4, 3000);
+        const QList<AutomationRun> draftRuns = fixture.engine.history();
+        const AutomationRun* draftOne = findRun(draftRuns, draftFirst);
+        const AutomationRun* draftTwo = findRun(draftRuns, draftSecond);
+        QVERIFY(draftOne != nullptr);
+        QVERIFY(draftTwo != nullptr);
+        QCOMPARE(draftOne->status, QStringLiteral("Completed"));
+        QCOMPARE(draftTwo->status, QStringLiteral("Refused"));
+
+        fixture.engine.setCooldownMs(0);
+        const QString repeated = fixture.engine.repeat(draftFirst);
+        QVERIFY(!repeated.isEmpty());
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 5, 3000);
+        QCOMPARE(findRun(fixture.engine.history(), repeated)->status, QStringLiteral("Completed"));
+    }
+
+    void repeatReevaluatesPermissionsAndConsent() {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        Database database(directory.filePath(QStringLiteral("engine.sqlite3")));
+        QString error;
+        QVERIFY2(database.initialize(&error), qPrintable(error));
+        AutomationRepository history(&database);
+        QVERIFY2(history.initialize(&error), qPrintable(error));
+        WorkspaceRepository repository(&database);
+        QVERIFY2(repository.initialize(&error), qPrintable(error));
+        const auto workspace = repository.create(QStringLiteral("Repetição"), QString(), &error);
+        QVERIFY2(workspace.has_value(), qPrintable(error));
+
+        FakeLauncher launcher;
+        AutomationEngine engine(&repository, &launcher, &history);
+        engine.setCooldownMs(0);
+        QSignalSpy finished(&engine, &AutomationEngine::runFinished);
+
+        AutomationAction launch = action(QStringLiteral("launch"), QStringLiteral("app-retry"));
+        launch.requiredPermissions = {QStringLiteral("launch")};
+        const QString id = engine.saveAutomation(workspace->id, {}, QStringLiteral("Repetível"),
+                                                 QStringLiteral("manual"), encode(launch));
+        QVERIFY2(!id.isEmpty(), qPrintable(engine.saveError()));
+
+        const QString failedId = engine.runSaved(workspace->id, id, false);
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 3000);
+        QCOMPARE(finished.at(0).at(0).value<AutomationRun>().status, QStringLiteral("Failed"));
+
+        QList<Automation> stored = repository.automations(workspace->id, &error);
+        QVERIFY2(error.isEmpty(), qPrintable(error));
+        Automation granted = stored.constFirst();
+        granted.grantedPermissions = {QStringLiteral("launch")};
+        QVERIFY2(repository.saveAutomation(granted, &error), qPrintable(error));
+        const QString completedId = engine.runSaved(workspace->id, id, false);
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 2, 3000);
+        QCOMPARE(finished.at(1).at(0).value<AutomationRun>().status, QStringLiteral("Completed"));
+
+        stored = repository.automations(workspace->id, &error);
+        Automation revoked = stored.constFirst();
+        revoked.grantedPermissions = {};
+        QVERIFY2(repository.saveAutomation(revoked, &error), qPrintable(error));
+        const QString repeatedId = engine.repeat(completedId);
+        QVERIFY(!repeatedId.isEmpty());
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 3, 3000);
+        QCOMPARE(finished.at(2).at(0).value<AutomationRun>().status, QStringLiteral("Failed"));
+        QVERIFY(finished.at(2).at(0).value<AutomationRun>().log.join(u' ').contains(
+            QStringLiteral("permissão recusada")));
+
+        const QString timerId = engine.saveAutomation(
+            workspace->id, {}, QStringLiteral("Temporizado"), QStringLiteral("timer"),
+            encode(action(QStringLiteral("delay"), {}, 1)));
+        QVERIFY2(!timerId.isEmpty(), qPrintable(engine.saveError()));
+        const QString consentedId = engine.runSaved(workspace->id, timerId, true);
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 4, 3000);
+        QCOMPARE(finished.at(3).at(0).value<AutomationRun>().status, QStringLiteral("Completed"));
+
+        stored = repository.automations(workspace->id, &error);
+        Automation stale = stored.constFirst();
+        for (Automation& candidate : stored) {
+            if (candidate.id == timerId) {
+                stale = candidate;
+            }
+        }
+        stale.consentRevisionAtGrant = -1;
+        QVERIFY2(repository.saveAutomation(stale, &error), qPrintable(error));
+        const QString repeatedTimer = engine.repeat(consentedId);
+        QVERIFY(!repeatedTimer.isEmpty());
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 5, 3000);
+        QCOMPARE(finished.at(4).at(0).value<AutomationRun>().status, QStringLiteral("Refused"));
+        QVERIFY(finished.at(4).at(0).value<AutomationRun>().log.join(u' ').contains(
+            QStringLiteral("consentimento")));
+    }
+
+    void encodedActionsPreservePermissionsAndConsentRevision() {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        Database database(directory.filePath(QStringLiteral("engine.sqlite3")));
+        QString error;
+        QVERIFY2(database.initialize(&error), qPrintable(error));
+        WorkspaceRepository repository(&database);
+        QVERIFY2(repository.initialize(&error), qPrintable(error));
+        const auto workspace = repository.create(QStringLiteral("Permissões"), QString(), &error);
+        QVERIFY2(workspace.has_value(), qPrintable(error));
+
+        AutomationEngine engine(&repository, nullptr, nullptr);
+        AutomationAction encoded = action(QStringLiteral("launch"), QStringLiteral("app-encoded"));
+        encoded.conditions = {QStringLiteral("cond-1")};
+        encoded.requiredPermissions = {QStringLiteral("launch")};
+        encoded.confirmBeforeRun = true;
+        const QString id = engine.saveAutomation(workspace->id, {}, QStringLiteral("Codificada"),
+                                                 QStringLiteral("manual"), encode(encoded));
+        QVERIFY2(!id.isEmpty(), qPrintable(engine.saveError()));
+
+        QList<Automation> stored = repository.automations(workspace->id, &error);
+        QVERIFY2(error.isEmpty(), qPrintable(error));
+        const Automation& first = stored.constFirst();
+        QCOMPARE(first.actions.first().conditions, QStringList{QStringLiteral("cond-1")});
+        QCOMPARE(first.actions.first().requiredPermissions, QStringList{QStringLiteral("launch")});
+        QVERIFY(first.actions.first().confirmBeforeRun);
+        const quint64 revision = first.consentRevision;
+
+        QVERIFY(!engine
+                     .saveAutomation(workspace->id, id, QStringLiteral("Renomeada"),
+                                     QStringLiteral("manual"), encode(encoded))
+                     .isEmpty());
+        stored = repository.automations(workspace->id, &error);
+        QCOMPARE(stored.constFirst().consentRevision, revision);
+        QCOMPARE(stored.constFirst().actions.first().requiredPermissions,
+                 QStringList{QStringLiteral("launch")});
+
+        AutomationAction changed = encoded;
+        changed.requiredPermissions = {QStringLiteral("openUrl")};
+        QVERIFY(!engine
+                     .saveAutomation(workspace->id, id, QStringLiteral("Renomeada"),
+                                     QStringLiteral("manual"), encode(changed))
+                     .isEmpty());
+        stored = repository.automations(workspace->id, &error);
+        QCOMPARE(stored.constFirst().consentRevision, revision + 1);
+        QCOMPARE(stored.constFirst().actions.first().requiredPermissions,
+                 QStringList{QStringLiteral("openUrl")});
     }
 };
 
