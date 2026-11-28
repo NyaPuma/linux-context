@@ -49,6 +49,10 @@ ecm_find_qmlmodule(org.kde.kirigami REQUIRED)
 include(CTest)
 add_subdirectory(src)
 
+add_executable(plugin_tool tools/plugin_tool.cpp)
+target_include_directories(plugin_tool PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_link_libraries(plugin_tool PRIVATE Qt6::Core)
+
 if(BUILD_TESTING)
     add_subdirectory(tests)
 endif()
