@@ -1008,7 +1008,8 @@ dependências. A identidade/reverse-DNS/domínio permanece **bloqueada**; ver
 ## Fase 9 — release candidate (persistência, permissões, repetição e gatilhos)
 
 As quatro primeiras tasks da Fase 9 foram alterações de código C++ com testes, executadas neste
-worktree (`97c5247`). Os quatro graus de evidência mantêm o significado de ADR-0007. Nenhuma
+worktree até `2aa223e` (as Tasks 5–8 seguiram em commits posteriores). Os quatro graus de
+evidência mantêm o significado de ADR-0007. Nenhuma
 captura nova foi feita nestas tasks: não há alteração de interface. Comandos e saídas completos
 nos relatórios `.superpowers/sdd/2026-11-29-release-candidate/task-{1,2,3,4}-report.md`.
 

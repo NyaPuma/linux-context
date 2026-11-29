@@ -101,6 +101,7 @@ jobs:
 
       - name: Validate example plugin manifests
         run: |
+          set -e
           for manifest in examples/plugins/*.json; do
             build/dev/bin/plugin_tool --validate "$manifest"
           done

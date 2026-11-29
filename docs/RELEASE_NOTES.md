@@ -45,12 +45,18 @@ Comandos e saídas completos de build, estática e validadores em `docs/TESTING.
 - **Repetição (Fase 9):** execuções guardadas com a origem persistida (migração 7) são
   repetíveis após reinício do motor, relendo a automatização e o consentimento correntes
   da BD (`unit-tested`); rascunhos e histórico legado sem origem continuam não repetíveis.
+- **Perfis em KWin real (Fase 9, Task 7):** `listDisplays` e o restauro por perfil (por
+  selecção automática e por ID) foram verificados num **único ecrã físico** (`eDP-1`,
+  serial vazio), com geometria exacta e captura da mensagem «Disposição guardada.»
+  (`p7-01-capture-success-real.png`, `docs/evidence/p7-real-kwin-*.log`).
 
 ## Capacidades por validar (não reivindicar como suporte)
 
 - Dois monitores físicos, escala mista, alteração da ordem numérica dos ecrãs,
-  desconexão e serial de saída não vazio; `listDisplays` e restauro por perfil em KWin
-  real; janelas GTK, XWayland e transitórias com perfis; troca real entre vários desktops.
+  desconexão e serial de saída não vazio continuam `unverified` — inclusive para
+  `listDisplays` e restauro por perfil, verificados apenas num ecrã físico. Janelas GTK,
+  XWayland e transitórias com perfis e troca real entre vários desktops também permanecem
+  por validar.
 - Disparo automático de gatilhos de automatização num compositor real; conflito real de
   atalho entre processos; alterações no kcm do Plasma
   enquanto a aplicação corre; menu em tema escuro/escala 150 % e navegação por setas.
@@ -66,9 +72,9 @@ Comandos e saídas completos de build, estática e validadores em `docs/TESTING.
 
 | Grau | O que é | O que prova | O que não prova |
 |---|---|---|---|
-| `unit-tested` | C++/Qt Test com backend e compositor simulados; **21/21** alvos CTest | Contratos de protocolo, validação, restauro tudo-ou-nada, migrações 1–6, esquemas 1–4, serialização, motor/gatilhos/consentimento/permissões/repetição, atalhos e CLI; em Fase 7, framing IPC contra `QLocalServer` falso | Comportamento de compositor real, `listDisplays`/restauro por perfil no KWin, disparo automático de gatilhos, conflito de atalho entre processos; **servidor IPC falso não prova Sway/Hyprland/GNOME reais** |
+| `unit-tested` | C++/Qt Test com backend e compositor simulados; **21/21** alvos CTest | Contratos de protocolo, validação, restauro tudo-ou-nada, migrações 1–6, esquemas 1–4, serialização, motor/gatilhos/consentimento/permissões/repetição, atalhos e CLI; em Fase 7, framing IPC contra `QLocalServer` falso | Comportamento de compositor real em geral; `listDisplays` e o restauro por perfil têm evidência real separada na Fase 9 (um ecrã físico), não proveniente deste grau; disparo automático de gatilhos, conflito de atalho entre processos; **servidor IPC falso não prova Sway/Hyprland/GNOME reais** |
 | `simulated backend` | `tests/js/kwin-restore-atomicity.cjs` com `workspace`/`callDBus` falsos e adaptadores/launcher/repositório falsos em C++ | Lógica do `main.js`, dos adaptadores e do motor sem compositor | Geometria, `output.name` e D-Bus reais |
-| `actual compositor verification` | KWin 6.8.3 real: sessão com 1 ecrã físico (`eDP-1`) e KWin isolado `--virtual --output-count 2`; para a interface, abertura de editores, menu, diálogos e fluxo de gravação/repetição em Plasma Wayland | Ciclo real fechar→reabrir→restaurar, `workspace.screens`, `output.name`, movimento por nome, `unavailable`, reordenação espacial; navegação e validação das interfaces | Dois monitores físicos, escala mista, serial, `listDisplays` em KWin real, restauro por perfil, janela activa após `Raise()`, escrita «Disposição guardada.» capturada, disparo automático de gatilhos |
+| `actual compositor verification` | KWin 6.8.3 real: sessão com 1 ecrã físico (`eDP-1`) e KWin isolado `--virtual --output-count 2`; na Fase 9, `listDisplays`, restauro por perfil e captura «Disposição guardada.» em KWin real (`p7-01-capture-success-real.png`); para a interface, abertura de editores, menu, diálogos e fluxo de gravação/repetição em Plasma Wayland | Ciclo real fechar→reabrir→restaurar, `workspace.screens`, `output.name`, movimento por nome, `unavailable`, reordenação espacial, `listDisplays` em KWin real (um ecrã), restauro por perfil por auto-selecção e por ID, captura da escrita «Disposição guardada.»; navegação e validação das interfaces | Dois monitores físicos, escala mista, `outputSerial` não vazio, janela activa após `Raise()`, disparo automático de gatilhos |
 | `unverified` | Sem execução observada neste ambiente | Nada — não deve ser apresentado como suporte | Tudo o que depende de sessão real não executada, incluindo todas as sessões Sway/Hyprland/GNOME, Flatpak/CI e artefactos assinados |
 
 Estes quatro graus são definidos em `docs/decisions/ADR-0007-instance-and-hardening.md`
