@@ -23,6 +23,8 @@ validação da Fase 4.
 | `task2-context-menu-right-click.png` | O mesmo menu aberto por clique direito no cartão, posicionado no cursor. |
 | `task2-activate-confirmation.png` | «Activar contexto» abriu o diálogo existente «Confirmar acções»; o cartão mostra ★ após a alternação de favorito pelo menu. |
 | `task2-remove-confirmation.png` | «Remover» abriu o diálogo de confirmação existente com o nome do contexto; a remoção não foi confirmada. |
+| `p9-light-editor-before.png` / `p9-dark-editor-before.png` | Fase 9 Task 6, antes da ligação explícita da paleta: editor em tema `Light` e após mudança para `Dark` com o editor aberto. O sintoma histórico «campos escuros no tema Light» não se reproduziu nesta sessão. |
+| `p9-light-editor-empty-after.png` / `p9-light-editor-after.png` / `p9-dark-editor-after.png` / `p9-dark-editor-runtime-switch-after.png` | Depois da alteração: estado vazio, nome longo sem clipping, tema `Dark` desde o arranque e mudança de tema em execução. Contrastes legíveis; o fundo dos campos continua a ser desenhado pelo estilo `org.kde.desktop`. |
 
 Nenhuma captura deste directório mostra o estado «Disposição guardada.» (sucesso de `Guardar`).
 A mensagem «Disposição guardada.» foi observada na sessão real e confirmada no SQLite, mas não

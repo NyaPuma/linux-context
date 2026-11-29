@@ -1018,3 +1018,64 @@ patológica (`< 100 ms` no total), não um objectivo de desempenho.
 **Decisão:** manter as leituras síncronas. O custo medido (~0,11 ms/leitura) não justifica
 tornar a validação de consentimento assíncrona; a leitura síncrona preserva a revogação
 imediata de consentimento. Não houve alteração de comportamento em produção.
+
+### Fase 9, Task 6 — paleta do editor e verificação QML (2026-11-29)
+
+Alteração: `src/qml/Main.qml` passa a declarar explicitamente `palette` na
+`ApplicationWindow`, com `window`/`base`/`text`/`windowText`/`button`/`buttonText` ligados a
+`settingsModel.backgroundColor`/`textColor`, `highlight`/`highlightedText` ligados a
+`highlightColor`/`highlightedTextColor` e `disabled.text`/`disabled.windowText` ligados a
+`disabledTextColor`. Segundo a documentação oficial do Qt (Window::palette / Item::palette,
+Qt 6.12), as propriedades explícitas da paleta da janela propagam-se aos controlos filhos,
+substituindo os valores por omissão do sistema também após uma mudança de tema em execução.
+`LayoutEditor.qml` não foi alterado: a correcção é uma única ligação global, não uma
+repetição por campo.
+
+Comandos executados neste worktree (HEAD `b93867e` antes da alteração):
+
+```text
+cmake --build --preset dev              -> exit 0; cache QML regenerada para Main.qml
+ctest --preset dev --output-on-failure  -> exit 0; 100% tests passed out of 21; Total Test time (real) = 17.23 sec
+/usr/lib/qt6/bin/qmllint src/qml/*.qml  -> exit 0; 0 erros; 784 avisos (781 unqualified,
+                                           1 missing-property, 1 Quick.attached-property-type,
+                                           1 Quick.layout-positioning), todos preexistentes
+                                           ou do tipo unqualified para propriedades injectadas
+                                           por C++ (inclui as 11 referências a settingsModel
+                                           no novo bloco)
+/usr/lib/qt6/bin/qmllint -E src/qml/*.qml -> exit 0; 0 erros, as mesmas 784 linhas de aviso
+git diff --check                         -> exit 0
+```
+
+**Evidência visual em Plasma Wayland real.** Sessão live: `XDG_SESSION_TYPE=wayland`,
+`WAYLAND_DISPLAY=wayland-1`, `XDG_CURRENT_DESKTOP=KDE`, KWin 6.8.3, ecrã físico 1920x1080,
+escala 100 %. `grim` continua sem protocolo de captura; as imagens foram obtidas com o
+backend `screenshot2` do MCP `kwin-mcp` (`session_connect(enable_accessibility=true)` →
+`launch_app` → `screenshot`), sempre com `XDG_DATA_HOME`/`XDG_CONFIG_HOME` isolados em
+`/tmp/opencode/task6-*`. Apenas a janela lançada pelo procedimento foi usada; as janelas
+pré-existentes (OpenCode e Chromium) não foram fechadas, movidas ou redimensionadas. A sessão
+foi terminada com `session_stop`.
+
+| Captura | O que mostra |
+|---|---|
+| `docs/screenshots/p9-light-editor-before.png` | Código anterior à alteração, tema da aplicação `Light` com `kdeglobals` isolado em `BreezeDark`: editor com um perfil, campos claros e texto escuro legível. O sintoma histórico («campos escuros no tema Light», `task5-editor-light.png`) **não se reproduziu** nesta sessão. |
+| `docs/screenshots/p9-dark-editor-before.png` | Código anterior, mudança em execução de `Light` para `Dark` com o editor aberto: fundo da página escuro e campos claros; texto legível, mas paleta dos campos inconsistente com o tema. |
+| `docs/screenshots/p9-light-editor-empty-after.png` | Depois da alteração: estado vazio sem perfis nem regras, mensagens e botões `Adicionar perfil`/`Adicionar regra`/`Cancelar`/`Validar`/`Guardar` visíveis. |
+| `docs/screenshots/p9-light-editor-after.png` | Depois da alteração, tema `Light`: um perfil com nome longo (75 caracteres) inteiramente lido no campo, sem sobreposição nem clipping; `SpinBox` com `0`/`100` legíveis; nomes acessíveis preservados na árvore AT-SPI. |
+| `docs/screenshots/p9-dark-editor-after.png` | Depois da alteração, tema `Dark` desde o arranque: página escura, campos claros com texto escuro — contraste suficiente em todos os campos e botões. |
+| `docs/screenshots/p9-dark-editor-runtime-switch-after.png` | Depois da alteração, mudança `Light`→`Dark` em execução com o editor aberto: continua legível; o estilo `org.kde.desktop` mantém o fundo dos campos claro nesta sessão. |
+
+Navegação por teclado verificada na árvore AT-SPI com `keyboard_key(Tab)`: o foco passou de
+`Nome do perfil` → `Nome da saída do perfil` → `Largura da saída` → … → `Cancelar` →
+`Validar`, com os nomes acessíveis dos botões e dos `SpinBox` intactos. Conteúdo longo,
+estado vazio, temas claro/escuro e mudança de tema em execução foram exercitados; escala
+150 %, leitor de ecrã completo, dois monitores físicos e traduções alternativas não foram
+revalidados nesta task.
+
+**Limitação honesta:** nesta máquina o estilo `org.kde.desktop` desenha o fundo dos
+`TextField`/`SpinBox` com a sua própria paleta QStyle e ignorou tanto
+`QApplication::setPalette()` (já presente em `main.cpp`) como as ligações QML testadas ao
+nível da janela, da página e do próprio controlo. Por isso **não foi observada uma mudança
+visual atribuível a esta alteração**: antes e depois, os campos ficaram legíveis, e o
+sintoma histórico de fundo escuro no tema `Light` não pôde ser reproduzido com o binário
+actual. A ligação explícita fica como protecção declarativa da paleta da janela (cobre os
+controlos que respeitam `Window::palette`); não se afirma que os fundos dos campos mudaram.
