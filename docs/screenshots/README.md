@@ -26,9 +26,10 @@ validação da Fase 4.
 | `p9-light-editor-before.png` / `p9-dark-editor-before.png` | Fase 9 Task 6, antes da ligação explícita da paleta: editor em tema `Light` e após mudança para `Dark` com o editor aberto. O sintoma histórico «campos escuros no tema Light» não se reproduziu nesta sessão. |
 | `p9-light-editor-empty-after.png` / `p9-light-editor-after.png` / `p9-dark-editor-after.png` / `p9-dark-editor-runtime-switch-after.png` | Depois da alteração: estado vazio, nome longo sem clipping, tema `Dark` desde o arranque e mudança de tema em execução. Contrastes legíveis; o fundo dos campos continua a ser desenhado pelo estilo `org.kde.desktop`. |
 
-Nenhuma captura deste directório mostra o estado «Disposição guardada.» (sucesso de `Guardar`).
-A mensagem «Disposição guardada.» foi observada na sessão real e confirmada no SQLite, mas não
-foi capturada; a imagem `task5-editor-success-dark.png` mostra apenas a validação de um rascunho.
+A captura `p7-01-capture-success-real.png` (Fase 9, Task 7) mostra o estado «Disposição
+guardada.» (sucesso de `Guardar`) em Plasma Wayland real. Nas fases anteriores a mensagem tinha
+sido observada e confirmada no SQLite sem captura: `task5-editor-success-dark.png` mostra apenas
+a validação de um rascunho.
 
 ## Como foram obtidas
 

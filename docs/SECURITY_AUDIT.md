@@ -23,7 +23,8 @@
   execução já registada nas fases anteriores (sessão Plasma Wayland real com KWin 6.8.3, incluindo
   KWin virtual com dois ecrãs) e nos testes automáticos (16/16 em dev e release na QA da Fase 4).
   A Fase 4 é `unit-tested` e a interface do editor foi vista em Wayland real; `listDisplays` e o
-  restauro por perfil não foram exercitados num compositor real. A Fase 5 é `unit-tested`
+  restauro por perfil não foram exercitados num compositor real até Fase 9 (ver §Fase 9: um ecrã
+  físico, `eDP-1`, serial vazio). A Fase 5 é `unit-tested`
   (17/17 alvos em dev e release; `automation-engine` 32 casos e `automation-triggers` 12 casos)
   e o editor foi exercitado em Plasma Wayland real na Task 4; os gatilhos automáticos não foram
   observados a disparar no compositor.
