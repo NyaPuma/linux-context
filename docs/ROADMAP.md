@@ -321,3 +321,22 @@ blocked/unverified para dois monitores físicos, escala mista, `outputSerial` n�
 compositores, CI remoto/assinatura e identidade/domínio. Decisões em ADR-0012 e classificação
 item a item em `docs/RELEASE_CHECKLIST.md` e `docs/RELEASE_PROCESS.md`. Sem tag, assinatura ou
 publicação; versão `0.1.0` inalterada.
+
+## Fase 10 — integração real e fiabilidade multi-saída (2026-11-29)
+
+- [x] Ambiente KWin isolado e reproduzível com duas saídas virtuais; `listDisplays()` real com
+      duas entradas (`Virtual-0`/`Virtual-1`), rótulo **`virtual`** (Task 5).
+- [x] Restauro de perfil multi-saída em KWin virtual: captura com janelas em saídas distintas,
+      fecho/reabertura com novos IDs/PIDs, restauro por selecção automática e por ID, geometria
+      e `outputName` antes/depois; troca de ordem das saídas resolvida por nome (Task 6).
+- [x] Negativos em KWin virtual: selector em falta e ambíguo com falha explícita e tudo-ou-nada;
+      saída em falta, resolução e escala incompatíveis falham fechados (Task 6).
+- [x] Defecto suspeito da identidade do perfil multi-saída avaliado: observado na gravação
+      (`Virtual-0`), mas **não** impeditivo do restauro — os comandos v2 usam a identidade de
+      cada regra. Sem alteração de código nem novo teste, conforme a decisão 5 do desenho.
+- [ ] Dois monitores **físicos**, escala mista, `outputSerial` não vazio, topologia dinâmica e
+      restauro por perfil com dois ecrãs físicos: `unverified`. O rótulo `virtual` nunca é
+      promovido a `actual compositor verification`; `Weak`/`Probable` não são promovidos.
+- [x] `ctest --preset dev` em `2fc8f92`: **22/22** (sem alterações de código; Task 6).
+      Evidência em `docs/evidence/p10-two-output-kwin-virtual.md` §7 e
+      `docs/evidence/p10t6-*.png`/`p10t6-two-output-restore-virtual.log`.
