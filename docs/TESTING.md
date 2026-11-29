@@ -1025,24 +1025,35 @@ Alteração: `src/qml/Main.qml` passa a declarar explicitamente `palette` na
 `ApplicationWindow`, com `window`/`base`/`text`/`windowText`/`button`/`buttonText` ligados a
 `settingsModel.backgroundColor`/`textColor`, `highlight`/`highlightedText` ligados a
 `highlightColor`/`highlightedTextColor` e `disabled.text`/`disabled.windowText` ligados a
-`disabledTextColor`. Segundo a documentação oficial do Qt (Window::palette / Item::palette,
-Qt 6.12), as propriedades explícitas da paleta da janela propagam-se aos controlos filhos,
-substituindo os valores por omissão do sistema também após uma mudança de tema em execução.
-`LayoutEditor.qml` não foi alterado: a correcção é uma única ligação global, não uma
+`disabledTextColor`. `LayoutEditor.qml` não foi alterado: é uma única ligação global, não uma
 repetição por campo.
+
+Estado da verificação, dito sem exagero: com o binário de `b93867e` **nesta sessão**, o
+sintoma histórico («campos escuros no tema `Light`») **não se reproduziu** — os campos já
+apareciam claros e legíveis antes da alteração. A declaração QML é, por isso, apenas uma
+**protecção declarativa** da paleta da janela. A documentação oficial do Qt 6.12
+(`Window::palette`, `Item::palette`, `Palette`, `ColorGroup`) descreve como *expectativa*
+que as propriedades explícitas da paleta da janela se propagam aos controlos filhos e
+substituem os valores por omissão do sistema, inclusive após uma mudança de tema em
+execução; a **observação real** nesta máquina foi diferente (ver «Limitação honesta» abaixo).
+Não foi observada qualquer mudança nos fundos dos campos atribuível a esta ligação. As
+capturas abaixo mostram campos legíveis nos dois temas, mas **não podem ser atribuídas a
+esta alteração** como causa dessa legibilidade.
 
 Comandos executados neste worktree (HEAD `b93867e` antes da alteração):
 
 ```text
-cmake --build --preset dev              -> exit 0; cache QML regenerada para Main.qml
+cmake --build --preset dev              -> exit 0; cache QML regenerada (Main.qml e LayoutEditor.qml)
 ctest --preset dev --output-on-failure  -> exit 0; 100% tests passed out of 21; Total Test time (real) = 17.23 sec
 /usr/lib/qt6/bin/qmllint src/qml/*.qml  -> exit 0; 0 erros; 784 avisos (781 unqualified,
                                            1 missing-property, 1 Quick.attached-property-type,
-                                           1 Quick.layout-positioning), todos preexistentes
-                                           ou do tipo unqualified para propriedades injectadas
-                                           por C++ (inclui as 11 referências a settingsModel
-                                           no novo bloco)
-/usr/lib/qt6/bin/qmllint -E src/qml/*.qml -> exit 0; 0 erros, as mesmas 784 linhas de aviso
+                                           1 Quick.layout-positioning)
+/usr/lib/qt6/bin/qmllint -E src/qml/*.qml -> exit 0; 0 erros; as mesmas 784 linhas de aviso
+Comparação executada depois: o mesmo qmllint sobre `git archive b93867e src/qml`
+                                          -> exit 0; 774 avisos (771 unqualified e os mesmos
+                                             3 avisos não-unqualified). Diferença: +10 avisos
+                                             unqualified, um por cada nova ligação a
+                                             settingsModel; nenhum erro novo.
 git diff --check                         -> exit 0
 ```
 
@@ -1055,20 +1066,32 @@ backend `screenshot2` do MCP `kwin-mcp` (`session_connect(enable_accessibility=t
 pré-existentes (OpenCode e Chromium) não foram fechadas, movidas ou redimensionadas. A sessão
 foi terminada com `session_stop`.
 
+Esquemas usados: as capturas históricas `light-main.png` e `p3-light-preferences.png`
+usaram `BreezeLight` no `kdeglobals` isolado, como descrito em
+`docs/screenshots/README.md`. As seis capturas `p9-*` desta task usaram todas
+`ColorScheme=BreezeDark` no `kdeglobals` isolado; o tema da aplicação foi `Light` em
+`p9-light-editor-before.png`, `p9-light-editor-empty-after.png` e
+`p9-light-editor-after.png`, `Dark` desde o arranque em `p9-dark-editor-after.png`, e
+mudou em execução de `Light` para `Dark` em `p9-dark-editor-before.png` e
+`p9-dark-editor-runtime-switch-after.png`.
+
 | Captura | O que mostra |
 |---|---|
-| `docs/screenshots/p9-light-editor-before.png` | Código anterior à alteração, tema da aplicação `Light` com `kdeglobals` isolado em `BreezeDark`: editor com um perfil, campos claros e texto escuro legível. O sintoma histórico («campos escuros no tema Light», `task5-editor-light.png`) **não se reproduziu** nesta sessão. |
+| `docs/screenshots/p9-light-editor-before.png` | Código anterior à alteração, tema da aplicação `Light` com `kdeglobals` isolado em `BreezeDark` (não `BreezeLight`, esquema das capturas históricas): editor com um perfil, campos claros e texto escuro legível. O sintoma histórico («campos escuros no tema Light», `task5-editor-light.png`) **não se reproduziu** nesta sessão. |
 | `docs/screenshots/p9-dark-editor-before.png` | Código anterior, mudança em execução de `Light` para `Dark` com o editor aberto: fundo da página escuro e campos claros; texto legível, mas paleta dos campos inconsistente com o tema. |
 | `docs/screenshots/p9-light-editor-empty-after.png` | Depois da alteração: estado vazio sem perfis nem regras, mensagens e botões `Adicionar perfil`/`Adicionar regra`/`Cancelar`/`Validar`/`Guardar` visíveis. |
-| `docs/screenshots/p9-light-editor-after.png` | Depois da alteração, tema `Light`: um perfil com nome longo (75 caracteres) inteiramente lido no campo, sem sobreposição nem clipping; `SpinBox` com `0`/`100` legíveis; nomes acessíveis preservados na árvore AT-SPI. |
-| `docs/screenshots/p9-dark-editor-after.png` | Depois da alteração, tema `Dark` desde o arranque: página escura, campos claros com texto escuro — contraste suficiente em todos os campos e botões. |
+| `docs/screenshots/p9-light-editor-after.png` | Depois da alteração, tema da aplicação `Light` com `kdeglobals` em `BreezeDark`: um perfil com nome longo (75 caracteres) inteiramente lido no campo, sem sobreposição nem clipping; `SpinBox` com `0`/`100` legíveis; nomes acessíveis preservados na árvore AT-SPI. |
+| `docs/screenshots/p9-dark-editor-after.png` | Depois da alteração, tema da aplicação `Dark` desde o arranque com `kdeglobals` em `BreezeDark`: página escura, campos claros com texto escuro — contraste suficiente em todos os campos e botões. |
 | `docs/screenshots/p9-dark-editor-runtime-switch-after.png` | Depois da alteração, mudança `Light`→`Dark` em execução com o editor aberto: continua legível; o estilo `org.kde.desktop` mantém o fundo dos campos claro nesta sessão. |
 
-Navegação por teclado verificada na árvore AT-SPI com `keyboard_key(Tab)`: o foco passou de
-`Nome do perfil` → `Nome da saída do perfil` → `Largura da saída` → … → `Cancelar` →
-`Validar`, com os nomes acessíveis dos botões e dos `SpinBox` intactos. Conteúdo longo,
-estado vazio, temas claro/escuro e mudança de tema em execução foram exercitados; escala
-150 %, leitor de ecrã completo, dois monitores físicos e traduções alternativas não foram
+Navegação por teclado observada na árvore AT-SPI após `keyboard_type` no campo `Nome do
+perfil`: **1** `keyboard_key(Tab)` → `Nome da saída do perfil`; **mais 2** `Tab` →
+`Largura da saída` (o nome acessível apareceu num `spin button` e no `text` interno);
+**mais 8** `Tab` → botão `Cancelar`; **mais 1** `Tab` → botão `Validar`. Os nomes acessíveis
+desses campos e botões estavam presentes na árvore. Não foi percorrida a lista completa de
+controlos, não foi medido o indicador visual de foco em cada passo e não foi usado leitor
+de ecrã. Conteúdo longo, estado vazio, temas claro/escuro e mudança de tema em execução
+foram exercitados; escala 150 %, dois monitores físicos e traduções alternativas não foram
 revalidados nesta task.
 
 **Limitação honesta:** nesta máquina o estilo `org.kde.desktop` desenha o fundo dos
