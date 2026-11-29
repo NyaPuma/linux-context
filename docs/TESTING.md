@@ -695,6 +695,12 @@ da interface, `repeat()` não funciona para runs de sessões anteriores do motor
 por decisão de segurança, `setDesktop` continua sem backend, e `clang-tidy` com a compile DB
 original falha apenas pela flag GCC-only `-mno-direct-extern-access` (0 erros de código).
 
+> Actualização (2026-11-29, Fase 9): o texto acima regista o estado na Fase 5. A limitação sobre
+> `repeat()` após reinício foi superada pela migração 7, que persiste a origem do run e relê a
+> automatização e o consentimento correntes da BD; rascunhos e histórico legado sem origem
+> permanecem não repetíveis. Ver a secção da Fase 9 neste ficheiro e ADR-0012. Os restantes itens
+> históricos mantêm-se como registo dessa fase.
+
 ## Fase 6 — conclusão da extensibilidade (QA final, 2026-11-28)
 
 Comandos executados neste worktree (`phase6-extensibility`, HEAD `c5dda0a` mais as correcções de

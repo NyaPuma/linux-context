@@ -42,14 +42,17 @@ Comandos e saídas completos de build, estática e validadores em `docs/TESTING.
   Wayland real; menu de acções rápidas e diálogos em Wayland real; persistência de
   atalhos `unit-tested` com `kglobalacceld`; manifestos validados pela CLI. Nenhum
   código de plugin é executado.
+- **Repetição (Fase 9):** execuções guardadas com a origem persistida (migração 7) são
+  repetíveis após reinício do motor, relendo a automatização e o consentimento correntes
+  da BD (`unit-tested`); rascunhos e histórico legado sem origem continuam não repetíveis.
 
 ## Capacidades por validar (não reivindicar como suporte)
 
 - Dois monitores físicos, escala mista, alteração da ordem numérica dos ecrãs,
   desconexão e serial de saída não vazio; `listDisplays` e restauro por perfil em KWin
   real; janelas GTK, XWayland e transitórias com perfis; troca real entre vários desktops.
-- Disparo automático de gatilhos de automatização num compositor real; repetição após
-  reinício do motor; conflito real de atalho entre processos; alterações no kcm do Plasma
+- Disparo automático de gatilhos de automatização num compositor real; conflito real de
+  atalho entre processos; alterações no kcm do Plasma
   enquanto a aplicação corre; menu em tema escuro/escala 150 % e navegação por setas.
 - Sway/i3, Hyprland e GNOME: apenas adaptadores **de investigação** e testes com
   servidor IPC falso (`unit-tested`), sem prova de conceito em sessão real. Nenhum é
