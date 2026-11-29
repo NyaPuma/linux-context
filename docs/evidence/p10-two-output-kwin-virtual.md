@@ -62,7 +62,7 @@ o socket fora do runtime dir padrão se receber o **caminho absoluto**.
 
 ## 2. `listDisplays()` no backend real
 
-O binário do teste CTest `build/dev/bin/tst_window_protocol.cpp` foi executado dentro do
+O binário do teste CTest `build/dev/bin/tst_window_protocol` foi executado dentro do
 mesmo barramento, com o protocolo v2 real e o script v2 instalado em
 `/tmp/opencode/p10-data/kwin/scripts/linux-context/contents/code/main.js`:
 
