@@ -1,0 +1,14 @@
+# Estado actual do barramento REAL (apenas depois da sonda acidental)
+# Comandos executados em 2026-11-29 ( UID=1000 ) — nenhuma escrita.
+
+$ busctl --user list --no-pager | grep -E "kglobalaccel|Linux"
+org.kde.kglobalaccel                              1657 kwin_wayland    puma :1.6          user@1000.service -       -
+
+$ busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel allComponents
+ao 21 "/component/plasmashell" "/component/org_kde_powerdevil" "/component/kwin" "/component/tst_global_shortcuts" "/component/KDE_Keyboard_Layout_Switcher" "/component/ActivityManager" "/component/Linux_Context" "/component/ksmserver" "/component/mediacontrol" "/component/kmix" "/component/org_kde_dolphin_desktop" "/component/org_kde_kcalc_desktop" "/component/org_kde_krunner_desktop" "/component/systemsettings_desktop" "/component/org_kde_konsole_desktop" "/component/org_kde_kscreen_desktop" "/component/org_kde_plasma_emojier_desktop" "/component/org_kde_screenreader_desktop" "/component/org_kde_touchpadshortcuts_desktop" "/component/org_kde_plasma_systemmonitor_desktop" "/component/org_kde_spectacle_desktop"
+
+$ busctl --user call org.kde.kglobalaccel /component/Linux_Context org.kde.kglobalaccel.Component shortcutNames
+as 5 "linux-context-workspace-66e16620-e58b-46c8-80f9-d6f7a4af8729" "linux-context-workspace-7c1e0f42-9a31-4d55-b260-0a1e6f4c8d91" "linux-context-workspace-ws-p10t7" "linux-context-workspace-bc5e96f1-063c-45a9-9a81-592c22592afd" "linux-context-workspace-7c1e0f42-9a31-4d55-b260-0a1e6f4c8d90"
+
+$ grep -n -E "probeA|ws-debug|F35" ~/.config/kglobalaccelrc || echo "sem entradas de sonda"
+sem entradas de sonda

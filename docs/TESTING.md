@@ -1422,17 +1422,20 @@ Evidência integral, com comandos, PIDs, buses, sequências e capturas:
   `Essa sequência já está atribuída a outro contexto.`, F29 livre aceite), limpeza por
   `clearShortcut`/`sync({})` e **persistência após reinício do daemon** (KWin 46676 → 46761,
   com o mesmo `XDG_CONFIG_HOME`: F30 voltou em `manager_probe read`).
-- `actual compositor verification` com rótulo **`virtual`**: aplicação real PID 47314 no KWin
-  isolado 46921, com `confirmBeforeActivate=true`, atalho F28 registado e AT-SPI disponível
-  depois de iniciar `at-spi2-registryd` (PID 47246). O `invokeShortcut` abriu
-  «Confirmar acções»; **Cancelar** não activou nada; um ID antigo mostrou pré-visualização vazia
-  com «Executar acções» desactivado; a confirmação do ID correcto produziu
-  «Iniciado: Aplicação iniciada.» e uma janela real do Konsole (PID 47436). Capturas:
-  `p10t8-{confirm-dialog,stale-id-preview,activation-result}.png`.
+- **`virtual`**: aplicação real PID 47314 no KWin isolado 46921, com
+  `confirmBeforeActivate=true`, atalho F28 registado e AT-SPI disponível depois de iniciar
+  `at-spi2-registryd` (PID 47246). O `invokeShortcut` abriu «Confirmar acções»; **Cancelar** não
+  activou nada; uma acção sem entradas mostrou pré-visualização vazia com «Executar acções»
+  desactivado; a confirmação do ID correcto produziu «Iniciado: Aplicação iniciada.» e uma janela
+  real do Konsole (PID 47436). Comandos/saídas em
+  `docs/evidence/p10t8-gui-transcript.log` (transcrição literal, não log redireccionado) e
+  capturas `p10t8-{confirm-dialog,stale-id-preview,activation-result}.png`. O workspace usado no
+  negativo estava vivo e sem entradas — IDs removidos são cobertos por
+  `syncRemovesMissingAndArchived()` (`unit-tested`), não por este disparo.
 - `unverified`: alteração feita por kcm enquanto a app corre. O código não subscreve
   `yourShortcutGotChanged`/`yourShortcutsChanged` nem faz polling; é necessário reinício ou
-  actualização explícita. Nenhuma preferência de confirmação foi alterada e nenhum atalho real
-  do utilizador foi modificado (a única sonda acidental no barramento real foi desfeita e
-  verificada).
+  actualização explícita. A afirmação de que nenhum atalho real do utilizador foi modificado
+  também é `unverified`: a sonda acidental no barramento real foi desfeita, mas só existe o
+  estado depois em `docs/evidence/p10t8-real-bus-after.txt` (sem dump «antes»).
 - Limite honesto: nada disto é validação em monitor físico; o KWin virtual é compositor e
   daemon reais para semântica de atalho, mas permanece rotulado `virtual`.
