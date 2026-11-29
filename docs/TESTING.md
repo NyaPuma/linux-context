@@ -1397,3 +1397,42 @@ mudaram. `cmake --build --preset dev` (sem trabalho) e `ctest --preset dev` (**2
 registados** e árvore AT-SPI (o worker do kwin-mcp falhou na sessão live) e reentrância
 do temporizador com intervalo inferior a 60 s — esta última é `unit-tested` e o cooldown de
 5 s foi observado na app real com `FileAppeared`.
+
+## Fase 10, Task 8 — atalhos globais reais e activação segura (2026-11-29)
+
+HEAD `89dfd03`, **sem alterações de código**. `cmake --build --preset dev` (sem trabalho) e
+`ctest --preset dev --output-on-failure` (**22/22**, 17.50 s) passaram antes das sessões.
+Evidência integral, com comandos, PIDs, buses, sequências e capturas:
+`docs/evidence/p10t8-global-shortcuts.md`.
+
+- `unit-tested` com daemon real: `build/dev/bin/tst_global_shortcuts -v2` dentro de
+  `dbus-run-session` + `kwin_wayland --virtual` (KWin PID 46378, componente
+  `tst_global_shortcuts`) → **`Totals: 13 passed, 0 failed, 0 skipped`**. Registo/read-back,
+  idempotência, persistência e `invokeShortcut` D-Bus com `Ctrl+Alt+Shift+F31` para o ID
+  `tst-4f1ab00e-…`; o `dbus-monitor` capturou a chamada ao path
+  `/component/tst_global_shortcuts` com esse ID exacto.
+- `virtual` (daemon real, ecrãs virtuais): conflito entre processos independentes com
+  `Ctrl+Alt+Shift+F35` (PIDs 46450 e 46478). A API crua `KGlobalAccel` **aceitou** a mesma tecla
+  nos dois componentes, embora `isGlobalShortcutAvailable()` devolvesse `false` para o segundo;
+  no limite do produto, com a sonda PID 46728 a deter F35,
+  `manager_probe set ws-p10t8-conflict F35` devolveu `false` e
+  `Essa sequência está ocupada por outra aplicação.`. Não é defeito do produto: a app valida
+  disponibilidade antes de registar.
+- `virtual` + `unit-tested`: duplicado entre workspaces (F33 recusado com
+  `Essa sequência já está atribuída a outro contexto.`, F29 livre aceite), limpeza por
+  `clearShortcut`/`sync({})` e **persistência após reinício do daemon** (KWin 46676 → 46761,
+  com o mesmo `XDG_CONFIG_HOME`: F30 voltou em `manager_probe read`).
+- `actual compositor verification` com rótulo **`virtual`**: aplicação real PID 47314 no KWin
+  isolado 46921, com `confirmBeforeActivate=true`, atalho F28 registado e AT-SPI disponível
+  depois de iniciar `at-spi2-registryd` (PID 47246). O `invokeShortcut` abriu
+  «Confirmar acções»; **Cancelar** não activou nada; um ID antigo mostrou pré-visualização vazia
+  com «Executar acções» desactivado; a confirmação do ID correcto produziu
+  «Iniciado: Aplicação iniciada.» e uma janela real do Konsole (PID 47436). Capturas:
+  `p10t8-{confirm-dialog,stale-id-preview,activation-result}.png`.
+- `unverified`: alteração feita por kcm enquanto a app corre. O código não subscreve
+  `yourShortcutGotChanged`/`yourShortcutsChanged` nem faz polling; é necessário reinício ou
+  actualização explícita. Nenhuma preferência de confirmação foi alterada e nenhum atalho real
+  do utilizador foi modificado (a única sonda acidental no barramento real foi desfeita e
+  verificada).
+- Limite honesto: nada disto é validação em monitor físico; o KWin virtual é compositor e
+  daemon reais para semântica de atalho, mas permanece rotulado `virtual`.

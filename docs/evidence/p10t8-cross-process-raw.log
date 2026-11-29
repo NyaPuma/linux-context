@@ -1,0 +1,33 @@
+[STEP] conflito inter-processos real (F35)
+HOLDER_PID=46450
+
+[FILE] /tmp/opencode/p10t8b/logs/conflict-holder.log
+PROBE pid=46450 component=lctx-probe-holder seq=Ctrl+Alt+Shift+F35 keyCode=251658322
+availableBefore=1
+setShortcut=1 stored=[Ctrl+Alt+Shift+F35] availableAfter=0
+HOLDER_PATH=/component/lctx_probe_holder
+as 1 "p10t8-probe-action-lctx-probe-holder"
+b true
+a(ssssssaiai) 1 "p10t8-probe-action-lctx-probe-holder" "Sonda lctx-probe-holder" "lctx-probe-holder" "lctx-probe-holder" "default" "Default Context" 1 251658322 0
+KEYCODE=251658322
+Too few parameters for signature.
+CONTENDER_PID=46478
+
+[FILE] /tmp/opencode/p10t8b/logs/conflict-contender.log
+PROBE pid=46478 component=lctx-probe-contender seq=Ctrl+Alt+Shift+F35 keyCode=251658322
+availableBefore=0
+setShortcut=1 stored=[Ctrl+Alt+Shift+F35] availableAfter=0
+CONTENDER_PATH=/component/lctx_probe_contender
+as 1 "p10t8-probe-action-lctx-probe-contender"
+b true
+a(ssssssaiai) 1 "p10t8-probe-action-lctx-probe-contender" "Sonda lctx-probe-contender" "lctx-probe-contender" "lctx-probe-contender" "default" "Default Context" 1 251658322 0
+Too few parameters for signature.
+as 1 "p10t8-probe-action-lctx-probe-holder"
+b true
+
+[FILE] /tmp/opencode/p10t8b/logs/dbus-conflict-signals.log
+signal time=1795979124.245643 sender=org.freedesktop.DBus -> destination=:1.8 serial=2 path=/org/freedesktop/DBus; interface=org.freedesktop.DBus; member=NameAcquired
+   string ":1.8"
+signal time=1795979124.245671 sender=org.freedesktop.DBus -> destination=:1.8 serial=4 path=/org/freedesktop/DBus; interface=org.freedesktop.DBus; member=NameLost
+   string ":1.8"
+
