@@ -1,7 +1,8 @@
 # Processo de release — Linux Context 0.1.0
 
-- Data: 2026-11-28
-- Estado: **pré-visualização técnica**. Nenhum artefacto foi publicado ou assinado.
+- Data: 2026-11-28 (actualizado em 2026-11-29 para a release candidate)
+- Estado: **pré-visualização técnica**. Nenhum artefacto foi publicado ou assinado; sem tag,
+  assinatura, mudança de identidade ou mudança de versão na Fase 9.
 - Ambiente de validação: CachyOS/Arch, Qt 6.12.1, KF6 6.32.0, Plasma Wayland, KWin 6.8.3,
   GCC 16.2.1, CMake 4.5.1, Ninja 1.13.2.
 
@@ -34,6 +35,10 @@ acrescentados ao alvo existente `schema-migrations`, sem novo alvo CTest. Saída
 `docs/TESTING.md` (secção da Fase 8); a transcrição versionada está em
 `docs/evidence/phase8-final-qa.log`. Os logs crus ficam em `/tmp/opencode/phase8qa/` e não são
 versionados.
+
+Na Fase 9 (Task 8, 2026-11-29) o workflow `.github/workflows/ci.yml` passou a configurar, compilar
+e testar também o preset `release`; as execuções locais dos dois presets voltaram a **21/21**, com
+um build release completo (76 alvos). A execução no GitHub Actions continua `unverified`.
 
 ## 2. Formatação e análise estática
 
@@ -104,7 +109,9 @@ O `qmllint` não está no `PATH`; o executável real é `/usr/lib/qt6/bin/qmllin
 
 Nesta verificação: exit 0, **0 erros de sintaxe** e avisos `unqualified` de propriedades
 injectadas por C++ (contagem em `docs/TESTING.md`). A validação definitiva é a geração da cache
-QML pelos builds dev/release e a execução em Wayland real.
+QML pelos builds dev/release e a execução em Wayland real. Desde a Task 8 o `qmllint` (com
+fallback para `/usr/lib/qt6/bin/qmllint`) e `plugin_tool --validate examples/plugins/*.json` são
+passos do CI; os avisos não são suprimidos e as contagens da Fase 9 estão em `docs/TESTING.md`.
 
 ## 3. Validadores de metadados, tradução e plugins
 
@@ -154,6 +161,24 @@ A publicação formal está bloqueada por: (a) identidade/reverse-DNS/domínio p
 CI remoto e chave de assinatura indisponíveis; (d) pacotes nativos testados apenas em
 Arch/CachyOS. Até lá, `0.1.0` é apenas uma pré-visualização técnica construída a partir do
 código-fonte.
+
+## 5.1 Classificação dos bloqueios na RC (2026-11-29)
+
+A evidência da Fase 9 não remove os bloqueios acima: apenas dá estado real a alguns deles. A
+classificação usa `verified`, `partial` e `blocked`, sem promover `unit-tested` a prova de
+compositor nem um ecrã físico a dois monitores. O detalhe item a item está em
+`docs/RELEASE_CHECKLIST.md`.
+
+| Bloqueio / critério | Classificação | Evidência da Fase 9 e limite |
+|---|---|---|
+| Build/teste dev + release e verificações locais do CI | `verified` | 21/21 em cada preset; passos locais do workflow (qmllint, manifestos, metadados) executados. GitHub Actions não correu localmente. |
+| Rascunho atómico, `0700`/`0600`, migração 7/repetição, gatilhos e custo de consentimento | `verified` (`unit-tested`) | Tasks 1–5; rollback por gatilho SQLite, symlink rejeitado e `strace`, repetição após reinício com consentimento corrente, 0,115 ms/leitura. |
+| Ciclo real em Plasma Wayland | `verified` (`actual compositor verification`) | Task 7: novos IDs/PIDs, geometria exacta e logs D-Bus em `docs/evidence/p7-real-kwin-*.log`. |
+| `listDisplays` e restauro por perfil | `partial` | Task 7 num único ecrã (`eDP-1`, serial vazio, `desktopCount:1`, 5 regras); por auto-selecção e por ID. |
+| Dois monitores físicos, escala mista, serial não vazio, topologia e restauro multi-ecrã | `blocked` (`unverified`) | Sem sessão com dois monitores físicos; o KWin virtual de dois ecrãs permanece `virtual`. |
+| `Weak`/`Probable`/ambiguidade em sessão real; gatilhos automáticos no compositor | `partial` / `blocked` | Falha fechada apenas `unit-tested`; nenhum caso promovido nem disparo automático observado em KWin real. |
+| Tema `Light` | `partial` | Sintoma histórico não reproduzido; paleta global declarada, sem mudança visual atribuível. |
+| Identidade/domínio, assinatura/tag/artefactos, Flatpak/pacotes nativos e POCs de outros compositores | `blocked` | Inalterado face à Fase 8; ver secções 4 e 5 e a tabela «O que NÃO foi executado». |
 
 ## O que NÃO foi executado nesta máquina (e porquê)
 

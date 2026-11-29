@@ -191,9 +191,10 @@ sessão e nunca chaves persistidas.
   entre vários desktops — esses casos continuam `unverified` (ADR-0008).
 - Fase 4 (UX): apagar perfis/regras persistentes está ligado na interface e limitado ao workspace
   da chamada; o botão **Restaurar este perfil** foi revalidado por AT-SPI em Wayland real na
-  Task 7, mas os botões de remoção e o campo `userRuleId` não foram. `saveLayoutDraft` não é transaccional (risco de escrita
-  parcial); no tema `Light` os campos do editor mantêm a paleta escura do estilo KDE
-  (`task5-editor-light.png`).
+  Task 7, mas os botões de remoção e o campo `userRuleId` não foram. `saveLayoutDraft` passou a
+  gravar numa única transacção na Fase 9 (Task 1), sem apagar omissos. No tema `Light` o sintoma
+  histórico (`task5-editor-light.png`) não se reproduziu na Task 6; a paleta global é protecção
+  declarativa, sem mudança visual atribuível com `org.kde.desktop` (ADR-0012).
 - Fase 5: os gatilhos automáticos foram exercitados com repositório SQLite, pasteiras e timers
   reais em testes C++, e a lista de registos aparece na interface em Wayland real, mas **nenhum
   disparo automático foi provocado no compositor** nesta fase (`unverified`). `SessionStart`

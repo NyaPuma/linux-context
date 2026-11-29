@@ -83,10 +83,11 @@ UID do chamador e limita payloads a 64 KiB; ver `docs/decisions/ADR-0006-window-
 `workspace.desktops.length`. Perfis pertencem ao workspace (`layout_profiles`) e as regras do
 utilizador são de igualdade exacta; a compatibilidade falha fechada e a activação auto-selecciona
 um perfil compatível sem diálogo. O editor de formulário e a validação em C++ foram exercitados em
-Plasma Wayland real, mas **`listDisplays` e o restauro por perfil não foram corridos num KWin
-real**: o inventário e a compatibilidade são `unit-tested` (16/16 em dev e release). Dois monitores
-físicos, escala mista, GTK/XWayland/transitórias com perfis e troca real entre desktops permanecem
-`unverified`. Decisões e limitações em `docs/decisions/ADR-0008-layout-rules.md`.
+Plasma Wayland real. Em 2026-11-29 (Fase 9, Task 7), `listDisplays` e o restauro por perfil passaram
+a ter evidência em KWin real, **mas apenas num ecrã físico** (`eDP-1`, serial vazio, escala 1, 5
+regras); o inventário e a compatibilidade continuam também `unit-tested`. Dois monitores físicos,
+escala mista, `outputSerial` não vazio, GTK/XWayland/transitórias com perfis e troca real entre
+desktops permanecem `unverified`. Decisões e limitações em ADR-0008 e ADR-0012.
 
 **Fase 5 (automatização):** variáveis/condições, gatilhos, permissões e repetição usam apenas Qt
 local (`QFileSystemWatcher`, `QTimer`, SQLite), sem nova capacidade de compositor. `SessionStart`

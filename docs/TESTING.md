@@ -573,11 +573,14 @@ SQLite na Task 5, mas não capturada).
 > evidência em KWin real com um ecrã físico. Os restantes itens desta lista permanecem como
 > descritos para a Fase 4; dois monitores físicos continuam `unverified`.
 
-Limitações funcionais registadas em ADR-0008: os botões de remoção e o restauro por perfil estão
-ligados em C++/QML e têm cobertura `unit-tested`, mas a sua interação não foi revalidada por AT-SPI
-em Wayland real; `saveLayoutDraft` não é transaccional e pode deixar escrita parcial; uma recaptura
+Limitações funcionais registadas no fecho da Fase 4 (ADR-0008): os botões de remoção e o restauro
+por perfil estavam ligados em C++/QML com cobertura `unit-tested`, sem revalidação por AT-SPI em
+Wayland real; `saveLayoutDraft` não era transaccional e podia deixar escrita parcial; uma recaptura
 substitui as regras do perfil corrente e reporta isso em `layoutStatus`; no tema `Light` os campos
-mantêm a paleta escura. Nada disto é anunciado como concluído.
+mantinham a paleta escura do estilo KDE. Desfecho na Fase 9: `saveLayoutDraft` passou a ser atómico
+(Task 1), o restauro por perfil e `listDisplays` tiveram evidência em KWin real num ecrã (Task 7), e
+o sintoma `Light` não se reproduziu nesta sessão (Task 6). Os botões de remoção e o campo
+`userRuleId` continuam sem revalidação por AT-SPI. Ver secções da Fase 9 e ADR-0012.
 
 ## Fase 5 — conclusão da automatização (QA final, 2026-11-28)
 
@@ -995,6 +998,95 @@ validação YAML local (módulo Python `yaml` ausente), outras distribuições e
 dependências. A identidade/reverse-DNS/domínio permanece **bloqueada**; ver
 `docs/RELEASE_PROCESS.md` e `docs/RELEASE_CHECKLIST.md`. Nenhum resultado de servidor IPC falso
 é apresentado como prova de compositor.
+
+## Fase 9 — release candidate (persistência, permissões, repetição e gatilhos)
+
+As quatro primeiras tasks da Fase 9 foram alterações de código C++ com testes, executadas neste
+worktree (`97c5247`). Os quatro graus de evidência mantêm o significado de ADR-0007. Nenhuma
+captura nova foi feita nestas tasks: não há alteração de interface. Comandos e saídas completos
+nos relatórios `.superpowers/sdd/2026-11-29-release-candidate/task-{1,2,3,4}-report.md`.
+
+### Task 1 — rascunho de layout atómico
+
+`WorkspaceRepository::saveLayoutDraft()` passou a gravar todos os perfis/regras do rascunho numa
+única transacção SQLite (`transaction()`/`commit()`/`rollback()`), com o `workspaceId` da chamada
+sempre autoritativo e rollback em qualquer falha, incluindo `commit()`. O modelo resolve os IDs
+antes da chamada (UUID novo para id inválido ou de outro workspace). **Perfis/regras ausentes do
+rascunho não são apagados** — a remoção é explícita e já existia na interface (`removeProfile`/
+`removeUserRule`).
+
+Prova RED/GREEN: `tst_workspace_repository.cpp::saveLayoutDraftRollsBackWholeDraftOnFailure()`
+cria, noutra ligação, um gatilho `BEFORE INSERT ON match_rules ... RAISE(ABORT, 'inject')`, envia
+dois perfis e duas regras e verifica que a leitura devolve apenas os registos semeados; sem o
+método, o build falhava. `tst_workspace_list_model.cpp::saveLayoutDraftKeepsOtherWorkspaceRecords()`
+verifica que um rascunho submetido com IDs de outro workspace não apaga nem altera os registos
+desse workspace. Suíte completa: `cmake --build --preset dev && ctest --preset dev
+--output-on-failure` → **21/21** (18,04 s). Grau: `unit-tested`.
+
+### Task 2 — diretório e ficheiros privados
+
+`ensurePrivateDirectory()` aplica `0700` **apenas** à pasta de dados da aplicação, rejeita symlink
+nessa pasta e devolve erro em português quando `setPermissions` falha. `Database::open()` pré-cria
+`-wal`/`-shm` com `0600` antes de abrir em WAL e mantém a reaplicação a `0600` no fim das migrações;
+`Settings` aplica `0600` após `sync()`. A umask do processo **não** é alterada.
+
+Evidência: `tst_schema_migrations.cpp::symlinkedDataDirectoryIsRejected()` falhava antes da
+implementação; `databaseFilesAreOwnerOnly()` passou a sujar deliberadamente a permissiva da pasta
+antes de `initialize()` e a verificar `0700` (sem isso a asserção era trivial — experimento local
+com a chamada removida produziu `FAIL!`). Traço real com `strace -f -e trace=chmod,fchmod,fchmodat,openat`:
+`chmod("<pasta da app>", 0700)` e `chmod(<bd>, 0600)`/sidecars `0600`, sem `chmod` em `/tmp` nem
+nos pais. Suíte completa **21/21** (19,09 s). Limitação documentada: sidecars que o SQLite
+recrie **depois** da última reaplicação voltam a depender da umask corrente; decisão A2 em ADR-0012.
+Grau: `unit-tested` + traço de sistema, não evidência de compositor.
+
+### Task 3 — repetição após reinício e semântica de sessão
+
+Migração 7 acrescenta `source_workspace_id` e `source_automation_id` a `automation_history`
+(`TEXT NOT NULL DEFAULT ''`), preservando as linhas existentes. `saveRun()` persiste a origem;
+`repeat(runId)` exige `Completed`, origem gravada, automatização existente e `enabled`,
+consentimento **actual**, permissões/acções válidos — falha fechada e novo UUID.
+
+`repeatWorksAfterEngineRestart()` grava uma automatização manual, executa-a, destrói o motor,
+reabre a BD, constrói um motor novo e repete com sucesso. `legacyHistoryWithoutSourceIsNotRepeatable()`
+insere uma linha antiga directamente e verifica erro com a palavra `origem` e `repeatable: false`.
+`repeatReevaluatesPermissionsAndConsent()` passou a exigir o consentimento da entidade corrente:
+revogar → recusar; voltar a consentir → repetir com sucesso. **O booleano da execução original é
+ignorado** (decisão do builder-check). `SessionStart` regista as automações no **arranque da
+aplicação Linux Context** (`main.cpp` chama `registerTriggers(true)`), nunca no login do sistema;
+o editor chama `registerTriggers(false)` ao guardar, sem relançar sessões.
+
+**Dados guardados vs. rascunhos:** uma automatização guardada na BD é a fonte de verdade para
+`repeat()`, incluindo o consentimento corrente; um rascunho é uma proposta de edição, com origem
+vazia e sem registo para releitura, pelo que as suas execuções não são repetíveis. O mesmo vale
+para histórico legado sem origem. Após reinício, `runHistory()` continua a reportar esses runs como
+`repeatable: false`. Suíte completa **21/21** (17,36 s). Grau: `unit-tested`.
+
+### Task 4 — ciclo de vida dos gatilhos
+
+`registerFileAppeared()` canonicaliza a pasta-mãe e reaplica `safeTriggerPath()` ao caminho e à
+pasta antes de `addPath()`; falha de `addPath()` é avisada por `qCWarning`. `onDirectoryChanged()`
+revalida caminho e canonicalização antes de disparar: uma troca da pasta por symlink para fora das
+raízes permitidas bloqueia a execução e passa o registo a `trigger path invalid`. Eventos repetidos
+são deduplicados (`m_seenPaths`) e `registerTimer()` substitui timers antigos com o mesmo id.
+
+Prova RED: `fileTriggerRejectsParentSymlinkSwap()` registava 1 execução onde devia haver 0; após a
+alteração, 0 execuções, nenhum lançamento e estatuto inválido. `timerRebuildReplacesOldTimers()`
+usa a janela de 700 ms e no máximo duas execuções; os intervalos gravados na BD permanecem nos
+limites válidos (60 000–86 400 000 ms) e os `QTimer` reais são acelerados no teste. Três execuções
+seguidas do alvo: 1,87 s / 1,82 s / 1,81 s, sempre verdes; suíte completa **21/21** (17,30 s).
+Consentimento revogado continua a bloquear disparos (`consentRevocationBlocksAutomaticTriggers`).
+Grau: `unit-tested`; **nenhum** disparo automático foi provocado no compositor nesta task.
+
+### Graus de evidência das Tasks 1–4
+
+- `unit-tested`: 21/21 em dev em cada task; transacção, permissões/symlink, migração 7, repetição
+  com consentimento corrente, gatilhos endurecidos e medição de consentimento (secção seguinte).
+- `simulated backend`: repositórios/pasteiras e timers reais em SQLite temporário, sem compositor;
+  nenhum resultado é promovido a verificação de compositor.
+- `actual compositor verification`: apenas o que a Task 7 registou em Plasma Wayland real, num
+  ecrã físico (secção no fim deste ficheiro).
+- `unverified`: disparo automático no compositor, dois monitores físicos, escala mista e casos
+  `Weak`/`Probable`/ambiguidade em sessão real.
 
 ## Fase 9 — release candidate (medição de consentimento)
 

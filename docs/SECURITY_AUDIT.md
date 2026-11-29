@@ -16,6 +16,9 @@
   Acrescenta a Fase 7 neste worktree (`e331b39..2876ab4` + QA final): adaptadores de investigação
   para Sway/i3 e Hyprland (IPC local) e um adaptador GNOME explicitamente `Unsupported`; decisões
   em `docs/decisions/ADR-0011-portability.md`. Nenhum é registado em `main.cpp` e nenhum move janelas.
+  Acrescenta a Fase 9 neste worktree (Tasks 1–8): gravação atómica do rascunho, pasta de dados
+  `0700` com symlink rejeitado, migração 7 para repetição após reinício com consentimento actual,
+  gatilhos endurecidos, paleta QML declarativa e CI completo; decisões em ADR-0012.
 - Método: revisão estática dirigida ao código, com verificação do comportamento em tempo de
   execução já registada nas fases anteriores (sessão Plasma Wayland real com KWin 6.8.3, incluindo
   KWin virtual com dois ecrãs) e nos testes automáticos (16/16 em dev e release na QA da Fase 4).
@@ -39,9 +42,9 @@
 | D-Bus / KWin script | Apenas barramento de sessão; protocolo v2 validado; `PushState` separado de resultados; chamador verificado por UID e payload ≤ 64 KiB | Processos do mesmo UID continuam autorizados; script KWin legível por todos (0644) por necessidade do compositor |
 | Matching / restauro | Atribuição global um-para-um com só `High`/`Exact` a mover janelas; tudo-ou-nada; timeout e cancelamento | Ambiguidade residua em títulos dinâmicos sem papel de janela; dois monitores físicos por validar |
 | Plugins | Apenas metadados declarativos; confiança explícita; manifestos até 256 KiB | Confiança ligada ao ID, não ao conteúdo |
-| Dados locais | SQLite/KConfig do utilizador; sem rede; `0600` explícito em SQLite, `-wal`, `-shm` e KConfig após `sync()` | `-wal`/`-shm` recriados depois dependem do `umask`; directório partilhado com outros UIDs fora do controlo da aplicação; script KWin `0644` por necessidade do compositor |
-| Perfis/regras (Fase 4) | Validação em C++, `safeRuleText`, igualdade exacta, compatibilidade falha fechada, FK só para `workspaces`; remoção ligada na UI e limitada ao workspace | `saveLayoutDraft` não transaccional (escrita parcial); `userRuleId` em selector não passa por `safeRuleText` (é id de ligação validado em C++); razão `user-rule:<id>` é contrato de facto; botões novos não revalidados por AT-SPI |
-| Automatização (Fase 5) | Dados orientados a dados (sem expressões), revalidação após substituição, condições por id, consentimento por revisão, permissões v1 *fail-closed*, repetição só de `Completed` com novo UUID, migração 6/esquema 4 transaccionais | Ids órfãos em registos legados recusados ao regravar; aviso de consentimento impreciso para automatização nova; `consentValid()` lê SQLite na thread da interface; `repeat()` não funciona após reinício do motor; `setDesktop` sem backend; gatilhos automáticos não observados no compositor |
+| Dados locais | SQLite/KConfig do utilizador; sem rede; pasta da aplicação `0700` com symlink rejeitado; `0600` em SQLite, `-wal`, `-shm` e KConfig após `sync()`, sem alterar o `umask` global | `-wal`/`-shm` recriados depois da última reaplicação dependem do `umask`; directório partilhado com outros UIDs fora do controlo da aplicação; script KWin `0644` por necessidade do compositor |
+| Perfis/regras (Fase 4 + RC) | Validação em C++, `safeRuleText`, igualdade exacta, compatibilidade falha fechada, FK só para `workspaces`; remoção ligada na UI e limitada ao workspace; `saveLayoutDraft` numa única transacção sem apagar omissos | `userRuleId` em selector não passa por `safeRuleText` (é id de ligação validado em C++); razão `user-rule:<id>` é contrato de facto; botões de remoção não revalidados por AT-SPI |
+| Automatização (Fase 5 + RC) | Dados orientados a dados (sem expressões), revalidação após substituição, condições por id, consentimento por revisão, permissões v1 *fail-closed*, repetição só de `Completed` com novo UUID, migrações 6/7 e esquema 4 transaccionais; repetição após reinício usa a automatização e o consentimento actuais da BD | Ids órfãos em registos legados recusados ao regravar; aviso de consentimento impreciso para automatização nova; `consentValid()` lê SQLite na thread da interface (medido: 0,115 ms/leitura, mantido); rascunhos e histórico legado sem origem não repetíveis; `setDesktop` sem backend; gatilhos automáticos não observados no compositor |
 | Atalhos globais (Fase 6) | Sem atalho por omissão; registo explícito em Preferências; duplicados internos e sequências ocupadas recusados sem roubo; leitura após registo; activação apenas pelo diálogo de confirmação existente | Persistência depende do `kglobalacceld`; conflito real entre processos não provado (testado com `isGlobalShortcutAvailable` substituível); alteração no kcm não relecta em tempo real; regravar a mesma sequência é idempotente |
 | Acções rápidas (Fase 6) | Reutilizam invokables/diálogos existentes; remoção e activação mantêm confirmação; nomes acessíveis e foco por tab; nenhuma regra de negócio nova em QML | Tema escuro, escala 150 % e navegação por setas dentro do menu não exercitados; algumas observações AT-SPI sem artefacto cometido |
 | Adaptadores IPC (Fase 7) | Sway/Hyprland usam apenas sockets locais com caminho validado, payload ≤ 4 MiB, limites de nós/itens, timeout/cancelamento e JSON fail-closed; sem shell, `RUN_COMMAND` ou `dispatch`; IDs só de sessão | Sway `boundedInt()` trunca fracções e IDs inválidos abortam toda a listagem; workspaces/outputs Sway e Hyprland falham em vez de devolver inventário parcial; o chamador deve manter o adaptador vivo até os callbacks terminarem; servidor falso não é sessão real |
@@ -275,9 +278,10 @@ FK apenas para `workspaces` e `ON DELETE CASCADE`, em transacção com rollback.
 
 **Riscos residuosos:**
 
-- `saveLayoutDraft()` valida o lote inteiro mas grava perfis e regras em chamadas separadas, sem
-  transacção: uma falha de SQLite a meio pode deixar escrita parcial. Aceite nesta iteração; a
-  correcção passa por uma transacção no repositório com rollback.
+- **Resolvido na RC:** `saveLayoutDraft()` grava agora todos os DELETE/INSERT numa única transacção
+  com rollback em qualquer falha, sem apagar perfis/regras ausentes do rascunho; o teste de rollback
+  usa um gatilho SQLite (`saveLayoutDraftRollsBackWholeDraftOnFailure`). A remoção explícita continua
+  limitada ao workspace por `WHERE id = :id AND workspace_id = :workspace_id` (ADR-0012 §A1).
 - Em `validSelector()`/`WindowSelectorJson`, `userRuleId` é verificado apenas como string de
   tamanho limitado, não por `safeRuleText`. Na prática é um id de ligação copiado para o motivo da
   correspondência; não é executado, não é chave de confiança e a regra apontada é validada em C++
@@ -286,12 +290,14 @@ FK apenas para `workspaces` e `ON DELETE CASCADE`, em transacção com rollback.
   e recebem `workspaceId`: a cláusula `WHERE id = :id AND workspace_id = :workspace_id` impede que
   um id válido de outro contexto apague dados. A interação dos botões não foi revalidada por AT-SPI
   em Wayland real após esta alteração (`unverified`).
-- `listDisplays` e o restauro por perfil não foram corridos num KWin real; a prova actual é
-  `unit-tested` (16/16) mais a interface em Wayland real. Dois monitores físicos, escala mista,
-  GTK/XWayland/transitórias e a troca real entre desktops permanecem `unverified`.
-- No tema `Light` os campos do editor mantêm a paleta escura do estilo KDE
-  (`task5-editor-light.png`), comportamento pré-existente nas outras páginas; afecta a
-  legibilidade perceptiva, não a validação.
+- `listDisplays` e o restauro por perfil passaram a ter `actual compositor verification` na Fase 9
+  (Task 7), mas **apenas num ecrã físico** (`eDP-1`, serial vazio, escala 1). Dois monitores físicos,
+  escala mista, `outputSerial` não vazio, GTK/XWayland/transitórias com perfis e a troca real entre
+  desktops permanecem `unverified`.
+- Tema `Light`: o sintoma histórico de campos escuros (`task5-editor-light.png`) **não se reproduziu**
+  com o binário actual na sessão da Task 6. Foi acrescentada uma ligação global de paleta no QML como
+  protecção declarativa; com o estilo `org.kde.desktop` não foi observada mudança visual atribuível
+  a essa ligação. Não é uma falha da validação C++, nem se afirma que o bug foi corrigido.
 
 ## 4. Confiança em plugins
 
@@ -332,15 +338,19 @@ palavras-passe ou segredos em SQLite.
 
 **Riscos residuosos:**
 
-- `0600` é aplicado explicitamente ao ficheiro SQLite principal e a `-wal`/`-shm` depois da
-  abertura e das migrações, e aos ficheiros KConfig depois de `sync()` (`settings`, preferências e
-  confiança de plugins). Testes: `databaseFilesArePrivate`, `configFilesArePrivateAfterSync`.
-  O script KWin é a excepção deliberada (`0644`, ver §3) porque o compositor precisa de o ler.
-- Limitação conhecida: o SQLite pode recriar `-wal`/`-shm` depois de um checkpoint ou de uma
-  nova ligação. Nessas recriações as permissões voltam a depender do `umask` do processo, porque
-  o `0600` só é reaplicado na abertura e no fim das migrações. Não há um ponto de aplicação
-  fiável sem envolver o ciclo de vida interno do SQLite; se a pasta for partilhada, esse risco
-  acrescenta-se ao da substituição de ficheiros abaixo.
+- A pasta específica da aplicação é ajustada para `0700` e um symlink nela é rejeitado com erro de
+  inicialização; os pais controlados pelo utilizador (por exemplo `XDG_DATA_HOME`) não são tocados.
+  `0600` é aplicado ao ficheiro SQLite principal e a `-wal`/`-shm` (pré-criados quando possível)
+  depois da abertura e das migrações, e aos ficheiros KConfig depois de `sync()` (`settings`,
+  preferências e confiança de plugins). Testes da RC: `databaseFilesAreOwnerOnly` (que suja a
+  permissiva da pasta antes de `initialize()`) e `symlinkedDataDirectoryIsRejected`; traço `strace`
+  confirma `chmod` apenas na pasta da aplicação. O script KWin é a excepção deliberada (`0644`,
+  ver §3) porque o compositor precisa de o ler. A umask global do processo não é alterada.
+- Limitação conhecida e aceite (A2): o SQLite pode recriar `-wal`/`-shm` depois de um checkpoint ou
+  de uma nova ligação. Nessas recriações **posteriores à última reaplicação** as permissões voltam a
+  depender do `umask` do processo. Não há um ponto de aplicação fiável sem envolver o ciclo de vida
+  interno do SQLite, e alterar a umask global afectaria outros componentes; se a pasta for
+  partilhada, esse risco acrescenta-se ao da substituição de ficheiros abaixo.
 - Se a pasta de dados for partilhada com outros UIDs, a permissão do ficheiro não protege contra
   eliminação/substituição por quem tem permissão de escrita na pasta; essa configuração não é
   criada pela aplicação.
@@ -393,9 +403,12 @@ versões futuras e verifica referências de condição órfãs antes de gravar
 
 **Riscos residuosos (disposição na tabela abaixo):** registos legados com ids de condição órfãos
 são recusados ao regravar (sem saneamento na migração 6); a mensagem de consentimento é imprecisa
-numa automatização nova; `consentValid()` lê SQLite na thread da interface; `repeat()` depende de
-uma fonte em memória e não funciona após reinício; rascunhos não são repetíveis por decisão de
-segurança; os gatilhos automáticos carecem de observação em compositor real.
+numa automatização nova; `consentValid()` lê SQLite na thread da interface, mas a medição da Fase 9
+(0,115 ms/leitura) não justificou torná-la assíncrona — a leitura síncrona preserva a revogação
+imediata; **resolvido na RC:** a migração 7 persiste a origem do run e `repeat()` passou a reler a
+automatização actual da BD (consentimento incluído), pelo que funciona após reinício; rascunhos e
+histórico legado sem origem não são repetíveis por decisão de segurança; os gatilhos automáticos
+carecem de observação em compositor real.
 
 ## 5.2 Atalhos globais, acções rápidas e ferramentas de plugins (Fase 6, 2026-11-28)
 
@@ -487,12 +500,13 @@ significa evidência observada; `Aceite` é uma decisão de MVP, não uma confir
 | 6 | Deriva de formatação | Verificado e aceite | `clang-format` 23.1.5 mediu 74 violações preexistentes em 8 ficheiros; `git clang-format --diff HEAD` limpo; reformatação ampla e não relacionada evitada. |
 | 6 | Manifestos sem assinatura; diálogos sem clique automatizado | Aceite / Não verificado | Assinatura depende de decisão de release (Fase 8); clique automatizado não exercitado (ver §4). |
 | 6 | Relatório da Task 5 dizia «12 casos» quando existem 11 slots | Corrigido | Nenhum documento versionado repete a contagem. |
-| 3.3 | `saveLayoutDraft` não transaccional | Aceite / Risco conhecido | Validação completa antes da escrita (`editorDraftValidationAndWorkspaceIsolation`); escrita em chamadas separadas pode deixar perfis/regras parciais se SQLite falhar a meio. Transacção no repositório é o upgrade (ADR-0008). |
+| 3.3 | `saveLayoutDraft` não transaccional | **Corrigido na RC (Fase 9, Task 1)** | Validação completa antes da escrita e todos os DELETE/INSERT numa transacção com rollback (`saveLayoutDraftRollsBackWholeDraftOnFailure`, gatilho SQLite no teste). Perfis/regras ausentes do rascunho não são apagados (ADR-0012 §A1). |
 | 3.3 | `userRuleId` em selector sem `safeRuleText` | Aceite / Verificado como etiqueta | `validSelector()` só verifica tipo/tamanho; o valor é ecoado no motivo `user-rule:<id>` e nunca executa nem pontua. Consumidores devem usar `startsWith`. |
 | 3.3 | Motivo `user-rule:<id>` como contrato de facto | Aceite / Documentado | Testes de reason no matcher; ADR-0008 e `docs/ARCHITECTURE.md` registam o formato e a exigência de `startsWith`. |
 | 3.3 | Remoção de perfis/regras na UI | Corrigido na fix wave / Não verificado (UI) | O editor liga `removeProfile`/`removeUserRule` com `workspaceId` na cláusula SQL; cobertura `unit-tested` (`editorDraftValidationAndWorkspaceIsolation`), sem revalidação AT-SPI em Wayland real. |
-| 3.3 | `listDisplays`, restauro por perfil, dois monitores físicos, escala mista, GTK/XWayland | Não verificado (`unverified`) | `ctest` 16/16 em dev e release + `node --check`; interface do editor em Wayland real. Nenhuma prova de compositor para inventário/perfis; ver `docs/capability-matrix.md`. |
-| 3.3 | Campos escuros no tema `Light` | Diferido (UX) | `task5-editor-light.png` mostra a limitação pré-existente do estilo KDE; a validação C++ não é afectada. |
+| 3.3 | `listDisplays` e restauro por perfil | **Verificado na RC, 1 ecrã** | Task 7: KWin real, `eDP-1`, serial vazio, 5 regras, auto-selecção e restauro por ID com geometria exacta (`docs/evidence/p7-real-kwin-*.log`). |
+| 3.3 | Dois monitores físicos, escala mista, `outputSerial` não vazio, GTK/XWayland | Não verificado (`unverified`) | O KWin virtual de dois ecrãs continua rotulado `virtual`; nenhum ciclo multi-ecrã com monitores físicos; ver `docs/capability-matrix.md`. |
+| 3.3 | Campos escuros no tema `Light` | Parcial / `unverified` | Na sessão da Task 6 o sintoma histórico não se reproduziu; ligação global de paleta acrescentada como protecção declarativa, sem mudança visual atribuível com `org.kde.desktop`. |
 
 ## Disposição dos riscos residuais da Fase 5 (2026-11-28)
 
@@ -500,8 +514,8 @@ significa evidência observada; `Aceite` é uma decisão de MVP, não uma confir
 |---|---|---|---|
 | 5.1 | Ids de condição órfãos em automatização legada ao regravar | Aceite / Documentado | `validConditionReferences()` recusa a gravação com mensagem accionável; a migração 6 não faz saneamento de dados e não existe migração de limpeza. A importação de esquema 4 já verifica as referências antes de gravar (`rejectsDanglingAutomationReferences`). Sem dados de uma versão publicada para medir incidência; ADR-0009. |
 | 5.1 | Aviso de consentimento impreciso para automatização nova | Aceite / Documentado | A mensagem «Configuração alterada: consentimento revogado…» também aparece no primeiro guardar com gatilho que exige consentimento. O comportamento de revogação/exigência está correcto; apenas o texto é enganador. ADR-0009. |
-| 5.1 | `consentValid()` faz leitura SQLite síncrona na thread da interface | Aceite / Documentado | Consulta curta e local, usada como única fonte da regra na UI; não foi medida em carga e pode atrasar um frame se o repositório ficar lento. Não há chamada de rede nem I/O longo; ADR-0009. |
-| 5.1 | `repeat()` não funciona para runs de sessões anteriores do motor | Aceite / Documentado | O histórico persistido não inclui a fonte do run (`m_runSources` em memória); a repetição falha fechada com erro explícito em vez de reutilizar dados incompletos. ADR-0009. |
+| 5.1 | `consentValid()` faz leitura SQLite síncrona na thread da interface | Aceite / **Medido na RC** | `synchronousConsentChecksStayCheap()`: 0,115 ms/leitura (50 `consentValid` + 50 leituras da BD). Mantida síncrona para revogação imediata; não há chamada de rede nem I/O longo; ADR-0009 e ADR-0012 §B3. |
+| 5.1 | `repeat()` não funciona para runs de sessões anteriores do motor | **Corrigido na RC (Fase 9, Task 3)** | Migração 7 persiste `source_workspace_id`/`source_automation_id`; `repeatWorksAfterEngineRestart()` passa com novo UUID. Consentimento e `enabled` são sempre lidos da automatização actual da BD; histórico legado sem origem falha fechada (ADR-0012 §B1). |
 | 5.1 | Repetição de rascunho recusada | Decisão de segurança | Sem registo gravado não há como reavaliar consentimento/permissões; mensagem «Guarde a automatização primeiro.» (`draftRepeatIsRefusedInProduction`). |
 | 5.1 | `setDesktop` sem backend; sem execução de plugins | Fora do âmbito / Verificado como falha explícita | A acção pede confirmação e falha com «troca de área de trabalho indisponível». Plugins continuam declarativos; os atalhos globais da Fase 6 existem mas não executam automatizações directamente — passam pelo mesmo diálogo de confirmação (§5.2). |
 | 5.1 | Gatilhos automáticos não observados no compositor | `unverified` | `unit-tested` (12 casos em `automation-triggers`) e lista de registos visível na interface em Wayland real (`p5-automation-*.png`, capturas da Task 4); nenhum disparo automático foi provocado em Plasma Wayland nesta task. |
@@ -558,6 +572,26 @@ Carry-forwards da revisão, com disposição explícita:
 | Nenhuma sessão real nos três compositores | `unverified` | Servidores `QLocalServer` falsos são `unit-tested`: provam protocolo e validação, não comportamento de compositor. Matriz global permanece vazia para não-Plasma. |
 | Task 3 sem `clang-tidy`/release | **Corrigido na Task 4** | Build release e `clang-tidy`/`clazy-standalone` com compile DB filtrada executados; 0 erros; saídas em `docs/TESTING.md`. |
 
+## Fase 9 — alterações de segurança e estado RC (2026-11-29)
+
+- **A1:** `saveLayoutDraft()` passou a gravar todos os perfis/regras numa única transacção com
+  rollback, sem apagar omissos; a remoção explícita já existia e continua limitada ao workspace.
+- **A2:** a pasta de dados da aplicação passou a `0700` com rejeição de symlink; BD/sidecars/KConfig
+  `0600`, sem `umask` global. O risco residual dos sidecars recriados depois da última reaplicação
+  permanece documentado acima.
+- **B1/B2:** migração 7 persiste a origem do run; `repeat()` usa a automatização actual da BD,
+  incluindo consentimento corrente, após reinício. Histórico legado sem origem e rascunhos não são
+  repetíveis. `SessionStart` é arranque da aplicação, não login do sistema. `FileAppeared`
+  canonicaliza e revalida a pasta antes de disparar; `Timer` substitui timers antigos pelo mesmo id.
+- **B3:** leituras de consentimento medidas em 0,115 ms/leitura e mantidas síncronas (revogação
+  imediata).
+- **D/E:** ligação global de paleta no QML, sem mudança visual atribuível no estilo
+  `org.kde.desktop`; CI com dev + release, `qmllint` e validação de manifestos, sem suprimir avisos.
+
+Nada disto acrescenta rede, root, plugins nativos, telemetria, novos compositores nem suporte a
+dois monitores físicos. Decisões em ADR-0012; classificação em `docs/RELEASE_CHECKLIST.md` e
+`docs/RELEASE_PROCESS.md`; comandos, saídas e capturas em `docs/TESTING.md`.
+
 ## Conclusão
 
 Para o âmbito 0.1.0 (protótipo local, sem plugins nativos, sem rede), as barreiras principais
@@ -576,12 +610,13 @@ reutilizam os diálogos existentes e ferramentas/exemplos declarativos, com a fr
 são dados" intacta; os riscos estão em §5.2, na tabela da Fase 6 e em ADR-0010.
 
 Antes de uma publicação ampla devem ser priorizados: vinculação da confiança ao conteúdo dos
-manifestos (antes de qualquer plugin nativo), validação com dois monitores físicos, escala mista e
-janelas GTK/XWayland/transitórias, um ponto de reaplicação de permissões para `-wal`/`-shm`, os
-fechos da Fase 4 (gravação composta transaccional e `listDisplays` em KWin real) e os limites da
-Fase 5 (saneamento de ids órfãos, texto do aviso de consentimento, leitura síncrona em `consentValid()`
-e repetição após reinício do motor) e, na Fase 6, a prova de conflito real de atalho entre processos
-e a releitura de alterações do kcm. A Fase 7 acrescentou apenas adaptadores de investigação com
+manifestos (antes de qualquer plugin nativo), validação com dois monitores físicos, escala mista,
+`outputSerial` não vazio e janelas GTK/XWayland/transitórias, um ponto de reaplicação de permissões
+para `-wal`/`-shm` recriados, o saneamento de ids órfãos e o texto do aviso de consentimento da
+Fase 5, e, na Fase 6, a prova de conflito real de atalho entre processos e a releitura de alterações
+do kcm. A gravação composta transaccional, `listDisplays` em KWin real (um ecrã) e a repetição após
+reinício do motor ficaram resolvidas na Fase 9 (ADR-0012), sem reivindicar por isso dois monitores
+físicos. A Fase 7 acrescentou apenas adaptadores de investigação com
 sockets locais validados, limites rígidos, falha explícita e IDs de sessão, sem movimento de janelas
 nem capacidades globais; os riscos próprios estão na secção da Fase 7 e em ADR-0011. A próxima fase
 recomendada é a Fase 8 (lançamento) **apenas após** provas de conceito reais por compositor — sem

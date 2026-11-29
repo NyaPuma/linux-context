@@ -1,8 +1,32 @@
 # Lista de verificação para uma versão pública
 
-Estado em 2026-11-28 (versão `0.1.0`, branch `phase8-release`). Só está marcado o que tem código,
-teste ou evidência real produzida neste repositório; as secções de evidência registam os comandos
-executados na Task 13 e nas Tasks 1–4 da Fase 8. Itens em aberto mantêm-se por fazer ou **bloqueados**.
+Estado em 2026-11-29 (release candidate, versão `0.1.0`, worktree `phase9-rc`). Só está marcado o
+que tem código, teste ou evidência real produzida neste repositório; as secções de evidência registam
+os comandos executados na Task 13, nas Tasks 1–4 da Fase 8 e nas Tasks 1–8 da Fase 9. Itens em aberto
+mantêm-se por fazer ou **bloqueados**. Identidade, domínio e versão não foram alterados; nenhuma tag,
+assinatura ou publicação foi criada.
+
+## Classificação RC (2026-11-29)
+
+Os bloqueios e critérios de aceitação abaixo são classificados como `verified`, `partial` ou
+`blocked`. `verified` significa evidência real observada no âmbito indicado — nunca generalizada
+para hardware ou compositores não exercitados. Os quatro graus de evidência mantêm o significado de
+ADR-0007; detalhes em `docs/TESTING.md` e `docs/RELEASE_PROCESS.md`.
+
+| Bloqueio / critério | Classificação | Evidência e limite |
+|---|---|---|
+| Build e testes em Debug e Release | `verified` | Configure/build/ctest nos dois presets, **21/21** em cada um; o CI local passou a executar ambos (Task 8). GitHub Actions não correu nesta máquina. |
+| Transacção do rascunho, permissões `0700`/`0600`, migração 7, gatilhos e medição de consentimento | `verified` (`unit-tested`) | Tasks 1–5: rollback por gatilho SQLite, teste de symlink + `strace`, repetição após reinício com consentimento actual, symlink-swap de gatilho, 0,115 ms/leitura. Não prova comportamento de compositor. |
+| Ciclo real fechar→reabrir→restaurar | `verified` (`actual compositor verification`) | Task 7: Plasma Wayland live, janelas lançadas pelo procedimento, novos IDs `{6111fa0a…}`/`{ec28fc1f…}` (PIDs 21697/21700), geometria exacta `(80,80 740x560)` e `(1000,420 760x520)`, `windowAdded` real em `docs/evidence/p7-real-kwin-dbus.log` e `...geometry.log`. |
+| `listDisplays` e restauro por perfil em KWin real | `partial` | Task 7: `eDP-1`, `1920x1080`, `scale:1`, `desktopCount:1`, `serialNumber:""`; perfil `5f0d1615-…` com 5 regras restaurado por auto-selecção e por ID. **Um único ecrã físico**; não cobre dois monitores nem serial não vazio. |
+| Dois monitores físicos, escala mista, `outputSerial` não vazio, topologia dinâmica, restauro multi-ecrã | `blocked` (`unverified`) | O `kwin-mcp` instalado não expõe `output_count`; o KWin virtual de dois ecrãs da Fase 3.2 é `virtual`, não prova de monitores físicos. |
+| `Weak`/`Probable`/ambiguidade em sessão real | `partial` | Falha fechada é `unit-tested`; nenhum caso foi promovido nem observado em KWin real na Task 7. |
+| Gatilhos automáticos a disparar no compositor | `blocked` (`unverified`) | Lista de registos vista na interface; `unit-tested` com pasteiras/timers reais; nenhum disparo provocado em Plasma Wayland. |
+| Tema `Light` no editor | `partial` | Task 6: sintoma histórico não se reproduziu; paleta global acrescentada como protecção declarativa; nenhuma mudança visual atribuível com `org.kde.desktop`. Não se afirma que o bug foi corrigido. |
+| Nome, identificador reverse-DNS e domínio | `blocked` | `org.linuxcontext.LinuxContext` e `linuxcontext.org` permanecem provisórios; sem confirmação não há publicação. |
+| Tag assinada, checksums e artefactos publicados | `blocked` | Sem chave/identidade decidida e sem artefactos; comandos documentados, não executados. |
+| Flatpak, pacotes nativos, CI remoto, outras distribuições e POCs em GNOME/Sway/Hyprland | `blocked` (`unverified`) | `flatpak-builder` ausente, GitHub Actions só corre no GitHub, apenas Arch/CachyOS disponível, nenhuma sessão de outro compositor. |
+| Versão mínima/suportada do Plasma, XWayland e logs sistemáticos | `partial` | Só KWin 6.8.3 / Plasma actual e Wayland nativo foram exercitados; os itens correspondentes da secção «Qualidade» continuam desmarcados. |
 
 ## Produto
 
