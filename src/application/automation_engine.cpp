@@ -203,8 +203,8 @@ QString AutomationEngine::createPending(const Automation& automation, const QStr
 }
 
 QString AutomationEngine::refuseRun(const Automation& automation, const QString& key,
-                                    const QString& reason) {
-    const QString runId = createPending(automation, key, {}, false, false);
+                                    const QString& reason, Callback callback, bool consentGiven) {
+    const QString runId = createPending(automation, key, std::move(callback), consentGiven, false);
     QTimer::singleShot(0, this,
                        [this, runId, reason] { finish(runId, QStringLiteral("Refused"), reason); });
     return runId;
@@ -245,13 +245,15 @@ QString AutomationEngine::run(const Automation& automation, const QString& guard
         return refuseRun(automation, key, reason);
     }
     if (!automation.enabled) {
-        return refuseRun(automation, key, QStringLiteral("Automatização desactivada."));
+        return refuseRun(automation, key, QStringLiteral("Automatização desactivada."),
+                         std::move(callback), consentGiven);
     }
     const TriggerKind kind = triggerKindOf(automation.trigger);
     if (needsConsent(kind) && !consentGiven) {
         return refuseRun(automation, key,
                          QStringLiteral("Gatilho requer consentimento explícito: %1")
-                             .arg(static_cast<int>(kind)));
+                             .arg(static_cast<int>(kind)),
+                         std::move(callback), consentGiven);
     }
     // Só uma execução realmente iniciada ocupa o slot de cooldown da chave.
     const QString runId = createPending(automation, key, std::move(callback), consentGiven, true);

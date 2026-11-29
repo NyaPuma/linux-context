@@ -115,7 +115,8 @@ class AutomationEngine final : public QObject {
 
     QString createPending(const Automation& automation, const QString& key, Callback callback,
                           bool consentGiven, bool countAsStart);
-    QString refuseRun(const Automation& automation, const QString& key, const QString& reason);
+    QString refuseRun(const Automation& automation, const QString& key, const QString& reason,
+                      Callback callback = {}, bool consentGiven = false);
     [[nodiscard]] bool canStart(const QString& key, QString* reason);
     [[nodiscard]] bool resolveRepeatSource(const QString& runId, QString* sourceWorkspaceId,
                                            QString* sourceAutomationId, QString* key);

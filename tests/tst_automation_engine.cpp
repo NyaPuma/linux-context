@@ -288,6 +288,31 @@ class AutomationEngineTest final : public QObject {
                  (QStringList{QStringLiteral("app-inicial"), QStringLiteral("app-final")}));
     }
 
+    void refusalCallbackIsInvoked() {
+        EngineFixture fixture;
+        QSignalSpy finished(&fixture.engine, &AutomationEngine::runFinished);
+        int callbacks = 0;
+        const auto countCallback = [&callbacks](const AutomationRun&) { ++callbacks; };
+
+        Automation disabled =
+            automation(QStringLiteral("manual"),
+                       {action(QStringLiteral("launch"), QStringLiteral("app-recusada"))});
+        disabled.enabled = false;
+        const QString disabledId = fixture.engine.run(disabled, countCallback);
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 3000);
+        QCOMPARE(callbacks, 1);
+        QCOMPARE(finished.at(0).at(0).value<AutomationRun>().status, QStringLiteral("Refused"));
+        QVERIFY(!disabledId.isEmpty());
+
+        const Automation timed =
+            automation(QStringLiteral("timer"), {action(QStringLiteral("delay"), {}, 1)});
+        const QString consentId = fixture.engine.run(timed, countCallback);
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 2, 3000);
+        QCOMPARE(callbacks, 2);
+        QCOMPARE(finished.at(1).at(0).value<AutomationRun>().status, QStringLiteral("Refused"));
+        QVERIFY(!consentId.isEmpty());
+    }
+
     void setDesktopRequiresConfirmation() {
         QTemporaryDir directory;
         QVERIFY(directory.isValid());
