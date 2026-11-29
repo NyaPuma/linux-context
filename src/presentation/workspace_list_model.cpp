@@ -754,16 +754,55 @@ bool WorkspaceListModel::saveLayoutDraft(const QString& workspaceId, const QVari
     if (!validateLayoutDraft(profiles, userRules)) {
         return false;
     }
+    if (m_repository == nullptr) {
+        setErrorMessage(QStringLiteral("Serviço de dados indisponível."));
+        return false;
+    }
+
+    QString error;
+    QStringList existingProfileIds;
+    for (const LayoutProfile& row : m_repository->profiles(workspaceId, &error)) {
+        existingProfileIds.append(row.id);
+    }
+    QStringList existingRuleIds;
+    for (const UserMatchRule& row : m_repository->userRules(workspaceId, &error)) {
+        existingRuleIds.append(row.id);
+    }
+    if (!error.isEmpty()) {
+        setErrorMessage(error);
+        return false;
+    }
+
+    QList<LayoutProfile> draftProfiles;
     for (const QVariant& value : profiles) {
-        if (!saveProfile(workspaceId, value.toMap())) {
+        const QVariantMap map = value.toMap();
+        LayoutProfile profile;
+        if (!readProfile(map, &profile, &error)) {
+            setErrorMessage(error);
             return false;
         }
+        profile.id = resolvedRecordId(map.value(QStringLiteral("id")), existingProfileIds);
+        profile.workspaceId = workspaceId;
+        draftProfiles.append(profile);
     }
+    QList<UserMatchRule> draftRules;
     for (const QVariant& value : userRules) {
-        if (!saveUserRule(workspaceId, value.toMap())) {
+        const QVariantMap map = value.toMap();
+        UserMatchRule rule;
+        if (!readUserRule(map, &rule, &error)) {
+            setErrorMessage(error);
             return false;
         }
+        rule.id = resolvedRecordId(map.value(QStringLiteral("id")), existingRuleIds);
+        rule.workspaceId = workspaceId;
+        draftRules.append(rule);
     }
+
+    if (!m_repository->saveLayoutDraft(workspaceId, draftProfiles, draftRules, &error)) {
+        setErrorMessage(error);
+        return false;
+    }
+    setErrorMessage({});
     setStatusMessage(QStringLiteral("Disposição guardada."));
     return true;
 }

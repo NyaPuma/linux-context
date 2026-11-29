@@ -2,7 +2,11 @@
 
 #include <QFile>
 #include <QFileInfo>
+#include <QSqlDatabase>
+#include <QSqlError>
+#include <QSqlQuery>
 #include <QTemporaryDir>
+#include <QUuid>
 #include <QtTest>
 
 class WorkspaceRepositoryTest final : public QObject {
@@ -26,6 +30,7 @@ private Q_SLOTS:
     void leavesDatabaseUsableAfterFailure();
     void searchesNameDescriptionAndTagsCaseInsensitive();
     void databaseFilesArePrivate();
+    void saveLayoutDraftRollsBackWholeDraftOnFailure();
 };
 
 void WorkspaceRepositoryTest::createsAndListsWorkspace()
@@ -463,6 +468,80 @@ void WorkspaceRepositoryTest::databaseFilesArePrivate() {
         QVERIFY2(QFileInfo::exists(sidecar), qPrintable(sidecar));
         QCOMPARE(QFileInfo(sidecar).permissions(), ownerOnly);
     }
+}
+
+void WorkspaceRepositoryTest::saveLayoutDraftRollsBackWholeDraftOnFailure() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+    const QString path = temporaryDirectory.filePath(QStringLiteral("test.sqlite3"));
+
+    WorkspaceRepository repository(path);
+    QString error;
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+    const auto created = repository.create(QStringLiteral("Rascunho"), QString(), &error);
+    QVERIFY2(created.has_value(), qPrintable(error));
+
+    LayoutProfile seededProfile;
+    seededProfile.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    seededProfile.workspaceId = created->id;
+    seededProfile.name = QStringLiteral("Semeado");
+    QVERIFY2(repository.saveProfile(seededProfile, &error), qPrintable(error));
+    UserMatchRule seededRule;
+    seededRule.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    seededRule.workspaceId = created->id;
+    seededRule.resourceClass = QStringLiteral("semeado");
+    QVERIFY2(repository.saveUserRule(seededRule, &error), qPrintable(error));
+
+    // Uma ligação separada injeta a falha na segunda escrita do rascunho.
+    const QString connectionName =
+        QStringLiteral("inject-%1").arg(QUuid::createUuid().toString(QUuid::WithoutBraces));
+    QSqlDatabase injector = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connectionName);
+    injector.setDatabaseName(path);
+    QVERIFY2(injector.open(), qPrintable(injector.lastError().text()));
+    QSqlQuery injectorQuery(injector);
+    QVERIFY2(injectorQuery.exec(
+                 QStringLiteral("CREATE TRIGGER fail_match_rules BEFORE INSERT ON match_rules "
+                                "BEGIN SELECT RAISE(ABORT, 'inject'); END")),
+             qPrintable(injectorQuery.lastError().text()));
+
+    QList<LayoutProfile> profiles;
+    for (int index = 0; index < 2; ++index) {
+        LayoutProfile profile;
+        profile.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        profile.workspaceId = created->id;
+        profile.name = QStringLiteral("Novo %1").arg(index);
+        profiles.append(profile);
+    }
+    QList<UserMatchRule> rules;
+    for (int index = 0; index < 2; ++index) {
+        UserMatchRule rule;
+        rule.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        rule.workspaceId = created->id;
+        rule.resourceClass = QStringLiteral("novo-%1").arg(index);
+        rules.append(rule);
+    }
+
+    QVERIFY(!repository.saveLayoutDraft(created->id, profiles, rules, &error));
+    QVERIFY(!error.isEmpty());
+
+    error.clear();
+    const QList<LayoutProfile> storedProfiles = repository.profiles(created->id, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(storedProfiles.size(), 1);
+    QCOMPARE(storedProfiles.constFirst().id, seededProfile.id);
+    QCOMPARE(storedProfiles.constFirst().name, seededProfile.name);
+    const QList<UserMatchRule> storedRules = repository.userRules(created->id, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(storedRules.size(), 1);
+    QCOMPARE(storedRules.constFirst().id, seededRule.id);
+    QCOMPARE(storedRules.constFirst().resourceClass, seededRule.resourceClass);
+
+    QVERIFY2(injectorQuery.exec(QStringLiteral("DROP TRIGGER fail_match_rules")),
+             qPrintable(injectorQuery.lastError().text()));
+    injectorQuery.clear();
+    injector.close();
+    injector = QSqlDatabase();
+    QSqlDatabase::removeDatabase(connectionName);
 }
 
 QTEST_GUILESS_MAIN(WorkspaceRepositoryTest)

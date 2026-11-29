@@ -1243,6 +1243,75 @@ bool WorkspaceRepository::removeUserRule(const QString& workspaceId, const QStri
     return true;
 }
 
+bool WorkspaceRepository::saveLayoutDraft(const QString& workspaceId,
+                                          const QList<LayoutProfile>& profiles,
+                                          const QList<UserMatchRule>& rules, QString* error) {
+    if (!m_initialized) {
+        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        return false;
+    }
+
+    QSqlDatabase database = m_database->database();
+    if (!database.transaction()) {
+        setError(error, database.lastError().text());
+        return false;
+    }
+
+    // O id alheio não apaga o registo original: DELETE e INSERT são sempre limitados ao contexto.
+    QSqlQuery query(database);
+    query.prepare(QStringLiteral("DELETE FROM layout_profiles "
+                                 "WHERE id = :id AND workspace_id = :workspace_id"));
+    for (const LayoutProfile& profile : profiles) {
+        query.bindValue(QStringLiteral(":id"), profile.id);
+        query.bindValue(QStringLiteral(":workspace_id"), workspaceId);
+        if (!query.exec()) {
+            const QString message = query.lastError().text();
+            database.rollback();
+            setError(error, message);
+            return false;
+        }
+    }
+    query.prepare(QStringLiteral("DELETE FROM match_rules "
+                                 "WHERE id = :id AND workspace_id = :workspace_id"));
+    for (const UserMatchRule& rule : rules) {
+        query.bindValue(QStringLiteral(":id"), rule.id);
+        query.bindValue(QStringLiteral(":workspace_id"), workspaceId);
+        if (!query.exec()) {
+            const QString message = query.lastError().text();
+            database.rollback();
+            setError(error, message);
+            return false;
+        }
+    }
+
+    QString failure;
+    bool success = true;
+    for (const LayoutProfile& profile : profiles) {
+        if (!insertProfile(profile, workspaceId, &failure)) {
+            success = false;
+            break;
+        }
+    }
+    for (const UserMatchRule& rule : rules) {
+        if (!success) {
+            break;
+        }
+        success = insertUserRule(rule, workspaceId, &failure);
+    }
+    if (!success) {
+        database.rollback();
+        setError(error, failure);
+        return false;
+    }
+    if (!database.commit()) {
+        const QString message = database.lastError().text();
+        database.rollback();
+        setError(error, message);
+        return false;
+    }
+    return true;
+}
+
 void WorkspaceRepository::setError(QString* target, const QString& message) const {
     if (target != nullptr) {
         *target = message;
