@@ -28,6 +28,7 @@ class WorkspaceListModelTest final : public QObject {
     void managesUserRulesWithValidation();
     void editorDraftValidationAndWorkspaceIsolation();
     void saveLayoutDraftKeepsOtherWorkspaceRecords();
+    void saveLayoutDraftRejectsDanglingUserRuleId();
 };
 
 namespace {
@@ -687,6 +688,47 @@ void WorkspaceListModelTest::saveLayoutDraftKeepsOtherWorkspaceRecords() {
     QVERIFY(!QUuid::fromString(secondRules.constFirst().id).isNull());
     QVERIFY(secondRules.constFirst().id != firstRuleId);
     QCOMPARE(secondRules.constFirst().workspaceId, second->id);
+}
+
+void WorkspaceListModelTest::saveLayoutDraftRejectsDanglingUserRuleId() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+    WorkspaceRepository repository(temporaryDirectory.filePath(QStringLiteral("test.sqlite3")));
+    QString error;
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+    const auto created = repository.create(QStringLiteral("Referencias"), QString(), &error);
+    QVERIFY2(created.has_value(), qPrintable(error));
+    WorkspaceListModel model(&repository);
+
+    QVariantMap rule = userRuleMap();
+    QVERIFY2(model.saveUserRule(created->id, rule), qPrintable(model.errorMessage()));
+    const QString validRuleId =
+        model.userRules(created->id).constFirst().toMap().value(QStringLiteral("id")).toString();
+    rule.insert(QStringLiteral("id"), validRuleId);
+
+    // Um perfil referencia um id de regra que não existe no rascunho do contexto.
+    QVariantMap danglingSelector = profileRuleMap().value(QStringLiteral("selector")).toMap();
+    danglingSelector.insert(QStringLiteral("userRuleId"),
+                            QUuid::createUuid().toString(QUuid::WithoutBraces));
+    QVariantMap danglingWindowRule = profileRuleMap();
+    danglingWindowRule.insert(QStringLiteral("selector"), danglingSelector);
+    QVariantMap danglingProfile = profileMap();
+    danglingProfile.insert(QStringLiteral("rules"), QVariantList{danglingWindowRule});
+
+    QVERIFY(!model.saveLayoutDraft(created->id, QVariantList{danglingProfile}, QVariantList{rule}));
+    QVERIFY(model.errorMessage().contains(QStringLiteral("regra de utilizador")));
+    QVERIFY(model.profiles(created->id).isEmpty());
+
+    // Uma referência válida continua a ser aceite.
+    QVariantMap validSelector = profileRuleMap().value(QStringLiteral("selector")).toMap();
+    validSelector.insert(QStringLiteral("userRuleId"), validRuleId);
+    QVariantMap validWindowRule = profileRuleMap();
+    validWindowRule.insert(QStringLiteral("selector"), validSelector);
+    QVariantMap validProfile = profileMap();
+    validProfile.insert(QStringLiteral("rules"), QVariantList{validWindowRule});
+    QVERIFY2(model.saveLayoutDraft(created->id, QVariantList{validProfile}, QVariantList{rule}),
+             qPrintable(model.errorMessage()));
+    QCOMPARE(model.profiles(created->id).size(), 1);
 }
 
 QTEST_GUILESS_MAIN(WorkspaceListModelTest)
