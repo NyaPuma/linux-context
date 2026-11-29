@@ -93,13 +93,15 @@ final corrigiu a exportação de perfis/regras, ligou `userRuleId`, restauro e r
 endureceu a remoção por workspace; 16/16 continuam verdes. Decisões e limites em
 `docs/decisions/ADR-0008-layout-rules.md`.
 
-Ainda **por verificar / por fazer** (não marcado como concluído): `listDisplays` em KWin real foi
-verificado a 2026-11-29 (Fase 9, Task 7, um ecrã físico); permanecem por verificar dois monitores
-físicos, escala mista, `outputSerial` não vazio, janelas GTK/XWayland/transitórias com perfis,
-troca real entre vários desktops, revalidação por AT-SPI em Wayland real dos botões novos
-(restauro/remoção e campo `userRuleId`), gravação composta transaccional em `saveLayoutDraft`
-(risco de escrita parcial) e campos com paleta escura no tema `Light`. Nenhum destes é apresentado
-como suporte validado.
+Ainda **por verificar / por fazer** (não marcado como concluído): `listDisplays` e o restauro por
+perfil passaram a ter evidência em KWin real a 2026-11-29 (Fase 9, Task 7, **um** ecrã físico);
+permanecem por verificar dois monitores físicos, escala mista, `outputSerial` não vazio, janelas
+GTK/XWayland/transitórias com perfis, troca real entre vários desktops e revalidação por AT-SPI em
+Wayland real dos botões de remoção e do campo `userRuleId` (o botão **Restaurar este perfil** foi
+revalidado na Task 7). `saveLayoutDraft` passou a ser atómico na Fase 9 (Task 1) e o sintoma
+histórico de campos escuros no tema `Light` não se reproduziu na Task 6 (a paleta global ficou como
+protecção declarativa, sem mudança visual atribuível). Nenhum destes é apresentado como suporte
+validado a dois monitores físicos.
 Uma recaptura substitui as regras do perfil corrente e agora reporta isso em `layoutStatus`
 (não há flag `userEdited`).
 
@@ -129,12 +131,13 @@ alvos (6,90 s) e release **17/17** (6,54 s), com `automation-engine` 32 casos e
 para motor, gatilhos, migração 6 e esquema 4; `simulated backend` nos testes com repositório e
 launcher falsos; `actual compositor verification` para o editor e o fluxo de gravação/repetição em
 Plasma Wayland real (capturas e transcrição no relatório da Task 4); `unverified` para gatilhos
-automáticos disparados pelo compositor, repetição após reinício do motor e quaisquer backends de
-outros compositores. Decisões e limitações em
-`docs/decisions/ADR-0009-automation-completion.md`: ids órfãos em registos legados são recusados
-ao regravar (sem migração de saneamento), o aviso de consentimento é impreciso para uma
-automatização nova, `consentValid()` lê SQLite na thread da interface, repetição de rascunhos e
-de runs de sessões anteriores é recusada, e `setDesktop` continua sem backend. A próxima fase
+automáticos disparados pelo compositor e quaisquer backends de outros compositores. A repetição
+após reinício do motor passou a ser `unit-tested` na Fase 9 (Task 3, migração 7). Decisões e
+limitações em `docs/decisions/ADR-0009-automation-completion.md` e ADR-0012: ids órfãos em
+registos legados são recusados ao regravar (sem migração de saneamento), o aviso de consentimento
+é impreciso para uma automatização nova, `consentValid()` lê SQLite na thread da interface —
+medido em 0,115 ms/leitura e mantido de propósito —, rascunhos e runs legados sem origem não são
+repetíveis, e `setDesktop` continua sem backend. A próxima fase
 recomendada é a Fase 6 (atalhos globais e plugins com decisão de segurança explícita), sem
 iniciar GNOME/Sway/Hyprland nem execução de plugins.
 
@@ -278,8 +281,13 @@ a publicação não aconteceu nesta fase.
 
 ## Fase 9 — release candidate
 
+- [x] `saveLayoutDraft` numa única transacção SQLite, sem apagar perfis/regras ausentes do rascunho; remoção explícita já disponível na interface (Task 1; `unit-tested`).
+- [x] Pasta de dados `0700` com symlink rejeitado e ficheiros SQLite/KConfig `0600`, sem alterar o `umask` global (Task 2; `unit-tested` e `strace`; risco residual dos sidecars recriados documentado).
+- [x] Migração 7 com origem do run persistida: repetição após reinício do motor usa a automatização e o consentimento actuais da BD; histórico legado sem origem e rascunhos não são repetíveis (Task 3; `unit-tested`).
+- [x] Gatilhos endurecidos: pasta-mãe canonicalizada, revalidação antes do disparo, dedupe, um timer por id e aviso em falha de `addPath()` (Task 4; `unit-tested`).
 - [x] Medir leituras síncronas de consentimento e manter a decisão documentada (Task 5).
-- [x] Paleta explícita da janela no QML, com a limitação observada registada (Task 6).
+- [x] Paleta explícita da janela no QML, com a limitação observada registada (Task 6): o sintoma histórico não se reproduziu e nenhuma mudança visual foi atribuível à ligação.
+- [x] CI com build/teste em `dev` e `release`, `qmllint` e validação de manifestos de exemplo; verificações locais, GitHub Actions não executado (Task 8).
 - [x] Repetir o ciclo real fechar→reabrir→restaurar em Plasma Wayland com janelas lançadas apenas
       pelo procedimento; gravar IDs/PIDs novos, geometria antes/depois, rótulos AT-SPI, capturas e
       log D-Bus (Task 7, 2026-11-29; `actual compositor verification`, um ecrã físico).
@@ -304,3 +312,12 @@ dois caminhos. Evidência em `docs/evidence/p7-real-kwin-{dbus,geometry}.log` e
 `docs/screenshots/p7-*.png`; detalhes e graus em `docs/TESTING.md` e `docs/capability-matrix.md`.
 Nenhum suporte multi-monitor físico é reivindicado; a publicação, identidade e POCs de outros
 compositores permanecem como na Fase 8.
+
+**Estado RC (Tasks 1–8, 2026-11-29):** `ctest --preset dev` e `ctest --preset release` mantêm
+**21/21** (o número de alvos não mudou). A preparação técnica está concluída, mas a classificação
+honesta é **parcial**: verified para persistência/permissões/repetição/gatilhos (`unit-tested`) e
+para o ciclo real num ecrã; partial para o tema `Light` e para os casos de matching em sessão real;
+blocked/unverified para dois monitores físicos, escala mista, `outputSerial` não vazio, outros
+compositores, CI remoto/assinatura e identidade/domínio. Decisões em ADR-0012 e classificação
+item a item em `docs/RELEASE_CHECKLIST.md` e `docs/RELEASE_PROCESS.md`. Sem tag, assinatura ou
+publicação; versão `0.1.0` inalterada.

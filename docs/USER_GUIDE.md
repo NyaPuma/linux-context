@@ -89,11 +89,13 @@ correspondência** e os respectivos botões de remoção.
   usam **igualdade exacta** (sem wildcards/regex). Uma recaptura substitui as regras do
   perfil corrente. Alterações de escala ou topologia entre captura e restauro não são
   reconciliadas.
-- **Por validar:** dois monitores físicos, escala mista, janelas GTK/XWayland/transitórias,
-  troca real entre vários desktops, `listDisplays` em KWin real e **restauro por perfil**
-  num compositor real — estes dois últimos são `unit-tested`, não prova de compositor.
-  A edição de perfis/regras não é transaccional (`saveLayoutDraft`) e os campos do editor
-  mantêm paleta escura no tema `Light`. Ver `docs/capability-matrix.md` e ADR-0008.
+- **Por validar:** dois monitores físicos, escala mista, `outputSerial` não vazio, janelas
+  GTK/XWayland/transitórias e troca real entre vários desktops. `listDisplays` e o **restauro por
+  perfil** foram verificados em KWin real num único ecrã físico (Fase 9, Task 7); a gravação do
+  rascunho é atómica (`saveLayoutDraft`, uma transacção) e a remoção de perfis/regras está
+  disponível na interface. O sintoma de campos escuros no tema `Light` não se reproduziu na
+  sessão da Task 6 e a paleta global ficou como protecção declarativa, sem mudança visual
+  atribuível. Ver `docs/capability-matrix.md`, ADR-0008 e ADR-0012.
 
 ## 5. Preferências e atalhos
 

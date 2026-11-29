@@ -5,6 +5,7 @@
 - Relacionado: design e plano da Fase 5 em `docs/superpowers/specs/2026-11-27-automation-completion-design.md`,
   `docs/ROADMAP.md`, ADR-0007, `docs/SECURITY_AUDIT.md`, `docs/TESTING.md`,
   `docs/capability-matrix.md`
+- Atualização RC (2026-11-29): decisões e desfecho da Fase 9 em `docs/decisions/ADR-0012-release-candidate.md`; o texto abaixo regista a decisão original.
 
 ## Contexto
 

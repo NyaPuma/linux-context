@@ -4,6 +4,7 @@
 - Data: 2026-11-27
 - Relacionado: ADR-0004, ADR-0006, `docs/SECURITY_AUDIT.md`, `docs/TESTING.md`,
   `docs/capability-matrix.md`, design da Fase 3.2
+- Atualização RC (2026-11-29): decisões e desfecho da Fase 9 em `docs/decisions/ADR-0012-release-candidate.md`; o texto abaixo regista a decisão original.
 
 ## Contexto
 

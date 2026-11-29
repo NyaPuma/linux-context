@@ -5,6 +5,7 @@
 - Relacionado: ADR-0004, ADR-0006, ADR-0007, design e plano da Fase 4 em
   `docs/superpowers/specs/2026-11-27-layout-editor-design.md`, `docs/ROADMAP.md`,
   `docs/capability-matrix.md`, `docs/TESTING.md`, `docs/SECURITY_AUDIT.md`
+- Atualização RC (2026-11-29): decisões e desfecho da Fase 9 em `docs/decisions/ADR-0012-release-candidate.md`; o texto abaixo regista a decisão original.
 
 ## Contexto
 
