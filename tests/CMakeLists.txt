@@ -547,3 +547,9 @@ target_link_libraries(tst_hyprland_backend
 
 add_test(NAME hyprland-backend COMMAND tst_hyprland_backend)
 set_tests_properties(hyprland-backend PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+find_program(NODE_EXECUTABLE node)
+if(NODE_EXECUTABLE)
+    add_test(NAME kwin-js-restore-atomicity
+             COMMAND ${NODE_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/js/kwin-restore-atomicity.cjs)
+endif()
