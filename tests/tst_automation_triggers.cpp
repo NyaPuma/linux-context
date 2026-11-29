@@ -344,7 +344,8 @@ class AutomationTriggersTest final : public QObject {
             QString error;
             const QList<Automation> stored =
                 fixture.repository.automations(fixture.workspaceId, &error);
-            ok = ok && consent && error.isEmpty() && !stored.isEmpty();
+            const bool iterationOk = consent && error.isEmpty() && !stored.isEmpty();
+            ok = ok && iterationOk;
         }
         const qint64 nanos = timer.nsecsElapsed();
         const qint64 elapsedMs = nanos / 1'000'000;
