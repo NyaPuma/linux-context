@@ -1,0 +1,147 @@
+# Transcrição literal das saídas observadas na sessão GUI Task 8 (p10t8gui)
+
+NOTA DE PROVENIÊNCIA: as ferramentas MCP e os comandos `busctl`/`pgrep` abaixo foram executados
+durante a sessão, mas a sua saída não foi redireccionada para ficheiro nesse momento. Este ficheiro
+é uma **transcrição literal** dessas saídas, não um log gerado por redirecção. As capturas de ecrã
+cometidas (`p10t8-*.png`) são artefactos independentes. Não há antes/depois de AT-SPI fora desta
+transcrição; por isso as afirmações GUI são descritas como "transcrição + capturas", não como log
+bruto gerado automaticamente.
+
+[session_connect]
+Connected to live KWin session. D-Bus: unix:path=/tmp/dbus-BDq5mNQplb,guid=c74ce0ab8dc1251205c08a786b0c77e8, Wayland: /tmp/opencode/p10t8gui/runtime/p10t8gui-kwin
+Input backend: KWin EIS
+Accessibility: switched on for this connection (org.a11y.Status.IsEnabled); session_stop switches it back off. Firefox follows it at once; an app that reads it only at startup must be restarted.
+
+[launch_app #1]
+App launched: /home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/build/dev/bin/linux-context (PID=47004)
+App log: /tmp/kwin-mcp-screenshots-ph86sw4b/app_linux-context_1.log
+
+[window_geometry #1]
+{"windows":[{"id":"{59436985-b293-452e-b23c-a43788b7d31e}","app":"org.linuxcontext.LinuxContext","caption":"Linux Context","active":true,"frame":{"x":100,"y":26,"width":1080,"height":748},"client":{"x":100,"y":54,"width":1080,"height":720}}]}
+
+[shell: kill -TERM 47004; sqlite3 seed; printf linuxcontextrc; manager_probe set]
+MANAGER pid=47154 component=Linux Context mode=set id=ws-p10t8-gui seq=Ctrl+Alt+Shift+F28
+setShortcut=true readback=Ctrl+Alt+Shift+F28 error=
+     id            name
+--------------------  --------------------
+ws-p10t8-gui  Atalho Real
+ws-p10t8-old  Contexto Antigo
+    id       workspace_id        desktop_id            type
+-----------  ------------------  --------------------  ------------
+p10t8-entry  ws-p10t8-gui  org.kde.konsole.desktop  application
+[General]
+confirmBeforeActivate=true
+
+[launch_app #2]
+App launched: /home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/build/dev/bin/linux-context (PID=47165)
+App log: /tmp/kwin-mcp-screenshots-ph86sw4b/app_linux-context_2.log
+
+[shell: at-spi2-registryd no barramento isolado]
+ATSPI_PID=47246
+SpiRegistry daemon is running with well-known name - org.a11y.atspi.Registry
+
+[shell: kill -TERM 47165]
+
+[launch_app #3]
+App launched: /home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/build/dev/bin/linux-context (PID=47314)
+App log: /tmp/kwin-mcp-screenshots-ph86sw4b/app_linux-context_3.log
+
+[wait_for_element query="Atalho Real", timeout_ms=5000, max_depth=16]
+Found 2 elements matching query='Atalho Real':
+
+- [panel] "Contexto Atalho Real" @ screen (118, 269, 1044x70)
+- [label] "Atalho Real" @ screen (174, 281, 392x25) text='Atalho Real' [actions: Set Focus]
+
+[shell: busctl ... shortcutNames / allShortcutInfos]
+as 2 "linux-context-workspace-ws-p10t8-gui" "linux-context-workspace-ws-p10t8-old"
+a(ssssssaiai) 2 "linux-context-workspace-ws-p10t8-gui" "Atalho Real" "Linux Context" "Linux Context" "default" "Default Context" 1 251658315 0 "linux-context-workspace-ws-p10t8-old" "Contexto Antigo" "Linux Context" "Linux Context" "default" "Default Context" 0 0
+
+[shell: busctl ... invokeShortcut s linux-context-workspace-ws-p10t8-gui]
+invoke_rc=0
+
+[wait_for_element query="Confirmar acções", timeout_ms=6000, max_depth=18]
+Found 2 elements matching query='Confirmar acções':
+
+- [dialog] "Confirmar acções" @ screen (100, 54, 600x480)
+- [heading] "Confirmar acções" @ screen (108, 67, 546x25) text='Confirmar acções'
+
+[screenshot]
+Screenshot saved: /tmp/kwin-mcp-screenshots-ph86sw4b/screenshot_20261129_190904.png (76.7 KB)
+Coordinate space: logical; origin (0, 0); size 1280x800; backend screenshot2; coverage full; topology observed stable before/after capture
+
+[find_ui_elements query="Executar acções"]
+{"role":"button","name":"Executar acções","description":"","states":["enabled","focusable","sensitive","showing","visible"],"depth":3,"rect":{"x":548,"y":482,"width":134,"height":34},"unavailable":null,"actions":["Press","Set Focus"],"text":"","value":null,"value_max":null}
+
+[find_ui_elements query="Aplicação:"]
+{"role":"label","name":"Aplicação: Konsole (org.kde.konsole.desktop)","description":"","states":["enabled","focusable","focused","sensitive","showing","visible","read-only"],"depth":4,"rect":{"x":118,"y":123,"width":564,"height":18},"unavailable":null,"actions":["Set Focus"],"text":"Aplicação: Konsole (org.kde.konsole.desktop)","value":null,"value_max":null}
+
+[invoke_ui_action query="Cancelar", action_name="Press", app_name="Linux Context", exact_name=true]
+Invoked AT-SPI action: Press on [button] "Cancelar" in Linux Context
+
+[find_ui_elements query="Confirmar acções"] -> elements: []
+
+[window_geometry]
+{"windows":[{"id":"{53c93b77-79fc-48d1-9f47-f752b0d6cc2e}","app":"org.linuxcontext.LinuxContext","caption":"Linux Context","active":true,"frame":{"x":100,"y":26,"width":1080,"height":748},"client":{"x":100,"y":54,"width":1080,"height":720}}]}
+
+[shell: busctl ... invokeShortcut s linux-context-workspace-ws-p10t8-old]
+invoke_rc=0
+
+[find_ui_elements query="Confirmar acções"]
+[dialog] "Confirmar acções" @ screen (100, 54, 600x480)  (enabled, focused, modal, sensitive, showing, visible)
+[heading] "Confirmar acções" @ screen (108, 67, 546x25) text='Confirmar acções'
+
+[find_ui_elements query="Executar acções"]
+[button] "Executar acções" @ screen (548, 372, 134x34) states=["showing","visible"] actions=["Press"]   <- sem "enabled"
+
+[find_ui_elements query="Este contexto não tem acções"]
+[label] "Este contexto não tem acções para pré-visualizar." @ screen (118, 182, 564x18) states=["enabled","focusable","sensitive","showing","visible","read-only"]
+
+[screenshot]
+Screenshot saved: /tmp/kwin-mcp-screenshots-ph86sw4b/screenshot_20261129_190953.png (69.8 KB)
+Coordinate space: logical; origin (0, 0); size 1280x800; backend screenshot2; coverage full; topology observed stable before/after capture
+
+[invoke_ui_action query="Cancelar", action_name="Press", app_name="Linux Context", exact_name=true]
+Invoked AT-SPI action: Press on [button] "Cancelar" in Linux Context
+
+[find_ui_elements query="Confirmar acções"] -> elements: []
+
+[shell: busctl ... invokeShortcut s linux-context-workspace-ws-p10t8-gui]
+invoke_rc=0
+
+[find_ui_elements query="Confirmar acções"]
+[dialog] "Confirmar acções" @ screen (100, 54, 600x480)  (enabled, focused, modal, sensitive, showing, visible)
+[find_ui_elements query="Executar acções"]
+[button] "Executar acções" @ screen (548, 482, 134x34) states=["enabled","focusable","sensitive","showing","visible"] actions=["Press","Set Focus"]
+
+[invoke_ui_action query="Executar acções", action_name="Press", app_name="Linux Context", exact_name=true]
+Invoked AT-SPI action: Press on [button] "Executar acções" in Linux Context
+
+[find_ui_elements query="Activação"]
+[dialog] "Resultados da activação" @ screen (100, 54, 600x480) (enabled, modal, sensitive, showing, visible)
+[heading] "Resultados da activação" @ screen (108, 67, 546x25) text='Resultados da activação'
+[label] "Activação terminada. Cada linha indica sucesso ou falha." @ screen (118, 410, 564x18)
+
+[window_geometry]
+{"windows":[{"id":"{53c93b77-79fc-48d1-9f47-f752b0d6cc2e}","app":"org.linuxcontext.LinuxContext","caption":"Linux Context","active":false,"frame":{"x":100,"y":26,"width":1080,"height":748},"client":{"x":100,"y":54,"width":1080,"height":720}},{"id":"{6631da96-58c8-49ef-9f3e-da4b08d01fae}","app":"org.kde.konsole","caption":"phase10-integration : fish — Konsole","active":true,"frame":{"x":184,"y":152,"width":911,"height":496},"client":{"x":184,"y":180,"width":911,"height":468}}]}
+
+[screenshot]
+Screenshot saved: /tmp/kwin-mcp-screenshots-ph86sw4b/screenshot_20261129_191019.png (73.8 KB)
+Coordinate space: logical; origin (0, 0); size 1280x800; backend screenshot2; coverage full; topology observed stable before/after capture
+
+[find_ui_elements query="Iniciado"]
+[label] "Iniciado: Aplicação iniciada." @ screen (118, 123, 564x18) states=["enabled","focusable","sensitive","showing","visible","read-only"]
+
+[shell: pgrep -x konsole + /proc/<pid>/environ]
+PID=47436 XDG_CONFIG_HOME=/tmp/opencode/p10t8gui/config
+
+[invoke_ui_action query="Fechar", action_name="Press", app_name="Linux Context", exact_name=true]
+Invoked AT-SPI action: Press on [button] "Fechar" in Linux Context
+
+[shell: kill -TERM 47314 47436 47246 46921]
+47314 AINDA VIVO     <- processo já zumbi (Z<s) quando verificado a seguir
+47436 terminado
+47246 terminado
+46921 terminado
+
+[session_stop]
+Disconnected from live session.

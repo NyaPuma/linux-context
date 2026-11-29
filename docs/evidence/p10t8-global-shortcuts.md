@@ -1,16 +1,18 @@
 # Evidência — Fase 10, Task 8: atalhos globais reais e activação segura
 
 - Data: 2026-11-29. HEAD `89dfd03` (`docs: add raw automation trigger evidence`).
-- **Nenhuma alteração de código de produto.** O harness abaixo vive fora do repositório, em
-  `/tmp/opencode/p10t8-harness/`, e liga-se ao código real de
+- **Nenhuma alteração de código de produto.** O harness usado na execução viveu em
+  `/tmp/opencode/p10t8-harness/`, mas as suas fontes e o CMake foram copiados para
+  `docs/evidence/p10t8-harness/` para reprodução independente; liga-se ao código real de
   `src/application/global_shortcut_manager.cpp`.
-- Nenhum atalho real do utilizador foi alterado: todos os registos foram feitos em
-  `dbus-run-session` com `XDG_CONFIG_HOME`/`XDG_DATA_HOME`/`XDG_RUNTIME_DIR`/`HOME` isolados.
-  Uma sonda de diagnóstico inicial correu uma vez no barramento real por engano; a acção
+- Todas as sessões de evidência usaram `dbus-run-session` com
+  `XDG_CONFIG_HOME`/`XDG_DATA_HOME`/`XDG_RUNTIME_DIR`/`HOME` isolados. Uma sonda de diagnóstico
+  inicial correu uma vez no barramento real por engano; a acção
   `linux-context-workspace-ws-debug` e o componente `probeA` foram removidos de imediato
-  (`manager_probe remove ws-debug`, `cleanUp` em `/component/probeA`), com verificação de que
-  `~/.config/kglobalaccelrc` não continha entradas novas e de que as cinco acções pré-existentes
-  de `Linux Context` se mantiveram intactas.
+  (`manager_probe remove ws-debug`, `cleanUp` em `/component/probeA`). **A afirmação de que
+  nenhum atalho real do utilizador foi alterado é `unverified`**: não existe um dump «antes»; apenas
+  o estado depois em `docs/evidence/p10t8-real-bus-after.txt`, que mostra cinco acções
+  pré-existentes de `Linux Context` intactas e nenhuma entrada `probeA`/`ws-debug`.
 - Rótulos: `virtual` = KWin 6.8.3 **real** (`kwin_wayland --virtual`), com `org.kde.kglobalaccel`
   fornecido pelo próprio processo KWin, mas ecrãs virtuais. Não é monitor físico nem é promovido a
   `actual compositor verification`. Os quatro graus de ADR-0007 mantêm-se.
@@ -45,7 +47,10 @@ dbus-run-session -- bash -c '
   wait'
 ```
 
-Harness externo (CMake, `find_package(ECM)`, `KF6::GlobalAccel`):
+Harness externo (CMake, `find_package(ECM)`, `KF6::GlobalAccel`); cópias exactas das fontes
+usadas em `docs/evidence/p10t8-harness/{CMakeLists.txt,ga_probe.cpp,manager_probe.cpp}`. O
+`CMakeLists.txt` aponta para o caminho absoluto do worktree usado na execução; para reproduzir
+noutro checkout, editar esse caminho antes do `cmake -S/-B`:
 
 - `ga_probe <componente> <sequência> <ms>` — `QApplication`, `QAction`, registo cru com
   `KGlobalAccel::setShortcut`, imprime PID, componente, `keyCode`, `availableBefore`,
@@ -114,9 +119,13 @@ availableBefore=0                       <- disponibilidade detectada
 setShortcut=1 stored=[Ctrl+Alt+Shift+F35] availableAfter=0   <- API bruta aceitou na mesma
 ```
 
-`docs/evidence/p10t8-cross-process-raw.log` contém também os `allShortcutInfos` dos dois
-componentes (ambos com a tecla) e o `dbus-monitor` de `yourShortcutGotChanged`, que não emitiu
-sinal. O ficheiro real `$XDG_CONFIG_HOME/kglobalshortcutsrc` continha as duas entradas com F35.
+`docs/evidence/p10t8-cross-process-raw.log` contém os `allShortcutInfos` dos dois
+componentes (ambos com a tecla) e um `dbus-monitor` de `yourShortcutGotChanged` que **não
+capturou sinal no curto intervalo monitorizado** — isto não prova que o daemon nunca emita esse
+sinal. A cópia do ficheiro isolado
+`docs/evidence/p10t8b-kglobalshortcutsrc.txt` mostra as duas entradas com F35
+(`[lctx-probe-holder]` e `[lctx-probe-contender]`); essa cópia não estava no log da sessão
+original e foi acrescentada nesta ronda de correcção.
 **Conclusão:** a API crua do `KGlobalAccel` não recusa a gravação de uma tecla já ocupada por
 outro componente; apenas `isGlobalShortcutAvailable()` a reporta como ocupada. Isto é
 comportamento do daemon, **não** um defeito reproduzido no produto — a app nunca chama
@@ -135,9 +144,10 @@ readback= error=
 ```
 
 O `kglobalshortcutsrc` isolado gravou
-`linux-context-workspace-ws-p10t8-conflict=none,none,ws-p10t8-conflict`. Grau: **`actual
-compositor verification` com rótulo `virtual`** (daemon real, código de produto real, processo
-independente real), mais o `unit-tested` `externalConflictRejected()` da suíte.
+`linux-context-workspace-ws-p10t8-conflict=none,none,ws-p10t8-conflict`
+(`docs/evidence/p10t8-kglobalshortcutsrc-final.txt`). Grau: **`virtual`** (daemon real, código
+de produto real, processo independente real, ecrã virtual — nunca promovido a
+`actual compositor verification`), mais o `unit-tested` `externalConflictRejected()` da suíte.
 
 ## 3. Duplicado interno, limpeza e persistência após reinício do daemon
 
@@ -188,7 +198,7 @@ DB="$BASE/data/Linux Context/Linux Context/linux-context.sqlite3"
 sqlite3 "$DB" "INSERT INTO workspaces (id,name,description,created_at) VALUES
   ('ws-p10t8-gui','Atalho Real','workspace isolado para atalho','2026-11-29T19:10:00.000Z');
   INSERT INTO workspaces (id,name,description,created_at) VALUES
-  ('ws-p10t8-old','Contexto Antigo','id obsoleto para teste negativo','2026-11-29T19:10:00.000Z');
+  ('ws-p10t8-old','Contexto Antigo','workspace sem entradas, para teste negativo','2026-11-29T19:10:00.000Z');
   INSERT INTO launch_entries (id,workspace_id,desktop_id,path,arguments,working_directory,type,sort_order)
   VALUES ('p10t8-entry','ws-p10t8-gui','org.kde.konsole.desktop','','[]','','application',0);"
 printf '[General]\nconfirmBeforeActivate=true\n' > "$BASE/config/linuxcontextrc"
@@ -200,7 +210,10 @@ Resultado do registo: `setShortcut=true readback=Ctrl+Alt+Shift+F28 error=`. A a
 (PID **47314**, lançada por `kwin-mcp`, com `QT_ACCESSIBILITY=1` e
 `AT_SPI_BUS_ADDRESS=unix:path=/run/user/1000/at-spi/bus_0`) recuperou o atalho ao arrancar;
 a árvore AT-SPI só ficou disponível depois de iniciar `/usr/lib/at-spi2-registryd` no barramento
-isolado (PID **47246**), tal como na Fase 9/Task 6.
+isolado (PID **47246**), tal como na Fase 9/Task 6. Os comandos `busctl`, as saídas AT-SPI, os
+PIDs e os resultados de `invoke_ui_action` estão transcritos em
+`docs/evidence/p10t8-gui-transcript.log` (**transcrição literal das saídas observadas, não log
+gerado por redirecção**) e são complementados pelas três capturas cometidas.
 
 ```text
 busctl --user call org.kde.kglobalaccel /component/Linux_Context \
@@ -224,10 +237,13 @@ Observações AT-SPI (kwin-mcp `find_ui_elements`/`wait_for_element`, depois do 
 
 - **Cancelar** (`invoke_ui_action` → `Press`) fechou o diálogo e **não** lançou nada:
   `window_geometry` continuou com apenas a janela da app. A preferência não foi contornada.
-- **ID antigo** (`invokeShortcut s linux-context-workspace-ws-p10t8-old`) abriu o mesmo diálogo,
-  mas com `[label] "Este contexto não tem acções para pré-visualizar."` e
-  `[button] "Executar acções"` **sem o estado `enabled`** — não podia activar o workspace
-  correcto nem qualquer outro. Captura: `p10t8-stale-id-preview.png`.
+- **Acção sem entradas não activa outro contexto**: o disparo
+  `invokeShortcut s linux-context-workspace-ws-p10t8-old` abriu o mesmo diálogo, mas com
+  `[label] "Este contexto não tem acções para pré-visualizar."` e
+  `[button] "Executar acções"` **sem o estado `enabled`**. `ws-p10t8-old` **não era um ID
+  removido da BD**: era um workspace vivo e sem entradas de arranque. A cobertura para IDs
+  realmente removidos/arquivados é `syncRemovesMissingAndArchived()` (`unit-tested`), não este
+  disparo. Captura: `p10t8-stale-id-preview.png`.
 - **Confirmação**: segundo disparo do ID correcto, `Press` em «Executar acções» resultou em
   `[dialog] "Resultados da activação"`, `[label] "Activação terminada. Cada linha indica
   sucesso ou falha."` e `[label] "Iniciado: Aplicação iniciada."`, com nova janela real
@@ -235,8 +251,8 @@ Observações AT-SPI (kwin-mcp `find_ui_elements`/`wait_for_element`, depois do 
   `XDG_CONFIG_HOME=/tmp/opencode/p10t8gui/config`). Capturas: `p10t8-confirm-dialog.png` e
   `p10t8-activation-result.png`.
 - `linuxcontextrc` continha `confirmBeforeActivate=true`; `Main.qml` não foi alterado.
-- Grau: **`actual compositor verification` com rótulo `virtual`** — compositor e daemon reais,
-  aplicação real e AT-SPI real; ecrã virtual, portanto não é monitor físico.
+- Grau: **`virtual`** — compositor e daemon reais, aplicação real e AT-SPI real, mas ecrã
+  virtual; nunca promovido a `actual compositor verification` e não é monitor físico.
 
 Limpeza: apenas os PIDs lançados foram terminados (app 47314, Konsole 47436, registryd 47246,
 KWin 46921) e `session_stop` desligou a sessão. As janelas pré-existentes do utilizador não
@@ -261,7 +277,7 @@ foram fechadas, movidas ou redimensionadas.
 | API bruta `KGlobalAccel` aceita F35 em dois componentes | `virtual` (observação do daemon) | Não é recusa de conflito; não é defeito do produto |
 | `GlobalShortcutManager` rejeita F35 ocupado por processo independente | `virtual` + código de produto | Config e sequência descartáveis |
 | Duplicado interno, limpeza e restauro após reinício do daemon | `virtual` + `unit-tested` | Não exercitado com atalhos reais do utilizador |
-| Diálogo «Confirmar acções», cancelamento, ID antigo e activação correcta | `virtual` (app real, AT-SPI, capturas) | Não repetido em Plasma live com ecrã físico |
+| Diálogo «Confirmar acções», cancelamento, acção sem entradas e activação correcta | `virtual` (app real, AT-SPI, capturas; transcrição de saídas) | Não repetido em Plasma live com ecrã físico; IDs removidos cobertos só por `unit-tested` |
 | Alteração via kcm em execução | `unverified` | Requer reinício/refresh explícito; sem polling |
 
 ## Artefactos versionados
@@ -272,5 +288,11 @@ foram fechadas, movidas ou redimensionadas.
 - `docs/evidence/p10t8-conflict-persistence.log` — conflito no produto, duplicado, limpeza e
   persistência após reinício do daemon (saída integral da sessão `p10t8c`).
 - `docs/evidence/p10t8-kglobalshortcutsrc-final.txt` — config KGlobalAccel final isolada.
+- `docs/evidence/p10t8b-kglobalshortcutsrc.txt` — config isolada com as duas entradas F35.
+- `docs/evidence/p10t8-real-bus-after.txt` — único dump disponível (depois) do barramento real;
+  não há «antes», logo a afirmação de não alteração é `unverified`.
+- `docs/evidence/p10t8-gui-transcript.log` — transcrição literal das saídas MCP/shell da sessão
+  GUI, claramente identificada como transcrição, não log redireccionado.
+- `docs/evidence/p10t8-harness/` — fontes e CMake do harness usado (reprodução independente).
 - `docs/evidence/p10t8-confirm-dialog.png`, `p10t8-stale-id-preview.png`,
   `p10t8-activation-result.png` — capturas reais do KWin virtual.

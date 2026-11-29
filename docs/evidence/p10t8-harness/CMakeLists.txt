@@ -1,0 +1,16 @@
+cmake_minimum_required(VERSION 3.25)
+project(p10t8-harness LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_AUTOMOC ON)
+find_package(ECM 6.0 REQUIRED NO_MODULE)
+set(CMAKE_MODULE_PATH "${ECM_MODULE_PATH}")
+find_package(Qt6 REQUIRED COMPONENTS Core Gui DBus)
+find_package(KF6 REQUIRED COMPONENTS GlobalAccel Config)
+add_executable(ga_probe ga_probe.cpp)
+target_link_libraries(ga_probe PRIVATE Qt6::Core Qt6::Gui KF6::GlobalAccel KF6::ConfigCore)
+add_executable(manager_probe manager_probe.cpp
+    /home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/src/application/global_shortcut_manager.cpp
+    /home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/src/application/global_shortcut_manager.h)
+target_include_directories(manager_probe PRIVATE /home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/src)
+target_link_libraries(manager_probe PRIVATE Qt6::Core Qt6::Gui Qt6::DBus KF6::GlobalAccel KF6::ConfigCore)
