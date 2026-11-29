@@ -418,6 +418,116 @@ class AutomationTriggersTest final : public QObject {
         QFile::remove(QStringLiteral("/tmp/entrada.txt"));
     }
 
+    void fileTriggerRejectsParentSymlinkSwap() {
+        Fixture fixture;
+        QVERIFY2(fixture.valid, qPrintable(fixture.error));
+        QTemporaryDir outside(QStringLiteral("/tmp/lc-outside-XXXXXX"));
+        QVERIFY(outside.isValid());
+        QTemporaryDir watched(QDir::homePath() + QStringLiteral("/lc-trigger-XXXXXX"));
+        QVERIFY(watched.isValid());
+
+        Automation automation =
+            makeAutomation(QStringLiteral("file-swap"), fixture.workspaceId,
+                           QStringLiteral("fileAppeared"), QStringLiteral("app-file-swap"));
+        automation.triggerPath = watched.path() + QStringLiteral("/entrada.txt");
+        QVERIFY2(fixture.repository.saveAutomation(automation, &fixture.error),
+                 qPrintable(fixture.error));
+
+        QSignalSpy finished(&fixture.engine, &AutomationEngine::runFinished);
+        fixture.dispatcher.registerTriggers();
+        QCOMPARE(statusFor(fixture.dispatcher, automation.id), QStringLiteral("active"));
+
+        // A pasta vigiada passa a symlink para fora das raízes permitidas.
+        const QString moved = watched.path() + QStringLiteral("-antiga");
+        QVERIFY2(QDir().rename(watched.path(), moved), "Não foi possível mover a pasta vigiada.");
+        QVERIFY2(QFile::link(outside.path(), watched.path()), "Não foi possível criar o symlink.");
+        touch(automation.triggerPath);
+
+        QFileSystemWatcher* watcher = nullptr;
+        for (QFileSystemWatcher* candidate :
+             fixture.dispatcher.findChildren<QFileSystemWatcher*>()) {
+            watcher = candidate;
+        }
+        QVERIFY(watcher != nullptr);
+        // O inotify vigiava o inode antigo: reproduz o evento na nova pasta manualmente.
+        QVERIFY(
+            QMetaObject::invokeMethod(watcher, "directoryChanged", Q_ARG(QString, watched.path())));
+        QTest::qWait(200);
+
+        const int runs = finished.count();
+        const QString status = statusFor(fixture.dispatcher, automation.id);
+
+        // Restaura a pasta real antes de o QTemporaryDir apagar o alvo do symlink.
+        QFile::remove(automation.triggerPath);
+        QFile::remove(watched.path());
+        QDir().rename(moved, watched.path());
+
+        QCOMPARE(runs, 0);
+        QVERIFY(fixture.launcher.targets.isEmpty());
+        QVERIFY2(status == QStringLiteral("trigger path invalid") ||
+                     status == QStringLiteral("trigger path unavailable"),
+                 qPrintable(status));
+    }
+
+    void timerRebuildReplacesOldTimers() {
+        Fixture fixture;
+        QVERIFY2(fixture.valid, qPrintable(fixture.error));
+        fixture.engine.setCooldownMs(0);
+
+        // O dispatcher exige o mínimo de 60 s: acelera os QTimer reais como noutros testes.
+        Automation automation =
+            makeAutomation(QStringLiteral("timer-rebuild"), fixture.workspaceId,
+                           QStringLiteral("timer"), QStringLiteral("app-timer-rebuild"));
+        automation.triggerIntervalMs = kMinAutomationIntervalMs;
+        QVERIFY2(fixture.repository.saveAutomation(automation, &fixture.error),
+                 qPrintable(fixture.error));
+
+        QSignalSpy finished(&fixture.engine, &AutomationEngine::runFinished);
+        fixture.dispatcher.registerTriggers();
+        QTimer* initial = timerFor(fixture.dispatcher, automation.id);
+        QVERIFY(initial != nullptr);
+        QCOMPARE(initial->interval(), kMinAutomationIntervalMs);
+        initial->setInterval(100);
+
+        const int changedInterval = kMinAutomationIntervalMs + 1000;
+        QString error;
+        const QList<Automation> stored =
+            fixture.repository.automations(fixture.workspaceId, &error);
+        QVERIFY2(error.isEmpty(), qPrintable(error));
+        bool updated = false;
+        for (const Automation& candidate : stored) {
+            if (candidate.id == automation.id) {
+                Automation changed = candidate;
+                changed.triggerIntervalMs = changedInterval;
+                QVERIFY2(fixture.repository.saveAutomation(changed, &error), qPrintable(error));
+                updated = true;
+            }
+        }
+        QVERIFY(updated);
+        const int before = finished.count();
+        fixture.dispatcher.registerTriggers(false);
+
+        int rebuilt = 0;
+        QTimer* newest = nullptr;
+        for (QTimer* timer : fixture.dispatcher.findChildren<QTimer*>()) {
+            if (timer->objectName() == automation.id) {
+                ++rebuilt;
+                QCOMPARE(timer->interval(), changedInterval);
+                newest = timer;
+            }
+        }
+        QCOMPARE(rebuilt, 1);
+        QVERIFY(newest != nullptr);
+        newest->setInterval(200);
+
+        // Janela de 700 ms: tolera o agendamento do CI sem confundir um timer novo (200 ms)
+        // com a acumulação do antigo (100 ms).
+        QTRY_VERIFY_WITH_TIMEOUT(finished.count() > before, 700);
+        QTest::qWait(250);
+        QVERIFY2(finished.count() - before <= 2,
+                 qPrintable(QString::number(finished.count() - before)));
+    }
+
     void shutdownStopsWatchersAndTimers() {
         Fixture fixture;
         QVERIFY2(fixture.valid, qPrintable(fixture.error));
