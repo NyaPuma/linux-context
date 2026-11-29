@@ -991,7 +991,9 @@ dependências. A identidade/reverse-DNS/domínio permanece **bloqueada**; ver
 `docs/RELEASE_PROCESS.md` e `docs/RELEASE_CHECKLIST.md`. Nenhum resultado de servidor IPC falso
 é apresentado como prova de compositor.
 
-## Custo das leituras síncronas de consentimento (fase 9, release candidate)
+## Fase 9 — release candidate (medição de consentimento)
+
+### Custo das leituras síncronas de consentimento
 
 O teste `AutomationTriggersTest::synchronousConsentChecksStayCheap()` em
 `tests/tst_automation_triggers.cpp` mede, com `QElapsedTimer`, o trabalho síncrono que o
@@ -1001,10 +1003,11 @@ teste: em vez disso medem-se as duas operações públicas que ele executa — 5
 `AutomationEngine::consentValid()` e 50 leituras `WorkspaceRepository::automations()` ao
 SQLite, com uma automatização consentida gravada numa base temporária.
 
-Medição real (CTest `-R automation-triggers -V`, Qt 6.12.1, SQLite temporário):
+Medição real (comando executado: `ctest --preset dev -R automation-triggers -V`; Qt 6.12.1,
+SQLite temporário):
 
 ```text
-QDEBUG : AutomationTriggersTest::synchronousConsentChecksStayCheap() consent lookup: 11 ms total, 0.110072 ms/leitura ( 50 consentValid + 50 automations)
+QDEBUG : AutomationTriggersTest::synchronousConsentChecksStayCheap() consent lookup: 11 ms total, 0.115323 ms/leitura ( 50 consentValid + 50 automations)
 Totals: 15 passed, 0 failed
 ```
 
