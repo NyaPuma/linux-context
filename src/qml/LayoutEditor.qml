@@ -524,6 +524,7 @@ Kirigami.Page {
                                     icon.name: "list-remove"
                                     onClicked: editor.removeProfileAt(profileRow.index)
                                     Accessible.name: text
+                                    Accessible.description: i18n("Remove este perfil e recarrega a lista de perfis.")
                                 }
                             }
                         }
@@ -633,6 +634,7 @@ Kirigami.Page {
                                 icon.name: "list-remove"
                                 onClicked: editor.removeUserRuleAt(matchRow.index)
                                 Accessible.name: text
+                                Accessible.description: i18n("Remove esta regra do utilizador e recarrega a lista de regras.")
                             }
                         }
                     }
