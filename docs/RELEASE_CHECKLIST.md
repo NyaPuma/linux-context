@@ -15,7 +15,7 @@ ADR-0007; detalhes em `docs/TESTING.md` e `docs/RELEASE_PROCESS.md`.
 
 | Bloqueio / critério | Classificação | Evidência e limite |
 |---|---|---|
-| Build e testes em Debug e Release | `verified` | Configure/build/ctest nos dois presets, **21/21** em cada um; o CI local passou a executar ambos (Task 8). GitHub Actions não correu nesta máquina. |
+| Build e testes em Debug e Release | `verified` | Configure/build/ctest nos dois presets executados **localmente**, **21/21** em cada um; a Task 8 acrescentou ao workflow do GitHub Actions os passos de Release, `qmllint` e validação de manifestos. O GitHub Actions não correu nesta máquina — a verificação é local, não do serviço remoto. |
 | Transacção do rascunho, permissões `0700`/`0600`, migração 7, gatilhos e medição de consentimento | `verified` (`unit-tested`) | Tasks 1–5: rollback por gatilho SQLite, teste de symlink + `strace`, repetição após reinício com consentimento actual, symlink-swap de gatilho, 0,115 ms/leitura. Não prova comportamento de compositor. |
 | Ciclo real fechar→reabrir→restaurar | `verified` (`actual compositor verification`) | Task 7: Plasma Wayland live, janelas lançadas pelo procedimento, novos IDs `{6111fa0a…}`/`{ec28fc1f…}` (PIDs 21697/21700), geometria exacta `(80,80 740x560)` e `(1000,420 760x520)`, `windowAdded` real em `docs/evidence/p7-real-kwin-dbus.log` e `...geometry.log`. |
 | `listDisplays` e restauro por perfil em KWin real | `partial` | Task 7: `eDP-1`, `1920x1080`, `scale:1`, `desktopCount:1`, `serialNumber:""`; perfil `5f0d1615-…` com 5 regras restaurado por auto-selecção e por ID. **Um único ecrã físico**; não cobre dois monitores nem serial não vazio. |

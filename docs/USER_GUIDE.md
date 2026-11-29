@@ -159,7 +159,10 @@ A página **Automatizações** edita sequências por contexto:
   e **Cancelar**. **Automatizações guardadas** oferece **Editar**, **Autorizar para
   executar** e **Executar**. **Gatilhos registados** e **Histórico de execuções** (até
   50 runs) mostram o estado; **Repetir** só aceita execuções `Completed`, cria novo
-  UUID e tem cooldown de 5 s — não funciona para rascunhos nem após reinício do motor.
+  UUID e tem cooldown de 5 s. Execuções de automatizações guardadas com a origem gravada
+  (migração 7) são repetíveis mesmo após reinício do motor: a repetição relê a automatização
+  actual da BD, incluindo o consentimento corrente. Rascunhos não são repetíveis e o
+  histórico legado sem origem gravada é recusado (ADR-0012).
 
 **Por validar:** nenhum disparo automático de gatilho foi observado num compositor real;
 o motor, os gatilhos, o consentimento e as permissões são `unit-tested`. Ver ADR-0009.
