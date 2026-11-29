@@ -251,6 +251,8 @@ class WindowProtocolTest final : public QObject {
     void staleScriptNeverInventsDisplays();
     void listDisplaysDefaultIsUnavailable();
     void scriptUsesDocumentedDisplayApi();
+    void liveListDisplaysReturnsNonInventedInventory();
+    void displayInventoryRejectsPartialEntries();
 };
 
 void WindowProtocolTest::commandRoundTrip() {
@@ -1358,6 +1360,129 @@ void WindowProtocolTest::scriptUsesDocumentedDisplayApi() {
     QVERIFY(source.contains("workspace.desktops.length"));
     QVERIFY(source.contains("unknown command"));
     QVERIFY(!source.contains("QProcess"));
+}
+
+void WindowProtocolTest::liveListDisplaysReturnsNonInventedInventory() {
+    if (qgetenv("LINUXCONTEXT_LIVE_KWIN") != "1") {
+        QSKIP("live KWin display inventory probe disabled");
+    }
+
+    KWinWindowBackend backend;
+    bool initialized = false;
+    CapabilityStatus status = CapabilityStatus::Failed;
+    backend.initialize([&initialized, &status](CapabilityStatus value) {
+        initialized = true;
+        status = value;
+    });
+    QTRY_VERIFY_WITH_TIMEOUT(initialized, 8000);
+    if (status != CapabilityStatus::Supported) {
+        QSKIP(
+            qPrintable(QStringLiteral("KWin backend not available: %1").arg(backend.lastError())));
+    }
+
+    bool listed = false;
+    BackendResult inventory;
+    backend.listDisplays([&listed, &inventory](BackendResult value) {
+        listed = true;
+        inventory = std::move(value);
+    });
+    QTRY_VERIFY_WITH_TIMEOUT(listed, 8000);
+    qInfo() << "live KWin displays:" << static_cast<int>(inventory.status)
+            << inventory.displays.size() << inventory.message;
+    QCOMPARE(inventory.status, CapabilityStatus::Supported);
+    QVERIFY(!inventory.displays.isEmpty());
+
+    QSet<QString> names;
+    QSet<QString> serials;
+    for (const DisplayInfo& display : inventory.displays) {
+        qInfo() << "display" << display.name << display.serialNumber << display.width
+                << display.height << display.scale << display.desktopCount;
+        QVERIFY(!display.name.isEmpty());
+        QVERIFY(display.width > 0);
+        QVERIFY(display.height > 0);
+        QVERIFY(display.scale > 0);
+        QVERIFY(display.desktopCount > 0);
+        QVERIFY2(!names.contains(display.name), "nome de ecrã inventado ou duplicado");
+        names.insert(display.name);
+        if (!display.serialNumber.isEmpty()) {
+            QVERIFY2(!serials.contains(display.serialNumber), "serial de ecrã duplicado");
+            serials.insert(display.serialNumber);
+        }
+    }
+
+    // Inventário cruzado com as saídas que o compositor atribui às janelas; só leitura.
+    bool windowsListed = false;
+    BackendResult windows;
+    backend.listWindows([&windowsListed, &windows](BackendResult value) {
+        windowsListed = true;
+        windows = std::move(value);
+    });
+    QTRY_VERIFY_WITH_TIMEOUT(windowsListed, 8000);
+    QCOMPARE(windows.status, CapabilityStatus::Supported);
+    for (const WindowInfo& window : windows.windows) {
+        if (!window.outputName.isEmpty()) {
+            QVERIFY2(names.contains(window.outputName),
+                     qPrintable(QStringLiteral("ecrã %1 da janela %2 ausente do inventário")
+                                    .arg(window.outputName, window.id)));
+        }
+        if (!window.outputSerial.isEmpty() && !serials.isEmpty()) {
+            QVERIFY2(serials.contains(window.outputSerial),
+                     qPrintable(QStringLiteral("serial %1 da janela %2 ausente do inventário")
+                                    .arg(window.outputSerial, window.id)));
+        }
+    }
+
+    // Contagem independente fornecida pelo harness (ex.: kwin_wayland --output-count N).
+    const QByteArray count = qgetenv("LINUXCONTEXT_LIVE_DISPLAY_COUNT");
+    if (!count.isEmpty()) {
+        bool ok = false;
+        const int expected = count.toInt(&ok);
+        QVERIFY2(ok && expected > 0, "LINUXCONTEXT_LIVE_DISPLAY_COUNT inválido");
+        QCOMPARE(inventory.displays.size(), static_cast<qsizetype>(expected));
+    } else {
+        qInfo() << "contagem do compositor não fornecida; comparação de quantidade omitida";
+    }
+}
+
+void WindowProtocolTest::displayInventoryRejectsPartialEntries() {
+    Result result;
+    result.id = QStringLiteral("req-partial");
+    result.status = CapabilityStatus::Supported;
+    result.displays = {sampleDisplay()};
+    const QJsonObject valid =
+        toJson(result).value(QStringLiteral("displays")).toArray().at(0).toObject();
+
+    QJsonObject invalid = valid;
+    invalid[QStringLiteral("name")] = QStringLiteral("HDMI-1");
+    invalid[QStringLiteral("serialNumber")] = QStringLiteral("serial-2");
+    invalid[QStringLiteral("width")] = 0; // saída inválida entre duas válidas
+    QJsonObject last = valid;
+    last[QStringLiteral("name")] = QStringLiteral("DP-1");
+    last[QStringLiteral("serialNumber")] = QStringLiteral("serial-3");
+    last[QStringLiteral("width")] = 2560;
+
+    QJsonObject response = toJson(result);
+    response[QStringLiteral("displays")] = QJsonArray{valid, invalid, last};
+    QString error;
+    QVERIFY(!resultFromJson(response, &error));
+    QVERIFY2(error.contains(QStringLiteral("width")), qPrintable(error));
+
+    WindowProtocolSession protocol(1000);
+    Command command;
+    command.id = result.id;
+    command.kind = CommandKind::ListDisplays;
+    bool done = false;
+    BackendResult received;
+    protocol.execute(command, [&done, &received](BackendResult value) {
+        done = true;
+        received = std::move(value);
+    });
+    QVERIFY(!protocol.nextCommand().isEmpty());
+    protocol.handleMessage(response);
+    QVERIFY(done);
+    QCOMPARE(received.status, CapabilityStatus::Failed);
+    QVERIFY(received.displays.isEmpty());
+    QCOMPARE(protocol.pendingCount(), 0);
 }
 
 QTEST_MAIN(WindowProtocolTest)
