@@ -31,6 +31,12 @@ bool isOwnerOnly(const QString& path) {
            (permissions & forbidden) == 0;
 }
 
+bool isPrivateDirectory(const QString& path) {
+    return isOwnerOnly(path) &&
+           (QFile::permissions(path) & (QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner)) ==
+               (QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+}
+
 bool tableExists(QSqlDatabase database, const QString& table) {
     QSqlQuery query(database);
     query.prepare(
@@ -1141,11 +1147,18 @@ void SchemaMigrationsTest::databaseFilesAreOwnerOnly() {
     QTemporaryDir temporaryDirectory;
     QVERIFY(temporaryDirectory.isValid());
     const QString databasePath = temporaryDirectory.filePath(QStringLiteral("permissions.sqlite3"));
+    const QString dataDirectory = QFileInfo(databasePath).absolutePath();
+    // Simular uma pasta deixada permissiva: a abertura tem de a apertar para 0700.
+    QVERIFY(QFile::setPermissions(dataDirectory,
+                                  QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner |
+                                      QFile::ReadGroup | QFile::WriteGroup | QFile::ExeGroup |
+                                      QFile::ReadOther | QFile::WriteOther | QFile::ExeOther));
 
     Database database(databasePath);
     QString error;
     QVERIFY2(database.initialize(&error), qPrintable(error));
 
+    QVERIFY2(isPrivateDirectory(dataDirectory), qPrintable(dataDirectory));
     QVERIFY2(isOwnerOnly(databasePath), qPrintable(databasePath));
     for (const QString& suffix : {QStringLiteral("-wal"), QStringLiteral("-shm")}) {
         const QString sidecar = databasePath + suffix;

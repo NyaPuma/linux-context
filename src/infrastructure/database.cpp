@@ -10,6 +10,7 @@
 #include <QJsonObject>
 #include <QSqlError>
 #include <QSqlQuery>
+#include <QStringList>
 #include <QUuid>
 #include <algorithm>
 #include <optional>
@@ -75,8 +76,8 @@ bool Database::open(QString* error) {
     }
 
     // Criar os sidecars antes do SQLite para lhes aplicar 0600 sem alterar a umask global.
-    for (const QString sidecar :
-         {m_path + QStringLiteral("-wal"), m_path + QStringLiteral("-shm")}) {
+    const QStringList sidecars{m_path + QStringLiteral("-wal"), m_path + QStringLiteral("-shm")};
+    for (const QString& sidecar : sidecars) {
         QFile sidecarFile(sidecar);
         if (!sidecarFile.open(QIODevice::WriteOnly | QIODevice::Append)) {
             qWarning().noquote()
