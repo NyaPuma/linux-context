@@ -1,0 +1,6 @@
+signal time=1795979123.737987 sender=org.freedesktop.DBus -> destination=:1.6 serial=2 path=/org/freedesktop/DBus; interface=org.freedesktop.DBus; member=NameAcquired
+   string ":1.6"
+signal time=1795979123.738009 sender=org.freedesktop.DBus -> destination=:1.6 serial=4 path=/org/freedesktop/DBus; interface=org.freedesktop.DBus; member=NameLost
+   string ":1.6"
+method call time=1795979123.760433 sender=:1.7 -> destination=org.kde.kglobalaccel serial=26 path=/component/tst_global_shortcuts; interface=org.kde.kglobalaccel.Component; member=invokeShortcut
+   string "linux-context-workspace-tst-4f1ab00e-60bf-4843-a777-ab004f9329c6"

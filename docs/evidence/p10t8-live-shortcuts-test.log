@@ -1,0 +1,172 @@
+********* Start testing of GlobalShortcutsTest *********
+Config: Using QtTest library 6.12.1, Qt 6.12.1 (x86_64-little_endian-lp64 shared (dynamic) release build; by GCC 16.2.1 20260810), cachyos unknown
+INFO   : GlobalShortcutsTest::initTestCase() entering
+PASS   : GlobalShortcutsTest::initTestCase()
+INFO   : GlobalShortcutsTest::registerReadChangeClear() entering
+INFO   : GlobalShortcutsTest::registerReadChangeClear() QVERIFY(manager.workspaceIds().contains(id))
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(101)]
+INFO   : GlobalShortcutsTest::registerReadChangeClear() QVERIFY(manager.shortcut(id).isEmpty())
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(102)]
+INFO   : GlobalShortcutsTest::registerReadChangeClear() QVERIFY(manager.setShortcut(id, sequence(20)))
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(105)]
+INFO   : GlobalShortcutsTest::registerReadChangeClear() QCOMPARE(manager.shortcut(id), canonical(sequence(20)))
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(106)]
+INFO   : GlobalShortcutsTest::registerReadChangeClear() QVERIFY(manager.setShortcut(id, sequence(21)))
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(108)]
+INFO   : GlobalShortcutsTest::registerReadChangeClear() QCOMPARE(manager.shortcut(id), canonical(sequence(21)))
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(109)]
+INFO   : GlobalShortcutsTest::registerReadChangeClear() QCOMPARE(changedSpy.count(), 2)
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(110)]
+INFO   : GlobalShortcutsTest::registerReadChangeClear() QCOMPARE(changedSpy.at(1).at(0).toString(), id)
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(111)]
+INFO   : GlobalShortcutsTest::registerReadChangeClear() QVERIFY(manager.clearShortcut(id))
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(113)]
+INFO   : GlobalShortcutsTest::registerReadChangeClear() QVERIFY(manager.shortcut(id).isEmpty())
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(114)]
+INFO   : GlobalShortcutsTest::registerReadChangeClear() QCOMPARE(changedSpy.count(), 3)
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(115)]
+INFO   : GlobalShortcutsTest::registerReadChangeClear() QCOMPARE(changedSpy.at(2).at(1).toString(), QString())
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(116)]
+PASS   : GlobalShortcutsTest::registerReadChangeClear()
+INFO   : GlobalShortcutsTest::duplicateInsideAppRejected() entering
+INFO   : GlobalShortcutsTest::duplicateInsideAppRejected() QVERIFY(manager.setShortcut(first, sequence(22)))
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(126)]
+INFO   : GlobalShortcutsTest::duplicateInsideAppRejected() QVERIFY(!manager.setShortcut(second, sequence(22)))
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(127)]
+INFO   : GlobalShortcutsTest::duplicateInsideAppRejected() QVERIFY(manager.shortcut(second).isEmpty())
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(128)]
+INFO   : GlobalShortcutsTest::duplicateInsideAppRejected() QVERIFY(!manager.errorMessage().isEmpty())
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(129)]
+INFO   : GlobalShortcutsTest::duplicateInsideAppRejected() QVERIFY(manager.setShortcut(second, sequence(23)))
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(132)]
+INFO   : GlobalShortcutsTest::duplicateInsideAppRejected() QCOMPARE(manager.shortcut(second), canonical(sequence(23)))
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(133)]
+PASS   : GlobalShortcutsTest::duplicateInsideAppRejected()
+INFO   : GlobalShortcutsTest::externalConflictRejected() entering
+INFO   : GlobalShortcutsTest::externalConflictRejected() QVERIFY(!manager.setShortcut(id, sequence(24)))
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(143)]
+INFO   : GlobalShortcutsTest::externalConflictRejected() QVERIFY(manager.shortcut(id).isEmpty())
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(144)]
+INFO   : GlobalShortcutsTest::externalConflictRejected() QVERIFY(!manager.errorMessage().isEmpty())
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(145)]
+INFO   : GlobalShortcutsTest::externalConflictRejected() QVERIFY(manager.findChild<QAction*>(actionName(id)) != nullptr)
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(146)]
+PASS   : GlobalShortcutsTest::externalConflictRejected()
+INFO   : GlobalShortcutsTest::unchangedSequenceIsNotAConflict() entering
+INFO   : GlobalShortcutsTest::unchangedSequenceIsNotAConflict() QVERIFY(manager.setShortcut(id, sequence(29)))
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(154)]
+INFO   : GlobalShortcutsTest::unchangedSequenceIsNotAConflict() QVERIFY(manager.setShortcut(id, sequence(29)))
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(159)]
+INFO   : GlobalShortcutsTest::unchangedSequenceIsNotAConflict() QVERIFY(manager.errorMessage().isEmpty())
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(160)]
+INFO   : GlobalShortcutsTest::unchangedSequenceIsNotAConflict() QCOMPARE(manager.shortcut(id), canonical(sequence(29)))
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(161)]
+INFO   : GlobalShortcutsTest::unchangedSequenceIsNotAConflict() QCOMPARE(changedSpy.count(), 1)
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(162)]
+PASS   : GlobalShortcutsTest::unchangedSequenceIsNotAConflict()
+INFO   : GlobalShortcutsTest::cachedSequenceStillRequiresKGlobalAccelValidation() entering
+INFO   : GlobalShortcutsTest::cachedSequenceStillRequiresKGlobalAccelValidation() QVERIFY(manager.setShortcut(id, sequence(33)))
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(170)]
+INFO   : GlobalShortcutsTest::cachedSequenceStillRequiresKGlobalAccelValidation() QCOMPARE(manager.shortcut(id), canonical(sequence(33)))
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(171)]
+INFO   : GlobalShortcutsTest::cachedSequenceStillRequiresKGlobalAccelValidation() QVERIFY(!manager.setShortcut(id, sequence(33)))
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(177)]
+INFO   : GlobalShortcutsTest::cachedSequenceStillRequiresKGlobalAccelValidation() QCOMPARE(manager.errorMessage(), QStringLiteral("Essa sequência está ocupada por outra aplicação."))
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(178)]
+INFO   : GlobalShortcutsTest::cachedSequenceStillRequiresKGlobalAccelValidation() QVERIFY(!manager.setShortcut(id, sequence(33)))
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(184)]
+INFO   : GlobalShortcutsTest::cachedSequenceStillRequiresKGlobalAccelValidation() QCOMPARE(manager.errorMessage(), QStringLiteral("Não foi possível registar a sequência global."))
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(185)]
+PASS   : GlobalShortcutsTest::cachedSequenceStillRequiresKGlobalAccelValidation()
+INFO   : GlobalShortcutsTest::keptSequenceIsReadBack() entering
+INFO   : GlobalShortcutsTest::keptSequenceIsReadBack() QVERIFY(!manager.setShortcut(id, sequence(30)))
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(196)]
+INFO   : GlobalShortcutsTest::keptSequenceIsReadBack() QVERIFY(manager.shortcut(id).isEmpty())
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(197)]
+INFO   : GlobalShortcutsTest::keptSequenceIsReadBack() QVERIFY(!manager.errorMessage().isEmpty())
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(198)]
+PASS   : GlobalShortcutsTest::keptSequenceIsReadBack()
+INFO   : GlobalShortcutsTest::activationRequestedWithoutServiceCall() entering
+INFO   : GlobalShortcutsTest::activationRequestedWithoutServiceCall() QVERIFY(action != nullptr)
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(207)]
+INFO   : GlobalShortcutsTest::activationRequestedWithoutServiceCall() QCOMPARE(action->objectName(), actionName(id))
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(208)]
+INFO   : GlobalShortcutsTest::activationRequestedWithoutServiceCall() QCOMPARE(activationSpy.count(), 1)
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(212)]
+INFO   : GlobalShortcutsTest::activationRequestedWithoutServiceCall() QCOMPARE(activationSpy.takeFirst().at(0).toString(), id)
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(213)]
+PASS   : GlobalShortcutsTest::activationRequestedWithoutServiceCall()
+INFO   : GlobalShortcutsTest::dbusDispatchRequestsActivation() entering
+INFO   : GlobalShortcutsTest::dbusDispatchRequestsActivation() QVERIFY(manager.setShortcut(id, sequence(31)))
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(224)]
+INFO   : GlobalShortcutsTest::dbusDispatchRequestsActivation() QVERIFY(manager.setShortcut(id, sequence(31)))
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(228)]
+INFO   : GlobalShortcutsTest::dbusDispatchRequestsActivation() QVERIFY(manager.errorMessage().isEmpty())
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(229)]
+INFO   : GlobalShortcutsTest::dbusDispatchRequestsActivation() QVERIFY(accel.isValid())
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(233)]
+INFO   : GlobalShortcutsTest::dbusDispatchRequestsActivation() QVERIFY(pathReply.isValid())
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(236)]
+INFO   : GlobalShortcutsTest::dbusDispatchRequestsActivation() QVERIFY(component.isValid())
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(240)]
+INFO   : GlobalShortcutsTest::dbusDispatchRequestsActivation() QVERIFY(invoked.isValid())
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(245)]
+INFO   : GlobalShortcutsTest::dbusDispatchRequestsActivation() QCOMPARE(activationSpy.count(), 1)
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(246)]
+INFO   : GlobalShortcutsTest::dbusDispatchRequestsActivation() QCOMPARE(activationSpy.takeFirst().at(0).toString(), id)
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(247)]
+PASS   : GlobalShortcutsTest::dbusDispatchRequestsActivation()
+INFO   : GlobalShortcutsTest::restoredShortcutPersistsWithoutConflict() entering
+INFO   : GlobalShortcutsTest::restoredShortcutPersistsWithoutConflict() QVERIFY(manager.setShortcut(id, key))
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(260)]
+INFO   : GlobalShortcutsTest::restoredShortcutPersistsWithoutConflict() QCOMPARE(manager.shortcut(id), canonical(key))
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(261)]
+INFO   : GlobalShortcutsTest::restoredShortcutPersistsWithoutConflict() QCOMPARE(errors.count(), 0)
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(262)]
+INFO   : GlobalShortcutsTest::restoredShortcutPersistsWithoutConflict() QCOMPARE(manager.shortcut(id), canonical(key))
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(271)]
+INFO   : GlobalShortcutsTest::restoredShortcutPersistsWithoutConflict() QVERIFY(manager.errorMessage().isEmpty())
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(272)]
+INFO   : GlobalShortcutsTest::restoredShortcutPersistsWithoutConflict() QCOMPARE(errors.count(), 0)
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(273)]
+PASS   : GlobalShortcutsTest::restoredShortcutPersistsWithoutConflict()
+INFO   : GlobalShortcutsTest::syncRemovesMissingAndArchived() entering
+INFO   : GlobalShortcutsTest::syncRemovesMissingAndArchived() QVERIFY(manager.setShortcut(kept, sequence(25)))
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(285)]
+INFO   : GlobalShortcutsTest::syncRemovesMissingAndArchived() QVERIFY(manager.setShortcut(removed, sequence(26)))
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(286)]
+INFO   : GlobalShortcutsTest::syncRemovesMissingAndArchived() QVERIFY(manager.setShortcut(archived, sequence(27)))
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(287)]
+INFO   : GlobalShortcutsTest::syncRemovesMissingAndArchived() QCOMPARE(manager.workspaceIds(), QStringList({kept}))
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(291)]
+INFO   : GlobalShortcutsTest::syncRemovesMissingAndArchived() QVERIFY(manager.shortcut(removed).isEmpty())
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(292)]
+INFO   : GlobalShortcutsTest::syncRemovesMissingAndArchived() QVERIFY(manager.shortcut(archived).isEmpty())
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(293)]
+INFO   : GlobalShortcutsTest::syncRemovesMissingAndArchived() QVERIFY(manager.findChild<QAction*>(actionName(removed)) == nullptr)
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(294)]
+INFO   : GlobalShortcutsTest::syncRemovesMissingAndArchived() QVERIFY(manager.findChild<QAction*>(actionName(archived)) == nullptr)
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(295)]
+INFO   : GlobalShortcutsTest::syncRemovesMissingAndArchived() QCOMPARE(manager.shortcut(kept), canonical(sequence(25)))
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(296)]
+INFO   : GlobalShortcutsTest::syncRemovesMissingAndArchived() QCOMPARE(manager.shortcut(kept), canonical(sequence(25)))
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(303)]
+INFO   : GlobalShortcutsTest::syncRemovesMissingAndArchived() QVERIFY(manager.shortcut(removed).isEmpty())
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(304)]
+INFO   : GlobalShortcutsTest::syncRemovesMissingAndArchived() QVERIFY(manager.shortcut(archived).isEmpty())
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(305)]
+PASS   : GlobalShortcutsTest::syncRemovesMissingAndArchived()
+INFO   : GlobalShortcutsTest::emptySequenceRejected() entering
+INFO   : GlobalShortcutsTest::emptySequenceRejected() QVERIFY(manager.setShortcut(id, sequence(28)))
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(314)]
+INFO   : GlobalShortcutsTest::emptySequenceRejected() QVERIFY(!manager.setShortcut(id, QString()))
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(315)]
+INFO   : GlobalShortcutsTest::emptySequenceRejected() QVERIFY(!manager.setShortcut(id, QStringLiteral("Ctrl+Alt+NotAKey")))
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(316)]
+INFO   : GlobalShortcutsTest::emptySequenceRejected() QCOMPARE(manager.shortcut(id), canonical(sequence(28)))
+   Loc: [/home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/tests/tst_global_shortcuts.cpp(317)]
+PASS   : GlobalShortcutsTest::emptySequenceRejected()
+INFO   : GlobalShortcutsTest::cleanupTestCase() entering
+PASS   : GlobalShortcutsTest::cleanupTestCase()
+Totals: 13 passed, 0 failed, 0 skipped, 0 blacklisted, 64ms
+********* Finished testing of GlobalShortcutsTest *********
