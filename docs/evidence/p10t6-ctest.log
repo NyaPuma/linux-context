@@ -1,0 +1,49 @@
+Test project /home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/build/dev
+      Start  1: appstreamtest
+ 1/22 Test  #1: appstreamtest ....................   Passed    0.01 sec
+      Start  2: workspace-repository
+ 2/22 Test  #2: workspace-repository .............   Passed    0.10 sec
+      Start  3: workspace-list-model
+ 3/22 Test  #3: workspace-list-model .............   Passed    0.08 sec
+      Start  4: workspace-serializer
+ 4/22 Test  #4: workspace-serializer .............   Passed    0.11 sec
+      Start  5: schema-migrations
+ 5/22 Test  #5: schema-migrations ................   Passed    0.08 sec
+      Start  6: activation-service
+ 6/22 Test  #6: activation-service ...............   Passed    0.73 sec
+      Start  7: window-protocol
+ 7/22 Test  #7: window-protocol ..................   Passed    0.73 sec
+      Start  8: layout-compatibility
+ 8/22 Test  #8: layout-compatibility .............   Passed    0.01 sec
+      Start  9: settings
+ 9/22 Test  #9: settings .........................   Passed    0.03 sec
+      Start 10: automation-engine
+10/22 Test #10: automation-engine ................   Passed    3.69 sec
+      Start 11: plugin-registry
+11/22 Test #11: plugin-registry ..................   Passed    0.01 sec
+      Start 12: desktop-environment
+12/22 Test #12: desktop-environment ..............   Passed    0.01 sec
+      Start 13: window-identity
+13/22 Test #13: window-identity ..................   Passed    0.01 sec
+      Start 14: window-matcher
+14/22 Test #14: window-matcher ...................   Passed    0.41 sec
+      Start 15: window-startup-tracker
+15/22 Test #15: window-startup-tracker ...........   Passed    0.19 sec
+      Start 16: instance-controller
+16/22 Test #16: instance-controller ..............   Passed    0.01 sec
+      Start 17: automation-triggers
+17/22 Test #17: automation-triggers ..............   Passed    1.88 sec
+      Start 18: global-shortcuts
+18/22 Test #18: global-shortcuts .................   Passed    0.09 sec
+      Start 19: plugin-tool
+19/22 Test #19: plugin-tool ......................   Passed    0.04 sec
+      Start 20: sway-backend
+20/22 Test #20: sway-backend .....................   Passed    5.00 sec
+      Start 21: hyprland-backend
+21/22 Test #21: hyprland-backend .................   Passed    4.14 sec
+      Start 22: kwin-js-restore-atomicity
+22/22 Test #22: kwin-js-restore-atomicity ........   Passed    0.06 sec
+
+100% tests passed out of 22
+
+Total Test time (real) =  17.43 sec

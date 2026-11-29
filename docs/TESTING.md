@@ -1342,7 +1342,7 @@ Negativos **unit-tested** (não repetidos no compositor nesta task): cancelament
 (`weakAndProbableMatchesDoNotMoveWindows`, `weakAndProbableEdgesAreNeverPromoted`,
 `weakAndProbableAreNeverPromotedByUserRules`) e ambiguidade estrutural
 (`ambiguousMatchIsRejectedWithoutMovingWindows`). `ctest --preset dev`: **22/22
-passaram** (`/tmp/opencode/p10t6-ctest.log`); como não houve alterações de código, não
+passaram** (`docs/evidence/p10t6-ctest.log`); como não houve alterações de código, não
 foi necessário rebuild, clang-format ou qmllint novos.
 
 Defecto suspeito em `activation_service.cpp` (perfil com a identidade da primeira regra):
@@ -1352,3 +1352,19 @@ decisão 5 do desenho, não foi alterado código nem acrescentado teste. Captura
 `p10t6-virtual-*.png`. Grau de evidência: **`virtual`**, nunca `actual compositor
 verification`; dois monitores físicos, escala mista, serial não vazio e restauro por
 perfil em dois ecrãs físicos permanecem `unverified`.
+
+**Fix round 1 (2026-11-29):** repetição em sessão limpa (`p10t6r2-*`, KWin PID 40667)
+com observação bruta após cada restauro. O log
+`docs/evidence/p10t6-two-output-restore-virtual.log` passou a conter, para o restauro
+automático e para o por ID, o comando v2 (`7c7a86d1-…`, `d5f133db-…`), o rótulo AT-SPI
+exacto `Disposição reposta: 3 janela(s) [backend: supported]`, o `window_geometry` e o
+`PushResult` de um `capture` imediatamente posterior com IDs, PIDs, x/y/w/h e
+`outputName`. A troca de ordem das saídas também tem observação bruta (`e22a6e4f-…`).
+Os negativos live têm agora as strings exactas capturadas: selector em falta,
+ambiguidade (reproduzida com dois Konsoles sem ID legado), `output_key=Virtual9`,
+`width=1000` e `scale_percent=125`; em todos a geometria não mudou e nenhum comando
+`restore` novo foi emitido. O caso `output_key` é de identidade a nível de **perfil**,
+não das regras, e **não** fundamenta a decisão de não alterar código. As discrepâncias
+de coordenadas/IDs do log antigo estão explicadas no mesmo log (posições iniciais do
+KWin vs. moves explícitos; edição temporária do perfil; IDs dos Konsoles adicionais).
+Captura final: `p10t6r2-final-virtual.png`. Tudo rotulado **`virtual`**.

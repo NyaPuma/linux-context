@@ -29,3 +29,160 @@ AT-SPI registryd isolado iniciado como PID 39046 para expor a árvore da aplica�
 ### Perfil gravado (SQLite isolado, antes das edições temporárias de negativos)
 id=90e19ffa-2e1d-4364-bfbb-176ad9c1ca32 name=Virtual-0 output_key=Virtual-0 output_serial=(vazio) width=1280 height=800 scale_percent=100 is_default=1
 rules: konsole x=80 y=80 740x560 outputName=Virtual-0 screen=0; dolphin x=1360 y=180 760x520 outputName=Virtual-1 screen=1; linux-context x=100 y=26 1080x748 outputName=Virtual-0 screen=0
+
+
+================================================================================
+FIX ROUND 1 — repetição em sessão limpa com observação bruta após cada restauro
+Comandos e saídas abaixo foram copiados das ferramentas e do dbus-monitor da sessão p10t6r2.
+================================================================================
+
+# Fase 10, Task 6 / fix round 1 — restauro multi-saída (rótulo: virtual)
+
+Sessão de repetição: 2026-11-29, ~18:12–18:30 UTC. Worktree `phase10-integration`, HEAD 42fa368.
+Comando do compositor (saída em /tmp/opencode/p10t6r2-kwin.log):
+  dbus-run-session -- bash -c 'echo "$DBUS_SESSION_BUS_ADDRESS" > /tmp/opencode/p10t6r2-dbus; echo $$ > /tmp/opencode/p10t6r2-kwin.pid; XDG_RUNTIME_DIR=/tmp/opencode/p10t6r2-runtime XDG_CONFIG_HOME=/tmp/opencode/p10t6r2-config XDG_DATA_HOME=/tmp/opencode/p10t6r2-data exec kwin_wayland --virtual --output-count 2 --width 1280 --height 800 --socket p10t6r2-kwin --no-lockscreen'
+KWin PID 40667; bus unix:path=/tmp/dbus-c07CTlwIbR,guid=25852ba4612d3bc1c0b57e0c6b0c6b04; socket absoluto /tmp/opencode/p10t6r2-runtime/p10t6r2-kwin.
+dbus-monitor --session (PID ver /tmp/opencode/p10t6r2-dbus-monitor.pid) ligado a esse bus; at-spi2-registryd isolado (PID ver /tmp/opencode/p10t6r2-a11y.pid).
+MCP: session_connect({dbus_address: <acima>, wayland_display: "/tmp/opencode/p10t6r2-runtime/p10t6r2-kwin", enable_accessibility:true, keep_screenshots:true}) -> "Connected to live KWin session".
+wayland-info -i wl_output: Virtual-0 a (0,0), Virtual-1 a (1280,0), ambos 1280x800 scale 1.
+
+baseline window_geometry({})
+{"windows":[]}
+
+launch_app(build/dev/bin/linux-context, XDG dirs p10t6r2, WAYLAND_DISPLAY=p10t6r2-kwin, QT_ACCESSIBILITY=1, QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1)
+-> "App launched ... (PID=40765)"
+window_geometry({}) -> [{"id":"{de598296-fa69-4ed1-af86-73b3a7edfee9}","app":"org.linuxcontext.LinuxContext","caption":"Linux Context","active":true,"frame":{"x":100,"y":26,"width":1080,"height":748},...}]
+
+Contexto criado pela UI: "Novo contexto" -> nome recebido "Duas Saidas" -> "Criar" (o nome "P10r2" não chegou ao campo; valor real lido da árvore AT-SPI).
+launch_app(konsole) -> PID 40842; launch_app(dolphin /tmp/opencode/p10t6r2-data) -> PID 40843.
+
+windowAdded brutos (posições iniciais restauradas pelo KWin, ANTES dos nossos moves):
+   string "{"protocol":"org.linuxcontext.kwin.v2","version":2,"id":"state-1795975987553-1","kind":"windowAdded","window":{"id":"{ab1ed29f-c377-4ee9-9e64-b923a12f506c}","appId":"org.kde.konsole","title":"phase10-integration : fish — Konsole","desktopFileName":"org.kde.konsole","resourceClass":"org.kde.konsole","resourceName":"konsole","windowRole":"","x":270,"y":120,"width":740,"height":560,"desktop":0,"screen":0,"normalWindow":true,"transient":false,"pid":40842,"outputName":"Virtual-0","outputSerial":"","moveable":true,"resizeable":true}}"
+   string "{"protocol":"org.linuxcontext.kwin.v2","version":2,"id":"state-1795975987795-2","kind":"windowAdded","window":{"id":"{7022ab79-6417-4ed8-ba2d-2c16781350dc}","appId":"org.kde.dolphin","title":"p10t6r2-data — Dolphin","desktopFileName":"org.kde.dolphin","resourceClass":"org.kde.dolphin","resourceName":"dolphin","windowRole":"","x":260,"y":140,"width":760,"height":520,"desktop":0,"screen":0,"normalWindow":true,"transient":false,"pid":40843,"outputName":"Virtual-0","outputSerial":"","moveable":true,"resizeable":true}}"
+
+window_set_geometry (razões explícitas das discrepâncias de coordenadas):
+Konsole 40842: before (270,120,740x560) -> requested x=80 y=80 w=740 h=560 -> observed (80,80,740x560)
+Dolphin 40843: before (260,140,760x520) -> requested x=1360 y=180 w=760 h=520 -> observed (1360,180,760x520)
+
+Capturar janelas -> AT-SPI: "Disposição guardada: 3 janela(s) [backend: supported] Perfil guardado: Virtual-0."
+dbus-monitor: comando e PushResult brutos da captura (contém IDs, PIDs, x/y/w/h e outputName):
+   string "{"command":"capture","id":"2139f2b2-8e97-4dc7-8b8a-f5fb4c8d743d","payload":{"desktop":-1,"screen":-1,"targets":[]},"protocol":"org.linuxcontext.kwin.v2","version":2}"
+   string "{"protocol":"org.linuxcontext.kwin.v2","version":2,"id":"2139f2b2-8e97-4dc7-8b8a-f5fb4c8d743d","status":"ok","message":"","windows":[{"id":"{ab1ed29f-c377-4ee9-9e64-b923a12f506c}","appId":"org.kde.konsole","title":"phase10-integration : fish — Konsole","desktopFileName":"org.kde.konsole","resourceClass":"org.kde.konsole","resourceName":"konsole","windowRole":"","x":80,"y":80,"width":740,"height":560,"desktop":0,"screen":0,"normalWindow":true,"transient":false,"pid":40842,"outputName":"Virtual-0","outputSerial":"","moveable":true,"resizeable":true},{"id":"{7022ab79-6417-4ed8-ba2d-2c16781350dc}","appId":"org.kde.dolphin","title":"p10t6r2-data — Dolphin","desktopFileName":"org.kde.dolphin","resourceClass":"org.kde.dolphin","resourceName":"dolphin","windowRole":"","x":1360,"y":180,"width":760,"height":520,"desktop":0,"screen":1,"normalWindow":true,"transient":false,"pid":40843,"outputName":"Virtual-1","outputSerial":"","moveable":true,"resizeable":true},{"id":"{de598296-fa69-4ed1-af86-73b3a7edfee9}","appId":"org.linuxcontext.LinuxContext","title":"Linux Context","desktopFileName":"org.linuxcontext.LinuxContext","resourceClass":"org.linuxcontext.LinuxContext","resourceName":"linux-context","windowRole":"","x":100,"y":26,"width":1080,"height":748,"desktop":0,"screen":0,"normalWindow":true,"transient":false,"pid":40765,"outputName":"Virtual-0","outputSerial":"","moveable":true,"resizeable":true}],"displays":[],"missingWindows":[],"immutableWindows":[],"unavailableMonitors":[]}"
+
+SQLite isolado após a captura:
+id=2959b2e5-834c-4d40-8f21-f3b31a9689dc name=Virtual-0 output_key=Virtual-0 output_serial=(vazio) width=1280 height=800 scale_percent=100 is_default=1
+rules: konsole x=80 y=80 740x560 outputName=Virtual-0 screen=0; dolphin x=1360 y=180 760x520 outputName=Virtual-1 screen=1; linux-context x=100 y=26 1080x748 outputName=Virtual-0 screen=0
+
+Fecho/relançamento:
+kill -TERM 40842 40843 -> ambos Z<s; window_geometry({}) só com a aplicação.
+launch_app(konsole) -> PID 40995; launch_app(dolphin /tmp/opencode/p10t6r2-data) -> PID 40996.
+windowAdded brutos:
+Posições iniciais (KWin): Konsole {208b701b-...} (270,120), Dolphin {7581b9a2-...} (260,140), ambos Virtual-0.
+Movimentos explícitos para saídas erradas:
+Konsole 40995: before (270,120,740x560) -> requested x=1400 y=120 -> observed (1400,120,740x560)
+Dolphin 40996: before (260,140,760x520) -> requested x=200 y=400 -> observed (200,400,760x520)
+
+RESTAURO (a) AUTOMÁTICO — comando v2 bruto:
+   string "{"command":"restore","id":"7c7a86d1-5994-482a-b752-4af7fb4f9d5d","payload":{"desktop":-1,"screen":-1,"targets":[{"desktop":0,"height":560,"outputName":"Virtual-0","outputSerial":"","screen":0,"width":740,"windowId":"{208b701b-e8c9-41b6-afe5-68f92fcec84f}","x":80,"y":80},{"desktop":0,"height":520,"outputName":"Virtual-1","outputSerial":"","screen":1,"width":760,"windowId":"{7581b9a2-9b92-45de-b0aa-5696ac062bff}","x":1360,"y":180},{"desktop":0,"height":748,"outputName":"Virtual-0","outputSerial":"","screen":0,"width":1080,"windowId":"{de598296-fa69-4ed1-af86-73b3a7edfee9}","x":100,"y":26}]},"protocol":"org.linuxcontext.kwin.v2","version":2}"
+AT-SPI ( estado exacto da app ):
+"Disposição reposta: 3 janela(s) [backend: supported]"
+window_geometry({}) logo após o restauro:
+[{"id":"{de598296-fa69-4ed1-af86-73b3a7edfee9}","app":"org.linuxcontext.LinuxContext","caption":"Linux Context","active":true,"frame":{"x":100,"y":26,"width":1080,"height":748}},
+ {"id":"{208b701b-e8c9-41b6-afe5-68f92fcec84f}","app":"org.kde.konsole","caption":"phase10-integration : fish — Konsole","active":false,"frame":{"x":80,"y":80,"width":740,"height":560}},
+ {"id":"{7581b9a2-9b92-45de-b0aa-5696ac062bff}","app":"org.kde.dolphin","caption":"p10t6r2-data — Dolphin","active":false,"frame":{"x":1360,"y":180,"width":760,"height":520}}]
+OBSERVAÇÃO BRUTA PÓS-RESTAURO — "Capturar janelas" (após o restauro; não altera ID do perfil):
+comando:
+   string "{"command":"capture","id":"a348009e-4226-43ea-8c68-9f2d83de1417","payload":{"desktop":-1,"screen":-1,"targets":[]},"protocol":"org.linuxcontext.kwin.v2","version":2}"
+PushResult (IDs, PIDs, x/y/w/h, outputName):
+   string "{"protocol":"org.linuxcontext.kwin.v2","version":2,"id":"a348009e-4226-43ea-8c68-9f2d83de1417","status":"ok","message":"","windows":[{"id":"{208b701b-e8c9-41b6-afe5-68f92fcec84f}","appId":"org.kde.konsole","title":"phase10-integration : fish — Konsole","desktopFileName":"org.kde.konsole","resourceClass":"org.kde.konsole","resourceName":"konsole","windowRole":"","x":80,"y":80,"width":740,"height":560,"desktop":0,"screen":0,"normalWindow":true,"transient":false,"pid":40995,"outputName":"Virtual-0","outputSerial":"","moveable":true,"resizeable":true},{"id":"{7581b9a2-9b92-45de-b0aa-5696ac062bff}","appId":"org.kde.dolphin","title":"p10t6r2-data — Dolphin","desktopFileName":"org.kde.dolphin","resourceClass":"org.kde.dolphin","resourceName":"dolphin","windowRole":"","x":1360,"y":180,"width":760,"height":520,"desktop":0,"screen":1,"normalWindow":true,"transient":false,"pid":40996,"outputName":"Virtual-1","outputSerial":"","moveable":true,"resizeable":true},{"id":"{de598296-fa69-4ed1-af86-73b3a7edfee9}","appId":"org.linuxcontext.LinuxContext","title":"Linux Context","desktopFileName":"org.linuxcontext.LinuxContext","resourceClass":"org.linuxcontext.LinuxContext","resourceName":"linux-context","windowRole":"","x":100,"y":26,"width":1080,"height":748,"desktop":0,"screen":0,"normalWindow":true,"transient":false,"pid":40765,"outputName":"Virtual-0","outputSerial":"","moveable":true,"resizeable":true}],"displays":[],"missingWindows":[],"immutableWindows":[],"unavailableMonitors":[]}"
+SQLite: perfil 2959b2e5-834c-4d40-8f21-f3b31a9689dc inalterado (mesmo ID) após a recaptura; AT-SPI: "Disposição guardada: 3 janela(s) [backend: supported]".
+
+RESTAURO (b) POR ID — "Restaurar este perfil" no editor, perfil 2959b2e5-834c-4d40-8f21-f3b31a9689dc:
+window_set_geometry anteriores: Konsole (80,80)->(1400,120), Dolphin (1360,180)->(200,400), ambos "observed" confirmados.
+Comando v2 bruto:
+   string "{"command":"restore","id":"d5f133db-6401-4db4-990a-cf6ce9c0afcf","payload":{"desktop":-1,"screen":-1,"targets":[{"desktop":0,"height":560,"outputName":"Virtual-0","outputSerial":"","screen":0,"width":740,"windowId":"{208b701b-e8c9-41b6-afe5-68f92fcec84f}","x":80,"y":80},{"desktop":0,"height":520,"outputName":"Virtual-1","outputSerial":"","screen":1,"width":760,"windowId":"{7581b9a2-9b92-45de-b0aa-5696ac062bff}","x":1360,"y":180},{"desktop":0,"height":748,"outputName":"Virtual-0","outputSerial":"","screen":0,"width":1080,"windowId":"{de598296-fa69-4ed1-af86-73b3a7edfee9}","x":100,"y":26}]},"protocol":"org.linuxcontext.kwin.v2","version":2}"
+AT-SPI: "Disposição reposta: 3 janela(s) [backend: supported]"
+window_geometry({}) logo após o restauro por ID:
+[{"id":"{de598296-fa69-4ed1-af86-73b3a7edfee9}","app":"org.linuxcontext.LinuxContext","caption":"Linux Context","frame":{"x":100,"y":26,"width":1080,"height":748}},
+ {"id":"{208b701b-e8c9-41b6-afe5-68f92fcec84f}","app":"org.kde.konsole","caption":"phase10-integration : fish — Konsole","frame":{"x":80,"y":80,"width":740,"height":560}},
+ {"id":"{7581b9a2-9b92-45de-b0aa-5696ac062bff}","app":"org.kde.dolphin","caption":"p10t6r2-data — Dolphin","frame":{"x":1360,"y":180,"width":760,"height":520}}]
+OBSERVAÇÃO BRUTA PÓS-RESTAURO POR ID — "Capturar janelas":
+comando:
+   string "{"command":"capture","id":"44d507df-703a-43ad-9386-550036e87c03","payload":{"desktop":-1,"screen":-1,"targets":[]},"protocol":"org.linuxcontext.kwin.v2","version":2}"
+PushResult:
+   string "{"protocol":"org.linuxcontext.kwin.v2","version":2,"id":"44d507df-703a-43ad-9386-550036e87c03","status":"ok","message":"","windows":[{"id":"{208b701b-e8c9-41b6-afe5-68f92fcec84f}","appId":"org.kde.konsole","title":"phase10-integration : fish — Konsole","desktopFileName":"org.kde.konsole","resourceClass":"org.kde.konsole","resourceName":"konsole","windowRole":"","x":80,"y":80,"width":740,"height":560,"desktop":0,"screen":0,"normalWindow":true,"transient":false,"pid":40995,"outputName":"Virtual-0","outputSerial":"","moveable":true,"resizeable":true},{"id":"{7581b9a2-9b92-45de-b0aa-5696ac062bff}","appId":"org.kde.dolphin","title":"p10t6r2-data — Dolphin","desktopFileName":"org.kde.dolphin","resourceClass":"org.kde.dolphin","resourceName":"dolphin","windowRole":"","x":1360,"y":180,"width":760,"height":520,"desktop":0,"screen":1,"normalWindow":true,"transient":false,"pid":40996,"outputName":"Virtual-1","outputSerial":"","moveable":true,"resizeable":true},{"id":"{de598296-fa69-4ed1-af86-73b3a7edfee9}","appId":"org.linuxcontext.LinuxContext","title":"Linux Context","desktopFileName":"org.linuxcontext.LinuxContext","resourceClass":"org.linuxcontext.LinuxContext","resourceName":"linux-context","windowRole":"","x":100,"y":26,"width":1080,"height":748,"desktop":0,"screen":0,"normalWindow":true,"transient":false,"pid":40765,"outputName":"Virtual-0","outputSerial":"","moveable":true,"resizeable":true}],"displays":[],"missingWindows":[],"immutableWindows":[],"unavailableMonitors":[]}"
+AT-SPI após a recaptura: "Disposição guardada: 3 janela(s) [backend: supported] Perfil 'Virtual-0': regras existentes substituídas pela recaptura. Perfil guardado: Virtual-0."
+
+TROCA DA ORDEM DAS SAÍDAS (não é uma falha; verificação positiva de identidade por nome):
+kscreen-doctor output.Virtual-0.position.1280,0 output.Virtual-1.position.0,0
+wayland-info -i wl_output -> Virtual-0 x=1280,y=0; Virtual-1 x=0,y=0 (ambos 1280x800 scale 1).
+window_set_geometry: Konsole -> (200,400), Dolphin -> (1400,400) ("observed" confirmados).
+Comando v2 bruto (restore automático após a troca):
+   string "{"command":"restore","id":"7321ac85-19be-4511-a2c2-7dfbf4da424d","payload":{"desktop":-1,"screen":-1,"targets":[{"desktop":0,"height":560,"outputName":"Virtual-0","outputSerial":"","screen":0,"width":740,"windowId":"{208b701b-e8c9-41b6-afe5-68f92fcec84f}","x":80,"y":80},{"desktop":0,"height":520,"outputName":"Virtual-1","outputSerial":"","screen":1,"width":760,"windowId":"{7581b9a2-9b92-45de-b0aa-5696ac062bff}","x":1360,"y":180},{"desktop":0,"height":748,"outputName":"Virtual-0","outputSerial":"","screen":0,"width":1080,"windowId":"{de598296-fa69-4ed1-af86-73b3a7edfee9}","x":100,"y":26}]},"protocol":"org.linuxcontext.kwin.v2","version":2}"
+AT-SPI: "Disposição reposta: 3 janela(s) [backend: supported]"
+window_geometry({}): Konsole {208b701b-...} (1360,80) 740x560; Dolphin {7581b9a2-...} (80,180) 760x520; aplicação (1380,26) 1080x748.
+OBSERVAÇÃO BRUTA PÓS-RESTAURO (Capturar janelas) — outputName permanece por regra:
+comando:
+   string "{"command":"capture","id":"e22a6e4f-5106-49f9-9bc5-c76bf89efd17","payload":{"desktop":-1,"screen":-1,"targets":[]},"protocol":"org.linuxcontext.kwin.v2","version":2}"
+PushResult:
+   string "{"protocol":"org.linuxcontext.kwin.v2","version":2,"id":"e22a6e4f-5106-49f9-9bc5-c76bf89efd17","status":"ok","message":"","windows":[{"id":"{208b701b-e8c9-41b6-afe5-68f92fcec84f}","appId":"org.kde.konsole","title":"phase10-integration : fish — Konsole","desktopFileName":"org.kde.konsole","resourceClass":"org.kde.konsole","resourceName":"konsole","windowRole":"","x":1360,"y":80,"width":740,"height":560,"desktop":0,"screen":0,"normalWindow":true,"transient":false,"pid":40995,"outputName":"Virtual-0","outputSerial":"","moveable":true,"resizeable":true},{"id":"{7581b9a2-9b92-45de-b0aa-5696ac062bff}","appId":"org.kde.dolphin","title":"p10t6r2-data — Dolphin","desktopFileName":"org.kde.dolphin","resourceClass":"org.kde.dolphin","resourceName":"dolphin","windowRole":"","x":80,"y":180,"width":760,"height":520,"desktop":0,"screen":1,"normalWindow":true,"transient":false,"pid":40996,"outputName":"Virtual-1","outputSerial":"","moveable":true,"resizeable":true},{"id":"{de598296-fa69-4ed1-af86-73b3a7edfee9}","appId":"org.linuxcontext.LinuxContext","title":"Linux Context","desktopFileName":"org.linuxcontext.LinuxContext","resourceClass":"org.linuxcontext.LinuxContext","resourceName":"linux-context","windowRole":"","x":1380,"y":26,"width":1080,"height":748,"desktop":0,"screen":0,"normalWindow":true,"transient":false,"pid":40765,"outputName":"Virtual-0","outputSerial":"","moveable":true,"resizeable":true}],"displays":[],"missingWindows":[],"immutableWindows":[],"unavailableMonitors":[]}"
+AT-SPI: "Disposição guardada: 3 janela(s) [backend: supported]"
+interface: 'wl_output',                                  version:  4, name: 64
+	name: Virtual-0
+	x: 0, y: 0, scale: 1,
+interface: 'wl_output',                                  version:  4, name: 65
+	name: Virtual-1
+	x: 1280, y: 0, scale: 1,
+
+NEGATIVO 1 — selector em falta (live):
+kill -TERM 40996 (Dolphin, PID nosso); window_geometry({}) mostrou só app + Konsole.
+window_set_geometry Konsole: before (80,80,740x560) -> observed (1400,120,740x560).
+Repor janelas -> AT-SPI exacto (após 20 s):
+"Falha ao repor janelas: tempo esgotado (20000 ms): janelas em falta: org.kde.dolphin (p10t6r2-data — dolphin) (Aplicação em falta: org.kde.dolphin)"
+window_geometry({}) depois: Konsole ainda (1400,120,740x560) — nada movido. Comandos "restore" no D-Bus: 3 antes, 3 depois (nenhum restore emitido). Isto é também o caso de timeout live.
+
+NEGATIVO 2 — selector ambíguo (live):
+Primeira tentativa com a janela Konsole original (ID {208b701b-...}) ainda aberta NÃO reproduziu: o ID legado desempatou e o restauro correu (4 comandos "restore" no D-Bus). Para exercitar a ambiguidade foram terminados os PIDs 40995 e 41355 e lançados dois Konsole novos (PIDs 41524 {6fa8ca15-...} e 41526 {86741bba-...}), ambos com o mesmo título e SEM ID legado do perfil.
+Repor janelas -> AT-SPI exacto (após 20 s):
+"Falha ao repor janelas: tempo esgotado (20000 ms): janelas em falta: org.kde.konsole (phase10-integration : fish — konsole) (Correspondência ambígua: org.kde.konsole (phase10-integration : fish — konsole))"
+window_geometry({}) depois: ambos os Konsoles ficaram em (270,120) e (297,137); nada movido. Comandos "restore": 4 antes, 4 depois (nenhum restore emitido).
+
+NEGATIVO 3 — saída em falta no PERFIL (limitação: mexe em output_key, não na identidade das regras):
+Edição pela interface (Set Focus, ctrl+a, keyboard_type_unicode, Guardar):
+  "Nome da saída do perfil": Virtual-0 -> Virtual9
+SQLite: id=2959b2e5-... output_key=Virtual9 width=1280 height=800 scale_percent=100; regras inalteradas (x=80/1360/100).
+Dolphin {9ce3b0a6-...} movido de (1360,180) para (200,400) ("observed").
+Repor janelas -> AT-SPI exacto:
+"Falha ao repor janelas: nenhum perfil compatível ('Virtual-0': saída Virtual9 ausente)"
+window_geometry({}) depois: Dolphin continua (200,400); nada movido; nenhum comando "restore" novo (contador 4).
+IMPORTANTE: este caso altera a identidade NÍVEL PERFIL (output_key). Não exerce o defecto suspeito da identidade multi-saída ao nível das REGRAS, e não é usado para justificar a decisão de não alterar código.
+
+NEGATIVO 4 — resolução incompatível (perfil):
+Campo reposto a Virtual-0 e guardado; "Largura da saída" 1280 -> 1000 (novo rect lido da árvore antes de cada clique).
+SQLite: output_key=Virtual-0 width=1000 height=800 scale_percent=100; regras inalteradas.
+Repor janelas -> AT-SPI exacto:
+"Falha ao repor janelas: nenhum perfil compatível ('Virtual-0': resolução/escala da saída Virtual-0 diferentes do perfil)"
+Dolphin continuou (200,400); nenhum comando "restore" novo (contador 4).
+
+NEGATIVO 5 — escala incompatível (perfil):
+Largura reposta a 1280; "Escala do perfil em porcentagem" 100 -> 125.
+SQLite: output_key=Virtual-0 width=1280 height=800 scale_percent=125; regras inalteradas.
+Repor janelas -> AT-SPI exacto:
+"Falha ao repor janelas: nenhum perfil compatível ('Virtual-0': resolução/escala da saída Virtual-0 diferentes do perfil)"
+Dolphin continuou (200,400); nenhum comando "restore" novo (contador 4).
+
+REPOSIÇÃO FINAL E ÚLTIMO SUCESSO:
+Escala reposta a 100 e Guardar -> SQLite: output_key=Virtual-0 width=1280 height=800 scale_percent=100; regras konsole (80,80) Virtual-0, dolphin (1360,180) Virtual-1, app (100,26) Virtual-0.
+Uma tentativa anterior sem janela Konsole aberta emitiu comando "restore" (46674) e não mostrou o rótulo de sucesso nos 10 s de espera; o texto de falha não foi capturado, pelo que esse evento não é apresentado como sucesso nem citado como prova de falha.
+launch_app(konsole) -> PID 41779, janela {103a8b42-...}, que o KWin colocou em (80,80) 740x560.
+Repor janelas -> AT-SPI: "Disposição reposta: 3 janela(s) [backend: supported]"
+window_geometry({}): app (100,26) 1080x748; Konsole {103a8b42-...} (80,80) 740x560; Dolphin {9ce3b0a6-...} (1360,180) 760x520.
+
+MAPEAMENTO FINAL DOS COMANDOS "restore" (grep -n):
+12017=auto; 14923=por ID; 17829=após troca de ordem; 26742=primeira tentativa de ambiguidade (com ID legado presente) que TEVE SUCESSO; 46674=tentativa sem Konsole (restore emitido, tracker expirou); 47657=último sucesso.
+Os negativos 1, 2 (real), 3, 4 e 5 NÃO emitiram comando "restore" (contador inalterado).
+
+RECONCILIAÇÃO DE COORDENADAS/IDs (sessão anterior 17:54–18:06, log antigo):
+- Os windowAdded brutos (x=270 Konsole, x=260 Dolphin, ambos Virtual-0) são as posições iniciais que o KWin restaurou ao relançar; as posições "erradas" x=1400/x=200 foram moves explícitos posteriores com window_set_geometry ("observed" capturado). Nesta repetição ambos os passos estão no log com as suas ferramentas.
+- O x=45 no comando restore antigo (linha 22 do log antigo) e o x=8 no texto são artefactos da edição temporária do perfil durante os negativos daquela sessão: a recaptura/regravação do perfil apanhou valores alterados por cliques com coordenadas desatualizadas. Não eram a geometria capturada original (80) e foram corrigidos para 80 antes da validação final. Nesta repetição não houve edição acidental de regras: todas as verificações de SQLite acima mostram x=80/1360/100.
+- O "terceiro ID" no log antigo correspondia ao segundo Konsole lançado para o caso ambíguo ({521e3b37-...}) e/ou ao Dolphin relançado ({13480102-...}); nesta repetição todos os IDs e PIDs estão mapeados acima, incluindo os dois Konsoles adicionais {6fa8ca15-...}/{86741bba-...} usados na reprodução da ambiguidade.
