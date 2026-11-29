@@ -5,6 +5,9 @@
 #include "infrastructure/database.h"
 #include "infrastructure/workspace_repository.h"
 
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -18,6 +21,15 @@
 namespace {
 
 const QString kLegacyConnection = QStringLiteral("test-manual-v1");
+
+bool isOwnerOnly(const QString& path) {
+    const QFile::Permissions permissions = QFile::permissions(path);
+    const QFile::Permissions forbidden = QFile::ReadGroup | QFile::WriteGroup | QFile::ExeGroup |
+                                         QFile::ReadOther | QFile::WriteOther | QFile::ExeOther;
+    return (permissions & (QFile::ReadOwner | QFile::WriteOwner)) ==
+               (QFile::ReadOwner | QFile::WriteOwner) &&
+           (permissions & forbidden) == 0;
+}
 
 bool tableExists(QSqlDatabase database, const QString& table) {
     QSqlQuery query(database);
@@ -341,6 +353,8 @@ class SchemaMigrationsTest final : public QObject {
     void migration6RollsBackOnFailure();
     void upgradesRepresentativeV1DatabaseThroughV6();
     void recoversFromCorruptLayoutRowWithRollback();
+    void databaseFilesAreOwnerOnly();
+    void symlinkedDataDirectoryIsRejected();
 };
 
 void SchemaMigrationsTest::migratesHandMadeV1DatabaseToV2WithoutDataLoss() {
@@ -1121,6 +1135,41 @@ void SchemaMigrationsTest::recoversFromCorruptLayoutRowWithRollback() {
     QCOMPARE(query.value(0).toString(), QStringLiteral("legacy-id"));
     QCOMPARE(query.value(1).toString(), QStringLiteral("Legado"));
     QCOMPARE(query.value(2).toString(), QStringLiteral("2024-01-02T03:04:05.000Z"));
+}
+
+void SchemaMigrationsTest::databaseFilesAreOwnerOnly() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+    const QString databasePath = temporaryDirectory.filePath(QStringLiteral("permissions.sqlite3"));
+
+    Database database(databasePath);
+    QString error;
+    QVERIFY2(database.initialize(&error), qPrintable(error));
+
+    QVERIFY2(isOwnerOnly(databasePath), qPrintable(databasePath));
+    for (const QString& suffix : {QStringLiteral("-wal"), QStringLiteral("-shm")}) {
+        const QString sidecar = databasePath + suffix;
+        if (QFileInfo::exists(sidecar)) {
+            QVERIFY2(isOwnerOnly(sidecar), qPrintable(sidecar));
+        }
+    }
+}
+
+void SchemaMigrationsTest::symlinkedDataDirectoryIsRejected() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+    const QString realDirectory = temporaryDirectory.filePath(QStringLiteral("real"));
+    QVERIFY(QDir().mkpath(realDirectory));
+    const QString linkPath = temporaryDirectory.filePath(QStringLiteral("link"));
+    QVERIFY(QFile::link(realDirectory, linkPath));
+
+    Database database(QDir(linkPath).filePath(QStringLiteral("linked.sqlite3")));
+    QString error;
+    QVERIFY(!database.initialize(&error));
+    QVERIFY2(!error.isEmpty(), "a pasta symlink tem de indicar o motivo");
+    QVERIFY2(error.contains(QStringLiteral("pasta")) &&
+                 error.contains(QStringLiteral("symlink"), Qt::CaseInsensitive),
+             qPrintable(error));
 }
 
 QTEST_GUILESS_MAIN(SchemaMigrationsTest)

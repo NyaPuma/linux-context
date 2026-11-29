@@ -2,7 +2,8 @@
 
 #include "infrastructure/file_permissions.h"
 
-#include <QDir>
+#include <QDebug>
+#include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -69,11 +70,21 @@ Database::~Database() {
 
 bool Database::open(QString* error) {
     const QFileInfo databaseInfo(m_path);
-    if (!QDir().mkpath(databaseInfo.absolutePath())) {
-        if (error != nullptr) {
-            *error = QStringLiteral("Não foi possível criar a pasta da base de dados.");
-        }
+    if (!FilePermissions::ensurePrivateDirectory(databaseInfo.absolutePath(), error)) {
         return false;
+    }
+
+    // Criar os sidecars antes do SQLite para lhes aplicar 0600 sem alterar a umask global.
+    for (const QString sidecar :
+         {m_path + QStringLiteral("-wal"), m_path + QStringLiteral("-shm")}) {
+        QFile sidecarFile(sidecar);
+        if (!sidecarFile.open(QIODevice::WriteOnly | QIODevice::Append)) {
+            qWarning().noquote()
+                << QStringLiteral("Não foi possível criar o ficheiro SQLite: %1").arg(sidecar);
+            continue;
+        }
+        sidecarFile.close();
+        FilePermissions::restrictToOwner(sidecar);
     }
 
     m_database = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), m_connectionName);
