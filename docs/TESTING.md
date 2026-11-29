@@ -1368,3 +1368,32 @@ não das regras, e **não** fundamenta a decisão de não alterar código. As di
 de coordenadas/IDs do log antigo estão explicadas no mesmo log (posições iniciais do
 KWin vs. moves explícitos; edição temporária do perfil; IDs dos Konsoles adicionais).
 Captura final: `p10t6r2-final-virtual.png`. Tudo rotulado **`virtual`**.
+
+## Fase 10, Task 7 — gatilhos automáticos em aplicação real (2026-11-29)
+
+HEAD `5b148e6`, **sem alterações de código**. Sessão KDE Plasma Wayland **live**
+(`session_connect`, `enable_accessibility: true`) e perfil isolado em
+`/tmp/opencode/p10t7/{home,data,config}` passado por `HOME`, `XDG_DATA_HOME` e
+`XDG_CONFIG_HOME` ao `launch_app`. A base
+`$XDG_DATA_HOME/Linux Context/Linux Context/linux-context.sqlite3` foi semeada com
+workspace, consentimento válido e acções `delay` inofensivas; o observable é
+`automation_history`. Evidência completa, com comandos, horas UTC, IDs de runs e estados:
+`docs/evidence/p10-automation-triggers.md`.
+
+Resultados **`actual compositor verification`**: `SessionStart` disparou exactamente um run
+`Completed` por arranque (`4ad9cfc1…`, `24b68e95…`), nenhum na segunda instância nem ao gravar
+pela interface (`registerTriggers(false)`); `FileAppeared` disparou uma vez por criação, não
+duplicou com notificações repetidas, voltou a disparar após apagar/recriar (`a4a24bc9…`) e
+recusou a repetição imediata por cooldown (`ee4cca1e…`, `Refused`); ficheiro pré-existente,
+pasta mãe ausente e symlink para fora das raízes não dispararam; revogação de consentimento
+durante a execução de `delay: 3000 ms` não abortou o run (`643add86…`) mas bloqueou o seguinte;
+`Timer` executou a cada 60 s (5 runs), re-registou sem acumulação (um run às 18:37:01Z e outro
+às 18:38:43Z) e parou após revogação. Fecho com watcher activo e relaunch não geraram runs
+de ficheiro nem erros no log.
+
+Não foi reproduzido qualquer defeito de execução: motor, limites de produção e testes não
+mudaram. `cmake --build --preset dev` (sem trabalho) e `ctest --preset dev` (**22/22**,
+17.40 s) passaram depois da execução. **`unverified`**: rótulos de estado em **Gatilhos
+registados** e árvore AT-SPI (o worker do kwin-mcp falhou na sessão live) e reentrância
+do temporizador com intervalo inferior a 60 s — esta última é `unit-tested` e o cooldown de
+5 s foi observado na app real com `FileAppeared`.

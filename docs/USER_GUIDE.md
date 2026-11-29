@@ -164,8 +164,17 @@ A página **Automatizações** edita sequências por contexto:
   actual da BD, incluindo o consentimento corrente. Rascunhos não são repetíveis e o
   histórico legado sem origem gravada é recusado (ADR-0012).
 
-**Por validar:** nenhum disparo automático de gatilho foi observado num compositor real;
-o motor, os gatilhos, o consentimento e as permissões são `unit-tested`. Ver ADR-0009.
+**Disparos observados em execução real (2026-11-29):** em Plasma Wayland, com perfil e base de
+dados isolados, **`Início de sessão`** executou uma vez por arranque da aplicação (não por login
+do sistema, nem ao gravar outra automatização, nem ao abrir uma segunda instância);
+**`Ficheiro criado`** executou uma vez por ficheiro novo, não duplicou com notificações repetidas
+da pasta e voltou a executar depois de apagar e recriar o ficheiro; **`Temporizador`** executou
+a cada 60 s. Alterar a configuração revoga o consentimento e bloqueia os disparos seguintes,
+embora uma execução já iniciada termine; gravações e fechos não acumulam timers nem observadores.
+Evidência com horas, IDs e estados em `docs/evidence/p10-automation-triggers.md`. Ainda
+`unverified` na sessão real: os rótulos de estado em **Gatilhos registados** (a árvore de
+acessibilidade falhou) e a reentrância do temporizador com intervalo inferior a 60 s, que é
+`unit-tested`. Ver ADR-0009.
 
 ## 8. Resolução de problemas
 
