@@ -1245,3 +1245,51 @@ exige `type:"application"` (não `"desktop"`) e IDs de entrada únicos; um prime
 valores errados produziu `Acção desconhecida: desktop` e `UNIQUE constraint failed:
 launch_entries.id`, sem tocar na base real (dados isolados). Ambos os casos estão agora
 registados em `docs/INTEGRATION_PROCEDURE.md`.
+
+## Fase 10 — inventário real com duas saídas em KWin virtual (Task 5, 2026-11-29)
+
+**Rótulo: `virtual`** (compositor/script reais, ecrãs virtuais). Não é `actual
+compositor verification` e não prova dois monitores físicos. Procedimento reproduzível em
+`docs/INTEGRATION_PROCEDURE.md`, §6; evidência integral em
+`docs/evidence/p10-two-output-kwin-virtual.md` e
+`docs/evidence/p10-two-output-list-displays.log`.
+
+Comandos executados (HEAD `4ff8949`, sem alterações de código):
+
+```text
+dbus-run-session -- bash -c '<dbus> > /tmp/opencode/p10-dbus; echo $$ > /tmp/opencode/p10-kwin.pid;
+  XDG_RUNTIME_DIR=/tmp/opencode/p10-runtime XDG_CONFIG_HOME=/tmp/opencode/p10-config
+  XDG_DATA_HOME=/tmp/opencode/p10-data
+  exec kwin_wayland --virtual --output-count 2 --width 1280 --height 800
+       --socket p10-kwin --no-lockscreen > /tmp/opencode/p10-kwin.log 2>&1'
+```
+
+KWin PID 37404, D-Bus `unix:path=/tmp/dbus-oADVQcOtAE,guid=<omitido>`, socket
+`/tmp/opencode/p10-runtime/p10-kwin`. O MCP foi ligado com `session_connect` e o caminho
+absoluto do socket (o nome `p10-kwin` não é encontrado fora de `/run/user/1000`).
+
+- `wayland-info -i wl_output`: duas saídas, `Virtual-0` a (0,0) e `Virtual-1` a (1280,0),
+  1280x800, escala 1.
+- `build/dev/bin/tst_window_protocol liveListDisplaysReturnsNonInventedInventory -vs` com
+  `LINUXCONTEXT_LIVE_KWIN=1`, `LINUXCONTEXT_LIVE_DISPLAY_COUNT=2` e XDG dirs isolados:
+  **3 execuções, todas `PASS`, `Totals: 3 passed, 0 failed`**. Inventário:
+  `Virtual-0`/`Virtual-1`, 1280×800, `scale:1`, `desktopCount:1`, `serialNumber:""` em ambos.
+  O teste rejeita nomes duplicados/inventados, valores não positivos, contagem diferente
+  da fornecida pelo harness e `outputName` de janela ausente do inventário.
+- `dbus-monitor --session` capturou o `PushResult` bruto do protocolo v2:
+  `{"status":"ok",...,"displays":[{"name":"Virtual-0","serialNumber":"","width":1280,"height":800,"scale":1,"desktopCount":1},{"name":"Virtual-1", ...}]}`.
+  Um `list` logo a seguir devolveu `"displays":[]` — nenhum inventário inventado.
+- Aplicação real `build/dev/bin/linux-context` (PID 37567, XDG dirs isolados): captura
+  `p10-two-output-backend-ready.png` mostra `Backend kwin-wayland pronto` num workspace
+  2560x800. O AT-SPI da aplicação não foi inspeccionado nesta sessão.
+- Estabilidade/identidade: os mesmos nomes em três execuções, incluindo depois de
+  `kscreen-doctor output.Virtual-0.position.1280,0 output.Virtual-1.position.0,0`
+  trocar as posições no compositor isolado. A precedência do nome sobre o índice está
+  coberta por `outputResolutionPrefersIdentityThenIndex` (`unit-tested`) e pela evidência
+  real anterior de `move` por `outputName` (`p32-two-outputs-final-geometry.log`); a
+  ordem numérica dos ecrãs não mudou nesta observação.
+
+Limpeza: `session_stop`, PIDs da aplicação/KWin isolado terminados por PID, socket removido;
+a sessão Wayland do utilizador não foi alterada. Não verificado: dois monitores físicos,
+serial não vazio, escala mista, ordem numérica dos ecrãs, desconexão/reconexão e restauro
+por perfil com duas saídas.
