@@ -65,9 +65,13 @@ Comandos e saídas completos de build, estática e validadores em `docs/TESTING.
   `listDisplays` e restauro por perfil, verificados apenas num ecrã físico. Janelas GTK,
   XWayland e transitórias com perfis e troca real entre vários desktops também permanecem
   por validar.
-- Disparo automático de gatilhos de automatização num compositor real; conflito real de
-  atalho entre processos; alterações no kcm do Plasma
-  enquanto a aplicação corre; menu em tema escuro/escala 150 % e navegação por setas.
+- Disparo automático de gatilhos de automatização num compositor real **até Fase 10**; na Fase 10
+  Task 7 `SessionStart`, `FileAppeared` e `Timer` dispararam na aplicação real em Plasma Wayland
+  live, com histórico SQLite bruto em `docs/evidence/p10-automation-triggers.md` (`actual
+  compositor verification` para esses casos; rótulos de UI, reentrância < 60 s e alguns sub-casos
+  continuam `unverified`/`unit-tested`). Continuam por verificar: conflito real de atalho entre
+  processos (só `virtual`/`unit-tested` na Task 8), alterações no kcm do Plasma enquanto a
+  aplicação corre, menu em tema escuro/escala 150 % e navegação por setas.
 - Sway/i3, Hyprland e GNOME: apenas adaptadores **de investigação** e testes com
   servidor IPC falso (`unit-tested`), sem prova de conceito em sessão real. Nenhum é
   seleccionado em produção. Plasma X11 e outros ambientes: `por validar`.

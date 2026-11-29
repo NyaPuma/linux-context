@@ -46,8 +46,10 @@ A automação de janelas deve ser testada com o KWin real. Não aceitar sucesso 
 - [ ] Texto longo e traduções maiores — texto longo exercitado; traduções alternativas `unverified`.
 - [ ] Escala de interface e ecrã pequeno — 150 % e ecrã pequeno não revalidados.
 - [x] Navegação completa por teclado (36 passos de `Tab` medidos na Fase 10 Task 9).
-- [x] Foco visível e ordem de tabulação coerente — ordem observada por AT-SPI; indicador visual em cada passo `unverified`.
-- [x] Leitor de ecrã e nomes acessíveis — nomes/descrições e estados lidos por AT-SPI; leitor de ecrã físico `unverified`.
+- [x] Ordem de tabulação coerente — 36 passos de `Tab` com nomes acessíveis observados por AT-SPI em KWin virtual (Task 9).
+- [ ] Indicador visual de foco em cada passo — `unverified` (não medido; a ordem de tabulação acima não implica foco visível confirmado).
+- [x] Nomes/descrições/estados acessíveis lidos por AT-SPI em KWin virtual (Task 9) — inclui as descrições acrescentadas aos botões de remoção.
+- [ ] Leitor de ecrã físico — `unverified`; apenas a árvore AT-SPI foi inspeccionada, sem leitor de ecrã real.
 - [x] Estados vazio, carregamento, erro e sucesso (capturas `p9-*`, `p10t9-*`; carregamento/erro em fases anteriores).
 - [x] Sem clipping nem sobreposição (nome longo de 61 caracteres lido por inteiro).
 - [x] Captura de ecrã guardada para comparação quando útil (`docs/screenshots/`).
@@ -168,8 +170,9 @@ em `/usr/lib/qt6/bin/qmllint` e foi executado com 0 erros na Fase 9/Task 6 e na 
 (`unsupported option '-p'`), tendo sido usado `clazy-standalone`; o módulo Python `yaml` não está
 disponível localmente (`ModuleNotFoundError`), pelo que os ficheiros YAML não foram validados por
 parser nesta máquina; GitHub Actions, build Flatpak, assinatura de artefactos e revisão de licenças
-de terceiros não foram executados (exigem ambiente, decisão ou credenciais). As fases 7-8 da
-roadmap mantêm-se em aberto.
+de terceiros não foram executados (exigem ambiente, decisão ou credenciais). Naquela data as
+fases 7-8 da roadmap estavam em aberto; **ambas foram depois fechadas** — ver `docs/ROADMAP.md`
+(«Fase 7 — portabilidade» e «Fase 8 — preparação para lançamento»). A publicação continua bloqueada.
 
 ## Fase 3.1 — restauro fiável de janelas (2026-11-27)
 
@@ -1474,7 +1477,13 @@ Evidência integral em `docs/evidence/p10-theme-a11y.md`, transcrição AT-SPI e
   produção isso não é pequeno nem estável. Nenhuma suíte QML foi adicionada e nenhum teste
   foi enfraquecido.
 - Verificação: `/usr/lib/qt6/bin/qmllint src/qml/*.qml` → 0 erros, 786 avisos (784 antes,
-  +2 `unqualified` das novas chamadas `i18n`); `cmake --build --preset dev` + `ctest --preset
-  dev` **22/22** (17,27 s); `cmake --build --preset release` + `ctest --preset release` **22/22**
-  (20,42 s). CI remoto: `https://github.com/NyaPuma/linux-context/actions/runs/46283717225`
+  +2 `unqualified` das novas chamadas `i18n`). Duas execuções locais distintas em 2026-11-29,
+  ambas **22/22**, não confundidas entre si:
+  - **Execução A** (imediatamente após a alteração QML): `cmake --build --preset dev` regenerou a
+    cache e `ctest --preset dev` → 22/22 em **17,27 s**; `cmake --build --preset release` e
+    `ctest --preset release` → 22/22 em **20,42 s**.
+  - **Execução B** (verificação final do branch, com os binários já compilados):
+    `cmake --build --preset dev`/`release` → `ninja: no work to do.`; `ctest --preset dev` →
+    22/22 em **19,85 s**; `ctest --preset release` → 22/22 em **17,12 s**.
+  CI remoto: `https://github.com/NyaPuma/linux-context/actions/runs/46283717225`
   (`success`, 19/19 passos, `headSha=e8e2268`) — baseline anterior a esta fase, não reexecutado.
