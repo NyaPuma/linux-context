@@ -38,7 +38,10 @@ versionados.
 
 Na Fase 9 (Task 8, 2026-11-29) o workflow `.github/workflows/ci.yml` passou a configurar, compilar
 e testar também o preset `release`; as execuções locais dos dois presets voltaram a **21/21**, com
-um build release completo (76 alvos). A execução no GitHub Actions continua `unverified`.
+um build release completo (76 alvos). A Fase 10 acrescentou o harness JS ao CTest e as execuções
+locais passaram a **22/22**. A execução remota daquele baseline terminou 19/19 passos `success`
+(`https://github.com/NyaPuma/linux-context/actions/runs/46283717225`), mas **precede os commits
+desta fase**; nenhuma nova run foi pedida.
 
 ## 2. Formatação e análise estática
 
@@ -171,7 +174,7 @@ compositor nem um ecrã físico a dois monitores. O detalhe item a item está em
 
 | Bloqueio / critério | Classificação | Evidência da Fase 9 e limite |
 |---|---|---|
-| Build/teste dev + release e verificações locais do CI | `verified` | 21/21 em cada preset; passos locais do workflow (qmllint, manifestos, metadados) executados. GitHub Actions não correu localmente. |
+| Build/teste dev + release e verificações locais do CI | `verified` | 21/21 na RC e 22/22 após a Fase 10 em cada preset; passos locais do workflow (qmllint, manifestos, metadados) executados. O CI remoto só tem a run baseline `46283717225` (19/19, anterior a esta fase), não uma execução do código actual. |
 | Rascunho atómico, `0700`/`0600`, migração 7/repetição, gatilhos e custo de consentimento | `verified` (`unit-tested`) | Tasks 1–5; rollback por gatilho SQLite, symlink rejeitado e `strace`, repetição após reinício com consentimento corrente, 0,115 ms/leitura. |
 | Ciclo real em Plasma Wayland | `verified` (`actual compositor verification`) | Task 7: novos IDs/PIDs, geometria exacta e logs D-Bus em `docs/evidence/p7-real-kwin-*.log`. |
 | `listDisplays` e restauro por perfil | `partial` | Task 7 num único ecrã (`eDP-1`, serial vazio, `desktopCount:1`, 5 regras); por auto-selecção e por ID. |

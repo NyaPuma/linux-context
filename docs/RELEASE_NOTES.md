@@ -1,6 +1,6 @@
 # Notas de versão — Linux Context 0.1.0
 
-- Data: 2026-11-28
+- Data: 2026-11-29 (actualizado com a release candidate e a Fase 10; sem alteração de versão)
 - Estado: **pré-visualização técnica**, não versão final. Número de versão mantido por
   decisão explícita; não há artefactos publicados, assinados ou pacotes nativos.
 - Ambiente de validação: CachyOS/Arch, Qt 6.12.1, KDE Frameworks 6.32.0, Plasma Wayland,
@@ -18,10 +18,11 @@ confirmação, atalho local); atalhos globais por contexto com `KF6::GlobalAccel
 automatizações com variáveis, condições, gatilhos com consentimento, permissões e
 histórico; API de plugins declarativa e CLI `plugin_tool`; instância única, limites D-Bus
 e permissões `0600` em SQLite/KConfig (best-effort: se `QFile::setPermissions` falhar, regista
-o aviso `Falha ao aplicar 0600: <caminho>` e continua).
+o aviso `Falha ao aplicar 0600: <caminho>` e continua). A Fase 9 acrescentou pasta de dados
+`0700` com symlink rejeitado e falha explícita (ADR-0012 A2).
 
-Qualidade nesta versão: `ctest --preset dev` **21/21** (confirmado nas Tasks 1 e 2 da
-Fase 8; 21/21 também em dev e release no fecho da Fase 7); teste completo de upgrade de
+Qualidade nesta versão: `ctest --preset dev` **21/21** na Fase 8 (e **22/22** em dev e release
+após a Fase 10 acrescentar o harness JS ao CTest); teste completo de upgrade de
 uma base de dados v1 representativa até v6 e de rollback em linha de layout corrompida;
 auditoria de dependências com saída real de `pacman -Qi` em `docs/DEPENDENCIES.md`.
 Comandos e saídas completos de build, estática e validadores em `docs/TESTING.md` e
@@ -49,6 +50,13 @@ Comandos e saídas completos de build, estática e validadores em `docs/TESTING.
   selecção automática e por ID) foram verificados num **único ecrã físico** (`eDP-1`,
   serial vazio), com geometria exacta e captura da mensagem «Disposição guardada.»
   (`p7-01-capture-success-real.png`, `docs/evidence/p7-real-kwin-*.log`).
+- **Fase 10 (2026-11-29):** `verified` — inventário/restauro multi-saída em KWin **virtual**,
+  gatilhos automáticos na aplicação real, conflito/persistência de atalhos com diálogo de
+  confirmação, matriz de temas amostrada em Wayland live e descrições AT-SPI nos botões de
+  remoção. `unverified` — dois monitores físicos, escala mista, `outputSerial` não vazio,
+  `Weak`/`Probable`/ambiguidade em sessão real, kcm em execução, QuickTest/pixel-diff e nova
+  execução do CI. A run `https://github.com/NyaPuma/linux-context/actions/runs/46283717225`
+  (19/19 `success`) precedeu estes commits. Nenhuma versão, tag ou publicação alterada.
 
 ## Capacidades por validar (não reivindicar como suporte)
 

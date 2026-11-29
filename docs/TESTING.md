@@ -1,7 +1,8 @@
 # Testes e validação
 
-> A QA final da Fase 6 está registada no fim deste ficheiro (secção «Fase 6 — conclusão da
-> extensibilidade»). As secções anteriores são o histórico das fases 0–5.
+> As secções de evidência mais recentes ficam no fim deste ficheiro: Fase 9 (Task 7), Fase 10
+> (Tasks 5–9). As secções anteriores são o histórico das fases 0–6; a QA final da Fase 6 está
+> na secção «Fase 6 — conclusão da extensibilidade».
 
 ## Camadas de teste
 
@@ -41,15 +42,15 @@ A automação de janelas deve ser testada com o KWin real. Não aceitar sucesso 
 
 ## Critérios para uma alteração visual
 
-- [ ] Tema claro e escuro.
-- [ ] Texto longo e traduções maiores.
-- [ ] Escala de interface e ecrã pequeno.
-- [ ] Navegação completa por teclado.
-- [ ] Foco visível e ordem de tabulação coerente.
-- [ ] Leitor de ecrã e nomes acessíveis.
-- [ ] Estados vazio, carregamento, erro e sucesso.
-- [ ] Sem clipping nem sobreposição.
-- [ ] Captura de ecrã guardada para comparação quando útil.
+- [x] Tema claro e escuro (Fase 9 Task 6; Fase 10 Task 9 — não se afirma correcção do `Light`).
+- [ ] Texto longo e traduções maiores — texto longo exercitado; traduções alternativas `unverified`.
+- [ ] Escala de interface e ecrã pequeno — 150 % e ecrã pequeno não revalidados.
+- [x] Navegação completa por teclado (36 passos de `Tab` medidos na Fase 10 Task 9).
+- [x] Foco visível e ordem de tabulação coerente — ordem observada por AT-SPI; indicador visual em cada passo `unverified`.
+- [x] Leitor de ecrã e nomes acessíveis — nomes/descrições e estados lidos por AT-SPI; leitor de ecrã físico `unverified`.
+- [x] Estados vazio, carregamento, erro e sucesso (capturas `p9-*`, `p10t9-*`; carregamento/erro em fases anteriores).
+- [x] Sem clipping nem sobreposição (nome longo de 61 caracteres lido por inteiro).
+- [x] Captura de ecrã guardada para comparação quando útil (`docs/screenshots/`).
 
 ## Execução
 
@@ -93,8 +94,9 @@ Total Test time (real) = 0.94 sec
 ### Sintaxe e formatação
 
 - `cmake --build --preset dev` — OK, incluindo `qmlcachegen` para `Main.qml`.
-- `qmllint` — indisponível neste ambiente (`command -v qmllint` não encontra o executável);
-  a validação QML foi feita pelo compilador de cache e pela execução real.
+- `qmllint` — afirmação histórica da Fase 5: `command -v qmllint` não encontrava o executável.
+  **Corrigido e verificado depois:** `/usr/lib/qt6/bin/qmllint` existe e foi executado na
+  Fase 9 (Task 6) e na Fase 10 (Task 9); ver «Limitações» abaixo e as secções de evidência.
 - `git clang-format HEAD -- '*.cpp' '*.h'` — aplicado apenas às linhas alteradas.
 
 ### Interface em Plasma Wayland real
@@ -159,8 +161,10 @@ python3 JSON check (CMakePresets.json)             -> OK
 git clang-format --diff HEAD                        -> "clang-format did not modify any files"
 ```
 
-Limitações verificadas, não presumidas: `qmllint` e `flatpak-builder` não estão instalados
-(`command -v` não encontra os executáveis); o wrapper `clazy` 1.17 não aceita `-p`/`--quiet`
+Limitações verificadas, não presumidas naquela data: `qmllint` e `flatpak-builder` não estavam
+instalados (`command -v` não encontrava os executáveis) — `qmllint` passou a estar disponível
+em `/usr/lib/qt6/bin/qmllint` e foi executado com 0 erros na Fase 9/Task 6 e na Fase 10/Task 9;
+`flatpak-builder` continua ausente; o wrapper `clazy` 1.17 não aceita `-p`/`--quiet`
 (`unsupported option '-p'`), tendo sido usado `clazy-standalone`; o módulo Python `yaml` não está
 disponível localmente (`ModuleNotFoundError`), pelo que os ficheiros YAML não foram validados por
 parser nesta máquina; GitHub Actions, build Flatpak, assinatura de artefactos e revisão de licenças
@@ -1439,3 +1443,38 @@ Evidência integral, com comandos, PIDs, buses, sequências e capturas:
   estado depois em `docs/evidence/p10t8-real-bus-after.txt` (sem dump «antes»).
 - Limite honesto: nada disto é validação em monitor físico; o KWin virtual é compositor e
   daemon reais para semântica de atalho, mas permanece rotulado `virtual`.
+
+## Fase 10, Task 9 — temas, AT-SPI e QuickTest (2026-11-29)
+
+HEAD de entrada `9a832bf`. Única alteração de produto: `Accessible.description` nos botões
+«Remover perfil» e «Remover regra do utilizador» de `src/qml/LayoutEditor.qml` (a11y-only).
+Evidência integral em `docs/evidence/p10-theme-a11y.md`, transcrição AT-SPI em
+`docs/evidence/p10t9-a11y-transcript.log` e capturas `docs/screenshots/p10t9-*.png`.
+
+- `actual compositor verification` para a **observação visual** em Plasma Wayland live, um
+  ecrã físico `eDP-1`, `XDG_CONFIG_HOME`/`XDG_DATA_HOME` isolados, estilo `org.kde.desktop`
+  (Fusion apenas como comparação opcional). Cobertura exigida: `BreezeLight`+`System`,
+  `BreezeDark`+`System`, preferência explícita `Light` com esquema global escuro e mudança em
+  runtime `System`→`Dark` com a aplicação aberta. `TextField`, `SpinBox`, `ComboBox`, botões e
+  diálogos foram capturados em estados vazio e povoado. O fundo dos campos **não mudou** em
+  nenhuma combinação; o sintoma histórico do tema `Light` não se reproduziu e **não é afirmado
+  como corrigido**. Sem pixel-diff e sem leitor de ecrã real.
+- `virtual` para AT-SPI: a árvore falhou na sessão live (`AT-SPI2 worker exited (status -6)`);
+  usou-se um KWin isolado com `at-spi2-registryd` no mesmo bus (padrão da Task 8). Nomes e
+  descrições presentes nos botões de remoção (antes: `description:""`), estados
+  `enabled`/`disabled` coerentes, 36 passos de `Tab` com nomes acessíveis, diálogo modal
+  «Remover contexto» com `Close`→`Cancelar`→`Remover`, cancelamento com foco devolvido ao
+  botão de origem. As remoções gravadas **não** pedem confirmação (comportamento existente) e
+  o foco depois da remoção cai num painel sem nome — não há reposição explícita.
+- `unverified`: QuickTest. `Qt6::QuickTest` compila e um teste mínimo passa
+  (`docs/evidence/p10t9-quicktest/`), mas instanciar `LayoutEditor.qml` sem o wiring de
+  `src/main.cpp` produz `ReferenceError` para `i18n`, `workspaceModel` e `settingsModel`; o
+  módulo `org.linuxcontext.app` está compilado no executável. Um teste estável exigiria
+  reproduzir nove context properties + KLocalization no alvo de teste — sem mudanças de
+  produção isso não é pequeno nem estável. Nenhuma suíte QML foi adicionada e nenhum teste
+  foi enfraquecido.
+- Verificação: `/usr/lib/qt6/bin/qmllint src/qml/*.qml` → 0 erros, 786 avisos (784 antes,
+  +2 `unqualified` das novas chamadas `i18n`); `cmake --build --preset dev` + `ctest --preset
+  dev` **22/22** (17,27 s); `cmake --build --preset release` + `ctest --preset release` **22/22**
+  (20,42 s). CI remoto: `https://github.com/NyaPuma/linux-context/actions/runs/46283717225`
+  (`success`, 19/19 passos, `headSha=e8e2268`) — baseline anterior a esta fase, não reexecutado.

@@ -188,9 +188,11 @@ nenhuma captura nova foi feita na Task 5. Nenhuma captura mostra restauro por pe
 automáticos a disparar ou dois monitores físicos. Decisões em ADR-0007, ADR-0008 e
 `docs/decisions/ADR-0009-automation-completion.md`, disposição dos achados em
 `docs/SECURITY_AUDIT.md` e graus de evidência em `docs/capability-matrix.md`. **Não** foram
-executados localmente um build Flatpak nem o workflow do GitHub Actions; `listDisplays`, o restauro
-por perfil e os gatilhos automáticos não correram num compositor real, e dois monitores físicos,
-escala mista e janelas GTK/XWayland/transitórias permanecem por validar.
+executados localmente um build Flatpak nem o workflow do GitHub Actions. `listDisplays` e o
+restauro por perfil correram em KWin real num ecrã (Fase 9, Task 7); os gatilhos automáticos
+não correram num compositor real naquela entrega e passaram a ter evidência real na Fase 10,
+Task 7. Dois monitores físicos, escala mista e janelas GTK/XWayland/transitórias permanecem por
+validar.
 
 A Fase 6 fechou em 2026-11-28 com `cmake --preset dev && cmake --build --preset dev -j 4 &&
 ctest --preset dev --output-on-failure` (**19/19**, 7,06 s) e o equivalente `release` (**19/19**,
@@ -228,7 +230,8 @@ de artefactos/`git tag -s`, build Flatpak, CI remoto, validação YAML local nem
 distribuições — razões em `docs/RELEASE_PROCESS.md`. Comandos e saídas em `docs/TESTING.md`.
 
 A Fase 9 (release candidate) fechou a preparação técnica em 2026-11-29 sem alterar identidade nem
-versão: `ctest --preset dev` e `ctest --preset release` continuam **21/21**; o rascunho de layout
+versão: `ctest --preset dev` e `ctest --preset release` tinham **21/21** nessa data (a Fase 10
+acrescentou o harness JS ao CTest e a suíte passou a **22/22** nos dois presets); o rascunho de layout
 passou a gravar-se numa transacção, a pasta de dados a `0700` (symlink rejeitado) e os ficheiros
 SQLite/KConfig a `0600` sem mudar o `umask`; a migração 7 permite repetir execuções guardadas após
 reinício com o consentimento actual; os gatilhos foram endurecidos e as leituras síncronas de
@@ -240,6 +243,22 @@ não foi executado no GitHub. **Não** há evidência para dois monitores físic
 nem mudança visual atribuível à paleta do tema `Light`. Classificação item a item em
 `docs/RELEASE_CHECKLIST.md` e `docs/RELEASE_PROCESS.md`; decisões em ADR-0012; comandos e capturas
 em `docs/TESTING.md`. Nenhuma tag, assinatura ou publicação foi feita.
+
+A Fase 10 (2026-11-29) fechou as lacunas de integração sem funcionalidades novas: inventário
+`listDisplays` com duas saídas **virtuais** e restauro multi-saída (auto e por ID, com
+negativos) em `docs/evidence/p10-two-output-kwin-virtual.md`; disparos `SessionStart`/
+`FileAppeared`/`Timer` na aplicação real com histórico SQLite em
+`docs/evidence/p10-automation-triggers.md`; conflito e persistência reais de `KGlobalAccel` com
+confirmação pelo diálogo em `docs/evidence/p10t8-global-shortcuts.md`; e matriz de temas, AT-SPI
+das remoções e bloqueio do QuickTest em `docs/evidence/p10-theme-a11y.md`. `ctest` passou a
+**22/22** em dev e release; `qmllint` executou com 0 erros. **`verified`**: combinações de tema
+amostradas em Wayland live, nomes/descrições/estados/foco dos botões de remoção (em KWin
+isolado com AT-SPI), persistência e limpeza de atalhos. **`unverified`**: dois monitores físicos,
+escala mista, `outputSerial` não vazio, `Weak`/`Probable`/ambiguidade em sessão real, mudança de
+atalho por kcm em execução, suíte QuickTest/pixel-diff e nova execução do CI remoto. A run
+`https://github.com/NyaPuma/linux-context/actions/runs/46283717225` terminou com 19/19 passos
+`success`, mas **precede os commits desta fase** e não é prova do código actual. Versão,
+identidade, tag e publicação mantêm-se inalterados.
 
 A revisão 0.1.0 corrigiu a utilização de `signals`/`slots`/`emit` incompatível com `QT_NO_KEYWORDS`
 (usar `Q_SIGNALS`, `Q_SLOTS` e `Q_EMIT`) e a inclusão explícita de `QQmlContext`. Ver `docs/BUILD_FIXES.md`.

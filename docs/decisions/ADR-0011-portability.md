@@ -74,6 +74,8 @@ achados da revisão do backend Sway, um do Hyprland e a ausência de QA estátic
    A ausência de D-Bus no GNOME é garantida pelo código e pelo teste de callbacks síncronos;
    **não** foi observada com um barramento espião.
 8. **Próximos passos de POC (fora desta fase, sem iniciar a Fase 8):**
+   > **Superseded by ADR-0012:** a preparação da Fase 8 fechou; a publicação continua bloqueada e
+   > nenhuma POC de Sway/Hyprland/GNOME foi executada.
    - Sway: abrir sessão Sway real, confirmar `window_properties`/outputs e a estabilidade de IDs;
      só depois propor um conjunto restrito de `RUN_COMMAND` em sessão isolada.
    - Hyprland: abrir sessão real, comparar o esquema actual de `clients`/`monitors`/`workspaces`
@@ -101,6 +103,8 @@ achados da revisão do backend Sway, um do Hyprland e a ausência de QA estátic
   Task 4 e os resultados estão em `docs/TESTING.md` e `docs/evidence/phase7-final-qa.log`.
 - Os adaptadores continuam `unverified` na matriz até POC real; a Fase 8 (lançamento) não deve
   começar antes dessas provas.
+  > **Superseded by ADR-0012:** preparação da Fase 8 concluída; publicação/tag continuam bloqueados
+  > e os adaptadores não-KWin permanecem `unverified`.
 
 ## Verificação
 

@@ -19,13 +19,20 @@
   Acrescenta a Fase 9 neste worktree (Tasks 1–8): gravação atómica do rascunho, pasta de dados
   `0700` com symlink rejeitado, migração 7 para repetição após reinício com consentimento actual,
   gatilhos endurecidos, paleta QML declarativa e CI completo; decisões em ADR-0012.
+  Acrescenta a Fase 10 neste worktree (Tasks 1–9): cooldown de recusas, revalidação de cache de
+  atalho, validação de `userRuleId`, `DELETE` escopado por workspace, `listDisplays` real em
+  KWin virtual, gatilhos executados em sessão real e duas `Accessible.description` a11y-only nos
+  botões de remoção. Sem nova dependência, privilégio, root, rede, telemetria, identidade ou
+  comportamento de confirmação; decisões em
+  `docs/superpowers/specs/2026-11-29-desktop-integration-design.md`.
 - Método: revisão estática dirigida ao código, com verificação do comportamento em tempo de
   execução já registada nas fases anteriores (sessão Plasma Wayland real com KWin 6.8.3, incluindo
   KWin virtual com dois ecrãs) e nos testes automáticos (16/16 em dev e release na QA da Fase 4).
   A Fase 4 é `unit-tested` e a interface do editor foi vista em Wayland real; `listDisplays` e o
   restauro por perfil não foram exercitados num compositor real até Fase 9 (ver §Fase 9: um ecrã
   físico, `eDP-1`, serial vazio). A Fase 5 é `unit-tested`
-  (17/17 alvos em dev e release; `automation-engine` 32 casos e `automation-triggers` 12 casos)
+  (17/17 alvos em dev e release; `automation-engine` 32 casos e `automation-triggers` 12 casos;
+  15 slots após a Fase 9 Task 5)
   e o editor foi exercitado em Plasma Wayland real na Task 4; os gatilhos automáticos não foram
   observados a disparar no compositor.
   A Fase 7 é `unit-tested` contra servidores IPC falsos (21/21 alvos em dev e release) e revista
@@ -519,7 +526,7 @@ significa evidência observada; `Aceite` é uma decisão de MVP, não uma confir
 | 5.1 | `repeat()` não funciona para runs de sessões anteriores do motor | **Corrigido na RC (Fase 9, Task 3)** | Migração 7 persiste `source_workspace_id`/`source_automation_id`; `repeatWorksAfterEngineRestart()` passa com novo UUID. Consentimento e `enabled` são sempre lidos da automatização actual da BD; histórico legado sem origem falha fechada (ADR-0012 §B1). |
 | 5.1 | Repetição de rascunho recusada | Decisão de segurança | Sem registo gravado não há como reavaliar consentimento/permissões; mensagem «Guarde a automatização primeiro.» (`draftRepeatIsRefusedInProduction`). |
 | 5.1 | `setDesktop` sem backend; sem execução de plugins | Fora do âmbito / Verificado como falha explícita | A acção pede confirmação e falha com «troca de área de trabalho indisponível». Plugins continuam declarativos; os atalhos globais da Fase 6 existem mas não executam automatizações directamente — passam pelo mesmo diálogo de confirmação (§5.2). |
-| 5.1 | Gatilhos automáticos não observados no compositor | `unverified` | `unit-tested` (12 casos em `automation-triggers`) e lista de registos visível na interface em Wayland real (`p5-automation-*.png`, capturas da Task 4); nenhum disparo automático foi provocado em Plasma Wayland nesta task. |
+| 5.1 | Gatilhos automáticos não observados no compositor | **`verified` na Fase 10 Task 7** (o texto `unverified` é histórico da Task 5) | `unit-tested` (12 casos na Fase 5, 15 slots após a Task 5 da Fase 9) e lista de registos visível na interface em Wayland real (`p5-automation-*.png`); na Fase 10 foram observados `SessionStart`/`FileAppeared`/`Timer` na aplicação real com histórico SQLite (`docs/evidence/p10-automation-triggers.md`). |
 | 5.1 | `clang-tidy` com compile DB original | Ferramenta / sem erro de código | Termina com código 1 apenas por `unknown argument: '-mno-direct-extern-access'` (flag GCC). Com a compile DB filtrada usada no CI, 0 erros; saídas reais em `docs/TESTING.md`. |
 
 Referências de linha desactualizadas foram corrigidas nesta secção (`activation_service.cpp`,
