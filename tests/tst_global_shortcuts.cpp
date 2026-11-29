@@ -83,6 +83,7 @@ class GlobalShortcutsTest final : public QObject {
     void duplicateInsideAppRejected();
     void externalConflictRejected();
     void unchangedSequenceIsNotAConflict();
+    void cachedSequenceStillRequiresKGlobalAccelValidation();
     void keptSequenceIsReadBack();
     void activationRequestedWithoutServiceCall();
     void dbusDispatchRequestsActivation();
@@ -152,11 +153,37 @@ void GlobalShortcutsTest::unchangedSequenceIsNotAConflict() {
     manager.sync({id});
     QVERIFY(manager.setShortcut(id, sequence(29)));
 
-    // A mesma sequência já é nossa: não deve voltar a ser verificada como conflito externo.
-    manager.externalConflict = true;
+    // Mesmo já cacheada, a sequência volta a ser validada; com o KGlobalAccel a confirmar
+    // a posse, o registo permanece idempotente.
+    QSignalSpy changedSpy(&manager, &GlobalShortcutManager::shortcutChanged);
     QVERIFY(manager.setShortcut(id, sequence(29)));
     QVERIFY(manager.errorMessage().isEmpty());
     QCOMPARE(manager.shortcut(id), canonical(sequence(29)));
+    QCOMPARE(changedSpy.count(), 1);
+}
+
+void GlobalShortcutsTest::cachedSequenceStillRequiresKGlobalAccelValidation() {
+    SeamManager manager;
+    const auto cleanup = qScopeGuard([&manager]() { manager.unregisterAll(); });
+    const QString id = uniqueWorkspaceId();
+    manager.sync({id});
+    QVERIFY(manager.setShortcut(id, sequence(33)));
+    QCOMPARE(manager.shortcut(id), canonical(sequence(33)));
+
+    // Mudança externa enquanto a app corre: o daemon deixa de confirmar a posse da tecla
+    // cacheada, pelo que a mesma sequência já não pode ser aceite pelo cache.
+    manager.externalConflict = true;
+    manager.keepsNothing = true;
+    QVERIFY(!manager.setShortcut(id, sequence(33)));
+    QCOMPARE(manager.errorMessage(),
+             QStringLiteral("Essa sequência está ocupada por outra aplicação."));
+
+    // Mesmo com disponibilidade confirmada, a leitura do valor gravado pode falhar.
+    manager.externalConflict = false;
+    manager.keepsNothing = true;
+    QVERIFY(!manager.setShortcut(id, sequence(33)));
+    QCOMPARE(manager.errorMessage(),
+             QStringLiteral("Não foi possível registar a sequência global."));
 }
 
 void GlobalShortcutsTest::keptSequenceIsReadBack() {
@@ -195,6 +222,11 @@ void GlobalShortcutsTest::dbusDispatchRequestsActivation() {
     const QString id = uniqueWorkspaceId();
     manager.sync({id});
     QVERIFY(manager.setShortcut(id, sequence(31)));
+
+    // O daemon considera a nossa própria tecla ocupada; ainda assim, a re-registação
+    // idempotente deve confirmar a posse pelo valor gravado.
+    QVERIFY(manager.setShortcut(id, sequence(31)));
+    QVERIFY(manager.errorMessage().isEmpty());
 
     QDBusInterface accel(QStringLiteral("org.kde.kglobalaccel"), QStringLiteral("/kglobalaccel"),
                          QStringLiteral("org.kde.KGlobalAccel"));
