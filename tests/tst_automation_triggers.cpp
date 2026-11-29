@@ -8,6 +8,7 @@
 #include "infrastructure/workspace_repository.h"
 
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QFileSystemWatcher>
@@ -320,6 +321,38 @@ class AutomationTriggersTest final : public QObject {
         QTest::qWait(200);
         QCOMPARE(finished.count(), 0);
         QVERIFY(fixture.launcher.targets.isEmpty());
+    }
+
+    void synchronousConsentChecksStayCheap() {
+        Fixture fixture;
+        QVERIFY2(fixture.valid, qPrintable(fixture.error));
+
+        Automation automation =
+            makeAutomation(QStringLiteral("consent-cost"), fixture.workspaceId,
+                           QStringLiteral("manual"), QStringLiteral("app-consent-cost"));
+        QVERIFY2(fixture.repository.saveAutomation(automation, &fixture.error),
+                 qPrintable(fixture.error));
+
+        // Mede o trabalho síncrono feito na thread da interface sem expor allowedNow() (privado):
+        // consentValid() e a leitura automations() ao SQLite que o dispatcher executa.
+        constexpr int iterations = 50;
+        QElapsedTimer timer;
+        timer.start();
+        bool ok = true;
+        for (int i = 0; i < iterations; ++i) {
+            const bool consent = fixture.engine.consentValid(fixture.workspaceId, automation.id);
+            QString error;
+            const QList<Automation> stored =
+                fixture.repository.automations(fixture.workspaceId, &error);
+            ok = ok && consent && error.isEmpty() && !stored.isEmpty();
+        }
+        const qint64 nanos = timer.nsecsElapsed();
+        const qint64 elapsedMs = nanos / 1'000'000;
+        const double averageMs = static_cast<double>(nanos) / 1'000'000.0 / (2 * iterations);
+        qDebug() << "consent lookup:" << elapsedMs << "ms total," << averageMs << "ms/leitura ("
+                 << iterations << "consentValid +" << iterations << "automations)";
+        QVERIFY(ok);
+        QVERIFY2(elapsedMs < 100, qPrintable(QString::number(elapsedMs)));
     }
 
     void timerOutOfRangeIsFlaggedAndValidFires() {
