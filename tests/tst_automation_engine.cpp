@@ -237,6 +237,57 @@ class AutomationEngineTest final : public QObject {
         QCOMPARE(launcher.targets, (QStringList{QStringLiteral("app-5")}));
     }
 
+    void refusedRunDoesNotConsumeCooldown() {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        Database database(directory.filePath(QStringLiteral("engine.sqlite3")));
+        QString error;
+        QVERIFY2(database.initialize(&error), qPrintable(error));
+        AutomationRepository history(&database);
+        QVERIFY2(history.initialize(&error), qPrintable(error));
+        WorkspaceRepository repository(&database);
+        QVERIFY2(repository.initialize(&error), qPrintable(error));
+        const auto workspace = repository.create(QStringLiteral("Cooldown"), QString(), &error);
+        QVERIFY2(workspace.has_value(), qPrintable(error));
+
+        FakeLauncher launcher;
+        AutomationEngine engine(&repository, &launcher, &history);
+        QSignalSpy finished(&engine, &AutomationEngine::runFinished);
+
+        const QString firstId = engine.saveAutomation(
+            workspace->id, {}, QStringLiteral("Inicial"), QStringLiteral("manual"),
+            encode(action(QStringLiteral("launch"), QStringLiteral("app-inicial"))));
+        QVERIFY2(!firstId.isEmpty(), qPrintable(engine.saveError()));
+        (void)engine.runSaved(workspace->id, firstId, false);
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 3000);
+        QCOMPARE(finished.at(0).at(0).value<AutomationRun>().status, QStringLiteral("Completed"));
+
+        Automation disabled =
+            automation(QStringLiteral("manual"),
+                       {action(QStringLiteral("launch"), QStringLiteral("app-recusada"))});
+        disabled.workspaceId = workspace->id;
+        disabled.enabled = false;
+        QVERIFY2(repository.saveAutomation(disabled, &error), qPrintable(error));
+
+        (void)engine.runSaved(workspace->id, disabled.id, false);
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 2, 3000);
+        const AutomationRun refusedRun = finished.at(1).at(0).value<AutomationRun>();
+        QCOMPARE(refusedRun.status, QStringLiteral("Refused"));
+        QVERIFY(refusedRun.log.join(u' ').contains(QStringLiteral("desactivada")));
+
+        disabled.enabled = true;
+        disabled.actions = {action(QStringLiteral("launch"), QStringLiteral("app-final"))};
+        QVERIFY2(repository.saveAutomation(disabled, &error), qPrintable(error));
+
+        (void)engine.runSaved(workspace->id, disabled.id, false);
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 3, 3000);
+        const AutomationRun thirdRun = finished.at(2).at(0).value<AutomationRun>();
+        QVERIFY(thirdRun.status != QStringLiteral("Refused"));
+        QVERIFY(!thirdRun.log.join(u' ').contains(QStringLiteral("cooldown")));
+        QCOMPARE(launcher.targets,
+                 (QStringList{QStringLiteral("app-inicial"), QStringLiteral("app-final")}));
+    }
+
     void setDesktopRequiresConfirmation() {
         QTemporaryDir directory;
         QVERIFY(directory.isValid());
