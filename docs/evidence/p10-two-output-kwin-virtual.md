@@ -159,9 +159,12 @@ O `/tmp/opencode/p10-runtime` ficou sem socket; a sessão Wayland do utilizador
 ## 6. Não verificado
 
 Dois monitores físicos, `outputSerial` não vazio, escala mista, alteração da ordem
-numérica dos ecrãs, desconexão/reconexão, restauro por perfil com duas saídas e a árvore
-AT-SPI da aplicação nesta sessão. O estado do backend foi verificado por captura, não por
-AT-SPI. Nenhum destes casos é apresentado como suporte validado.
+numérica dos ecrãs, desconexão/reconexão, restauro por perfil com **duas saídas físicas** e a
+árvore AT-SPI da aplicação **nesta sessão (Task 5)**. O estado do backend foi verificado por
+captura, não por AT-SPI. Nenhum destes casos é apresentado como suporte validado. O restauro
+por perfil com duas saídas **virtuais** foi verificado depois, com rótulo `virtual`, nas
+secções 7 e 8 (`docs/evidence/p10t6-two-output-restore-virtual.log`); continua `unverified`
+com dois monitores físicos.
 
 ## 7. Fase 10, Task 6 — restauro multi-saída (rótulo: `virtual`)
 
@@ -239,3 +242,51 @@ Artefactos: `p10t6-two-output-restore-virtual.log` (D-Bus bruto, PIDs, perfil),
 lançadas terminados por PID, `at-spi2-registryd` isolado e KWin isolado terminados,
 socket removido; a sessão Wayland do utilizador não foi tocada. Nada aqui é
 `actual compositor verification`: o rótulo é **`virtual`**.
+
+## 8. Fix round 1 — observação bruta após cada restauro e negativos (2026-11-29, `virtual`)
+
+Sessão isolada repetida (`p10t6r2-*`: KWin PID 40667, bus
+`unix:path=/tmp/dbus-c07CTlwIbR,…`, socket `/tmp/opencode/p10t6r2-runtime/p10t6r2-kwin`,
+`Virtual-0` (0,0) e `Virtual-1` (1280,0), 1280×800, escala 1). Todos os comandos e saídas
+brutas — `window_geometry`, AT-SPI, SQLite e `dbus-monitor` — estão no fim de
+`docs/evidence/p10t6-two-output-restore-virtual.log`; captura final:
+`p10t6r2-final-virtual.png`. Baseline `window_geometry({})` = `windows: []`.
+
+- Perfil `2959b2e5-834c-4d40-8f21-f3b31a9689dc` (`output_key=Virtual-0`, regras Konsole
+  `Virtual-0` (80,80), Dolphin `Virtual-1` (1360,180), aplicação `Virtual-0` (100,26)).
+- **Restauro automático:** comando v2 `7c7a86d1-…`; AT-SPI
+  `Disposição reposta: 3 janela(s) [backend: supported]`; `window_geometry` devolveu
+  Konsole `{208b701b-…}` (80,80) 740×560 e Dolphin `{7581b9a2-…}` (1360,180) 760×520.
+  A seguir, um `capture` bruto (`a348009e-…`) confirmou os **mesmos** IDs, PIDs 40995/40996,
+  x/y/w/h e `outputName` `Virtual-0`/`Virtual-1`.
+- **Restauro por ID** (`Restaurar este perfil`): comando `d5f133db-…`; mesmo rótulo e
+  geometria; `capture` bruto `44d507df-…` voltou a mostrar IDs/PIDs/geom/outputName.
+- **Ordem trocada** (`kscreen-doctor`): comando `7321ac85-…`; Konsole (1360,80) em
+  `Virtual-0`, Dolphin (80,180) em `Virtual-1`; `capture` bruto `e22a6e4f-…` confirmou
+  `outputName` por regra. Isto é verificação positiva de identidade, **não** uma falha.
+- **Negativos com texto exacto capturado:** selector em falta (Dolphin 40996 terminado)
+  `Falha ao repor janelas: tempo esgotado (20000 ms): janelas em falta: org.kde.dolphin
+  (p10t6r2-data — dolphin) (Aplicação em falta: org.kde.dolphin)`; ambiguidade (dois
+  Konsoles novos, sem ID legado) `… (Correspondência ambígua: org.kde.konsole
+  (phase10-integration : fish — konsole))`; `output_key=Virtual9` → `nenhum perfil
+  compatível ('Virtual-0': saída Virtual9 ausente)`; `width=1000` e `scale_percent=125`
+  → `nenhum perfil compatível ('Virtual-0': resolução/escala da saída Virtual-0 diferentes
+  do perfil)`. Em todos, a geometria observada antes/depois é idêntica e nenhum comando
+  `restore` novo foi emitido. A ambiguidade **não** se reproduziu enquanto o ID legado do
+  Konsole original estava presente (o restauro correu); por isso foram lançados dois
+  Konsoles novos para o exercitar.
+- **Limitação do negativo de saída em falta:** editar `output_key` mexe na identidade a
+  nível de **perfil**, não nas identidades `outputName` das **regras**. Esse caso não
+  exerce o defecto suspeito em `activation_service.cpp` e **não** é usado para justificar
+  a decisão de não alterar código: essa decisão assenta nos restauros com sucesso
+  (incluindo a troca de ordem) e nos comandos v2 com `outputName` por regra.
+- **Reconciliação:** os `windowAdded` com x=270/x=260 são as posições iniciais dadas pelo
+  KWin ao relançar; as posições trocadas (x=1400/x=200) foram `window_set_geometry`
+  explícitos posteriores, ambos com `observed` registado. No log antigo, o `x=45`/`x=8`
+  era artefacto de uma edição temporária do perfil durante os negativos, não a geometria
+  capturada; nesta repetição as regras ficaram sempre em x=80/1360/100 (verificadas no
+  SQLite após cada edição). O ID extra no log antigo era o segundo Konsole da ambiguidade
+  (e/ou o Dolphin relançado); nesta repetição todos os IDs/PIDs estão mapeados no log.
+- Cancelamento explícito, `Weak`/`Probable` e monitor ausente numa regra continuam apenas
+  `unit-tested`. Grau de evidência desta secção: **`virtual`**, nunca `actual compositor
+  verification`; dois monitores físicos e escala mista permanecem `unverified`.
