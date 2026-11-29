@@ -137,9 +137,9 @@ limitações em `docs/decisions/ADR-0009-automation-completion.md` e ADR-0012: i
 registos legados são recusados ao regravar (sem migração de saneamento), o aviso de consentimento
 é impreciso para uma automatização nova, `consentValid()` lê SQLite na thread da interface —
 medido em 0,115 ms/leitura e mantido de propósito —, rascunhos e runs legados sem origem não são
-repetíveis, e `setDesktop` continua sem backend. A próxima fase
-recomendada é a Fase 6 (atalhos globais e plugins com decisão de segurança explícita), sem
-iniciar GNOME/Sway/Hyprland nem execução de plugins.
+repetíveis, e `setDesktop` continua sem backend. Naquela data a próxima fase recomendada era a
+Fase 6; **Fase 6 e Fase 7 estão fechadas** e o trabalho corrente é a Fase 10, sem iniciar
+GNOME/Sway/Hyprland nem execução de plugins.
 
 ## Fase 6 — personalização e plugins
 
@@ -313,8 +313,9 @@ dois caminhos. Evidência em `docs/evidence/p7-real-kwin-{dbus,geometry}.log` e
 Nenhum suporte multi-monitor físico é reivindicado; a publicação, identidade e POCs de outros
 compositores permanecem como na Fase 8.
 
-**Estado RC (Tasks 1–8, 2026-11-29):** `ctest --preset dev` e `ctest --preset release` mantêm
-**21/21** (o número de alvos não mudou). A preparação técnica está concluída, mas a classificação
+**Estado RC (Tasks 1–8, 2026-11-29):** `ctest --preset dev` e `ctest --preset release` tinham
+**21/21** nessa data; a Fase 10 (Task 5) registou o harness JS no CTest e a suíte passou a
+**22/22** em dev e release. A preparação técnica está concluída, mas a classificação
 honesta é **parcial**: verified para persistência/permissões/repetição/gatilhos (`unit-tested`) e
 para o ciclo real num ecrã; partial para o tema `Light` e para os casos de matching em sessão real;
 blocked/unverified para dois monitores físicos, escala mista, `outputSerial` não vazio, outros
@@ -340,3 +341,21 @@ publicação; versão `0.1.0` inalterada.
 - [x] `ctest --preset dev` em `2fc8f92`: **22/22** (sem alterações de código; Task 6).
       Evidência em `docs/evidence/p10-two-output-kwin-virtual.md` §7 e
       `docs/evidence/p10t6-*.png`/`p10t6-two-output-restore-virtual.log`.
+- [x] Gatilhos automáticos (`SessionStart`/`FileAppeared`/`Timer`) observados na aplicação real
+      com base SQLite isolada e histórico determinístico — `actual compositor verification`
+      (Task 7, `docs/evidence/p10-automation-triggers.md`).
+- [x] Atalhos globais reais: conflito inter-processos e duplicado rejeitados, persistência após
+      reinício do daemon e activação sempre pelo diálogo de confirmação — `virtual`/`unit-tested`
+      (Task 8, `docs/evidence/p10t8-global-shortcuts.md`).
+- [x] Matriz de temas em Plasma Wayland live (`BreezeLight`/`BreezeDark` × `System`, preferência
+      explícita, mudança em runtime; estilo `org.kde.desktop`, `Fusion` só como comparação) e
+      AT-SPI dos botões de remoção com `Accessible.description` acrescentado — `actual
+      compositor verification` para o visual e `virtual` para AT-SPI (Task 9,
+      `docs/evidence/p10-theme-a11y.md`). O sintoma histórico do tema `Light` não se reproduziu.
+- [ ] QuickTest/pixel-diff: `unverified`. `Qt6::QuickTest` compila, mas instanciar
+      `LayoutEditor.qml` sem o wiring de `src/main.cpp` dá `ReferenceError` para `i18n`,
+      `workspaceModel` e `settingsModel`; o módulo QML está dentro do executável. Bloqueio e
+      comando em `docs/evidence/p10t9-quicktest/`.
+- [ ] CI remoto desta fase: `unverified`. A run
+      `https://github.com/NyaPuma/linux-context/actions/runs/46283717225` (19/19 `success`)
+      precede os commits da Fase 10 e não foi reexecutada. Nenhuma tag, assinatura ou publicação.

@@ -25,6 +25,7 @@ validação da Fase 4.
 | `task2-remove-confirmation.png` | «Remover» abriu o diálogo de confirmação existente com o nome do contexto; a remoção não foi confirmada. |
 | `p9-light-editor-before.png` / `p9-dark-editor-before.png` | Fase 9 Task 6, antes da ligação explícita da paleta: editor em tema `Light` e após mudança para `Dark` com o editor aberto. O sintoma histórico «campos escuros no tema Light» não se reproduziu nesta sessão. |
 | `p9-light-editor-empty-after.png` / `p9-light-editor-after.png` / `p9-dark-editor-after.png` / `p9-dark-editor-runtime-switch-after.png` | Depois da alteração: estado vazio, nome longo sem clipping, tema `Dark` desde o arranque e mudança de tema em execução. Contrastes legíveis; o fundo dos campos continua a ser desenhado pelo estilo `org.kde.desktop`. |
+| `p10t9-*.png` | Fase 10 Task 9: matriz de temas em Wayland live com XDG isolado (`light-system`, `dark-system`, `explicit-light`, `runtime`, comparação `fusion`), editor vazio/povoado, `ComboBox`/diálogos e descrições AT-SPI. `p10t9-a11y-editor-populated.png` vem do KWin isolado com registryd — rótulo `virtual`, não ecrã físico. Detalhes em `docs/evidence/p10-theme-a11y.md`. |
 
 A captura `p7-01-capture-success-real.png` (Fase 9, Task 7) mostra o estado «Disposição
 guardada.» (sucesso de `Guardar`) em Plasma Wayland real. Nas fases anteriores a mensagem tinha

@@ -1,0 +1,36 @@
+********* Start testing of QmlLoadTest *********
+Config: Using QtTest library 6.12.1, Qt 6.12.1 (x86_64-little_endian-lp64 shared (dynamic) release build; by GCC 16.2.1 20260810), cachyos unknown
+INFO   : QmlLoadTest::initTestCase() entering
+PASS   : QmlLoadTest::initTestCase()
+INFO   : QmlLoadTest::loadProductionEditor() entering
+INFO   : QmlLoadTest::loadProductionEditor() QVERIFY(!component.isError())
+   Loc: [/tmp/opencode/p10t9-quicktest/tst_qml_load.cpp(15)]
+QWARN  : QmlLoadTest::loadProductionEditor() file:///home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/src/qml/LayoutEditor.qml:33: ReferenceError: workspaceModel is not defined
+QWARN  : QmlLoadTest::loadProductionEditor() file:///home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/src/qml/LayoutEditor.qml:8: ReferenceError: i18n is not defined
+QWARN  : QmlLoadTest::loadProductionEditor() file:///home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/src/qml/LayoutEditor.qml:174: ReferenceError: i18n is not defined
+QWARN  : QmlLoadTest::loadProductionEditor() file:///home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/src/qml/LayoutEditor.qml:187: ReferenceError: i18n is not defined
+QWARN  : QmlLoadTest::loadProductionEditor() file:///home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/src/qml/LayoutEditor.qml:192: ReferenceError: workspaceModel is not defined
+QWARN  : QmlLoadTest::loadProductionEditor() file:///home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/src/qml/LayoutEditor.qml:193: ReferenceError: workspaceModel is not defined
+QWARN  : QmlLoadTest::loadProductionEditor() file:///home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/src/qml/LayoutEditor.qml:220: ReferenceError: i18n is not defined
+QWARN  : QmlLoadTest::loadProductionEditor() file:///home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/src/qml/LayoutEditor.qml:228: ReferenceError: i18n is not defined
+QWARN  : QmlLoadTest::loadProductionEditor() file:///home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/src/qml/LayoutEditor.qml:536: ReferenceError: i18n is not defined
+QWARN  : QmlLoadTest::loadProductionEditor() file:///home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/src/qml/LayoutEditor.qml:548: ReferenceError: i18n is not defined
+QWARN  : QmlLoadTest::loadProductionEditor() file:///home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/src/qml/LayoutEditor.qml:556: ReferenceError: i18n is not defined
+QWARN  : QmlLoadTest::loadProductionEditor() file:///home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/src/qml/LayoutEditor.qml:648: ReferenceError: i18n is not defined
+QWARN  : QmlLoadTest::loadProductionEditor() file:///home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/src/qml/LayoutEditor.qml:670: ReferenceError: i18n is not defined
+QWARN  : QmlLoadTest::loadProductionEditor() file:///home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/src/qml/LayoutEditor.qml:677: ReferenceError: i18n is not defined
+QWARN  : QmlLoadTest::loadProductionEditor() file:///home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/src/qml/LayoutEditor.qml:685: ReferenceError: i18n is not defined
+QWARN  : QmlLoadTest::loadProductionEditor() file:///home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/src/qml/LayoutEditor.qml:17: ReferenceError: settingsModel is not defined
+QWARN  : QmlLoadTest::loadProductionEditor() file:///home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/src/qml/LayoutEditor.qml:16: ReferenceError: settingsModel is not defined
+QWARN  : QmlLoadTest::loadProductionEditor() file:///home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/src/qml/LayoutEditor.qml:15: ReferenceError: settingsModel is not defined
+QWARN  : QmlLoadTest::loadProductionEditor() file:///home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/src/qml/LayoutEditor.qml:14: ReferenceError: settingsModel is not defined
+QWARN  : QmlLoadTest::loadProductionEditor() file:///home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/src/qml/LayoutEditor.qml:13: ReferenceError: settingsModel is not defined
+QWARN  : QmlLoadTest::loadProductionEditor() file:///home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/src/qml/LayoutEditor.qml:12: ReferenceError: settingsModel is not defined
+QWARN  : QmlLoadTest::loadProductionEditor() file:///home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/src/qml/LayoutEditor.qml:11: ReferenceError: settingsModel is not defined
+INFO   : QmlLoadTest::loadProductionEditor() QVERIFY(instance != nullptr)
+   Loc: [/tmp/opencode/p10t9-quicktest/tst_qml_load.cpp(18)]
+PASS   : QmlLoadTest::loadProductionEditor()
+INFO   : QmlLoadTest::cleanupTestCase() entering
+PASS   : QmlLoadTest::cleanupTestCase()
+Totals: 3 passed, 0 failed, 0 skipped, 0 blacklisted, 134ms
+********* Finished testing of QmlLoadTest *********

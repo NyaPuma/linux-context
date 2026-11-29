@@ -106,6 +106,8 @@ linha (desactivado para rascunhos ainda sem id). Sem perfis, o caminho legado co
   a compatibilidade têm cobertura `unit-tested`, não de compositor com dois monitores físicos.
 - **`listDisplays` em KWin real:** comando, payload e script validados por testes C++ e
   `node --check`; não foi corrido contra um compositor real nesta fase (`unverified`).
+  > **Superseded by ADR-0012 / Fase 10:** corrido em KWin real num ecrã (Task 7) e com duas
+  > saídas **virtuais** (Task 5); continua `unverified` para dois monitores físicos.
 - **GTK / XWayland / janelas transitórias:** não validados em restauro com perfis; a política
   existente de excluir janelas transitórias e não normais mantém-se (`unverified`).
 - **Apagar registos persistidos:** o editor liga botões **Remover perfil** e **Remover regra do
@@ -114,13 +116,18 @@ linha (desactivado para rascunhos ainda sem id). Sem perfis, o caminho legado co
   pelo que um id válido de outro contexto não apaga nada (`editorDraftValidationAndWorkspaceIsolation`).
   `saveLayoutDraft` continua a não apagar nada. A remoção na interface foi ligada em C++/QML, mas
   não foi revalidada com navegação AT-SPI em Wayland real após esta alteração (`unverified`).
+  > **Verificado na Fase 10 Task 9:** nomes, descrições, estados, foco e diálogos lidos por AT-SPI
+  > (em KWin isolado); os botões de remoção passaram a ter `Accessible.description`.
 - **`saveLayoutDraft` não é transaccional:** valida todos os rascunhos antes de escrever, mas
   grava perfis e regras num ciclo de chamadas `saveProfile`/`saveUserRule` separadas. Uma falha
   de SQLite a meio pode deixar escrita parcial (`partial-write`). Aceite nesta iteração; se a
   gravação composta se tornar requisito, deve passar a uma transacção no repositório com rollback.
+  > **Superseded by ADR-0012 (A1):** a gravação do rascunho passou a ser atómica na Fase 9.
 - **Tema Light:** a página do editor segue os tokens da aplicação, mas os campos mantêm a paleta
   escura do estilo KDE. Comportamento pré-existente nas outras páginas, visível em
   `task5-editor-light.png`; não é uma falha da validação C++, mas uma limitação visual por corrigir.
+  > **Superseded by ADR-0012 (D) / Fase 10 Task 9:** paleta declarada na janela; o sintoma não se
+  > reproduziu e o bug **não é afirmado como corrigido**. Matriz em `docs/evidence/p10-theme-a11y.md`.
 - Os quatro graus de evidência de ADR-0007 (`unit-tested`, `simulated backend`,
   `actual compositor verification`, `unverified`) continuam a aplicar-se sem alteração de
   significado. Em particular, a execução do editor em Wayland real prova a interface, não o

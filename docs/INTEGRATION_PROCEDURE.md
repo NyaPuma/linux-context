@@ -1,8 +1,11 @@
 # Procedimento de integração real — fechar → reabrir → restaurar
 
 Este procedimento valida o ciclo completo no compositor real (Plasma Wayland/KWin 6), sem
-backend falso. Foi executado a 2026-11-27; os resultados obtidos estão em `docs/TESTING.md`
-e em `.superpowers/sdd/2026-11-27-real-world-validation/task-4-report.md`.
+backend falso. Foi executado a 2026-11-27 e **repetido em 2026-11-29** (Fase 9, Task 7); os
+resultados estão em `docs/TESTING.md`, `docs/evidence/p7-real-kwin-*.log` e em
+`.superpowers/sdd/2026-11-27-real-world-validation/task-4-report.md`. A repetição usou um
+único ecrã físico (`eDP-1`); o cenário de dois ecrãs é uma sessão KWin **virtual** separada
+(§6), nunca promovida a `actual compositor verification`.
 
 ## 1. Preparação
 

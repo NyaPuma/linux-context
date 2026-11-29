@@ -118,6 +118,8 @@ escrita (`rejectsDanglingAutomationReferences`). Ver ADR-0006 e ADR-0008 para as
 - **Repetição após reinício do motor:** o histórico vem da base de dados, mas a fonte do run
   (`m_runSources`) vive em memória. Depois de reiniciar, `repeat()` recusa o run mesmo que
   `Completed`. Persistir a fonte do run exigiria nova coluna/migração e está fora desta fase.
+  > **Superseded by ADR-0012 (B1):** migração 7 persiste a origem; `repeatWorksAfterEngineRestart()`
+  > passa com o consentimento actual.
 - **Aviso de consentimento impreciso para automatização nova:** a mensagem «Configuração
   alterada: consentimento revogado. Autoriza e guarda novamente.» também aparece no primeiro
   guardar de uma automatização nova com gatilho que exige consentimento, quando nada foi
@@ -125,6 +127,7 @@ escrita (`rejectsDanglingAutomationReferences`). Ver ADR-0006 e ADR-0008 para as
 - **Leitura síncrona na interface:** `consentValid()` faz uma leitura SQLite curta a partir do
   QML na thread da interface. A consulta é local e pequena, mas não é assíncrona — se o
   repositório ficar lento, pode atrasar um frame. Não foi medida em carga.
+  > **Superseded by ADR-0012 (B3):** medida em 0,115 ms/leitura; mantida síncrona de propósito.
 - **Registos estáticos:** após `registerTriggers(false)`, alterar gatilho/caminho/intervalo revoga o
   consentimento e a releitura bloqueia disparos, mas só uma nova chamada a `registerTriggers(false)`
   (o editor fá-la ao guardar) aplica o novo tipo de observador. Não há hot-reload automático.
@@ -133,6 +136,8 @@ escrita (`rejectsDanglingAutomationReferences`). Ver ADR-0006 e ADR-0008 para as
   existe filtro por workspace activo nesta fase.
 - **Sem execução de plugins nem atalhos globais:** a API de plugins continua declarativa e o
   atalho é apenas app-local. Nenhum código de plugin é carregado (Fase 6, fora do âmbito).
+  > **Superseded by ADR-0010 / Fase 10 Task 8:** atalhos globais existem e passam pelo diálogo de
+  > confirmação; nenhum plugin é executado (inalterado).
 - **Sem monitor físico novo:** nenhuma captura nova foi feita na Fase 5; a evidência visual é a
   da Fase 4 e a do fluxo do editor em Wayland real registada no relatório da Task 4. Nenhum
   resultado de backend falso é apresentado como prova de compositor.
@@ -175,3 +180,6 @@ são `unit-tested`, o editor foi exercitado em Wayland real, e monitor físico d
 executados e atalhos globais permanecem `unverified`/fora do âmbito. O próximo trabalho seguro é
 a Fase 6 (atalhos globais via `GlobalAccel` e execução de plugins, com decisão de segurança
 explícita), sem iniciar backends GNOME/Sway/Hyprland.
+> **Superseded by ADR-0012 / Fase 10:** Fase 6 fechada; `unit-tested` e evidência `virtual` de
+> atalhos globais na Task 8; gatilhos executados na aplicação real na Task 7. Monitor físico
+> duplo, plugins executados e outros compositores continuam `unverified`.

@@ -89,3 +89,5 @@ aceitação de metadados. Mudanças futuras exigem nova versão de API e nova de
   estão no relatório da Task 2, as imagens cobrem o menu e as confirmações).
 - A Fase 7 (outros compositores) **não** foi iniciada: só deve começar com provas de conceito reais
   por ambiente. A execução de plugins nativos continua fora do âmbito.
+  > **Superseded by ADR-0011 / ADR-0012:** Fase 7 fechada com adaptadores de investigação
+  > `unverified`; nenhum compositor não-KWin foi provado em sessão real.

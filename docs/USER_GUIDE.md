@@ -96,6 +96,11 @@ correspondência** e os respectivos botões de remoção.
   disponível na interface. O sintoma de campos escuros no tema `Light` não se reproduziu na
   sessão da Task 6 e a paleta global ficou como protecção declarativa, sem mudança visual
   atribuível. Ver `docs/capability-matrix.md`, ADR-0008 e ADR-0012.
+- **Fase 10:** os botões **Remover perfil** e **Remover regra do utilizador** passaram a ter
+  descrição acessível; a remoção de um registo gravado continua **sem diálogo de confirmação** e
+  recarrega a lista (edições por gravar no editor são perdidas). A matriz de temas foi amostrada
+  em Wayland live e a confirmação por atalho continua a seguir a preferência **Pedir confirmação
+  antes de activar um contexto** (`docs/evidence/p10-theme-a11y.md`).
 
 ## 5. Preferências e atalhos
 
@@ -146,7 +151,9 @@ A página **Automatizações** edita sequências por contexto:
   **Configuração alterada: consentimento revogado. Autoriza e guarda novamente.**
   O painel **Revisão de consentimento: %1 (autorizada na revisão %2).** mostra a revisão
   autorizada. **Início de sessão** regista todas as automatizações activas com
-  consentimento válido, em todos os workspaces.
+  consentimento válido, em todos os workspaces — é o **arranque da aplicação, não o login do
+  sistema**. Na Fase 10 estes três gatilhos foram observados na aplicação real com dados
+  isolados (`docs/evidence/p10-automation-triggers.md`).
 - **Variáveis** `Text`/`Number`/`Path` com substituição `${nome}` nos destinos das
   acções; reservados `lc.*` são só de leitura. **Condições** por identificador com
   `Equals`/`NotEquals`/`IsSet`/`IsUnset`; sem condições, todas as acções correm.
