@@ -93,11 +93,13 @@ final corrigiu a exportação de perfis/regras, ligou `userRuleId`, restauro e r
 endureceu a remoção por workspace; 16/16 continuam verdes. Decisões e limites em
 `docs/decisions/ADR-0008-layout-rules.md`.
 
-Ainda **por verificar / por fazer** (não marcado como concluído): `listDisplays` contra KWin real,
-dois monitores físicos, escala mista, janelas GTK/XWayland/transitórias com perfis, troca real
-entre vários desktops, revalidação por AT-SPI em Wayland real dos botões novos (restauro/remoção e
-campo `userRuleId`), gravação composta transaccional em `saveLayoutDraft` (risco de escrita parcial)
-e campos com paleta escura no tema `Light`. Nenhum destes é apresentado como suporte validado.
+Ainda **por verificar / por fazer** (não marcado como concluído): `listDisplays` em KWin real foi
+verificado a 2026-11-29 (Fase 9, Task 7, um ecrã físico); permanecem por verificar dois monitores
+físicos, escala mista, `outputSerial` não vazio, janelas GTK/XWayland/transitórias com perfis,
+troca real entre vários desktops, revalidação por AT-SPI em Wayland real dos botões novos
+(restauro/remoção e campo `userRuleId`), gravação composta transaccional em `saveLayoutDraft`
+(risco de escrita parcial) e campos com paleta escura no tema `Light`. Nenhum destes é apresentado
+como suporte validado.
 Uma recaptura substitui as regras do perfil corrente e agora reporta isso em `layoutStatus`
 (não há flag `userEdited`).
 
@@ -273,3 +275,32 @@ continuam a exigir ambientes não disponíveis.
 Flatpak, CI remoto, validação YAML local nem testes noutras distribuições — ver
 `docs/RELEASE_PROCESS.md`. A identidade/domínio e as POCs por compositor permanecem bloqueados;
 a publicação não aconteceu nesta fase.
+
+## Fase 9 — release candidate
+
+- [x] Medir leituras síncronas de consentimento e manter a decisão documentada (Task 5).
+- [x] Paleta explícita da janela no QML, com a limitação observada registada (Task 6).
+- [x] Repetir o ciclo real fechar→reabrir→restaurar em Plasma Wayland com janelas lançadas apenas
+      pelo procedimento; gravar IDs/PIDs novos, geometria antes/depois, rótulos AT-SPI, capturas e
+      log D-Bus (Task 7, 2026-11-29; `actual compositor verification`, um ecrã físico).
+- [x] `listDisplays` contra KWin real: `eDP-1`, `1920x1080`, `scale:1`, `desktopCount:1`,
+      `serialNumber:""`; perfil gravado com 5 regras (Task 7; `actual compositor verification`).
+- [x] Restauro por perfil em KWin real num ecrã: por selecção automática (**Repor janelas**) e por
+      ID (**Restaurar este perfil**), com geometria exacta restaurada e
+      `Disposição reposta: 5 janela(s) [backend: supported]` (Task 7).
+- [ ] Dois monitores **físicos**, escala mista, `outputSerial` não vazio, topologia dinâmica e
+      restauro por perfil multi-ecrã: `unverified`. O `kwin-mcp` instalado não expõe
+      `output_count`; o KWin virtual de dois ecrãs da Fase 3.2 continua rotulado `virtual` e não
+      é prova de monitores físicos.
+- [ ] `Weak`/`Probable`/ambiguidade em sessão real: nenhum promotion observado; falha fechada
+      permanece `unit-tested`.
+
+**Estado (Task 7, 2026-11-29):** documentação e evidência apenas — nenhuma alteração de código;
+`cmake --build --preset dev` -> `ninja: no work to do.`. O procedimento em
+`docs/INTEGRATION_PROCEDURE.md` foi repetido em sessão live com PIDs e dados isolados em
+`/tmp/opencode/task7`; as duas janelas pré-existentes mantiveram ID/caption/geometria. O perfil
+`5f0d1615-d40c-4f2f-9955-23b7b9afd40a` (`eDP-1`) foi criado pela captura real e restaurado pelos
+dois caminhos. Evidência em `docs/evidence/p7-real-kwin-{dbus,geometry}.log` e
+`docs/screenshots/p7-*.png`; detalhes e graus em `docs/TESTING.md` e `docs/capability-matrix.md`.
+Nenhum suporte multi-monitor físico é reivindicado; a publicação, identidade e POCs de outros
+compositores permanecem como na Fase 8.

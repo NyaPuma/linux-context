@@ -568,6 +568,11 @@ SQLite na Task 5, mas não capturada).
   novos (restauro/remoção e campo `userRuleId`) revalidados por AT-SPI em Wayland real e o estado
   «Disposição guardada.» em captura.
 
+> Actualização (2026-11-29, Task 7, secção no fim deste ficheiro): `listDisplays`, o restauro por
+> perfil, o botão **Restaurar este perfil** e o estado «Disposição guardada.» passaram a ter
+> evidência em KWin real com um ecrã físico. Os restantes itens desta lista permanecem como
+> descritos para a Fase 4; dois monitores físicos continuam `unverified`.
+
 Limitações funcionais registadas em ADR-0008: os botões de remoção e o restauro por perfil estão
 ligados em C++/QML e têm cobertura `unit-tested`, mas a sua interação não foi revalidada por AT-SPI
 em Wayland real; `saveLayoutDraft` não é transaccional e pode deixar escrita parcial; uma recaptura
@@ -1102,3 +1107,42 @@ visual atribuível a esta alteração**: antes e depois, os campos ficaram legí
 sintoma histórico de fundo escuro no tema `Light` não pôde ser reproduzido com o binário
 actual. A ligação explícita fica como protecção declarativa da paleta da janela (cobre os
 controlos que respeitam `Window::palette`); não se afirma que os fundos dos campos mudaram.
+
+### Fase 9, Task 7 — restauro e perfis em KWin real (2026-11-29)
+
+Reprodução do ciclo de `docs/INTEGRATION_PROCEDURE.md` com **sessão live** Plasma Wayland
+(`XDG_SESSION_TYPE=wayland`, `WAYLAND_DISPLAY=wayland-1`, `XDG_CURRENT_DESKTOP=KDE`, KWin 6.8.3,
+um ecrã físico `eDP-1` 1920x1080, escala 100 %). HEAD `6f6a558`; **nenhuma alteração de código**
+nesta task — `cmake --build --preset dev` devolveu `ninja: no work to do.`. As janelas
+pré-existentes (OpenCode `{6bcd11b0-…}` e Chromium `{32729185-…}`, ambas `0,0 1920x1034`) foram
+registadas antes de lançar qualquer coisa e **não** foram fechadas, movidas ou redimensionadas;
+`window_geometry` final mostrou apenas essas duas janelas, com os mesmos IDs/captions/geometria.
+
+Comandos/IDs: `session_connect(enable_accessibility=true, keep_screenshots=true)` →
+`window_geometry({})` → `launch_app(build/dev/bin/linux-context, XDG_DATA_HOME=/tmp/opencode/task7/data,
+XDG_CONFIG_HOME=/tmp/opencode/task7/config)` (PID 21090) → importação via botão **Importar** de
+`task7-context.json` (esquema 2, duas entradas `application`: `org.kde.konsole.desktop` com
+`workingDirectory=/tmp/opencode/task7/starter`, `org.kde.dolphin.desktop` com esse caminho como
+argumento) → pré-visualização com `Executável: konsole` e `Executável: dolphin` → `launch_app`
+de Konsole (PID 21512) e Dolphin (PID 21409) → `window_set_geometry` → **Capturar janelas** →
+`dbus-monitor --session` → `kill -TERM 21512 21409` → **Activar contexto** + **Executar acções** →
+`window_geometry` + AT-SPI + `screenshot` → limpeza (`kill -TERM` dos PIDs lançados/relançados,
+`session_stop`, fim do monitor).
+
+| Grau | Resultado observado | Evidência |
+|---|---|---|
+| `actual compositor verification` — **real, 1 ecrã físico** | Backend `kwin-wayland pronto`; captura `Disposição guardada: 5 janela(s) [backend: supported] Perfil guardado: eDP-1.`; após fechar só os PIDs do procedimento, restauro com **novos IDs** Konsole `{6111fa0a-…}` (PID 21697) e Dolphin `{ec28fc1f-…}` (PID 21700), geometria exacta `(80,80 740x560)` e `(1000,420 760x520)`, rótulo `Disposição reposta: 5 janela(s) [backend: supported]` e `windowAdded` real no D-Bus com PIDs/IDs novos | `docs/evidence/p7-real-kwin-dbus.log`, `docs/evidence/p7-real-kwin-geometry.log`, `docs/screenshots/p7-01…p7-04` |
+| `actual compositor verification` — **`listDisplays` em KWin real** | Comando `listDisplays` (id `ad0edb0a-7504-4ac9-a775-166d4f507898`) devolveu `status:ok`, `displays:[{name:"eDP-1", serialNumber:"", width:1920, height:1080, scale:1, desktopCount:1}]`; o perfil gravado no SQLite isolado tem id `5f0d1615-d40c-4f2f-9955-23b7b9afd40a`, `output_key=eDP-1`, `serial=""`, `1920x1080`, `scale_percent=100`, 5 regras | `docs/evidence/p7-real-kwin-dbus.log`, `docs/evidence/p7-real-kwin-geometry.log`, `p7-01-capture-success-real.png` |
+| `actual compositor verification` — **restauro por perfil em KWin real, 1 ecrã** | (a) botão **Repor janelas**: de `(300,300 600x400)`/`(720,300 600x400)` para `(80,80 740x560)`/`(1000,420 760x520)`; (b) botão **Restaurar este perfil** no editor (`restoreWorkspaceLayoutForProfile`, perfil por ID): de `(400,250 600x400)`/`(800,250 600x400)` para a mesma geometria; ambos com `Disposição reposta: 5 janela(s) [backend: supported]` | `docs/evidence/p7-real-kwin-geometry.log`, `p7-04-profile-restore-status-real.png`, `p7-05-profile-editor-real.png` |
+| `unit-tested` (inalterado) | `Weak`/`Probable`/ambiguidade continuam sem mover janelas (`tst_activation_service.cpp`, `tst_window_matcher.cpp`, `tst_window_startup_tracker.cpp`); nenhum desses casos foi exercitado em KWin real nesta task e **nenhum foi promovido** | secção «Fase 3.1» acima; `ctest --preset dev` 21/21 em fases anteriores |
+| `virtual` | **Nenhum artefacto virtual novo nesta task.** O KWin virtual de dois ecrãs da Fase 3.2 Task 5 continua com o rótulo `virtual` que já tinha e não é reivindicado aqui. O `session_start` deste `kwin-mcp` não expõe `output_count`, pelo que não foi criada sessão virtual de dois ecrãs | `docs/evidence/p32-two-output-kwin-virtual.md` (histórico) |
+| `unverified` | Dois monitores **físicos**, escala mista, `outputSerial` não vazio, reordenação numérica/desconexão de ecrãs, restauro por perfil com layout multi-ecrã, `Weak`/`Probable`/ambiguidade em sessão real, GTK/XWayland/transitórias com perfis e leitor de ecrã completo | — |
+
+Nota operacional: `launch_app` de Konsole/Dolphin colocou essas janelas à frente da aplicação; um
+clique nas coordenadas da aplicação foi para Dolphin até `focus_window` da janela
+`org.linuxcontext.LinuxContext`. O script KWin voltou a emitir **três** `windowAdded` por janela
+(ligações duplicadas de instâncias anteriores), com `upsert` por ID — idempotente. A importação
+exige `type:"application"` (não `"desktop"`) e IDs de entrada únicos; um primeiro import com
+valores errados produziu `Acção desconhecida: desktop` e `UNIQUE constraint failed:
+launch_entries.id`, sem tocar na base real (dados isolados). Ambos os casos estão agora
+registados em `docs/INTEGRATION_PROCEDURE.md`.
