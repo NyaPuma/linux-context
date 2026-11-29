@@ -56,8 +56,8 @@
 | Plugins | Apenas metadados declarativos; confiança explícita; manifestos até 256 KiB | Confiança ligada ao ID, não ao conteúdo |
 | Dados locais | SQLite/KConfig do utilizador; sem rede; pasta da aplicação `0700` com symlink rejeitado; `0600` em SQLite, `-wal`, `-shm` e KConfig após `sync()`, sem alterar o `umask` global | `-wal`/`-shm` recriados depois da última reaplicação dependem do `umask`; directório partilhado com outros UIDs fora do controlo da aplicação; script KWin `0644` por necessidade do compositor |
 | Perfis/regras (Fase 4 + RC) | Validação em C++, `safeRuleText`, igualdade exacta, compatibilidade falha fechada, FK só para `workspaces`; remoção ligada na UI e limitada ao workspace; `saveLayoutDraft` numa única transacção sem apagar omissos | `userRuleId` em selector não passa por `safeRuleText` (é id de ligação validado em C++); razão `user-rule:<id>` é contrato de facto; botões de remoção não revalidados por AT-SPI |
-| Automatização (Fase 5 + RC) | Dados orientados a dados (sem expressões), revalidação após substituição, condições por id, consentimento por revisão, permissões v1 *fail-closed*, repetição só de `Completed` com novo UUID, migrações 6/7 e esquema 4 transaccionais; repetição após reinício usa a automatização e o consentimento actuais da BD | Ids órfãos em registos legados recusados ao regravar; aviso de consentimento impreciso para automatização nova; `consentValid()` lê SQLite na thread da interface (medido: 0,115 ms/leitura, mantido); rascunhos e histórico legado sem origem não repetíveis; `setDesktop` sem backend; gatilhos automáticos não observados no compositor |
-| Atalhos globais (Fase 6) | Sem atalho por omissão; registo explícito em Preferências; duplicados internos e sequências ocupadas recusados sem roubo; leitura após registo; activação apenas pelo diálogo de confirmação existente | Persistência depende do `kglobalacceld`; conflito real entre processos não provado (testado com `isGlobalShortcutAvailable` substituível); alteração no kcm não relecta em tempo real; regravar a mesma sequência é idempotente |
+| Automatização (Fase 5 + RC) | Dados orientados a dados (sem expressões), revalidação após substituição, condições por id, consentimento por revisão, permissões v1 *fail-closed*, repetição só de `Completed` com novo UUID, migrações 6/7 e esquema 4 transaccionais; repetição após reinício usa a automatização e o consentimento actuais da BD | Ids órfãos em registos legados recusados ao regravar; aviso de consentimento impreciso para automatização nova; `consentValid()` lê SQLite na thread da interface (medido: 0,115 ms/leitura, mantido); rascunhos e histórico legado sem origem não repetíveis; `setDesktop` sem backend (`Weak`/`Probable` e rótulos de UI permanecem `unverified`) |
+| Atalhos globais (Fase 6) | Sem atalho por omissão; registo explícito em Preferências; duplicados internos e sequências ocupadas recusados sem roubo; leitura após registo; activação com `confirmBeforeActivate=true` pelo diálogo de confirmação existente | Persistência depende do `kglobalacceld`; conflito inter-processos, duplicado rejeitado, idempotência e limpeza observados em KWin `virtual` (Fase 10 Task 8), não em dois monitores físicos; com a preferência desligada o atalho activa directamente (contrato existente, sem mudança nesta fase); alteração no kcm não relecta em tempo real |
 | Acções rápidas (Fase 6) | Reutilizam invokables/diálogos existentes; remoção e activação mantêm confirmação; nomes acessíveis e foco por tab; nenhuma regra de negócio nova em QML | Tema escuro, escala 150 % e navegação por setas dentro do menu não exercitados; algumas observações AT-SPI sem artefacto cometido |
 | Adaptadores IPC (Fase 7) | Sway/Hyprland usam apenas sockets locais com caminho validado, payload ≤ 4 MiB, limites de nós/itens, timeout/cancelamento e JSON fail-closed; sem shell, `RUN_COMMAND` ou `dispatch`; IDs só de sessão | Sway `boundedInt()` trunca fracções e IDs inválidos abortam toda a listagem; workspaces/outputs Sway e Hyprland falham em vez de devolver inventário parcial; o chamador deve manter o adaptador vivo até os callbacks terminarem; servidor falso não é sessão real |
 | GNOME (Fase 7) | `Unsupported` síncrono em todas as operações, sem `QtDBus`, sem chamadas assíncronas | Nenhuma API de Shell ou D-Bus foi confirmada em sessão real; ausência de D-Bus provada por código/teste, não por spy |
@@ -420,7 +420,8 @@ numa automatização nova; `consentValid()` lê SQLite na thread da interface, m
 imediata; **resolvido na RC:** a migração 7 persiste a origem do run e `repeat()` passou a reler a
 automatização actual da BD (consentimento incluído), pelo que funciona após reinício; rascunhos e
 histórico legado sem origem não são repetíveis por decisão de segurança; os gatilhos automáticos
-carecem de observação em compositor real.
+careciam de observação em compositor real **até Fase 10** (Task 7: `SessionStart`, `FileAppeared` e
+`Timer` dispararam na aplicação real em Plasma Wayland — `actual compositor verification`).
 
 ## 5.2 Atalhos globais, acções rápidas e ferramentas de plugins (Fase 6, 2026-11-28)
 
@@ -457,9 +458,10 @@ resultado com o mesmo analisador antes de escrever. Nenhum manifesto é executad
 que compara vários ficheiros.
 
 **Riscos residuosos (disposição na tabela abaixo):** a persistência depende do `kglobalacceld`;
-um conflito real entre processos não foi provado (o teste substitui o virtual
-`isGlobalShortcutAvailable`); uma alteração feita no kcm não é relecta enquanto a app corre;
-regravar a sequência igual é idempotente; o menu não foi exercitado em tema escuro, escala 150 %
+um conflito real entre processos foi observado em KWin `virtual` na Fase 10 Task 8 (barramento e
+sequências isoladas reais; sem dois monitores físicos); uma alteração feita no kcm não é relecta
+enquanto a app corre; regravar a sequência igual é idempotente; o menu não foi exercitado em tema
+escuro, escala 150 %
 nem com setas/Enter dentro dele, e algumas observações AT-SPI não têm artefacto cometido.
 
 ## 6. Qualidade do processo (achados deferidos relevantes para release)
@@ -625,9 +627,10 @@ Antes de uma publicação ampla devem ser priorizados: vinculação da confianç
 manifestos (antes de qualquer plugin nativo), validação com dois monitores físicos, escala mista,
 `outputSerial` não vazio e janelas GTK/XWayland/transitórias, um ponto de reaplicação de permissões
 para `-wal`/`-shm` recriados, o saneamento de ids órfãos e o texto do aviso de consentimento da
-Fase 5, e, na Fase 6, a prova de conflito real de atalho entre processos e a releitura de alterações
-do kcm. A gravação composta transaccional, `listDisplays` em KWin real (um ecrã) e a repetição após
-reinício do motor ficaram resolvidas na Fase 9 (ADR-0012), sem reivindicar por isso dois monitores
+Fase 5, e, na Fase 6, a releitura de alterações do kcm em tempo real (o conflito inter-processos
+tem evidência `virtual` na Fase 10, Task 8). A gravação composta transaccional, `listDisplays` em
+KWin real (um ecrã) e a repetição após reinício do motor ficaram resolvidas na Fase 9 (ADR-0012),
+sem reivindicar por isso dois monitores
 físicos. A Fase 7 acrescentou apenas adaptadores de investigação com
 sockets locais validados, limites rígidos, falha explícita e IDs de sessão, sem movimento de janelas
 nem capacidades globais; os riscos próprios estão na secção da Fase 7 e em ADR-0011. A próxima fase

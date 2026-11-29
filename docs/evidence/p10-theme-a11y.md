@@ -126,7 +126,7 @@ sessão live com ecrã físico (bloqueio descrito acima).
 
 `Qt6::QuickTest` está instalado (`/usr/lib/cmake/Qt6QuickTest`) e um teste mínimo compila e
 passa. O spike está copiado em `docs/evidence/p10t9-quicktest/` (`CMakeLists.txt`,
-`tst_qml_load.cpp`, logs). **Para reproduzir noutro checkout é preciso editar a linha 8 de
+`tst_qml_load.cpp`, logs). **Para reproduzir noutro checkout é preciso editar a linha 11 de
 `tst_qml_load.cpp`**, que contém o caminho absoluto do worktree usado na execução; nenhum ficheiro
 de produção depende desse caminho. Comando executado:
 

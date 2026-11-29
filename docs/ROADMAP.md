@@ -345,8 +345,10 @@ publicação; versão `0.1.0` inalterada.
       com base SQLite isolada e histórico determinístico — `actual compositor verification`
       (Task 7, `docs/evidence/p10-automation-triggers.md`).
 - [x] Atalhos globais reais: conflito inter-processos e duplicado rejeitados, persistência após
-      reinício do daemon e activação sempre pelo diálogo de confirmação — `virtual`/`unit-tested`
-      (Task 8, `docs/evidence/p10t8-global-shortcuts.md`).
+      reinício do daemon e activação pelo diálogo de confirmação com `confirmBeforeActivate=true`
+      — `virtual`/`unit-tested`; com a preferência desligada o atalho activa directamente
+      (contrato existente, sem mudança nesta fase; Task 8,
+      `docs/evidence/p10t8-global-shortcuts.md`).
 - [x] Matriz de temas em Plasma Wayland live (`BreezeLight`/`BreezeDark` × `System`, preferência
       explícita, mudança em runtime; estilo `org.kde.desktop`, `Fusion` só como comparação) e
       AT-SPI dos botões de remoção com `Accessible.description` acrescentado — `actual

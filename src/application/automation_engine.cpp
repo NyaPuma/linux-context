@@ -242,7 +242,7 @@ QString AutomationEngine::run(const Automation& automation, const QString& guard
     const QString key = !guardKey.isEmpty() ? guardKey : automation.id;
     QString reason;
     if (!canStart(key, &reason)) {
-        return refuseRun(automation, key, reason);
+        return refuseRun(automation, key, reason, std::move(callback), consentGiven);
     }
     if (!automation.enabled) {
         return refuseRun(automation, key, QStringLiteral("Automatização desactivada."),
