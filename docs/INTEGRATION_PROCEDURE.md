@@ -152,3 +152,30 @@ do monitor em `$P32_TMP/p32-dbus-cycleC.pid`; o registo auditável da geometria 
   `keyboard_type_unicode` com o caminho absoluto.
 - O script KWin emitiu três `windowAdded` por janela (ligações duplicadas de instâncias
   anteriores do script); o protocolo usa `upsert` por ID, pelo que o resultado é idempotente.
+
+## 5. Correcções da repetição de 2026-11-29 (Task 7)
+
+Repetição integral em sessão **live**, com o mesmo resultado de sucesso (evidência em
+`docs/TESTING.md` e `docs/evidence/p7-real-kwin-*.log`). Três pontos do procedimento ganharam
+precisão operacional:
+
+1. **Importação alternativa (passo 3):** no JSON de esquema 2, o campo `type` de cada entrada
+   tem de ser `application` — escrever `desktop` (o rótulo da interface é «Aplicação (.desktop)»)
+   produz `Não foi possível pré-visualizar as acções: Acção desconhecida: desktop`. Os `id` das
+   entradas também têm de ser únicos entre contextos: reimportar com os mesmos IDs devolve
+   `UNIQUE constraint failed: launch_entries.id Não foi possível obter a linha`. Usar sempre
+   diretórios XDG isolados, como no passo 2, para que um import falhado não toque nos dados reais.
+2. **Foco antes de clicar (passos 5 e 7):** `launch_app` de Konsole/Dolphin deixa essas janelas à
+   frente da aplicação; um clique nas coordenadas da aplicação pode ir parar a uma janela
+   sobreposta. Chamar `focus_window` da janela `org.linuxcontext.LinuxContext` antes de clicar
+   nos cartões. Confirmar sempre o rótulo de estado pela árvore AT-SPI, não só pela captura — a
+   caixa «Resultados da activação» pode ficar parcialmente escondida pelas janelas restauradas.
+3. **Perfis (passo 8):** a captura com `listDisplays` real grava
+   `Perfil guardado: <nome da saída>.` e cria um perfil com `outputName`/`outputSerial` do
+   inventário. Não é necessário reiniciar o compositor para exercitar o restauro por perfil:
+   **Repor janelas** (`restoreWorkspaceLayout`, selecção automática) e **Restaurar este perfil**
+   no editor (`restoreWorkspaceLayoutForProfile`, por ID) correm na própria sessão live. O botão
+   do editor fica no fim da lista de regras do perfil; pode ser preciso arrastar a barra de
+   deslocação interna até ele ficar visível na árvore AT-SPI (`showing`/`visible`). Isto prova
+   restauro por perfil em **um ecrã físico**; dois monitores físicos, escala mista e `outputSerial`
+   não vazio continuam `unverified`.

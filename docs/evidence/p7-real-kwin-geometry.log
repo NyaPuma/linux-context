@@ -1,0 +1,48 @@
+# Task 7 — real KWin cycle C geometry audit (2026-11-29 UTC)
+# Tool: kwin-mcp window_geometry, live session (wayland-1, KDE, KWin 6.8.3).
+# Format: id | app | caption | frame x,y WxH.
+
+[baseline 2026-11-29T14:28:19Z — pre-existing windows, never closed/moved/resized]
+{6bcd11b0-8adb-4705-afa5-466c45d8382d} | ai.opencode.desktop | verifica todos os .md dentro da pasta docs... | 0,0 1920x1034 (client 0,28 1920x1006)
+{32729185-b55b-4cde-88a9-3c21fb8d2631} | chromium | Ideias De Aplicações Linux - Chromium | 0,0 1920x1034 (client 0,0 1920x1034)
+
+[app launched 2026-11-29T14:29Z — PID 21090, XDG_DATA_HOME=/tmp/opencode/task7/data, XDG_CONFIG_HOME=/tmp/opencode/task7/config]
+{e3115941-4ff9-4b8f-a909-8cccaa793411} | org.linuxcontext.LinuxContext | Linux Context | 420,143 1080x748
+AT-SPI: "Capacidades do compositor: Backend kwin-wayland pronto"
+
+[targets placed 2026-11-29T14:35Z — requested == observed]
+{15fd38ae-6310-41b2-a3ad-97a85abc1590} | org.kde.konsole | starter : fish — Konsole | 80,80 740x560 (PID 21512)
+{98bd6eb2-47ab-4bb0-a7cf-77be1b94791a} | org.kde.dolphin | starter — Dolphin | 1000,420 760x520 (PID 21409)
+
+[capture 2026-11-29T14:35:29Z]
+AT-SPI: "Disposição guardada: 5 janela(s) [backend: supported] Perfil guardado: eDP-1."
+SQLite isolated: layout_profiles id=5f0d1615-d40c-4f2f-9955-23b7b9afd40a, output_key=eDP-1, serial="", 1920x1080, scale_percent=100, is_default=1, 5 rules.
+
+[after closing ONLY PIDs 21512 and 21409 — 2026-11-29T14:36:21Z]
+{6bcd11b0-8adb-4705-afa5-466c45d8382d} | ai.opencode.desktop | 0,0 1920x1034
+{32729185-b55b-4cde-88a9-3c21fb8d2631} | chromium | 0,0 1920x1034
+{e3115941-4ff9-4b8f-a909-8cccaa793411} | org.linuxcontext.LinuxContext | 420,143 1080x748
+(no other windows — both procedure windows gone; baseline IDs/geometry unchanged)
+
+[after activate + "Executar acções" 2026-11-29T14:37Z — NEW IDs, geometry restored]
+{6111fa0a-742c-4809-adc7-162bcd2f8fff} | org.kde.konsole | starter : fish — Konsole | 80,80 740x560 (PID 21697)
+{ec28fc1f-d257-4011-8015-e19f960650a6} | org.kde.dolphin | starter — Dolphin | 1000,420 760x520 (PID 21700)
+AT-SPI: "Disposição reposta: 5 janela(s) [backend: supported]"; results dialog: "Iniciado: Aplicação iniciada." x2 + restore line + "Activação terminada."
+{6bcd11b0-8adb-4705-afa5-466c45d8382d} and {32729185-b55b-4cde-88a9-3c21fb8d2631} unchanged.
+
+[explicit profile restore via "Repor janelas" 2026-11-29T14:38:37Z]
+before: konsole {6111fa0a...} 300,300 600x400; dolphin {ec28fc1f...} 720,300 600x400
+after:  konsole {6111fa0a...} 80,80 740x560; dolphin {ec28fc1f...} 1000,420 760x520
+AT-SPI: "Disposição reposta: 5 janela(s) [backend: supported]"
+
+[explicit restore by profile id via editor "Restaurar este perfil" 2026-11-29T14:40Z]
+profile id 5f0d1615-d40c-4f2f-9955-23b7b9afd40a, editor shows "Contexto: 7c1e0f42-...-0a1e6f4c8d91", "Perfis (1)", name "eDP-1"
+before: konsole {6111fa0a...} 400,250 600x400; dolphin {ec28fc1f...} 800,250 600x400
+after:  konsole {6111fa0a...} 80,80 740x560; dolphin {ec28fc1f...} 1000,420 760x520
+AT-SPI: "Disposição reposta: 5 janela(s) [backend: supported]"
+
+The two relaunched windows were matched deterministically (new KWin IDs and PIDs, exact geometry restored). No Weak/Probable/ambiguous match was observed or promoted in this cycle; fail-closed behaviour for those categories remains `unit-tested` only.
+
+[cleanup 2026-11-29T14:42Z]
+kill -TERM 21697 21700 21090; dbus-monitor PID 21038 terminated; session_stop -> "Disconnected from live session."
+window_geometry after cleanup: ONLY {6bcd11b0-...} 0,0 1920x1034 and {32729185-...} 0,0 1920x1034 — baseline IDs, captions and geometry unchanged.
