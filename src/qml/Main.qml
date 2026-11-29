@@ -14,6 +14,24 @@ Kirigami.ApplicationWindow {
     minimumHeight: 540
     title: i18n("Linux Context")
 
+    // Propagate the chosen theme to every control; the C++ default palette alone
+    // is captured before runtime theme changes (e.g. Light set in Preferences).
+    palette {
+        window: settingsModel.backgroundColor
+        windowText: settingsModel.textColor
+        base: settingsModel.backgroundColor
+        text: settingsModel.textColor
+        button: settingsModel.backgroundColor
+        buttonText: settingsModel.textColor
+        highlight: settingsModel.highlightColor
+        highlightedText: settingsModel.highlightedTextColor
+
+        disabled {
+            windowText: settingsModel.disabledTextColor
+            text: settingsModel.disabledTextColor
+        }
+    }
+
     Connections {
         target: instanceController
         function onRaiseRequested() {
