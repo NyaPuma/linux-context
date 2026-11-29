@@ -140,18 +140,25 @@ void AutomationTriggerDispatcher::registerFileAppeared(const QString& workspaceI
                                                        const Automation& automation) {
     QString status = QStringLiteral("active");
     QString resolved;
+    QString parent;
     if (automation.triggerPath.trimmed().isEmpty()) {
         status = QStringLiteral("trigger path unavailable");
     } else if (!resolveTriggerPath(automation, &resolved)) {
         status = QStringLiteral("trigger path invalid");
-    } else if (!QDir(QFileInfo(resolved).absolutePath()).exists()) {
-        status = QStringLiteral("trigger path unavailable");
+    } else {
+        const QString absoluteParent = QFileInfo(resolved).absolutePath();
+        const QString canonical = QDir(absoluteParent).canonicalPath();
+        parent = canonical.isEmpty() ? absoluteParent : canonical;
+        if (!safeTriggerPath(resolved) || !safeTriggerPath(parent)) {
+            status = QStringLiteral("trigger path invalid");
+        } else if (!QDir(parent).exists()) {
+            status = QStringLiteral("trigger path unavailable");
+        }
     }
 
     if (status == QStringLiteral("active")) {
         auto* watcher = new QFileSystemWatcher(this);
         watcher->setObjectName(automation.id);
-        const QString parent = QFileInfo(resolved).absolutePath();
         if (watcher->addPath(parent)) {
             connect(watcher, &QFileSystemWatcher::directoryChanged, this,
                     [this, id = automation.id]() { onDirectoryChanged(id); });
@@ -162,6 +169,7 @@ void AutomationTriggerDispatcher::registerFileAppeared(const QString& workspaceI
                 m_seenPaths[automation.id].insert(resolved);
             }
         } else {
+            qCWarning(automationTriggers) << "Falha ao observar a pasta do gatilho:" << parent;
             delete watcher;
             status = QStringLiteral("trigger path unavailable");
         }
@@ -176,6 +184,10 @@ void AutomationTriggerDispatcher::registerTimer(const QString& workspaceId,
         addRegistration(workspaceId, automation, QStringLiteral("trigger interval invalid"));
         return;
     }
+    if (QTimer* previous = m_timers.take(automation.id)) {
+        previous->stop();
+        delete previous;
+    }
     auto* timer = new QTimer(this);
     timer->setObjectName(automation.id);
     timer->setInterval(automation.triggerIntervalMs);
@@ -189,6 +201,21 @@ void AutomationTriggerDispatcher::registerTimer(const QString& workspaceId,
 void AutomationTriggerDispatcher::onDirectoryChanged(const QString& automationId) {
     const QString path = m_paths.value(automationId);
     if (path.isEmpty()) {
+        return;
+    }
+    const QString canonicalParent = QDir(QFileInfo(path).absolutePath()).canonicalPath();
+    // A pasta pode ter sido substituída por um symlink depois do registo.
+    if (!safeTriggerPath(path) || canonicalParent.isEmpty() || !safeTriggerPath(canonicalParent)) {
+        for (Registration& registration : m_registrations) {
+            if (registration.id == automationId) {
+                if (registration.status == QStringLiteral("trigger path invalid")) {
+                    break;
+                }
+                registration.status = QStringLiteral("trigger path invalid");
+                Q_EMIT registrationsChanged();
+                break;
+            }
+        }
         return;
     }
     QSet<QString>& seen = m_seenPaths[automationId];
