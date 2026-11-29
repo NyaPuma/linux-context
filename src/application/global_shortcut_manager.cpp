@@ -87,11 +87,8 @@ bool GlobalShortcutManager::setShortcut(const QString& workspaceId, const QStrin
         setError(QStringLiteral("Sequência de teclas inválida."));
         return false;
     }
-    if (m_sequences.value(workspaceId) == normalized) {
-        // Regravar a mesma sequência não pode ser um conflito: ainda é a nossa.
-        setError({});
-        return true;
-    }
+    // Mesmo quando a sequência já está cacheada, o KGlobalAccel pode tê-la alterado
+    // ou removido entretanto: validar disponibilidade e read-back antes de aceitar.
     for (auto it = m_sequences.constBegin(); it != m_sequences.constEnd(); ++it) {
         if (it.key() != workspaceId && it.value() == normalized) {
             setError(QStringLiteral("Essa sequência já está atribuída a outro contexto."));
@@ -99,8 +96,19 @@ bool GlobalShortcutManager::setShortcut(const QString& workspaceId, const QStrin
         }
     }
     if (!isGlobalShortcutAvailable(keySequence, componentName())) {
-        setError(QStringLiteral("Essa sequência está ocupada por outra aplicação."));
-        return false;
+        // O KGlobalAccel considera "ocupada" até a nossa própria tecla registada. Só a
+        // aceitamos se o valor lido para esta acção confirmar que ainda a detemos.
+        bool ownedByAction = false;
+        for (const QKeySequence& stored : storedShortcut(action)) {
+            if (stored == keySequence) {
+                ownedByAction = true;
+                break;
+            }
+        }
+        if (!ownedByAction) {
+            setError(QStringLiteral("Essa sequência está ocupada por outra aplicação."));
+            return false;
+        }
     }
     if (!registerShortcut(action, keySequence)) {
         setError(QStringLiteral("Não foi possível registar a sequência global."));
