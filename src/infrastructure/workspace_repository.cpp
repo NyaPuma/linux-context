@@ -883,8 +883,10 @@ bool WorkspaceRepository::saveAutomation(const Automation& automation, QString* 
     }
     QSqlQuery query(database);
     // As tabelas de variáveis/condições têm ON DELETE CASCADE para a automatização.
-    query.prepare(QStringLiteral("DELETE FROM automations WHERE id = :id"));
+    query.prepare(
+        QStringLiteral("DELETE FROM automations WHERE id = :id AND workspace_id = :workspace_id"));
     query.bindValue(QStringLiteral(":id"), automation.id);
+    query.bindValue(QStringLiteral(":workspace_id"), automation.workspaceId);
     if (!query.exec()) {
         const QString message = query.lastError().text();
         database.rollback();
@@ -1110,8 +1112,10 @@ bool WorkspaceRepository::saveProfile(const LayoutProfile& profile, QString* err
         return false;
     }
     QSqlQuery query(database);
-    query.prepare(QStringLiteral("DELETE FROM layout_profiles WHERE id = :id"));
+    query.prepare(QStringLiteral(
+        "DELETE FROM layout_profiles WHERE id = :id AND workspace_id = :workspace_id"));
     query.bindValue(QStringLiteral(":id"), profile.id);
+    query.bindValue(QStringLiteral(":workspace_id"), profile.workspaceId);
     if (!query.exec()) {
         const QString message = query.lastError().text();
         database.rollback();
@@ -1198,8 +1202,10 @@ bool WorkspaceRepository::saveUserRule(const UserMatchRule& rule, QString* error
         return false;
     }
     QSqlQuery query(database);
-    query.prepare(QStringLiteral("DELETE FROM match_rules WHERE id = :id"));
+    query.prepare(
+        QStringLiteral("DELETE FROM match_rules WHERE id = :id AND workspace_id = :workspace_id"));
     query.bindValue(QStringLiteral(":id"), rule.id);
+    query.bindValue(QStringLiteral(":workspace_id"), rule.workspaceId);
     if (!query.exec()) {
         const QString message = query.lastError().text();
         database.rollback();

@@ -798,6 +798,23 @@ bool WorkspaceListModel::saveLayoutDraft(const QString& workspaceId, const QVari
         draftRules.append(rule);
     }
 
+    // Um selector só pode nomear regras presentes no rascunho: uma referência pendente faz o
+    // WindowMatcher recair numa correspondência mais fraca sem aviso.
+    QStringList draftRuleIds;
+    for (const UserMatchRule& rule : draftRules) {
+        draftRuleIds.append(rule.id);
+    }
+    for (const LayoutProfile& profile : draftProfiles) {
+        for (const WindowRule& rule : profile.rules) {
+            const QString& userRuleId = rule.selector.userRuleId;
+            if (!userRuleId.isEmpty() && !draftRuleIds.contains(userRuleId)) {
+                setErrorMessage(QStringLiteral(
+                    "A regra de utilizador referenciada por um perfil não existe neste contexto."));
+                return false;
+            }
+        }
+    }
+
     if (!m_repository->saveLayoutDraft(workspaceId, draftProfiles, draftRules, &error)) {
         setErrorMessage(error);
         return false;

@@ -31,6 +31,7 @@ private Q_SLOTS:
     void searchesNameDescriptionAndTagsCaseInsensitive();
     void databaseFilesArePrivate();
     void saveLayoutDraftRollsBackWholeDraftOnFailure();
+    void saveMethodsDoNotOverwriteAnotherWorkspace();
 };
 
 void WorkspaceRepositoryTest::createsAndListsWorkspace()
@@ -542,6 +543,63 @@ void WorkspaceRepositoryTest::saveLayoutDraftRollsBackWholeDraftOnFailure() {
     injector.close();
     injector = QSqlDatabase();
     QSqlDatabase::removeDatabase(connectionName);
+}
+
+void WorkspaceRepositoryTest::saveMethodsDoNotOverwriteAnotherWorkspace() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+    WorkspaceRepository repository(temporaryDirectory.filePath(QStringLiteral("test.sqlite3")));
+    QString error;
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+    const auto first = repository.create(QStringLiteral("Primeiro"), QString(), &error);
+    const auto second = repository.create(QStringLiteral("Segundo"), QString(), &error);
+    QVERIFY2(first.has_value() && second.has_value(), qPrintable(error));
+
+    LayoutProfile profile;
+    profile.id = QStringLiteral("perfil-1");
+    profile.workspaceId = first->id;
+    profile.name = QStringLiteral("Original");
+    QVERIFY2(repository.saveProfile(profile, &error), qPrintable(error));
+    UserMatchRule rule;
+    rule.id = QStringLiteral("regra-1");
+    rule.workspaceId = first->id;
+    rule.resourceClass = QStringLiteral("original");
+    QVERIFY2(repository.saveUserRule(rule, &error), qPrintable(error));
+    Automation automation;
+    automation.id = QStringLiteral("auto-1");
+    automation.workspaceId = first->id;
+    automation.name = QStringLiteral("Original");
+    automation.trigger = QStringLiteral("manual");
+    QVERIFY2(repository.saveAutomation(automation, &error), qPrintable(error));
+
+    // Ids do primeiro contexto com o workspace do segundo não podem apagar nem substituir os
+    // registos originais.
+    profile.workspaceId = second->id;
+    profile.name = QStringLiteral("Falsificado");
+    repository.saveProfile(profile, &error);
+    rule.workspaceId = second->id;
+    rule.resourceClass = QStringLiteral("falsificado");
+    repository.saveUserRule(rule, &error);
+    automation.workspaceId = second->id;
+    automation.name = QStringLiteral("Falsificado");
+    repository.saveAutomation(automation, &error);
+
+    error.clear();
+    const QList<LayoutProfile> storedProfiles = repository.profiles(first->id, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(storedProfiles.size(), 1);
+    QCOMPARE(storedProfiles.constFirst().id, profile.id);
+    QCOMPARE(storedProfiles.constFirst().name, QStringLiteral("Original"));
+    const QList<UserMatchRule> storedRules = repository.userRules(first->id, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(storedRules.size(), 1);
+    QCOMPARE(storedRules.constFirst().id, rule.id);
+    QCOMPARE(storedRules.constFirst().resourceClass, QStringLiteral("original"));
+    const QList<Automation> storedAutomations = repository.automations(first->id, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(storedAutomations.size(), 1);
+    QCOMPARE(storedAutomations.constFirst().id, automation.id);
+    QCOMPARE(storedAutomations.constFirst().name, QStringLiteral("Original"));
 }
 
 QTEST_GUILESS_MAIN(WorkspaceRepositoryTest)
