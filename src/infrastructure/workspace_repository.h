@@ -76,6 +76,8 @@ class WorkspaceRepository final {
                                                  QString* error = nullptr) const;
     bool saveUserRule(const UserMatchRule& rule, QString* error = nullptr);
     bool removeUserRule(const QString& workspaceId, const QString& id, QString* error = nullptr);
+    bool saveLayoutDraft(const QString& workspaceId, const QList<LayoutProfile>& profiles,
+                         const QList<UserMatchRule>& rules, QString* error = nullptr);
 
   private:
     [[nodiscard]] QList<Workspace> readWorkspaces(bool includeArchived, QString* error) const;

@@ -27,6 +27,7 @@ class WorkspaceListModelTest final : public QObject {
     void rejectsNonObjectSelector();
     void managesUserRulesWithValidation();
     void editorDraftValidationAndWorkspaceIsolation();
+    void saveLayoutDraftKeepsOtherWorkspaceRecords();
 };
 
 namespace {
@@ -633,6 +634,59 @@ void WorkspaceListModelTest::editorDraftValidationAndWorkspaceIsolation() {
     QVERIFY(model.removeUserRule(second->id, secondRuleId));
     QVERIFY(model.profiles(second->id).isEmpty());
     QVERIFY(model.userRules(second->id).isEmpty());
+}
+
+void WorkspaceListModelTest::saveLayoutDraftKeepsOtherWorkspaceRecords() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+    WorkspaceRepository repository(temporaryDirectory.filePath(QStringLiteral("test.sqlite3")));
+    QString error;
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+    const auto first = repository.create(QStringLiteral("Primeiro"), QString(), &error);
+    const auto second = repository.create(QStringLiteral("Segundo"), QString(), &error);
+    QVERIFY2(first.has_value() && second.has_value(), qPrintable(error));
+    WorkspaceListModel model(&repository);
+
+    QVERIFY2(model.saveProfile(first->id, profileMap()), qPrintable(model.errorMessage()));
+    QVERIFY2(model.saveUserRule(first->id, userRuleMap()), qPrintable(model.errorMessage()));
+    const QString firstProfileId =
+        model.profiles(first->id).constFirst().toMap().value(QStringLiteral("id")).toString();
+    const QString firstRuleId =
+        model.userRules(first->id).constFirst().toMap().value(QStringLiteral("id")).toString();
+
+    QVariantMap stolenProfile = profileMap();
+    stolenProfile.insert(QStringLiteral("id"), firstProfileId);
+    stolenProfile.insert(QStringLiteral("workspaceId"), first->id);
+    QVariantMap stolenRule = userRuleMap();
+    stolenRule.insert(QStringLiteral("id"), firstRuleId);
+    stolenRule.insert(QStringLiteral("workspaceId"), first->id);
+
+    QVERIFY2(
+        model.saveLayoutDraft(second->id, QVariantList{stolenProfile}, QVariantList{stolenRule}),
+        qPrintable(model.errorMessage()));
+    QVERIFY(model.errorMessage().isEmpty());
+
+    const QList<LayoutProfile> firstProfiles = repository.profiles(first->id, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(firstProfiles.size(), 1);
+    QCOMPARE(firstProfiles.constFirst().id, firstProfileId);
+    const QList<UserMatchRule> firstRules = repository.userRules(first->id, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(firstRules.size(), 1);
+    QCOMPARE(firstRules.constFirst().id, firstRuleId);
+
+    const QList<LayoutProfile> secondProfiles = repository.profiles(second->id, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(secondProfiles.size(), 1);
+    QVERIFY(!QUuid::fromString(secondProfiles.constFirst().id).isNull());
+    QVERIFY(secondProfiles.constFirst().id != firstProfileId);
+    QCOMPARE(secondProfiles.constFirst().workspaceId, second->id);
+    const QList<UserMatchRule> secondRules = repository.userRules(second->id, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(secondRules.size(), 1);
+    QVERIFY(!QUuid::fromString(secondRules.constFirst().id).isNull());
+    QVERIFY(secondRules.constFirst().id != firstRuleId);
+    QCOMPARE(secondRules.constFirst().workspaceId, second->id);
 }
 
 QTEST_GUILESS_MAIN(WorkspaceListModelTest)
