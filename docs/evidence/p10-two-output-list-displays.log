@@ -1,0 +1,75 @@
+# P10 two-output virtual KWin - raw evidence - 2026-11-29
+# KWin PID 37404; D-Bus unix:path=/tmp/dbus-oADVQcOtAE,guid=<redacted>; socket /tmp/opencode/p10-runtime/p10-kwin
+
+## dbus-monitor --session (extract; full capture /tmp/opencode/p10-evidence/dbus-full.log)
+   string "/tmp/opencode/p10-data/kwin/scripts/linux-context/contents/code/main.js"
+method return time=1795974225.109678 sender=:1.0 -> destination=:1.11 serial=114 reply_serial=6
+   int32 0
+method call time=1795974225.119257 sender=:1.11 -> destination=org.kde.KWin serial=7 path=/Scripting; interface=org.kde.kwin.Scripting; member=start
+method return time=1795974225.121239 sender=:1.0 -> destination=:1.11 serial=115 reply_serial=7
+method call time=1795974225.385659 sender=:1.0 -> destination=org.linuxcontext.Agent serial=116 path=/linuxcontext; interface=org.linuxcontext.Agent1; member=NextCommand
+method return time=1795974225.390284 sender=:1.11 -> destination=:1.0 serial=8 reply_serial=116
+   string "{"command":"listDisplays","id":"ac88dfae-2699-4c16-9fd7-e5921db4f560","payload":{"desktop":-1,"screen":-1,"targets":[]},"protocol":"org.linuxcontext.kwin.v2","version":2}"
+method call time=1795974225.390775 sender=:1.0 -> destination=org.linuxcontext.Agent serial=117 path=/linuxcontext; interface=org.linuxcontext.Agent1; member=PushResult
+   string "ac88dfae-2699-4c16-9fd7-e5921db4f560"
+   string "{"protocol":"org.linuxcontext.kwin.v2","version":2,"id":"ac88dfae-2699-4c16-9fd7-e5921db4f560","status":"ok","message":"","windows":[],"displays":[{"name":"Virtual-0","serialNumber":"","width":1280,"height":800,"scale":1,"desktopCount":1},{"name":"Virtual-1","serialNumber":"","width":1280,"height":800,"scale":1,"desktopCount":1}],"missingWindows":[],"immutableWindows":[],"unavailableMonitors":[]}"
+method return time=1795974225.400526 sender=:1.11 -> destination=:1.0 serial=9 reply_serial=117
+method call time=1795974225.647958 sender=:1.0 -> destination=org.linuxcontext.Agent serial=118 path=/linuxcontext; interface=org.linuxcontext.Agent1; member=NextCommand
+method return time=1795974225.653355 sender=:1.11 -> destination=:1.0 serial=10 reply_serial=118
+   string "{"command":"list","id":"ff5f26da-aafd-4a11-9eb7-369f8f906c76","payload":{"desktop":-1,"screen":-1,"targets":[]},"protocol":"org.linuxcontext.kwin.v2","version":2}"
+method call time=1795974225.653732 sender=:1.0 -> destination=org.linuxcontext.Agent serial=119 path=/linuxcontext; interface=org.linuxcontext.Agent1; member=PushResult
+   string "ff5f26da-aafd-4a11-9eb7-369f8f906c76"
+   string "{"protocol":"org.linuxcontext.kwin.v2","version":2,"id":"ff5f26da-aafd-4a11-9eb7-369f8f906c76","status":"ok","message":"","windows":[],"displays":[],"missingWindows":[],"immutableWindows":[],"unavailableMonitors":[]}"
+method return time=1795974225.663647 sender=:1.11 -> destination=:1.0 serial=11 reply_serial=119
+method call time=1795974225.694258 sender=:1.11 -> destination=org.freedesktop.DBus serial=12 path=/org/freedesktop/DBus; interface=org.freedesktop.DBus; member=ReleaseName
+   string "org.linuxcontext.Agent"
+
+## tst_window_protocol liveListDisplaysReturnsNonInventedInventory - run 1 (pre-reorder)
+PASS   : WindowProtocolTest::initTestCase()
+QINFO  : WindowProtocolTest::liveListDisplaysReturnsNonInventedInventory() live KWin displays: 0 2 "ok"
+QINFO  : WindowProtocolTest::liveListDisplaysReturnsNonInventedInventory() display "Virtual-0" "" 1280 800 1 1
+QINFO  : WindowProtocolTest::liveListDisplaysReturnsNonInventedInventory() display "Virtual-1" "" 1280 800 1 1
+PASS   : WindowProtocolTest::liveListDisplaysReturnsNonInventedInventory()
+PASS   : WindowProtocolTest::cleanupTestCase()
+Totals: 3 passed, 0 failed, 0 skipped, 0 blacklisted, 613ms
+
+## run 2 (pre-reorder, while dbus-monitor was active)
+PASS   : WindowProtocolTest::initTestCase()
+QINFO  : WindowProtocolTest::liveListDisplaysReturnsNonInventedInventory() live KWin displays: 0 2 "ok"
+QINFO  : WindowProtocolTest::liveListDisplaysReturnsNonInventedInventory() display "Virtual-0" "" 1280 800 1 1
+QINFO  : WindowProtocolTest::liveListDisplaysReturnsNonInventedInventory() display "Virtual-1" "" 1280 800 1 1
+PASS   : WindowProtocolTest::liveListDisplaysReturnsNonInventedInventory()
+PASS   : WindowProtocolTest::cleanupTestCase()
+Totals: 3 passed, 0 failed, 0 skipped, 0 blacklisted, 611ms
+
+## kscreen-doctor spatial swap (isolated session only)
+## wayland-info -i wl_output after swap
+interface: 'wl_output',                                  version:  4, name: 64
+	name: Virtual-0
+	description: Virtual-0
+	x: 1280, y: 0, scale: 1,
+	physical_width: -1 mm, physical_height: -1 mm,
+	make: '', model: '',
+	subpixel_orientation: unknown, output_transform: normal,
+	mode:
+		width: 1280 px, height: 800 px, refresh: 60.000 Hz,
+		flags: current
+interface: 'wl_output',                                  version:  4, name: 65
+	name: Virtual-1
+	description: Virtual-1
+	x: 0, y: 0, scale: 1,
+	physical_width: -1 mm, physical_height: -1 mm,
+	make: '', model: '',
+	subpixel_orientation: unknown, output_transform: normal,
+	mode:
+		width: 1280 px, height: 800 px, refresh: 60.000 Hz,
+		flags: current
+
+## run 3 (after spatial swap)
+PASS   : WindowProtocolTest::initTestCase()
+QINFO  : WindowProtocolTest::liveListDisplaysReturnsNonInventedInventory() live KWin displays: 0 2 "ok"
+QINFO  : WindowProtocolTest::liveListDisplaysReturnsNonInventedInventory() display "Virtual-0" "" 1280 800 1 1
+QINFO  : WindowProtocolTest::liveListDisplaysReturnsNonInventedInventory() display "Virtual-1" "" 1280 800 1 1
+PASS   : WindowProtocolTest::liveListDisplaysReturnsNonInventedInventory()
+PASS   : WindowProtocolTest::cleanupTestCase()
+Totals: 3 passed, 0 failed, 0 skipped, 0 blacklisted, 359ms

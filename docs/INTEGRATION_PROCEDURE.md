@@ -179,3 +179,66 @@ precisão operacional:
    deslocação interna até ele ficar visível na árvore AT-SPI (`showing`/`visible`). Isto prova
    restauro por perfil em **um ecrã físico**; dois monitores físicos, escala mista e `outputSerial`
    não vazio continuam `unverified`.
+
+## 6. Inventário `listDisplays()` em KWin virtual de duas saídas (Fase 10, Task 5)
+
+Procedimento reproduzível para o rótulo **`virtual`** — nunca `actual compositor
+verification`: o compositor e o script v2 são reais, os ecrãs são virtuais. Evidência
+completa em `docs/evidence/p10-two-output-kwin-virtual.md`.
+
+1. **Preparar diretórios isolados** (modo 700) e arrancar o compositor fora do MCP, porque
+   `session_start` não expõe `output_count`:
+
+   ```bash
+   mkdir -p -m 700 /tmp/opencode/p10-runtime /tmp/opencode/p10-config /tmp/opencode/p10-data
+   dbus-run-session -- bash -c '
+     echo "$DBUS_SESSION_BUS_ADDRESS" > /tmp/opencode/p10-dbus
+     echo $$ > /tmp/opencode/p10-kwin.pid
+     XDG_RUNTIME_DIR=/tmp/opencode/p10-runtime \
+     XDG_CONFIG_HOME=/tmp/opencode/p10-config \
+     XDG_DATA_HOME=/tmp/opencode/p10-data \
+     exec kwin_wayland --virtual --output-count 2 --width 1280 --height 800 \
+          --socket p10-kwin --no-lockscreen > /tmp/opencode/p10-kwin.log 2>&1
+   '
+   ```
+
+   Confirmar com `WAYLAND_DISPLAY=p10-kwin XDG_RUNTIME_DIR=/tmp/opencode/p10-runtime
+   wayland-info -i wl_output`: duas entradas `Virtual-0` (0,0) e `Virtual-1` (1280,0),
+   1280x800, escala 1.
+
+2. **Ligar o MCP ao compositor isolado** com `session_connect`, passando o valor lido de
+   `/tmp/opencode/p10-dbus` e o **caminho absoluto** do socket
+   `/tmp/opencode/p10-runtime/p10-kwin`. O nome `p10-kwin` sozinho é procurado em
+   `/run/user/1000/` e falha. Usar `enable_accessibility=true` se for preciso AT-SPI.
+
+3. **Invocar `listDisplays()` pelo protocolo v2 real** no mesmo barramento:
+
+   ```bash
+   env DBUS_SESSION_BUS_ADDRESS="$(cat /tmp/opencode/p10-dbus)" \
+       XDG_RUNTIME_DIR=/tmp/opencode/p10-runtime \
+       XDG_CONFIG_HOME=/tmp/opencode/p10-config \
+       XDG_DATA_HOME=/tmp/opencode/p10-data \
+       XDG_CURRENT_DESKTOP=KDE XDG_SESSION_TYPE=wayland WAYLAND_DISPLAY=p10-kwin \
+       LINUXCONTEXT_LIVE_KWIN=1 LINUXCONTEXT_LIVE_DISPLAY_COUNT=2 \
+       build/dev/bin/tst_window_protocol \
+       liveListDisplaysReturnsNonInventedInventory -vs
+   ```
+
+   O teste falha se o inventário não tiver duas entradas válidas e únicas, se um
+   `outputName` de janela não existir no inventário ou se a contagem divergir de
+   `LINUXCONTEXT_LIVE_DISPLAY_COUNT`. Para guardar a resposta D-Bus bruta, iniciar
+   `dbus-monitor --session` nesse barramento antes da execução e filtrar
+   `listDisplays`/`PushResult`.
+
+4. **Aplicação real (executada):** `launch_app` com `build/dev/bin/linux-context` e os mesmos
+   XDG dirs isolados; confirmar na interface
+   `Capacidades do compositor: Backend kwin-wayland pronto` e guardar a captura. A janela
+   ocupa um workspace de 2560x800; nenhuma janela do utilizador é afectada.
+
+5. **Estabilidade/identidade:** repetir o passo 3 e, se disponível, trocar as posições com
+   `kscreen-doctor output.Virtual-0.position.1280,0 output.Virtual-1.position.0,0`.
+   Os nomes têm de permanecer `Virtual-0`/`Virtual-1`; a resolução por nome precede o
+   índice (`outputName`/`serialNumber` primeiro). Não inferir identidade da ordem do array.
+
+6. **Limpeza:** `session_stop`, terminar apenas os PIDs da aplicação e do KWin isolado
+   registados nos passos 1 e 4, e confirmar que o socket desapareceu do runtime dir.
