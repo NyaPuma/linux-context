@@ -34,7 +34,11 @@
   (17/17 alvos em dev e release; `automation-engine` 32 casos e `automation-triggers` 12 casos;
   15 slots após a Fase 9 Task 5)
   e o editor foi exercitado em Plasma Wayland real na Task 4; os gatilhos automáticos não foram
-  observados a disparar no compositor.
+  observados a disparar no compositor **até Fase 10**. Na Fase 10 Task 7, `SessionStart`,
+  `FileAppeared` e `Timer` dispararam na aplicação real em Plasma Wayland live, com linhas brutas
+  de `automation_history` em `docs/evidence/p10-automation-triggers.md` — `actual compositor
+  verification` para esses casos; rótulos de estado na UI, reentrância < 60 s e alguns sub-casos
+  permanecem `unverified`/`unit-tested`.
   A Fase 7 é `unit-tested` contra servidores IPC falsos (21/21 alvos em dev e release) e revista
   estaticamente; **nenhuma** sessão Sway/Hyprland/GNOME real foi executada e nenhuma ausência de
   D-Bus foi observada com barramento espião. **Não** foi feito fuzzing, teste de intrusão, revisão

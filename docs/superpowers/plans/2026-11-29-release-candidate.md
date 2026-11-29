@@ -4,6 +4,9 @@
 
 > Sincronização 2026-11-29: os 47 passos abaixo foram marcados `[x]` com base nos commits
 > `0ca2740..e8e2268` (trabalho concluído); o conteúdo histórico não foi alterado.
+> **Actualização Fase 10/Task 9:** a afirmação «tema corrigido com a evidência obtida» no Step 1
+> abaixo está **superseded** — o sintoma histórico não se reproduziu e nenhuma correcção do tema
+> `Light` é reivindicada. Ver `docs/evidence/p10-theme-a11y.md` e ADR-0012 §D.
 
 **Goal:** Tornar o `0.1.0` technical preview um Release Candidate técnico para Plasma 6/Wayland, com persistência atómica, repetição após reinício, permissões, CI Debug+Release, interface legível no tema claro e documentação honesta.
 
