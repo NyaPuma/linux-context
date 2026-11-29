@@ -270,44 +270,40 @@ QString AutomationEngine::run(const Automation& automation, Callback callback, b
     return run(automation, {}, std::move(callback), consentGiven);
 }
 
-QString AutomationEngine::repeat(const QString& runId) {
-    setSaveError({});
+bool AutomationEngine::resolveRepeatSource(const QString& runId, QString* sourceWorkspaceId,
+                                           QString* sourceAutomationId, QString* key) {
     const auto previous =
         std::find_if(m_runs.cbegin(), m_runs.cend(),
                      [&runId](const AutomationRun& run) { return run.id == runId; });
     if (previous == m_runs.cend() || previous->status != QStringLiteral("Completed")) {
         setSaveError(QStringLiteral("Só é possível repetir uma execução concluída."));
         qCWarning(automationEngine) << "Repetição recusada: execução inexistente ou não concluída.";
-        return {};
+        return false;
     }
     if (m_keyByRunId.value(runId).startsWith(QStringLiteral("draft:"))) {
         // Um rascunho não tem registo gravado para reavaliar consentimento/permissões.
         setSaveError(QStringLiteral(
             "Não é possível repetir uma execução de rascunho. Guarde a automatização primeiro."));
         qCWarning(automationEngine) << "Repetição recusada: execução de rascunho.";
-        return {};
+        return false;
     }
-
-    const QString sourceWorkspaceId = previous->sourceWorkspaceId;
-    const QString sourceAutomationId = previous->sourceAutomationId;
-    if (sourceAutomationId.isEmpty()) {
+    *sourceWorkspaceId = previous->sourceWorkspaceId;
+    *sourceAutomationId = previous->sourceAutomationId;
+    if (sourceAutomationId->isEmpty()) {
         setSaveError(
             QStringLiteral("Esta execução não regista a origem da automatização e não pode ser "
                            "repetida."));
         qCWarning(automationEngine) << "Repetição recusada: registo sem origem.";
-        return {};
+        return false;
     }
-
     // A chave original preserva o cooldown/reestrância definidos pela chamada de origem.
-    const QString key = m_keyByRunId.value(runId, sourceAutomationId);
-    QString reason;
-    if (!canStart(key, &reason)) {
-        setSaveError(reason);
-        qCWarning(automationEngine) << reason;
-        return {};
-    }
+    *key = m_keyByRunId.value(runId, *sourceAutomationId);
+    return true;
+}
 
-    Automation automation;
+bool AutomationEngine::loadRepeatAutomation(const QString& runId, const QString& sourceWorkspaceId,
+                                            const QString& sourceAutomationId,
+                                            Automation* automation) {
     if (m_repository != nullptr) {
         QString error;
         const QList<Automation> stored = m_repository->automations(sourceWorkspaceId, &error);
@@ -315,7 +311,7 @@ QString AutomationEngine::repeat(const QString& runId) {
             setSaveError(QStringLiteral("Não foi possível validar a automatização para repetir."));
             qCWarning(automationEngine)
                 << "Repetição recusada: erro ao ler automatizações:" << error;
-            return {};
+            return false;
         }
         const auto found = std::find_if(stored.cbegin(), stored.cend(),
                                         [&sourceAutomationId](const Automation& item) {
@@ -324,19 +320,42 @@ QString AutomationEngine::repeat(const QString& runId) {
         if (found == stored.cend()) {
             setSaveError(QStringLiteral("A automatização indicada já não existe."));
             qCWarning(automationEngine) << "Repetição recusada: automatização inexistente.";
-            return {};
+            return false;
         }
-        automation = *found;
-    } else {
-        // Sem repositório não há entidade gravada: a cópia em memória é a única origem possível.
-        const auto source = m_runSources.constFind(runId);
-        if (source == m_runSources.cend() || source->first.id != sourceAutomationId ||
-            source->first.workspaceId != sourceWorkspaceId) {
-            setSaveError(QStringLiteral("A automatização indicada já não existe."));
-            qCWarning(automationEngine) << "Repetição recusada: automatização inexistente.";
-            return {};
-        }
-        automation = source->first;
+        *automation = *found;
+        return true;
+    }
+    // Sem repositório não há entidade gravada: a cópia em memória é a única origem possível.
+    const auto source = m_runSources.constFind(runId);
+    if (source == m_runSources.cend() || source->first.id != sourceAutomationId ||
+        source->first.workspaceId != sourceWorkspaceId) {
+        setSaveError(QStringLiteral("A automatização indicada já não existe."));
+        qCWarning(automationEngine) << "Repetição recusada: automatização inexistente.";
+        return false;
+    }
+    *automation = source->first;
+    return true;
+}
+
+QString AutomationEngine::repeat(const QString& runId) {
+    setSaveError({});
+    QString sourceWorkspaceId;
+    QString sourceAutomationId;
+    QString key;
+    if (!resolveRepeatSource(runId, &sourceWorkspaceId, &sourceAutomationId, &key)) {
+        return {};
+    }
+
+    QString reason;
+    if (!canStart(key, &reason)) {
+        setSaveError(reason);
+        qCWarning(automationEngine) << reason;
+        return {};
+    }
+
+    Automation automation;
+    if (!loadRepeatAutomation(runId, sourceWorkspaceId, sourceAutomationId, &automation)) {
+        return {};
     }
 
     if (!automation.enabled) {

@@ -117,6 +117,11 @@ class AutomationEngine final : public QObject {
                           bool consentGiven, bool countAsStart);
     QString refuseRun(const Automation& automation, const QString& key, const QString& reason);
     [[nodiscard]] bool canStart(const QString& key, QString* reason);
+    [[nodiscard]] bool resolveRepeatSource(const QString& runId, QString* sourceWorkspaceId,
+                                           QString* sourceAutomationId, QString* key);
+    [[nodiscard]] bool loadRepeatAutomation(const QString& runId, const QString& sourceWorkspaceId,
+                                            const QString& sourceAutomationId,
+                                            Automation* automation);
     void executeNext(const QString& runId);
     void continueAfter(const QString& runId, int delayMs);
     void recordStep(const QString& runId, const QString& line, bool failed);
