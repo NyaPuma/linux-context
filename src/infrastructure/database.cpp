@@ -173,7 +173,7 @@ bool Database::applyMigrations(QString* error) {
     }
 
     bool success = true;
-    for (int version : {1, 2, 3, 4, 5, 6}) {
+    for (int version : {1, 2, 3, 4, 5, 6, 7}) {
         if (std::find(appliedVersions.cbegin(), appliedVersions.cend(), version) !=
             appliedVersions.cend()) {
             continue;
@@ -227,6 +227,24 @@ bool Database::runMigration(int version, QString* error) {
                                   "name TEXT NOT NULL,"
                                   "description TEXT NOT NULL DEFAULT '',"
                                   "created_at TEXT NOT NULL)")) &&
+               record();
+    }
+
+    if (version == 7) {
+        // Bases declaradas na versão 6 podem não ter a tabela: criá-la vazia preserva a migração.
+        if (!run(QStringLiteral("CREATE TABLE IF NOT EXISTS automation_history ("
+                                "id TEXT PRIMARY KEY NOT NULL,"
+                                "started_at TEXT NOT NULL,"
+                                "finished_at TEXT NOT NULL,"
+                                "status TEXT NOT NULL,"
+                                "log TEXT NOT NULL DEFAULT '[]')"))) {
+            return false;
+        }
+        // Linhas antigas ficam sem origem (DEFAULT '') e, por isso, não repetíveis.
+        return run(QStringLiteral("ALTER TABLE automation_history ADD COLUMN "
+                                  "source_workspace_id TEXT NOT NULL DEFAULT ''")) &&
+               run(QStringLiteral("ALTER TABLE automation_history ADD COLUMN "
+                                  "source_automation_id TEXT NOT NULL DEFAULT ''")) &&
                record();
     }
 

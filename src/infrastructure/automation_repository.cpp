@@ -8,21 +8,18 @@
 
 namespace {
 
-void setError(QString* target, const QString& message)
-{
+void setError(QString* target, const QString& message) {
     if (target != nullptr) {
         *target = message;
     }
 }
 
-QString logToJson(const QStringList& log)
-{
+QString logToJson(const QStringList& log) {
     return QString::fromUtf8(
         QJsonDocument(QJsonArray::fromStringList(log)).toJson(QJsonDocument::Compact));
 }
 
-QStringList logFromJson(const QString& json)
-{
+QStringList logFromJson(const QString& json) {
     QStringList result;
     const QJsonArray array = QJsonDocument::fromJson(json.toUtf8()).array();
     for (const QJsonValue& value : array) {
@@ -35,13 +32,9 @@ QStringList logFromJson(const QString& json)
 
 } // namespace
 
-AutomationRepository::AutomationRepository(Database* database)
-    : m_database(database)
-{
-}
+AutomationRepository::AutomationRepository(Database* database) : m_database(database) {}
 
-bool AutomationRepository::initialize(QString* error)
-{
+bool AutomationRepository::initialize(QString* error) {
     if (m_initialized) {
         return true;
     }
@@ -55,8 +48,7 @@ bool AutomationRepository::initialize(QString* error)
     return true;
 }
 
-bool AutomationRepository::saveRun(const AutomationRun& run, QString* error)
-{
+bool AutomationRepository::saveRun(const AutomationRun& run, QString* error) {
     if (!m_initialized) {
         setError(error, QStringLiteral("Histórico ainda não inicializado."));
         return false;
@@ -70,13 +62,17 @@ bool AutomationRepository::saveRun(const AutomationRun& run, QString* error)
 
     QSqlQuery query(database);
     query.prepare(QStringLiteral(
-        "INSERT INTO automation_history (id, started_at, finished_at, status, log) "
-        "VALUES (:id, :started_at, :finished_at, :status, :log)"));
+        "INSERT INTO automation_history (id, started_at, finished_at, status, log, "
+        "source_workspace_id, source_automation_id) "
+        "VALUES (:id, :started_at, :finished_at, :status, :log, :source_workspace_id, "
+        ":source_automation_id)"));
     query.bindValue(QStringLiteral(":id"), run.id);
     query.bindValue(QStringLiteral(":started_at"), run.startedAt.toString(Qt::ISODateWithMs));
     query.bindValue(QStringLiteral(":finished_at"), run.finishedAt.toString(Qt::ISODateWithMs));
     query.bindValue(QStringLiteral(":status"), run.status);
     query.bindValue(QStringLiteral(":log"), logToJson(run.log));
+    query.bindValue(QStringLiteral(":source_workspace_id"), run.sourceWorkspaceId);
+    query.bindValue(QStringLiteral(":source_automation_id"), run.sourceAutomationId);
     if (!query.exec()) {
         const QString message = query.lastError().text();
         database.rollback();
@@ -101,8 +97,7 @@ bool AutomationRepository::saveRun(const AutomationRun& run, QString* error)
     return true;
 }
 
-QList<AutomationRun> AutomationRepository::history(QString* error) const
-{
+QList<AutomationRun> AutomationRepository::history(QString* error) const {
     QList<AutomationRun> runs;
     if (!m_initialized) {
         setError(error, QStringLiteral("Histórico ainda não inicializado."));
@@ -110,7 +105,8 @@ QList<AutomationRun> AutomationRepository::history(QString* error) const
     }
 
     QSqlQuery query(m_database->database());
-    query.prepare(QStringLiteral("SELECT id, started_at, finished_at, status, log "
+    query.prepare(QStringLiteral("SELECT id, started_at, finished_at, status, log, "
+                                 "source_workspace_id, source_automation_id "
                                  "FROM automation_history ORDER BY rowid DESC"));
     if (!query.exec()) {
         setError(error, query.lastError().text());
@@ -119,12 +115,12 @@ QList<AutomationRun> AutomationRepository::history(QString* error) const
     while (query.next()) {
         AutomationRun run;
         run.id = query.value(0).toString();
-        run.startedAt =
-            QDateTime::fromString(query.value(1).toString(), Qt::ISODateWithMs);
-        run.finishedAt =
-            QDateTime::fromString(query.value(2).toString(), Qt::ISODateWithMs);
+        run.startedAt = QDateTime::fromString(query.value(1).toString(), Qt::ISODateWithMs);
+        run.finishedAt = QDateTime::fromString(query.value(2).toString(), Qt::ISODateWithMs);
         run.status = query.value(3).toString();
         run.log = logFromJson(query.value(4).toString());
+        run.sourceWorkspaceId = query.value(5).toString();
+        run.sourceAutomationId = query.value(6).toString();
         runs.append(run);
     }
     return runs;

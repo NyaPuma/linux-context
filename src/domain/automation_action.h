@@ -56,6 +56,9 @@ struct AutomationRun final {
     QDateTime finishedAt;
     QString status;
     QStringList log;
+    // Vazios em rascunhos e registos anteriores à migração 7.
+    QString sourceWorkspaceId;
+    QString sourceAutomationId;
 };
 
 Q_DECLARE_METATYPE(AutomationRun)

@@ -160,6 +160,16 @@ AutomationEngine::AutomationEngine(WorkspaceRepository* repository, ApplicationL
         while (m_runs.size() > AutomationRepository::kMaxRuns) {
             m_runs.removeLast();
         }
+        for (const AutomationRun& run : m_runs) {
+            if (run.sourceAutomationId.isEmpty()) {
+                continue; // Rascunho ou registo legado: origem indisponível.
+            }
+            Automation source;
+            source.id = run.sourceAutomationId;
+            source.workspaceId = run.sourceWorkspaceId;
+            m_runSources.insert(run.id, qMakePair(source, false));
+            m_keyByRunId.insert(run.id, run.sourceAutomationId);
+        }
     }
 }
 
@@ -172,6 +182,9 @@ QString AutomationEngine::createPending(const Automation& automation, const QStr
     pending.run.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
     pending.run.startedAt = QDateTime::currentDateTimeUtc();
     pending.run.status = QStringLiteral("Running");
+    pending.sourceWorkspaceId =
+        automation.workspaceId.isEmpty() ? QStringLiteral("") : automation.workspaceId;
+    pending.sourceAutomationId = automation.id.isEmpty() ? QStringLiteral("") : automation.id;
     const QString runId = pending.run.id;
     const QString effectiveKey = !key.isEmpty() ? key
                                  : automation.id.isEmpty()
@@ -259,27 +272,34 @@ QString AutomationEngine::run(const Automation& automation, Callback callback, b
 
 QString AutomationEngine::repeat(const QString& runId) {
     setSaveError({});
-    const auto source = m_runSources.constFind(runId);
     const auto previous =
         std::find_if(m_runs.cbegin(), m_runs.cend(),
                      [&runId](const AutomationRun& run) { return run.id == runId; });
-    if (source == m_runSources.cend() || previous == m_runs.cend() ||
-        previous->status != QStringLiteral("Completed")) {
+    if (previous == m_runs.cend() || previous->status != QStringLiteral("Completed")) {
         setSaveError(QStringLiteral("Só é possível repetir uma execução concluída."));
         qCWarning(automationEngine) << "Repetição recusada: execução inexistente ou não concluída.";
         return {};
     }
-
-    Automation automation = source->first;
-    const bool consentGiven = source->second;
-    const QString key = m_keyByRunId.value(runId);
-    if (key.startsWith(QStringLiteral("draft:"))) {
+    if (m_keyByRunId.value(runId).startsWith(QStringLiteral("draft:"))) {
         // Um rascunho não tem registo gravado para reavaliar consentimento/permissões.
         setSaveError(QStringLiteral(
             "Não é possível repetir uma execução de rascunho. Guarde a automatização primeiro."));
         qCWarning(automationEngine) << "Repetição recusada: execução de rascunho.";
         return {};
     }
+
+    const QString sourceWorkspaceId = previous->sourceWorkspaceId;
+    const QString sourceAutomationId = previous->sourceAutomationId;
+    if (sourceAutomationId.isEmpty()) {
+        setSaveError(
+            QStringLiteral("Esta execução não regista a origem da automatização e não pode ser "
+                           "repetida."));
+        qCWarning(automationEngine) << "Repetição recusada: registo sem origem.";
+        return {};
+    }
+
+    // A chave original preserva o cooldown/reestrância definidos pela chamada de origem.
+    const QString key = m_keyByRunId.value(runId, sourceAutomationId);
     QString reason;
     if (!canStart(key, &reason)) {
         setSaveError(reason);
@@ -287,35 +307,55 @@ QString AutomationEngine::repeat(const QString& runId) {
         return {};
     }
 
-    // O estado actual (permissões e consentimento) é lido de novo, não copiado do run antigo.
-    if (m_repository != nullptr && !automation.id.isEmpty()) {
+    Automation automation;
+    if (m_repository != nullptr) {
         QString error;
-        const QList<Automation> stored = m_repository->automations(automation.workspaceId, &error);
+        const QList<Automation> stored = m_repository->automations(sourceWorkspaceId, &error);
         if (!error.isEmpty()) {
             setSaveError(QStringLiteral("Não foi possível validar a automatização para repetir."));
             qCWarning(automationEngine)
                 << "Repetição recusada: erro ao ler automatizações:" << error;
             return {};
         }
-        const auto found =
-            std::find_if(stored.cbegin(), stored.cend(), [&automation](const Automation& item) {
-                return item.id == automation.id;
-            });
+        const auto found = std::find_if(stored.cbegin(), stored.cend(),
+                                        [&sourceAutomationId](const Automation& item) {
+                                            return item.id == sourceAutomationId;
+                                        });
         if (found == stored.cend()) {
             setSaveError(QStringLiteral("A automatização indicada já não existe."));
             qCWarning(automationEngine) << "Repetição recusada: automatização inexistente.";
             return {};
         }
         automation = *found;
+    } else {
+        // Sem repositório não há entidade gravada: a cópia em memória é a única origem possível.
+        const auto source = m_runSources.constFind(runId);
+        if (source == m_runSources.cend() || source->first.id != sourceAutomationId ||
+            source->first.workspaceId != sourceWorkspaceId) {
+            setSaveError(QStringLiteral("A automatização indicada já não existe."));
+            qCWarning(automationEngine) << "Repetição recusada: automatização inexistente.";
+            return {};
+        }
+        automation = source->first;
+    }
+
+    if (!automation.enabled) {
+        setSaveError(QStringLiteral("Automatização desactivada."));
+        return refuseRun(automation, sourceAutomationId,
+                         QStringLiteral("Automatização desactivada."));
     }
     const TriggerKind kind = triggerKindOf(automation.trigger);
-    if (needsConsent(kind) && consentGiven &&
-        automation.consentRevisionAtGrant != static_cast<qint64>(automation.consentRevision)) {
-        setSaveError(QStringLiteral("Gatilho requer consentimento actualizado."));
-        return refuseRun(automation, key,
-                         QStringLiteral("Gatilho requer consentimento actualizado."));
+    // Consentimento actual da entidade lida, nunca o booleano da execução original.
+    const bool consent =
+        automation.consentGiven &&
+        automation.consentRevisionAtGrant == static_cast<qint64>(automation.consentRevision);
+    if (needsConsent(kind) && !consent) {
+        const QString message = QStringLiteral("Gatilho requer consentimento actualizado.");
+        setSaveError(message);
+        return refuseRun(automation, sourceAutomationId, message);
     }
-    return run(automation, key, {}, consentGiven);
+    setSaveError({});
+    return run(automation, key, {}, needsConsent(kind));
 }
 
 EngineState AutomationEngine::engineState() const {
@@ -364,7 +404,7 @@ QVariantList AutomationEngine::runHistory() const {
             {QStringLiteral("status"), run.status},
             {QStringLiteral("log"), run.log},
             {QStringLiteral("isDraft"), isDraft},
-            {QStringLiteral("repeatable"), !isDraft && m_runSources.contains(run.id) &&
+            {QStringLiteral("repeatable"), !isDraft && !run.sourceAutomationId.isEmpty() &&
                                                run.status == QStringLiteral("Completed")}});
     }
     return result;
@@ -394,10 +434,15 @@ QString AutomationEngine::runDraft(const QString& workspaceId, const QString& na
     draft.actions = actions;
 
     const QString key = draftId.isEmpty() ? QString() : QStringLiteral("draft:") + draftId;
-    if (!errors.isEmpty()) {
-        return refuseRun(draft, key, errors.join(QStringLiteral("; ")));
+    const QString runId = !errors.isEmpty()
+                              ? refuseRun(draft, key, errors.join(QStringLiteral("; ")))
+                              : run(draft, key, {}, consentGiven);
+    // Um rascunho nunca é origem repetível, mesmo que partilhe o id de uma automatização gravada.
+    if (auto pending = m_pending.find(runId); pending != m_pending.end()) {
+        pending->sourceWorkspaceId = QStringLiteral("");
+        pending->sourceAutomationId = QStringLiteral("");
     }
-    return run(draft, key, {}, consentGiven);
+    return runId;
 }
 
 QString AutomationEngine::runSaved(const QString& workspaceId, const QString& automationId,
@@ -1241,6 +1286,8 @@ void AutomationEngine::finish(const QString& runId, const QString& status, const
     }
     const PendingRun pending = m_pending.take(runId);
     AutomationRun run = pending.run;
+    run.sourceWorkspaceId = pending.sourceWorkspaceId;
+    run.sourceAutomationId = pending.sourceAutomationId;
     run.status = status;
     run.finishedAt = QDateTime::currentDateTimeUtc();
     if (!logLine.isEmpty()) {
