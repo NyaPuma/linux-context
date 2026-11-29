@@ -311,6 +311,26 @@ class AutomationEngineTest final : public QObject {
         QCOMPARE(callbacks, 2);
         QCOMPARE(finished.at(1).at(0).value<AutomationRun>().status, QStringLiteral("Refused"));
         QVERIFY(!consentId.isEmpty());
+
+        // A recusa por cooldown também deve invocar o callback do chamador.
+        const QString startedId =
+            fixture.engine.run(timed, QStringLiteral("cooldown-chave"), {}, true);
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 3, 3000);
+        QVERIFY(!startedId.isEmpty());
+        QCOMPARE(finished.at(2).at(0).value<AutomationRun>().status, QStringLiteral("Completed"));
+
+        int cooldownCallbacks = 0;
+        const auto countCooldownCallback = [&cooldownCallbacks](const AutomationRun&) {
+            ++cooldownCallbacks;
+        };
+        const QString cooldownId = fixture.engine.run(timed, QStringLiteral("cooldown-chave"),
+                                                      countCooldownCallback, true);
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 4, 3000);
+        QCOMPARE(cooldownCallbacks, 1);
+        QVERIFY(!cooldownId.isEmpty());
+        const AutomationRun cooldownRefusal = finished.at(3).at(0).value<AutomationRun>();
+        QCOMPARE(cooldownRefusal.status, QStringLiteral("Refused"));
+        QVERIFY(cooldownRefusal.log.join(u' ').contains(QStringLiteral("cooldown")));
     }
 
     void setDesktopRequiresConfirmation() {

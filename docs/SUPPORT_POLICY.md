@@ -12,7 +12,7 @@ normal exige `sudo`, privilégios de root ou alterações globais ao sistema.
 | Ambiente | Estado | Base factual |
 |---|---|---|
 | Arch / CachyOS + KDE Plasma 6 **Wayland** + KWin 6.8.3 | **Validado** | Sessão real com 1 ecrã físico (`eDP-1`, 1920x1080, escala 1); script `org.linuxcontext.kwin.v2` instalado ao nível do utilizador; ciclo fechar→reabrir→restaurar com títulos estáveis. KWin isolado `--virtual --output-count 2` foi usado apenas para investigação multi-ecrã (`output.name`, `unavailable`, reordenação espacial) — **não** é evidência de dois monitores físicos. |
-| Qt 6.12.1 / KF6 6.32.0 / GCC 16.2.1 / CMake 4.5.1 / Ninja 1.13.2 | **Validado** (versões de compilação/teste neste ambiente) | `cmake --preset dev`/`release`, `ctest --preset dev` 21/21, validadores e análise estática; evidência em `docs/TESTING.md` e `docs/DEPENDENCIES.md`. |
+| Qt 6.12.1 / KF6 6.32.0 / GCC 16.2.1 / CMake 4.5.1 / Ninja 1.13.2 | **Validado** (versões de compilação/teste neste ambiente) | `cmake --preset dev`/`release`, `ctest --preset dev` 22/22, validadores e análise estática; evidência em `docs/TESTING.md` e `docs/DEPENDENCIES.md`. |
 | KDE Plasma / X11 | **por validar** | Detectável (`PlasmaX11`), matriz de capacidades vazia; nenhuma sessão X11 exercitada. XWayland serve apenas como comparação, nunca como base de conclusão. |
 | GNOME / Wayland | **por validar** | Adaptador `gnome-unsupported`: todas as operações devolvem `Unsupported`; sem extensão do Shell, sem D-Bus e sem sessão GNOME real. |
 | Sway / i3 e Hyprland | **por validar** | Adaptadores de investigação somente leitura, lidos por IPC documentado e testados contra servidor falso (`unit-tested`); sem movimento de janelas, sem factory e sem prova de conceito em sessão real. IDs de janela são apenas de sessão. |
@@ -23,14 +23,18 @@ normal exige `sudo`, privilégios de root ou alterações globais ao sistema.
 Mesmo no ambiente validado, os seguintes cenários não têm evidência de execução e
 **não** são suporte garantido: dois monitores físicos, escala mista, alteração da ordem
 numérica dos ecrãs, desconexão e serial de saída não vazio; `listDisplays` e restauro
-por perfil em KWin real (`unit-tested`); janelas GTK/XWayland/transitórias com perfis;
-troca real entre vários desktops; disparo automático de gatilhos de automatização;
-execução de plugins e carregamento de código nativo; conflito real de atalho entre
-processos; alterações no kcm do Plasma enquanto a aplicação corre; menu em tema escuro
-ou escala 150 %; Flatpak, GitHub Actions, assinatura de artefactos, customizações e
-outras distribuições. Consulte `docs/capability-matrix.md` para os quatro graus de
-evidência (`unit-tested`, `simulated backend`, `actual compositor verification`,
-`unverified`) linha a linha.
+por perfil com dois monitores físicos (num único ecrã físico, Fase 9 Task 7, há
+`actual compositor verification`); janelas GTK/XWayland/transitórias com perfis;
+troca real entre vários desktops; rótulos de estado na UI, reentrância de `Timer` com
+intervalo < 60 s e `Weak`/`Probable` em sessão real; execução de plugins e carregamento
+de código nativo; conflito de atalho entre processos em dois monitores físicos (observado
+em KWin `virtual` na Fase 10 Task 8); alterações no kcm do Plasma enquanto a aplicação
+corre; menu em tema escuro ou escala 150 %; Flatpak, GitHub Actions, assinatura de
+artefactos, customizações e outras distribuições. O disparo automático de `SessionStart`,
+`FileAppeared` e `Timer` foi verificado na aplicação real em Plasma Wayland (Fase 10
+Task 7). Consulte `docs/capability-matrix.md` para os quatro graus de evidência
+(`unit-tested`, `simulated backend`, `actual compositor verification`, `unverified`)
+linha a linha.
 
 Quando uma capacidade não está disponível, a aplicação falha explicitamente
 (`Unsupported`, `Unavailable`, `PermissionRequired` ou `Failed`) em vez de simular

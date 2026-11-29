@@ -30,4 +30,3 @@ signal time=1795979124.245643 sender=org.freedesktop.DBus -> destination=:1.8 se
    string ":1.8"
 signal time=1795979124.245671 sender=org.freedesktop.DBus -> destination=:1.8 serial=4 path=/org/freedesktop/DBus; interface=org.freedesktop.DBus; member=NameLost
    string ":1.8"
-

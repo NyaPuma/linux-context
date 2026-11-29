@@ -179,7 +179,8 @@ compositor nem um ecrã físico a dois monitores. O detalhe item a item está em
 | Ciclo real em Plasma Wayland | `verified` (`actual compositor verification`) | Task 7: novos IDs/PIDs, geometria exacta e logs D-Bus em `docs/evidence/p7-real-kwin-*.log`. |
 | `listDisplays` e restauro por perfil | `partial` | Task 7 num único ecrã (`eDP-1`, serial vazio, `desktopCount:1`, 5 regras); por auto-selecção e por ID. |
 | Dois monitores físicos, escala mista, serial não vazio, topologia e restauro multi-ecrã | `blocked` (`unverified`) | Sem sessão com dois monitores físicos; o KWin virtual de dois ecrãs permanece `virtual`. |
-| `Weak`/`Probable`/ambiguidade em sessão real; gatilhos automáticos no compositor | `partial` / `blocked` | Falha fechada apenas `unit-tested`; nenhum caso promovido nem disparo automático observado em KWin real. |
+| `Weak`/`Probable`/ambiguidade em sessão real | `partial` | Falha fechada apenas `unit-tested`; nenhum caso promovido em sessão real. |
+| Gatilhos automáticos no compositor | `verified` | Fase 10 Task 7: `SessionStart`, `FileAppeared` e `Timer` dispararam na aplicação real em Plasma Wayland (`actual compositor verification`); limites documentados: rótulos de estado na UI e reentrância de `Timer` < 60 s permanecem `unverified`/`unit-tested`. |
 | Tema `Light` | `partial` | Sintoma histórico não reproduzido; paleta global declarada, sem mudança visual atribuível. |
 | Identidade/domínio, assinatura/tag/artefactos, Flatpak/pacotes nativos e POCs de outros compositores | `blocked` | Inalterado face à Fase 8; ver secções 4 e 5 e a tabela «O que NÃO foi executado». |
 
