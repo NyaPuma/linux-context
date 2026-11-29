@@ -8,6 +8,7 @@
 #include <QDir>
 #include <QMetaObject>
 #include <QSignalSpy>
+#include <QSqlQuery>
 #include <QStringList>
 #include <QTemporaryDir>
 #include <QTest>
@@ -706,40 +707,150 @@ class AutomationEngineTest final : public QObject {
         QCOMPARE(fixture.launcher.targets, QStringList{QStringLiteral("app-p1")});
     }
 
-    void repeatRequiresCompletedAndCreatesNewUuid() {
-        EngineFixture fixture;
-        fixture.engine.setCooldownMs(0);
-        QSignalSpy finished(&fixture.engine, &AutomationEngine::runFinished);
+    void repeatWorksAfterEngineRestart() {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const QString path = directory.filePath(QStringLiteral("restart.sqlite3"));
+        Database database(path);
+        QString error;
+        QVERIFY2(database.initialize(&error), qPrintable(error));
+        AutomationRepository history(&database);
+        QVERIFY2(history.initialize(&error), qPrintable(error));
+        WorkspaceRepository repository(&database);
+        QVERIFY2(repository.initialize(&error), qPrintable(error));
+        const auto workspace = repository.create(QStringLiteral("Reinício"), QString(), &error);
+        QVERIFY2(workspace.has_value(), qPrintable(error));
 
-        const QString completedId = fixture.engine.run(
-            automation(QStringLiteral("manual"),
-                       {action(QStringLiteral("launch"), QStringLiteral("app-repeat"))}));
+        FakeLauncher launcher;
+        QString completedId;
+        {
+            AutomationEngine engine(&repository, &launcher, &history);
+            engine.setCooldownMs(0);
+            QSignalSpy finished(&engine, &AutomationEngine::runFinished);
+            const QString automationId = engine.saveAutomation(
+                workspace->id, {}, QStringLiteral("Reiniciável"), QStringLiteral("manual"),
+                encode(action(QStringLiteral("launch"), QStringLiteral("app-restart"))));
+            QVERIFY2(!automationId.isEmpty(), qPrintable(engine.saveError()));
+            completedId = engine.runSaved(workspace->id, automationId, false);
+            QVERIFY(!completedId.isEmpty());
+            QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 3000);
+            QCOMPARE(finished.at(0).at(0).value<AutomationRun>().status,
+                     QStringLiteral("Completed"));
+
+            const AutomationRun stored = history.history(&error).constFirst();
+            QVERIFY2(error.isEmpty(), qPrintable(error));
+            QCOMPARE(stored.sourceWorkspaceId, workspace->id);
+            QCOMPARE(stored.sourceAutomationId, automationId);
+            QVERIFY(engine.runHistory()
+                        .constFirst()
+                        .toMap()
+                        .value(QStringLiteral("repeatable"))
+                        .toBool());
+        }
+
+        Database reopened(path);
+        QVERIFY2(reopened.initialize(&error), qPrintable(error));
+        AutomationRepository reloadedHistory(&reopened);
+        QVERIFY2(reloadedHistory.initialize(&error), qPrintable(error));
+        WorkspaceRepository reloadedRepository(&reopened);
+        QVERIFY2(reloadedRepository.initialize(&error), qPrintable(error));
+        FakeLauncher relaunched;
+        AutomationEngine restarted(&reloadedRepository, &relaunched, &reloadedHistory);
+        restarted.setCooldownMs(0);
+        QSignalSpy restartedFinished(&restarted, &AutomationEngine::runFinished);
+        QVERIFY(restarted.runHistory()
+                    .constFirst()
+                    .toMap()
+                    .value(QStringLiteral("repeatable"))
+                    .toBool());
+        const QString repeatedId = restarted.repeat(completedId);
+        QVERIFY2(!repeatedId.isEmpty(), qPrintable(restarted.saveError()));
+        QVERIFY(repeatedId != completedId);
+        QTRY_COMPARE_WITH_TIMEOUT(restartedFinished.count(), 1, 3000);
+        QCOMPARE(restartedFinished.at(0).at(0).value<AutomationRun>().status,
+                 QStringLiteral("Completed"));
+        QCOMPARE(relaunched.targets, QStringList{QStringLiteral("app-restart")});
+    }
+
+    void legacyHistoryWithoutSourceIsNotRepeatable() {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        Database database(directory.filePath(QStringLiteral("legacy.sqlite3")));
+        QString error;
+        QVERIFY2(database.initialize(&error), qPrintable(error));
+        AutomationRepository history(&database);
+        QVERIFY2(history.initialize(&error), qPrintable(error));
+
+        QSqlQuery insert(database.database());
+        QVERIFY(insert.exec(QStringLiteral(
+            "INSERT INTO automation_history (id, started_at, finished_at, status, log) VALUES "
+            "('legado', '2024-01-01T00:00:00.000Z', '2024-01-01T00:00:01.000Z', 'Completed', "
+            "'[]')")));
+
+        FakeLauncher launcher;
+        AutomationEngine engine(nullptr, &launcher, &history);
+        QVERIFY(engine.repeat(QStringLiteral("legado")).isEmpty());
+        QVERIFY2(engine.saveError().contains(QStringLiteral("origem")),
+                 qPrintable(engine.saveError()));
+        QVERIFY(
+            !engine.runHistory().constFirst().toMap().value(QStringLiteral("repeatable")).toBool());
+    }
+
+    void repeatRequiresCompletedAndCreatesNewUuid() {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        Database database(directory.filePath(QStringLiteral("engine.sqlite3")));
+        QString error;
+        QVERIFY2(database.initialize(&error), qPrintable(error));
+        AutomationRepository history(&database);
+        QVERIFY2(history.initialize(&error), qPrintable(error));
+        WorkspaceRepository repository(&database);
+        QVERIFY2(repository.initialize(&error), qPrintable(error));
+        const auto workspace =
+            repository.create(QStringLiteral("Identificadores"), QString(), &error);
+        QVERIFY2(workspace.has_value(), qPrintable(error));
+
+        FakeLauncher launcher;
+        AutomationEngine engine(&repository, &launcher, &history);
+        engine.setCooldownMs(0);
+        QSignalSpy finished(&engine, &AutomationEngine::runFinished);
+
+        const QString automationId = engine.saveAutomation(
+            workspace->id, {}, QStringLiteral("Repetível"), QStringLiteral("manual"),
+            encode(action(QStringLiteral("launch"), QStringLiteral("app-repeat"))));
+        QVERIFY2(!automationId.isEmpty(), qPrintable(engine.saveError()));
+        const QString completedId = engine.runSaved(workspace->id, automationId, false);
+        QVERIFY(!completedId.isEmpty());
         QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 3000);
-        const QString repeatedId = fixture.engine.repeat(completedId);
-        QVERIFY(!repeatedId.isEmpty());
+        const AutomationRun persisted = history.history(&error).constFirst();
+        QVERIFY2(error.isEmpty(), qPrintable(error));
+        QCOMPARE(persisted.sourceWorkspaceId, workspace->id);
+        QCOMPARE(persisted.sourceAutomationId, automationId);
+
+        const QString repeatedId = engine.repeat(completedId);
+        QVERIFY2(!repeatedId.isEmpty(), qPrintable(engine.saveError()));
         QVERIFY(repeatedId != completedId);
         QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 2, 3000);
         QCOMPARE(finished.at(1).at(0).value<AutomationRun>().status, QStringLiteral("Completed"));
-        QCOMPARE(fixture.launcher.targets,
+        QCOMPARE(launcher.targets,
                  (QStringList{QStringLiteral("app-repeat"), QStringLiteral("app-repeat")}));
 
-        const QString failedId = fixture.engine.run(
-            automation(QStringLiteral("manual"), {action(QStringLiteral("rm -rf /"))}));
+        const QString failedId =
+            engine.run(automation(QStringLiteral("manual"), {action(QStringLiteral("rm -rf /"))}));
         QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 3, 3000);
-        QVERIFY(fixture.engine.repeat(failedId).isEmpty());
+        QVERIFY(engine.repeat(failedId).isEmpty());
 
-        const QString refusedId = fixture.engine.run(
+        const QString refusedId = engine.run(
             automation(QStringLiteral("timer"), {action(QStringLiteral("delay"), {}, 1)}));
         QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 4, 3000);
-        QVERIFY(fixture.engine.repeat(refusedId).isEmpty());
+        QVERIFY(engine.repeat(refusedId).isEmpty());
 
-        const QString cancelledId = fixture.engine.run(
+        const QString cancelledId = engine.run(
             automation(QStringLiteral("manual"), {action(QStringLiteral("delay"), {}, 200)}));
-        QTimer::singleShot(10, &fixture.engine,
-                           [&fixture, cancelledId] { fixture.engine.cancel(cancelledId); });
+        QTimer::singleShot(10, &engine, [&engine, cancelledId] { engine.cancel(cancelledId); });
         QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 5, 3000);
-        QVERIFY(fixture.engine.repeat(cancelledId).isEmpty());
-        QVERIFY(fixture.engine.repeat(QStringLiteral("desconhecido")).isEmpty());
+        QVERIFY(engine.repeat(cancelledId).isEmpty());
+        QVERIFY(engine.repeat(QStringLiteral("desconhecido")).isEmpty());
     }
 
     void guardedRunsEnforceReentrancyAndCooldown() {
@@ -838,13 +949,24 @@ class AutomationEngineTest final : public QObject {
             workspace->id, {}, QStringLiteral("Temporizado"), QStringLiteral("timer"),
             encode(action(QStringLiteral("delay"), {}, 1)));
         QVERIFY2(!timerId.isEmpty(), qPrintable(engine.saveError()));
+        stored = repository.automations(workspace->id, &error);
+        Automation consented = stored.constFirst();
+        for (const Automation& candidate : stored) {
+            if (candidate.id == timerId) {
+                consented = candidate;
+            }
+        }
+        consented.consentGiven = true;
+        consented.consentRevisionAtGrant = static_cast<qint64>(consented.consentRevision);
+        QVERIFY2(repository.saveAutomation(consented, &error), qPrintable(error));
         const QString consentedId = engine.runSaved(workspace->id, timerId, true);
         QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 4, 3000);
         QCOMPARE(finished.at(3).at(0).value<AutomationRun>().status, QStringLiteral("Completed"));
 
+        // Consentimento actual revogado: o booleano da execução original não é reutilizado.
         stored = repository.automations(workspace->id, &error);
         Automation stale = stored.constFirst();
-        for (Automation& candidate : stored) {
+        for (const Automation& candidate : stored) {
             if (candidate.id == timerId) {
                 stale = candidate;
             }
@@ -857,6 +979,22 @@ class AutomationEngineTest final : public QObject {
         QCOMPARE(finished.at(4).at(0).value<AutomationRun>().status, QStringLiteral("Refused"));
         QVERIFY(finished.at(4).at(0).value<AutomationRun>().log.join(u' ').contains(
             QStringLiteral("consentimento")));
+
+        // Revogar e voltar a consentir explicitamente permite repetir de novo.
+        stored = repository.automations(workspace->id, &error);
+        Automation regranted = stored.constFirst();
+        for (const Automation& candidate : stored) {
+            if (candidate.id == timerId) {
+                regranted = candidate;
+            }
+        }
+        regranted.consentGiven = true;
+        regranted.consentRevisionAtGrant = static_cast<qint64>(regranted.consentRevision);
+        QVERIFY2(repository.saveAutomation(regranted, &error), qPrintable(error));
+        const QString reconsentedId = engine.repeat(consentedId);
+        QVERIFY2(!reconsentedId.isEmpty(), qPrintable(engine.saveError()));
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 6, 3000);
+        QCOMPARE(finished.at(5).at(0).value<AutomationRun>().status, QStringLiteral("Completed"));
     }
 
     void encodedActionsPreservePermissionsAndConsentRevision() {

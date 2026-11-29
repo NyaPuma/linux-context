@@ -333,6 +333,50 @@ void createV5AutomationDatabase(const QString& databasePath, bool blockMigration
     QSqlDatabase::removeDatabase(connection);
 }
 
+// Base de dados já no esquema 6, com um registo de histórico sem colunas de origem.
+void createV6HistoryDatabase(const QString& databasePath) {
+    const QString connection = QStringLiteral("test-v6-history");
+    {
+        QSqlDatabase database = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connection);
+        database.setDatabaseName(databasePath);
+        if (!database.open()) {
+            QFAIL(qPrintable(database.lastError().text()));
+        }
+        QSqlQuery query(database);
+        const QStringList statements{
+            QStringLiteral("CREATE TABLE automation_history ("
+                           "id TEXT PRIMARY KEY NOT NULL,"
+                           "started_at TEXT NOT NULL,"
+                           "finished_at TEXT NOT NULL,"
+                           "status TEXT NOT NULL,"
+                           "log TEXT NOT NULL DEFAULT '[]')"),
+            QStringLiteral("CREATE TABLE schema_migrations ("
+                           "version INTEGER PRIMARY KEY, applied_at TEXT)"),
+        };
+        for (const QString& statement : statements) {
+            if (!query.exec(statement)) {
+                QFAIL(qPrintable(query.lastError().text()));
+            }
+        }
+        query.prepare(QStringLiteral("INSERT INTO schema_migrations (version, applied_at) "
+                                     "VALUES (:version, '2024-01-01T00:00:00.000Z')"));
+        for (int version : {1, 2, 3, 4, 5, 6}) {
+            query.bindValue(QStringLiteral(":version"), version);
+            if (!query.exec()) {
+                QFAIL(qPrintable(query.lastError().text()));
+            }
+        }
+        if (!query.exec(QStringLiteral(
+                "INSERT INTO automation_history (id, started_at, finished_at, status, log) VALUES "
+                "('legado', '2024-01-01T00:00:00.000Z', '2024-01-01T00:00:01.000Z', 'Completed', "
+                "'[\"linha antiga\"]')"))) {
+            QFAIL(qPrintable(query.lastError().text()));
+        }
+        database.close();
+    }
+    QSqlDatabase::removeDatabase(connection);
+}
+
 } // namespace
 
 class SchemaMigrationsTest final : public QObject {
@@ -357,6 +401,8 @@ class SchemaMigrationsTest final : public QObject {
     void migration6CreatesAutomationTablesAndColumnsWithCascade();
     void migration6PreservesV5AutomationsAsLegacy();
     void migration6RollsBackOnFailure();
+    void migration7AddsRunSourceColumnsWithDefaults();
+    void migration7PreservesLegacyHistory();
     void upgradesRepresentativeV1DatabaseThroughV6();
     void recoversFromCorruptLayoutRowWithRollback();
     void databaseFilesAreOwnerOnly();
@@ -373,7 +419,7 @@ void SchemaMigrationsTest::migratesHandMadeV1DatabaseToV2WithoutDataLoss() {
     QString error;
     QVERIFY2(database.initialize(&error), qPrintable(error));
 
-    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6}));
+    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6, 7}));
 
     QSqlQuery query(database.database());
     QVERIFY(query.exec(
@@ -413,7 +459,7 @@ void SchemaMigrationsTest::migrationIsIdempotent() {
     QVERIFY2(database.initialize(&error), qPrintable(error));
     QVERIFY2(database.applyMigrations(&error), qPrintable(error));
 
-    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6}));
+    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6, 7}));
     QCOMPARE(appliedAtStamps(database.database()), stampsBefore);
 
     QSqlQuery countQuery(database.database());
@@ -431,7 +477,7 @@ void SchemaMigrationsTest::freshDatabaseReceivesAllMigrations() {
     QVERIFY2(database.open(&error), qPrintable(error));
     QVERIFY2(database.applyMigrations(&error), qPrintable(error));
 
-    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6}));
+    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6, 7}));
     QVERIFY(tableExists(database.database(), QStringLiteral("workspaces")));
     QVERIFY(tableExists(database.database(), QStringLiteral("schema_migrations")));
 
@@ -619,7 +665,7 @@ void SchemaMigrationsTest::migratesLegacyLayoutToV4WithoutDataLoss() {
     Database database(databasePath);
     QString error;
     QVERIFY2(database.initialize(&error), qPrintable(error));
-    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6}));
+    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6, 7}));
     QVERIFY(columnExists(database.database(), QStringLiteral("window_layouts"),
                          QStringLiteral("identity_version")));
 
@@ -684,7 +730,7 @@ void SchemaMigrationsTest::migration5CreatesProfileAndRuleTablesWithCascade() {
     Database database(temporaryDirectory.filePath(QStringLiteral("schema5.sqlite3")));
     QString error;
     QVERIFY2(database.initialize(&error), qPrintable(error));
-    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6}));
+    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6, 7}));
     QVERIFY(tableExists(database.database(), QStringLiteral("layout_profiles")));
     QVERIFY(tableExists(database.database(), QStringLiteral("match_rules")));
 
@@ -750,7 +796,7 @@ void SchemaMigrationsTest::migration5PreservesV4Data() {
     Database database(databasePath);
     QString error;
     QVERIFY2(database.initialize(&error), qPrintable(error));
-    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6}));
+    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6, 7}));
     QVERIFY(columnExists(database.database(), QStringLiteral("window_layouts"),
                          QStringLiteral("identity_version")));
     QCOMPARE(storedLegacyWindowsText(database.database()), originalJson);
@@ -884,7 +930,7 @@ void SchemaMigrationsTest::migration6CreatesAutomationTablesAndColumnsWithCascad
     Database database(temporaryDirectory.filePath(QStringLiteral("schema6.sqlite3")));
     QString error;
     QVERIFY2(database.initialize(&error), qPrintable(error));
-    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6}));
+    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6, 7}));
     QVERIFY(tableExists(database.database(), QStringLiteral("automation_variables")));
     QVERIFY(tableExists(database.database(), QStringLiteral("automation_conditions")));
 
@@ -961,7 +1007,7 @@ void SchemaMigrationsTest::migration6PreservesV5AutomationsAsLegacy() {
     Database database(databasePath);
     QString error;
     QVERIFY2(database.initialize(&error), qPrintable(error));
-    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6}));
+    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6, 7}));
 
     QSqlQuery query(database.database());
     QVERIFY(query.exec(QStringLiteral(
@@ -1000,6 +1046,78 @@ void SchemaMigrationsTest::migration6RollsBackOnFailure() {
     QCOMPARE(rowCount(database.database(), QStringLiteral("automations")), 1);
 }
 
+void SchemaMigrationsTest::migration7AddsRunSourceColumnsWithDefaults() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+
+    Database database(temporaryDirectory.filePath(QStringLiteral("schema7.sqlite3")));
+    QString error;
+    QVERIFY2(database.initialize(&error), qPrintable(error));
+    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6, 7}));
+
+    const QMap<QString, QString> historyTypes =
+        columnTypes(database.database(), QStringLiteral("automation_history"));
+    QCOMPARE(historyTypes.value(QStringLiteral("source_workspace_id")), QStringLiteral("TEXT"));
+    QCOMPARE(historyTypes.value(QStringLiteral("source_automation_id")), QStringLiteral("TEXT"));
+
+    QSqlQuery info(database.database());
+    QVERIFY(info.exec(QStringLiteral("PRAGMA table_info(automation_history)")));
+    int inspected = 0;
+    while (info.next()) {
+        const QString column = info.value(1).toString();
+        if (column != QStringLiteral("source_workspace_id") &&
+            column != QStringLiteral("source_automation_id")) {
+            continue;
+        }
+        ++inspected;
+        QCOMPARE(info.value(2).toString(), QStringLiteral("TEXT"));
+        QCOMPARE(info.value(3).toInt(), 1);
+        QCOMPARE(info.value(4).toString(), QStringLiteral("''"));
+    }
+    QCOMPARE(inspected, 2);
+
+    QSqlQuery insert(database.database());
+    QVERIFY(insert.exec(QStringLiteral(
+        "INSERT INTO automation_history (id, started_at, finished_at, status) VALUES "
+        "('sem-origem', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:01.000Z', 'Completed')")));
+    QSqlQuery query(database.database());
+    QVERIFY(query.exec(QStringLiteral("SELECT source_workspace_id, source_automation_id "
+                                      "FROM automation_history WHERE id = 'sem-origem'")));
+    QVERIFY(query.next());
+    QCOMPARE(query.value(0).toString(), QStringLiteral(""));
+    QCOMPARE(query.value(1).toString(), QStringLiteral(""));
+}
+
+void SchemaMigrationsTest::migration7PreservesLegacyHistory() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+    const QString databasePath =
+        temporaryDirectory.filePath(QStringLiteral("v6-history-preserved.sqlite3"));
+    createV6HistoryDatabase(databasePath);
+
+    Database database(databasePath);
+    QString error;
+    QVERIFY2(database.initialize(&error), qPrintable(error));
+    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6, 7}));
+    QVERIFY(columnExists(database.database(), QStringLiteral("automation_history"),
+                         QStringLiteral("source_workspace_id")));
+    QVERIFY(columnExists(database.database(), QStringLiteral("automation_history"),
+                         QStringLiteral("source_automation_id")));
+
+    QSqlQuery query(database.database());
+    QVERIFY(query.exec(
+        QStringLiteral("SELECT id, started_at, finished_at, status, log, source_workspace_id, "
+                       "source_automation_id FROM automation_history WHERE id = 'legado'")));
+    QVERIFY(query.next());
+    QCOMPARE(query.value(0).toString(), QStringLiteral("legado"));
+    QCOMPARE(query.value(1).toString(), QStringLiteral("2024-01-01T00:00:00.000Z"));
+    QCOMPARE(query.value(2).toString(), QStringLiteral("2024-01-01T00:00:01.000Z"));
+    QCOMPARE(query.value(3).toString(), QStringLiteral("Completed"));
+    QCOMPARE(query.value(4).toString(), QStringLiteral("[\"linha antiga\"]"));
+    QCOMPARE(query.value(5).toString(), QStringLiteral(""));
+    QCOMPARE(query.value(6).toString(), QStringLiteral(""));
+}
+
 void SchemaMigrationsTest::upgradesRepresentativeV1DatabaseThroughV6() {
     QTemporaryDir temporaryDirectory;
     QVERIFY(temporaryDirectory.isValid());
@@ -1008,7 +1126,7 @@ void SchemaMigrationsTest::upgradesRepresentativeV1DatabaseThroughV6() {
     Database database(temporaryDirectory.filePath(QStringLiteral("v1-to-v6.sqlite3")));
     QString error;
     QVERIFY2(database.initialize(&error), qPrintable(error));
-    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6}));
+    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6, 7}));
 
     struct ExpectedWorkspace {
         QString id;

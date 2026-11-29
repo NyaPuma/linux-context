@@ -85,6 +85,8 @@ class AutomationEngine final : public QObject {
     struct PendingRun final {
         Automation automation;
         AutomationRun run;
+        QString sourceWorkspaceId;
+        QString sourceAutomationId;
         Callback callback;
         EngineState state;
         int index = 0;
