@@ -1293,3 +1293,62 @@ Limpeza: `session_stop`, PIDs da aplicação/KWin isolado terminados por PID, so
 a sessão Wayland do utilizador não foi alterada. Não verificado: dois monitores físicos,
 serial não vazio, escala mista, ordem numérica dos ecrãs, desconexão/reconexão e restauro
 por perfil com duas saídas.
+
+## Fase 10, Task 6 — restauro de perfil multi-saída (2026-11-29, rótulo `virtual`)
+
+HEAD `2fc8f92`, **sem alterações de código**. Sessão isolada
+`kwin_wayland --virtual --output-count 2` (PID 38561, socket absoluto
+`/tmp/opencode/p10t6-runtime/p10t6-kwin`) com `Virtual-0` a (0,0) e `Virtual-1` a
+(1280,0), 1280×800, escala 1. Aplicação real PID 39077 com XDG dirs isolados; a árvore
+AT-SPI exigiu `at-spi2-registryd` no barramento isolado (PID 39046) e
+`QT_ACCESSIBILITY=1`/`QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1` na app. `session_connect`
+com o barramento próprio; **não** foi usado `session_start`. Antes de lançar qualquer
+app, `window_geometry({})` devolveu `windows: []` (baseline vazia); só os PIDs das
+aplicações lançadas foram terminados com `kill -TERM`.
+
+Ciclo executado (details em `docs/evidence/p10-two-output-kwin-virtual.md` §7 e
+`docs/evidence/p10t6-two-output-restore-virtual.log`):
+
+1. Konsole PID 39129 `{ea0b059d-…}` em (80,80) 740×560 em `Virtual-0`; Dolphin PID 39130
+   `{7942c5e0-…}` em (1360,180) 760×520 em `Virtual-1` — `outputName` confirmado no
+   `PushResult` bruto da captura. App: `Disposição guardada: 3 janela(s) [backend:
+   supported] Perfil guardado: Virtual-0.`
+2. Perfil `90e19ffa-2e1d-4364-bfbb-176ad9c1ca32` (`output_key=Virtual-0`, 1280×800, 100%,
+   default) com três regras: Konsole `Virtual-0`, Dolphin `Virtual-1`, app `Virtual-0`.
+3. Fechados apenas 39129/39130; `window_geometry` mostrou só a app. Relançados Konsole
+   PID 39306 `{f651671f-…}` e Dolphin PID 39307 `{f2e36c49-…}` (IDs/PIDs novos), postos
+   nas saídas erradas. **Repor janelas** (auto): `Disposição reposta: 3 janela(s)
+   [backend: supported]`, Konsole (80,80)/`Virtual-0`, Dolphin (1360,180)/`Virtual-1`.
+   Comando v2 `fce9b6e1-…` com `outputName` por alvo.
+4. **Restaurar este perfil** no editor (por ID, mesmo perfil): depois de nova troca de
+   posições, mesmo rótulo e geometria; comando `2ba7e0b3-…`.
+5. `kscreen-doctor` trocou as posições (`Virtual-0` → (1280,0), `Virtual-1` → (0,0));
+   `Repor janelas` voltou a ter sucesso com Konsole em (1360,80) e Dolphin em (80,180),
+   isto é, nas saídas nomeadas correctas — identidade por nome, não por índice. Comando
+   `9c3b7a0a-…`. Posições repostas no fim.
+
+Negativos **live**: selector em falta (Dolphin 39307 fechado) e selector ambíguo (segundo
+Konsole PID 39741 com o mesmo título) falharam após 20 s com mensagem explícita e
+**nenhuma janela moveu** (tudo-ou-nada); `output_key=Virtual9`, `width=1000` e
+`scale_percent=125` no perfil isolado falharam fechados com `nenhum perfil compatível`
+e geometria inalterada. O perfil foi reposto aos valores originais e um último `Repor
+janelas` voltou a ter sucesso.
+
+Negativos **unit-tested** (não repetidos no compositor nesta task): cancelamento
+(`cancelWhileWaitingClearsReasonAndProgress`, `cancelStopsSequence`,
+`reentrantRestoreDoesNotReportPreviousCancellation`), monitor ausente numa regra
+(`ruleWithMissingMonitorRefusesRestore`, `ruleWithMissingMonitorIsExplicit`),
+`Weak`/`Probable` nunca promovidos nem movidos
+(`weakAndProbableMatchesDoNotMoveWindows`, `weakAndProbableEdgesAreNeverPromoted`,
+`weakAndProbableAreNeverPromotedByUserRules`) e ambiguidade estrutural
+(`ambiguousMatchIsRejectedWithoutMovingWindows`). `ctest --preset dev`: **22/22
+passaram** (`/tmp/opencode/p10t6-ctest.log`); como não houve alterações de código, não
+foi necessário rebuild, clang-format ou qmllint novos.
+
+Defecto suspeito em `activation_service.cpp` (perfil com a identidade da primeira regra):
+a atribuição foi observada (`Perfil guardado: Virtual-0.` com regras das duas saídas),
+mas **não impediu o restauro** — os comandos v2 usam a identidade de cada regra. Segundo a
+decisão 5 do desenho, não foi alterado código nem acrescentado teste. Capturas:
+`p10t6-virtual-*.png`. Grau de evidência: **`virtual`**, nunca `actual compositor
+verification`; dois monitores físicos, escala mista, serial não vazio e restauro por
+perfil em dois ecrãs físicos permanecem `unverified`.

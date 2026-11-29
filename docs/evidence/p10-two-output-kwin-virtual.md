@@ -162,3 +162,80 @@ Dois monitores físicos, `outputSerial` não vazio, escala mista, alteração da
 numérica dos ecrãs, desconexão/reconexão, restauro por perfil com duas saídas e a árvore
 AT-SPI da aplicação nesta sessão. O estado do backend foi verificado por captura, não por
 AT-SPI. Nenhum destes casos é apresentado como suporte validado.
+
+## 7. Fase 10, Task 6 — restauro multi-saída (rótulo: `virtual`)
+
+Data: 2026-11-29, 17:54–18:06 UTC; HEAD `2fc8f92`; **nenhuma alteração de código**.
+Compositor isolado `kwin_wayland --virtual --output-count 2` (PID 38561, barramento
+`unix:path=/tmp/dbus-JHAZE7Nx2P,…`, socket absoluto
+`/tmp/opencode/p10t6-runtime/p10t6-kwin`), `Virtual-0` a (0,0) e `Virtual-1` a (1280,0),
+ambos 1280×800, escala 1. Aplicação real PID 39077, XDG dirs isolados em
+`/tmp/opencode/p10t6-*`. A árvore AT-SPI só ficou disponível depois de iniciar
+`at-spi2-registryd` no barramento isolado (PID 39046) e lançar a app com
+`QT_ACCESSIBILITY=1`/`QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1`; `enable_accessibility` do
+`session_connect`, por si só, não chegou.
+
+### 7.1 Captura e restauro (duas saídas)
+
+- Contexto `P10'Teste'Duas'Saidas` criado pela interface. Konsole PID 39129, janela
+  `{ea0b059d-…}`, ficou em (80,80) 740×560 em `Virtual-0`; Dolphin PID 39130, janela
+  `{7942c5e0-…}`, ficou em (1360,180) 760×520 em `Virtual-1`. O `PushResult` bruto da
+  captura confirma `outputName` por janela (`Virtual-0`/`Virtual-1`).
+- Estado da app após **Capturar janelas**: `Disposição guardada: 3 janela(s) [backend:
+  supported] Perfil guardado: Virtual-0.` Perfil
+  `90e19ffa-2e1d-4364-bfbb-176ad9c1ca32`, `output_key=Virtual-0`, `output_serial=""`,
+  1280×800, 100%, `is_default=1`, com três regras: Konsole (`Virtual-0`, x=80,y=80),
+  Dolphin (`Virtual-1`, x=1360,y=180) e a própria aplicação (`Virtual-0`, x=100,y=26).
+- Fechados **apenas** os PIDs 39129/39130 com `kill -TERM`; `window_geometry` mostrou só a
+  janela da aplicação. Relançados: Konsole PID 39306 janela `{f651671f-…}` e Dolphin PID
+  39307 janela `{f2e36c49-…}` (IDs/PIDs novos). Foram postos nas saídas **erradas**
+  (Konsole x=1400 em `Virtual-1`, Dolphin x=200 em `Virtual-0`).
+- **Restauro por selecção automática** (`Repor janelas`): `Disposição reposta: 3
+  janela(s) [backend: supported]`; Konsole voltou a (80,80) em `Virtual-0` e Dolphin a
+  (1360,180) em `Virtual-1`. Comando v2 bruto `fce9b6e1-…` com `outputName` por alvo.
+- **Restauro explícito por ID** (`Restaurar este perfil` no editor, perfil acima): depois de
+  voltar a trocar as posições, mesmo rótulo de sucesso e mesma geometria/saída; comando
+  `2ba7e0b3-…`. Ambos os comandos de restauro carregam `outputName`/`outputSerial` de
+  **cada regra**, não a identidade do perfil.
+- **Ordem das saídas trocada** com `kscreen-doctor` (`Virtual-0` passou a (1280,0) e
+  `Virtual-1` a (0,0)): `Repor janelas` voltou a ter sucesso; Konsole ficou em (1360,80)
+  na região de `Virtual-0` e Dolphin em (80,180) na região de `Virtual-1` — prova de
+  resolução por nome, não por índice. Comando `9c3b7a0a-…` manteve os `outputName`.
+  As posições das saídas foram repostas no fim.
+
+### 7.2 Negativos
+
+| Caso | Como foi exercitado | Resultado observado |
+|---|---|---|
+| Selector em falta (live) | Dolphin PID 39307 fechado; Konsole posto em (1400,120) | Após 20 s: `Falha ao repor janelas: tempo esgotado (20000 ms): janelas em falta: org.kde.dolphin (p10t6-data — dolphin) (Aplicação em falta: org.kde.dolphin)`. Konsole **não** se moveu — tudo-ou-nada. |
+| Selector ambíguo (live) | Segundo Konsole PID 39741 com título idêntico | Após 20 s: `Falha ao repor janelas: tempo esgotado (20000 ms): janelas em falta: org.kde.konsole (…) (Correspondência ambígua: …)`. Nenhuma janela se moveu. |
+| Saída em falta (live) | `output_key` do perfil editado para `Virtual9` e guardado no SQLite isolado | `Falha ao repor janelas: nenhum perfil compatível ('Virtual-0': saída Virtual9 ausente)`; geometria inalterada. |
+| Resolução incompatível (live) | `width=1000` no perfil | `… resolução/escala da saída Virtual-0 diferentes do perfil`; geometria inalterada. |
+| Escala incompatível (live) | `scale_percent=125` no perfil | O mesmo motivo de resolução/escala; geometria inalterada. |
+| Tempo esgotado (live) | os dois casos de selector acima | Falha explícita com o tempo e o selector em falta; nada movido. |
+| Cancelamento explícito, regra com monitor ausente, `Weak`/`Probable`, ambiguidade estrutural | não exercitados na sessão | `unit-tested`: `cancelWhileWaitingClearsReasonAndProgress`, `cancelStopsSequence`, `reentrantRestoreDoesNotReportPreviousCancellation`, `ruleWithMissingMonitorRefusesRestore`, `weakAndProbableMatchesDoNotMoveWindows`, `weakAndProbableEdgesAreNeverPromoted`, `weakAndProbableAreNeverPromotedByUserRules`, `ambiguousMatchIsRejectedWithoutMovingWindows`. |
+
+O perfil foi reposto aos valores originais (SQLite confirmado: `output_key=Virtual-0`,
+1280×800, 100%, regras inalteradas) e um último `Repor janelas` voltou a ter sucesso com
+as três janelas na geometria capturada.
+
+### 7.3 Decisão sobre a identidade do perfil multi-saída
+
+O defecto suspeito **reproduziu-se apenas na atribuição**: a captura gravou o perfil com a
+identidade da primeira regra (`Virtual-0`) apesar de conter regras das duas saídas.
+**Não impediu o restauro correcto**: os restauros automático e por ID moveram as janelas
+para as saídas nomeadas correctas, incluindo após a troca de ordem, e os comandos v2
+brutos usam a identidade de cada regra. Pela decisão 5 do desenho, **nenhum código foi
+alterado** e não foi acrescentado teste de regressivo. Limitação remanescente: com uma
+saída ausente ou resolução por saída diferente, a compatibilidade falha fechada com base
+na identidade do perfil; isso não foi observado como falha de restauro nesta sessão e
+dois monitores físicos/escala mista continuam `unverified`.
+
+Artefactos: `p10t6-two-output-restore-virtual.log` (D-Bus bruto, PIDs, perfil),
+`p10t6-virtual-baseline.png`, `p10t6-virtual-captured.png`,
+`p10t6-virtual-after-close.png`, `p10t6-virtual-relaunched-wrong.png`,
+`p10t6-virtual-after-restore-by-id.png`, `p10t6-virtual-after-order-swap.png`,
+`p10t6-virtual-final-auto-restore.png`. Limpeza: `session_stop`, PIDs das aplicações
+lançadas terminados por PID, `at-spi2-registryd` isolado e KWin isolado terminados,
+socket removido; a sessão Wayland do utilizador não foi tocada. Nada aqui é
+`actual compositor verification`: o rótulo é **`virtual`**.
