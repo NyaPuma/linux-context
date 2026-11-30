@@ -35,6 +35,7 @@ class NavigationFixture final {
     bool ok() const { return m_ok; }
     QString error() const { return m_error; }
     QQmlEngine* engine() { return &m_engine; }
+    SettingsModel* settingsModel() { return &m_settingsModel; }
 
     bool create(const QString& typeName, QObject** out, QString* error) {
         QQmlComponent c(&m_engine, QStringLiteral("org.linuxcontext.app"), typeName);
@@ -135,6 +136,40 @@ class NavigationTest final : public QObject {
         QVERIFY(spy.isValid());
         QMetaObject::invokeMethod(obj, "actionTriggered");
         QCOMPARE(spy.count(), 1);
+    }
+
+    void appThemeDensityTokens() {
+        NavigationFixture fx;
+        QVERIFY2(fx.ok(), qPrintable(fx.error()));
+
+        QQmlComponent c(fx.engine());
+        c.setData(QByteArrayLiteral(
+                      "import QtQuick\n"
+                      "import org.linuxcontext.app\n"
+                      "QtObject {\n"
+                      "  readonly property real scale: AppTheme.densityScale\n"
+                      "  readonly property real spacing: AppTheme.spacing\n"
+                      "}\n"),
+                  QUrl(QStringLiteral("inline:AppThemeDensityProbe.qml")));
+        for (int i = 0; i < 500 && c.status() == QQmlComponent::Loading; ++i)
+            QTest::qWait(10);
+        if (c.isError())
+            QFAIL(qPrintable(c.errorString()));
+        QScopedPointer<QObject> obj(c.create());
+        if (c.isError())
+            QFAIL(qPrintable(c.errorString()));
+        QVERIFY2(!obj.isNull(), "AppTheme probe component failed to create");
+
+        fx.settingsModel()->setDensity(QStringLiteral("Comfortable"));
+        QTRY_COMPARE(qRound(obj->property("scale").toDouble() * 100), 100);
+        const double comfortableSpacing = obj->property("spacing").toDouble();
+        QVERIFY(comfortableSpacing > 0.0);
+
+        fx.settingsModel()->setDensity(QStringLiteral("Compact"));
+        QTRY_COMPARE(qRound(obj->property("scale").toDouble() * 100), 80);
+        const double compactSpacing = obj->property("spacing").toDouble();
+        QVERIFY(compactSpacing > 0.0);
+        QVERIFY(compactSpacing < comfortableSpacing);
     }
 };
 

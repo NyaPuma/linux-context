@@ -4,6 +4,8 @@
 #include "presentation/workspace_list_model.h"
 
 #include <KConfig>
+#include <QDir>
+#include <QFile>
 #include <QQmlComponent>
 #include <QQmlContext>
 #include <QQmlEngine>
@@ -60,6 +62,9 @@ class EditorFixture final {
                                                    &m_activation);
         // QML calls i18n(...) as a function: context-object methods are exposed that way.
         m_engine.rootContext()->setContextObject(&m_translation);
+        if (!setupModule()) {
+            return;
+        }
 
         QQmlComponent component(&m_engine, QUrl::fromLocalFile(qmlPath));
         if (component.isError()) {
@@ -121,6 +126,32 @@ class EditorFixture final {
         return value;
     }
 
+    bool setupModule() {
+        const QDir root(m_moduleRoot.path());
+        const QString modPath = root.filePath(QStringLiteral("org/linuxcontext/app"));
+        if (!QDir().mkpath(modPath)) {
+            m_error = QStringLiteral("mkpath failed");
+            return false;
+        }
+        const QString src = QDir(QString::fromUtf8(P11_QML_DIR)).absoluteFilePath(QStringLiteral(".."));
+        const QString dst = modPath + QStringLiteral("/AppTheme.qml");
+        QFile::remove(dst);
+        if (!QFile::link(src + QStringLiteral("/theme/AppTheme.qml"), dst)) {
+            m_error = QStringLiteral("link AppTheme failed");
+            return false;
+        }
+        QFile qmldir(modPath + QStringLiteral("/qmldir"));
+        if (!qmldir.open(QIODevice::WriteOnly | QIODevice::Text)) {
+            m_error = QStringLiteral("qmldir open failed");
+            return false;
+        }
+        qmldir.write("module org.linuxcontext.app\nsingleton AppTheme 254.0 AppTheme.qml\n");
+        qmldir.close();
+        m_engine.addImportPath(m_moduleRoot.path());
+        return true;
+    }
+
+    QTemporaryDir m_moduleRoot;
     QTemporaryDir m_directory;
     WorkspaceRepository m_repository;
     WorkspaceListModel m_model;

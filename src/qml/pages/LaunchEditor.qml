@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
+import org.linuxcontext.app
 
 Kirigami.Page {
     id: editor
@@ -93,7 +94,7 @@ Kirigami.Page {
             Layout.fillWidth: true
             visible: workspaceModel.count === 0
             text: i18n("Cria primeiro um contexto para definir as suas acções.")
-            color: Kirigami.Theme.disabledTextColor
+            color: AppTheme.textSecondary
             wrapMode: Text.WordWrap
         }
 
@@ -169,7 +170,7 @@ Kirigami.Page {
             Layout.fillWidth: true
             visible: workspaceModel.errorMessage.length > 0
             text: workspaceModel.errorMessage
-            color: Kirigami.Theme.negativeTextColor
+            color: AppTheme.negative
             wrapMode: Text.WordWrap
             Accessible.name: text
         }
@@ -283,7 +284,7 @@ Kirigami.Page {
             Layout.fillWidth: true
             visible: activationService.previewStatus === "empty"
             text: i18n("Este contexto não tem acções para pré-visualizar.")
-            color: Kirigami.Theme.disabledTextColor
+            color: AppTheme.textSecondary
             wrapMode: Text.WordWrap
         }
 
@@ -293,7 +294,7 @@ Kirigami.Page {
             text: i18n("Não foi possível pré-visualizar as acções: %1",
                        activationService.previewList.length > 0
                        ? activationService.previewList[0] : i18n("erro desconhecido"))
-            color: Kirigami.Theme.negativeTextColor
+            color: AppTheme.negative
             wrapMode: Text.WordWrap
         }
 
@@ -303,7 +304,7 @@ Kirigami.Page {
             delegate: Controls.Label {
                 width: editor.width
                 text: modelData
-                color: Kirigami.Theme.disabledTextColor
+                color: AppTheme.textSecondary
                 wrapMode: Text.WordWrap
                 Accessible.name: text
             }
