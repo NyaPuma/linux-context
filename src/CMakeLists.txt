@@ -66,6 +66,8 @@ target_sources(linux-context
         presentation/settings_model.cpp
 )
 
+set_source_files_properties(qml/theme/AppTheme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+
 ecm_target_qml_sources(linux-context
     SOURCES
         qml/Main.qml
@@ -74,6 +76,14 @@ ecm_target_qml_sources(linux-context
         qml/AutomationEditor.qml
         qml/LayoutEditor.qml
         qml/Plugins.qml
+        qml/theme/AppTheme.qml
+        qml/components/Surface.qml
+        qml/components/AppHeader.qml
+        qml/components/SectionHeader.qml
+        qml/components/ContextCard.qml
+        qml/components/SearchField.qml
+        qml/components/StatusBadge.qml
+        qml/components/EmptyState.qml
 )
 
 set_target_properties(linux-context PROPERTIES AUTORCC ON)
