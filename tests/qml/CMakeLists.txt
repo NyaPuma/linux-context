@@ -60,3 +60,40 @@ add_test(NAME qml-layout-editor COMMAND tst_layout_editor)
 set_tests_properties(qml-layout-editor PROPERTIES
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen;XDG_CONFIG_HOME=${CMAKE_CURRENT_BINARY_DIR}/xdg-config;XDG_DATA_HOME=${CMAKE_CURRENT_BINARY_DIR}/xdg-data"
 )
+
+qt_add_executable(tst_navigation
+    tst_navigation.cpp
+    ../../src/application/global_shortcut_manager.cpp
+    ../../src/application/global_shortcut_manager.h
+    ../../src/infrastructure/file_permissions.h
+    ../../src/infrastructure/settings.h
+    ../../src/infrastructure/settings.cpp
+    ../../src/presentation/settings_model.cpp
+    ../../src/presentation/settings_model.h
+)
+
+target_include_directories(tst_navigation PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../src)
+target_compile_definitions(tst_navigation PRIVATE P12_QML_IMPORT_DIR=\"${CMAKE_BINARY_DIR}/bin\" P12_QML_SRC_DIR=\"${CMAKE_SOURCE_DIR}/src/qml\")
+
+target_link_libraries(tst_navigation
+    PRIVATE
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Qml
+        Qt6::Quick
+        Qt6::QuickControls2
+        Qt6::QuickTest
+        Qt6::Sql
+        Qt6::Test
+        Qt6::DBus
+        KF6::ConfigCore
+        KF6::ColorScheme
+        KF6::GlobalAccel
+)
+
+add_dependencies(tst_navigation linux-context)
+
+add_test(NAME qml-navigation COMMAND tst_navigation)
+set_tests_properties(qml-navigation PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;XDG_CONFIG_HOME=${CMAKE_CURRENT_BINARY_DIR}/xdg-config;XDG_DATA_HOME=${CMAKE_CURRENT_BINARY_DIR}/xdg-data"
+)
