@@ -9,11 +9,31 @@ Kirigami.Page {
     title: i18n("Visão geral")
 
     property string workspaceId: ""
+    property int favoritesCount: 0
 
     signal openContext(string contextId)
     signal openContexts()
     signal openSection(string section, string contextId)
     signal navigateBackRequested()
+
+    function updateFavoritesCount() {
+        var c = 0
+        for (var i = 0; i < favoritesRepeater.count; i++) {
+            var item = favoritesRepeater.itemAt(i)
+            if (item && item.visible)
+                c++
+        }
+        root.favoritesCount = c
+    }
+
+    Connections {
+        target: workspaceModel
+        function onRowsInserted() { Qt.callLater(root.updateFavoritesCount) }
+        function onRowsRemoved() { Qt.callLater(root.updateFavoritesCount) }
+        function onModelReset() { Qt.callLater(root.updateFavoritesCount) }
+        function onLayoutChanged() { Qt.callLater(root.updateFavoritesCount) }
+        function onDataChanged() { Qt.callLater(root.updateFavoritesCount) }
+    }
 
     function backendStatusLabel() {
         switch (activationService.backendStatus) {
@@ -143,12 +163,14 @@ Kirigami.Page {
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
+            visible: workspaceModel.count > 0 && root.favoritesCount > 0
 
             ColumnLayout {
                 width: favoritesScroll.availableWidth
                 spacing: AppTheme.tightSpacing
 
                 Repeater {
+                    id: favoritesRepeater
                     model: workspaceModel
 
                     delegate: Surface {
@@ -157,6 +179,9 @@ Kirigami.Page {
                         interactive: true
                         Accessible.name: i18n("Contexto favorito %1", model.name)
                         onClicked: root.openContext(model.workspaceId)
+
+                        Component.onCompleted: Qt.callLater(root.updateFavoritesCount)
+                        onVisibleChanged: Qt.callLater(root.updateFavoritesCount)
 
                         RowLayout {
                             Layout.fillWidth: true
@@ -180,6 +205,15 @@ Kirigami.Page {
                     }
                 }
             }
+        }
+
+        EmptyState {
+            Layout.fillWidth: true
+            visible: workspaceModel.count > 0 && root.favoritesCount === 0
+            title: i18n("Ainda não tens contextos favoritos")
+            message: i18n("Marca um contexto como favorito para o veres aqui.")
+            actionText: i18n("Ver contextos")
+            onActionTriggered: root.openContexts()
         }
 
         EmptyState {

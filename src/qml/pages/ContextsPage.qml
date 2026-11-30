@@ -20,10 +20,51 @@ Kirigami.Page {
     property bool favoritesOnly: false
     property string tagFilter: ""
     property string searchText: searchField.text
+    property int visibleCount: workspaceModel.count
+    property bool hasLocalFilters: root.favoritesOnly || root.tagFilter.length > 0
     property real cardWidth: root.gridView
                              ? Math.max(Kirigami.Units.gridUnit * 18,
                                         (cards.width - AppTheme.spacing) / 2)
                              : cards.width
+
+    function matchesLocalFilters(favorite, tags) {
+        if (root.favoritesOnly && !favorite)
+            return false
+        if (root.tagFilter.length > 0
+                && !tags.join(", ").toLowerCase().includes(root.tagFilter.toLowerCase()))
+            return false
+        return true
+    }
+
+    function updateVisibleCount() {
+        var c = 0
+        for (var i = 0; i < contextRepeater.count; i++) {
+            var item = contextRepeater.itemAt(i)
+            if (item && item.visible)
+                c++
+        }
+        root.visibleCount = c
+    }
+
+    function clearLocalFilters() {
+        root.favoritesOnly = false
+        root.tagFilter = ""
+        tagField.text = ""
+        searchField.text = ""
+        workspaceModel.setSearchFilter("")
+    }
+
+    onFavoritesOnlyChanged: Qt.callLater(root.updateVisibleCount)
+    onTagFilterChanged: Qt.callLater(root.updateVisibleCount)
+
+    Connections {
+        target: workspaceModel
+        function onRowsInserted() { Qt.callLater(root.updateVisibleCount) }
+        function onRowsRemoved() { Qt.callLater(root.updateVisibleCount) }
+        function onModelReset() { Qt.callLater(root.updateVisibleCount) }
+        function onLayoutChanged() { Qt.callLater(root.updateVisibleCount) }
+        function onDataChanged() { Qt.callLater(root.updateVisibleCount) }
+    }
 
     function activate(id) {
         if (settingsModel.confirmBeforeActivate) {
@@ -47,7 +88,7 @@ Kirigami.Page {
                 text: root.gridView ? i18n("Lista") : i18n("Grelha")
                 icon.name: root.gridView ? "view-list-details" : "view-grid"
                 activeFocusOnTab: true
-                onClicked: root.gridView = !root.gridView
+                onClicked: settingsModel.setViewMode(root.gridView ? "List" : "Grid")
                 Accessible.name: text
             }
 
@@ -147,7 +188,7 @@ Kirigami.Page {
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
-            visible: workspaceModel.count > 0
+            visible: workspaceModel.count > 0 && (!root.hasLocalFilters || root.visibleCount !== 0)
             Accessible.name: i18n("Lista de contextos")
 
             Flow {
@@ -157,6 +198,7 @@ Kirigami.Page {
                 spacing: AppTheme.spacing
 
                 Repeater {
+                    id: contextRepeater
                     model: workspaceModel
 
                     delegate: ContextCard {
@@ -170,9 +212,10 @@ Kirigami.Page {
                         required property bool archived
 
                         width: root.cardWidth
-                        visible: (!root.favoritesOnly || favorite)
-                                 && (root.tagFilter.length === 0
-                                     || tags.join(", ").toLowerCase().includes(root.tagFilter.toLowerCase()))
+                        visible: root.matchesLocalFilters(favorite, tags)
+
+                        Component.onCompleted: Qt.callLater(root.updateVisibleCount)
+                        onVisibleChanged: Qt.callLater(root.updateVisibleCount)
 
                         onClicked: root.openContext(workspaceId)
 
@@ -290,12 +333,37 @@ Kirigami.Page {
         EmptyState {
             Layout.fillWidth: true
             visible: workspaceModel.count === 0
-            title: root.searchText.length > 0 ? i18n("Nenhum contexto corresponde à pesquisa.")
-                                               : i18n("Ainda não existem contextos")
-            message: root.searchText.length > 0 ? ""
-                                                : i18n("Cria o primeiro contexto para começares a organizar o teu trabalho.")
-            actionText: root.searchText.length > 0 ? "" : i18n("Novo contexto")
-            onActionTriggered: createDialog.openForCreate()
+                     || (workspaceModel.count > 0 && root.hasLocalFilters && root.visibleCount === 0)
+            title: {
+                if (workspaceModel.count === 0) {
+                    if (root.searchText.length > 0)
+                        return i18n("Nenhum contexto corresponde à pesquisa.")
+                    return i18n("Ainda não existem contextos")
+                }
+                if (root.favoritesOnly && root.tagFilter.length === 0)
+                    return i18n("Não existem contextos favoritos.")
+                if (!root.favoritesOnly && root.tagFilter.length > 0)
+                    return i18n("Nenhum contexto corresponde à etiqueta.")
+                return i18n("Nenhum contexto corresponde aos filtros.")
+            }
+            message: {
+                if (workspaceModel.count === 0 && root.searchText.length === 0)
+                    return i18n("Cria o primeiro contexto para começares a organizar o teu trabalho.")
+                if (workspaceModel.count === 0 && root.searchText.length > 0)
+                    return i18n("Tenta outra pesquisa ou limpa os filtros.")
+                return i18n("Ajusta ou limpa os filtros para ver os contextos existentes.")
+            }
+            actionText: {
+                if (workspaceModel.count === 0 && root.searchText.length === 0)
+                    return i18n("Novo contexto")
+                return i18n("Limpar filtros")
+            }
+            onActionTriggered: {
+                if (workspaceModel.count === 0 && root.searchText.length === 0)
+                    createDialog.openForCreate()
+                else
+                    root.clearLocalFilters()
+            }
         }
 
         Controls.Label {
