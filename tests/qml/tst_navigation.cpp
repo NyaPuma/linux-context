@@ -737,7 +737,6 @@ Item {
     property string navAccessibleName: nav.Accessible.name
     property bool navFocus: nav.activeFocusOnTab
     property string searchAccessibleName: search.Accessible.name
-    property string searchFieldAccessibleName: search.text === "" ? "" : ""
 }
 )qml"),
                                  &obj, &err),

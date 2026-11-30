@@ -12,57 +12,45 @@ Controls.Control {
     property string selectedWorkspaceId: ""
     property bool compact: false
     property bool showContextSections: selectedWorkspaceId.length > 0
-    property int _modelRev: 0
+    property var _wsInfo: ({name: "", iconName: "", accentColor: ""})
 
     signal sectionRequested(string section)
     signal contextSectionRequested(string section)
 
+    function _refreshWsInfo() {
+        const id = root.selectedWorkspaceId
+        if (id.length === 0) {
+            root._wsInfo = {name: "", iconName: "", accentColor: ""}
+            return
+        }
+        for (let i = 0; i < workspaceModel.rowCount(); ++i) {
+            const idx = workspaceModel.index(i, 0)
+            if (String(workspaceModel.data(idx, Qt.UserRole + 1)) === id) {
+                root._wsInfo = {
+                    name: String(workspaceModel.data(idx, Qt.UserRole + 2) || ""),
+                    iconName: String(workspaceModel.data(idx, Qt.UserRole + 5) || ""),
+                    accentColor: String(workspaceModel.data(idx, Qt.UserRole + 6) || "")
+                }
+                return
+            }
+        }
+        root._wsInfo = {name: "", iconName: "", accentColor: ""}
+    }
+
     Connections {
         target: workspaceModel
-        function onDataChanged() { root._modelRev += 1 }
-        function onRowsRemoved() { root._modelRev += 1 }
-        function onRowsInserted() { root._modelRev += 1 }
-        function onModelReset() { root._modelRev += 1 }
+        function onDataChanged() { root._refreshWsInfo() }
+        function onRowsRemoved() { root._refreshWsInfo() }
+        function onRowsInserted() { root._refreshWsInfo() }
+        function onModelReset() { root._refreshWsInfo() }
     }
 
-    function selectedWorkspaceName() {
-        const _rev = root._modelRev
-        const id = root.selectedWorkspaceId
-        if (id.length === 0)
-            return ""
-        for (let i = 0; i < workspaceModel.rowCount(); ++i) {
-            const idx = workspaceModel.index(i, 0)
-            if (String(workspaceModel.data(idx, Qt.UserRole + 1)) === id)
-                return String(workspaceModel.data(idx, Qt.UserRole + 2) || "")
-        }
-        return ""
-    }
+    onSelectedWorkspaceIdChanged: root._refreshWsInfo()
+    Component.onCompleted: root._refreshWsInfo()
 
-    function selectedWorkspaceIcon() {
-        const _rev = root._modelRev
-        const id = root.selectedWorkspaceId
-        if (id.length === 0)
-            return ""
-        for (let i = 0; i < workspaceModel.rowCount(); ++i) {
-            const idx = workspaceModel.index(i, 0)
-            if (String(workspaceModel.data(idx, Qt.UserRole + 1)) === id)
-                return String(workspaceModel.data(idx, Qt.UserRole + 5) || "")
-        }
-        return ""
-    }
-
-    function selectedWorkspaceAccentColor() {
-        const _rev = root._modelRev
-        const id = root.selectedWorkspaceId
-        if (id.length === 0)
-            return ""
-        for (let i = 0; i < workspaceModel.rowCount(); ++i) {
-            const idx = workspaceModel.index(i, 0)
-            if (String(workspaceModel.data(idx, Qt.UserRole + 1)) === id)
-                return String(workspaceModel.data(idx, Qt.UserRole + 6) || "")
-        }
-        return ""
-    }
+    function selectedWorkspaceName() { return root._wsInfo.name }
+    function selectedWorkspaceIcon() { return root._wsInfo.iconName }
+    function selectedWorkspaceAccentColor() { return root._wsInfo.accentColor }
 
     padding: AppTheme.tightSpacing
     Accessible.name: i18n("Navegação lateral")

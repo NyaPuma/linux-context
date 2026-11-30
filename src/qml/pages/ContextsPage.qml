@@ -20,7 +20,7 @@ Kirigami.Page {
     property bool favoritesOnly: false
     property string tagFilter: ""
     property string searchText: searchField.text
-    property int visibleCount: workspaceModel.count
+    property int visibleCount: 0
     property bool hasLocalFilters: root.favoritesOnly || root.tagFilter.length > 0
     property real cardWidth: root.gridView
                              ? Math.max(Kirigami.Units.gridUnit * 18,
@@ -38,9 +38,11 @@ Kirigami.Page {
 
     function updateVisibleCount() {
         var c = 0
-        for (var i = 0; i < contextRepeater.count; i++) {
-            var item = contextRepeater.itemAt(i)
-            if (item && item.visible)
+        for (var i = 0; i < workspaceModel.rowCount(); i++) {
+            var idx = workspaceModel.index(i, 0)
+            var favorite = workspaceModel.data(idx, Qt.UserRole + 8)
+            var tags = workspaceModel.data(idx, Qt.UserRole + 7)
+            if (root.matchesLocalFilters(favorite, tags || []))
                 c++
         }
         root.visibleCount = c
@@ -54,17 +56,19 @@ Kirigami.Page {
         workspaceModel.setSearchFilter("")
     }
 
-    onFavoritesOnlyChanged: Qt.callLater(root.updateVisibleCount)
-    onTagFilterChanged: Qt.callLater(root.updateVisibleCount)
+    onFavoritesOnlyChanged: root.updateVisibleCount()
+    onTagFilterChanged: root.updateVisibleCount()
 
     Connections {
         target: workspaceModel
-        function onRowsInserted() { Qt.callLater(root.updateVisibleCount) }
-        function onRowsRemoved() { Qt.callLater(root.updateVisibleCount) }
-        function onModelReset() { Qt.callLater(root.updateVisibleCount) }
-        function onLayoutChanged() { Qt.callLater(root.updateVisibleCount) }
-        function onDataChanged() { Qt.callLater(root.updateVisibleCount) }
+        function onRowsInserted() { root.updateVisibleCount() }
+        function onRowsRemoved() { root.updateVisibleCount() }
+        function onModelReset() { root.updateVisibleCount() }
+        function onLayoutChanged() { root.updateVisibleCount() }
+        function onDataChanged() { root.updateVisibleCount() }
     }
+
+    Component.onCompleted: root.updateVisibleCount()
 
     function activate(id) {
         if (settingsModel.confirmBeforeActivate) {
@@ -220,9 +224,6 @@ Kirigami.Page {
 
                         width: root.cardWidth
                         visible: root.matchesLocalFilters(favorite, tags)
-
-                        Component.onCompleted: Qt.callLater(root.updateVisibleCount)
-                        onVisibleChanged: Qt.callLater(root.updateVisibleCount)
 
                         onClicked: root.openContext(workspaceId)
 
