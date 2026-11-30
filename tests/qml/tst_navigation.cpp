@@ -709,6 +709,66 @@ QtObject {
         }
     }
 
+    void keyControlsExposeAccessibleNamesAndFocus() {
+        NavigationFixture fx;
+        QVERIFY2(fx.ok(), qPrintable(fx.error()));
+
+        QObject* obj = nullptr;
+        QString err;
+        QVERIFY2(fx.createInline(QByteArrayLiteral(R"qml(
+import QtQuick
+import QtQuick.Controls as Controls
+import org.linuxcontext.app
+Item {
+    width: 800; height: 600
+    NavButton {
+        id: nav
+        text: "Visão geral"
+        icon.name: "go-home"
+    }
+    SearchField {
+        id: search
+        anchors.top: nav.bottom
+        width: 300
+        placeholderText: "Pesquisar contextos..."
+    }
+    property alias navBtn: nav
+    property alias searchField: search
+    property string navAccessibleName: nav.Accessible.name
+    property bool navFocus: nav.activeFocusOnTab
+    property string searchAccessibleName: search.Accessible.name
+    property string searchFieldAccessibleName: search.text === "" ? "" : ""
+}
+)qml"),
+                                 &obj, &err),
+                 qPrintable(err));
+
+        QCOMPARE(obj->property("navAccessibleName").toString(), QStringLiteral("Visão geral"));
+        QCOMPARE(obj->property("navFocus").toBool(), true);
+        QVERIFY(!obj->property("searchAccessibleName").toString().isEmpty());
+
+        // AppSidebar nav buttons should be focusable and named.
+        QObject* sidebar = nullptr;
+        QVERIFY2(fx.create(QStringLiteral("AppSidebar"), &sidebar, &err), qPrintable(err));
+        QObject* contextsBtn = findByText(sidebar, QStringLiteral("Contextos"));
+        QVERIFY2(contextsBtn != nullptr, "Contexts nav button not found");
+        QCOMPARE(contextsBtn->property("activeFocusOnTab").toBool(), true);
+
+        // ContextsPage filter controls should be accessible and focusable.
+        QVERIFY(fx.workspaceModel()->createWorkspace(QStringLiteral("A"), QStringLiteral("")));
+        QObject* page = nullptr;
+        QVERIFY2(fx.create(QStringLiteral("ContextsPage"), &page, &err), qPrintable(err));
+        QObject* fav = findByText(page, QStringLiteral("Favoritos"));
+        QVERIFY2(fav != nullptr, "Favoritos filter not found");
+        QCOMPARE(fav->property("activeFocusOnTab").toBool(), true);
+        QObject* archived = findByText(page, QStringLiteral("Arquivados"));
+        QVERIFY2(archived != nullptr, "Arquivados filter not found");
+        QCOMPARE(archived->property("activeFocusOnTab").toBool(), true);
+        QObject* newCtx = findByText(page, QStringLiteral("Novo contexto"));
+        QVERIFY2(newCtx != nullptr, "Novo contexto button not found");
+        QCOMPARE(newCtx->property("activeFocusOnTab").toBool(), true);
+    }
+
   private:
     static QObject* findByText(QObject* root, const QString& text) {
         if (root == nullptr)
