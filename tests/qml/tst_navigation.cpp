@@ -19,8 +19,12 @@ namespace {
 class TranslationStub final : public QObject {
     Q_OBJECT
   public:
-    Q_INVOKABLE QString i18n(const QString& text) const { return text; }
-    Q_INVOKABLE QString i18n(const QString& text, const QVariant&) const { return text; }
+    Q_INVOKABLE QString i18n(const QString& text) const {
+        return text;
+    }
+    Q_INVOKABLE QString i18n(const QString& text, const QVariant&) const {
+        return text;
+    }
 };
 
 class NavigationFixture final {
@@ -40,17 +44,31 @@ class NavigationFixture final {
         if (!m_ok)
             return;
         m_engine.addImportPath(m_moduleRoot.path());
-        m_engine.rootContext()->setContextProperty(QStringLiteral("settingsModel"), &m_settingsModel);
-        m_engine.rootContext()->setContextProperty(QStringLiteral("workspaceModel"), &m_workspaceModel);
+        m_engine.rootContext()->setContextProperty(QStringLiteral("settingsModel"),
+                                                   &m_settingsModel);
+        m_engine.rootContext()->setContextProperty(QStringLiteral("workspaceModel"),
+                                                   &m_workspaceModel);
         m_engine.rootContext()->setContextObject(&m_translation);
     }
 
-    bool ok() const { return m_ok; }
-    QString error() const { return m_error; }
-    QQmlEngine* engine() { return &m_engine; }
-    SettingsModel* settingsModel() { return &m_settingsModel; }
-    WorkspaceListModel* workspaceModel() { return &m_workspaceModel; }
-    WorkspaceRepository* repository() { return &m_repository; }
+    bool ok() const {
+        return m_ok;
+    }
+    QString error() const {
+        return m_error;
+    }
+    QQmlEngine* engine() {
+        return &m_engine;
+    }
+    SettingsModel* settingsModel() {
+        return &m_settingsModel;
+    }
+    WorkspaceListModel* workspaceModel() {
+        return &m_workspaceModel;
+    }
+    WorkspaceRepository* repository() {
+        return &m_repository;
+    }
 
     bool create(const QString& typeName, QObject** out, QString* error) {
         QQmlComponent c(&m_engine, QStringLiteral("org.linuxcontext.app"), typeName);
@@ -114,13 +132,17 @@ class NavigationFixture final {
             m_error = QStringLiteral("link AppTheme");
             return false;
         }
-        const QStringList files = {
-            QStringLiteral("components/NavButton.qml"), QStringLiteral("components/AppSidebar.qml"),
-            QStringLiteral("components/WorkspaceSelectionGuard.qml"),
-            QStringLiteral("components/EmptyState.qml"), QStringLiteral("components/StatusBadge.qml"),
-            QStringLiteral("components/Surface.qml"), QStringLiteral("components/AppHeader.qml"),
-            QStringLiteral("components/SectionHeader.qml"), QStringLiteral("components/ContextCard.qml"),
-            QStringLiteral("components/SearchField.qml")};
+        const QStringList files = {QStringLiteral("components/NavButton.qml"),
+                                   QStringLiteral("components/AppSidebar.qml"),
+                                   QStringLiteral("components/WorkspaceSelectionGuard.qml"),
+                                   QStringLiteral("components/NavigationHistory.qml"),
+                                   QStringLiteral("components/EmptyState.qml"),
+                                   QStringLiteral("components/StatusBadge.qml"),
+                                   QStringLiteral("components/Surface.qml"),
+                                   QStringLiteral("components/AppHeader.qml"),
+                                   QStringLiteral("components/SectionHeader.qml"),
+                                   QStringLiteral("components/ContextCard.qml"),
+                                   QStringLiteral("components/SearchField.qml")};
         QFile qmldir(modPath + QStringLiteral("/qmldir"));
         if (!qmldir.open(QIODevice::WriteOnly | QIODevice::Text)) {
             m_error = QStringLiteral("qmldir open");
@@ -134,7 +156,8 @@ class NavigationFixture final {
                 m_error = QStringLiteral("link ") + name;
                 return false;
             }
-            qmldir.write((name + QStringLiteral(" 254.0 ") + name + QStringLiteral(".qml\n")).toUtf8());
+            qmldir.write(
+                (name + QStringLiteral(" 254.0 ") + name + QStringLiteral(".qml\n")).toUtf8());
         }
         qmldir.close();
         return true;
@@ -162,7 +185,8 @@ class NavigationTest final : public QObject {
     void navButtonExposesSelectedState() {
         NavigationFixture fx;
         QVERIFY2(fx.ok(), qPrintable(fx.error()));
-        QObject* obj = nullptr; QString err;
+        QObject* obj = nullptr;
+        QString err;
         QVERIFY2(fx.create(QStringLiteral("NavButton"), &obj, &err), qPrintable(err));
         obj->setProperty("text", QStringLiteral("Visão geral"));
         obj->setProperty("selected", true);
@@ -174,11 +198,13 @@ class NavigationTest final : public QObject {
     void appSidebarEmitsSectionRequests() {
         NavigationFixture fx;
         QVERIFY2(fx.ok(), qPrintable(fx.error()));
-        QObject* obj = nullptr; QString err;
+        QObject* obj = nullptr;
+        QString err;
         QVERIFY2(fx.create(QStringLiteral("AppSidebar"), &obj, &err), qPrintable(err));
         QSignalSpy sectionSpy(obj, SIGNAL(sectionRequested(QString)));
         QVERIFY(sectionSpy.isValid());
-        QMetaObject::invokeMethod(obj, "sectionRequested", Q_ARG(QString, QStringLiteral("plugins")));
+        QMetaObject::invokeMethod(obj, "sectionRequested",
+                                  Q_ARG(QString, QStringLiteral("plugins")));
         QCOMPARE(sectionSpy.count(), 1);
         QCOMPARE(sectionSpy.takeFirst().at(0).toString(), QStringLiteral("plugins"));
     }
@@ -186,7 +212,8 @@ class NavigationTest final : public QObject {
     void emptyStateEmitsAction() {
         NavigationFixture fx;
         QVERIFY2(fx.ok(), qPrintable(fx.error()));
-        QObject* obj = nullptr; QString err;
+        QObject* obj = nullptr;
+        QString err;
         QVERIFY2(fx.create(QStringLiteral("EmptyState"), &obj, &err), qPrintable(err));
         obj->setProperty("actionText", QStringLiteral("Criar"));
         QSignalSpy spy(obj, SIGNAL(actionTriggered()));
@@ -200,13 +227,12 @@ class NavigationTest final : public QObject {
         QVERIFY2(fx.ok(), qPrintable(fx.error()));
 
         QQmlComponent c(fx.engine());
-        c.setData(QByteArrayLiteral(
-                      "import QtQuick\n"
-                      "import org.linuxcontext.app\n"
-                      "QtObject {\n"
-                      "  readonly property real scale: AppTheme.densityScale\n"
-                      "  readonly property real spacing: AppTheme.spacing\n"
-                      "}\n"),
+        c.setData(QByteArrayLiteral("import QtQuick\n"
+                                    "import org.linuxcontext.app\n"
+                                    "QtObject {\n"
+                                    "  readonly property real scale: AppTheme.densityScale\n"
+                                    "  readonly property real spacing: AppTheme.spacing\n"
+                                    "}\n"),
                   QUrl(QStringLiteral("inline:AppThemeDensityProbe.qml")));
         for (int i = 0; i < 500 && c.status() == QQmlComponent::Loading; ++i)
             QTest::qWait(10);
@@ -235,9 +261,10 @@ class NavigationTest final : public QObject {
         QVERIFY(fx.workspaceModel()->createWorkspace(QStringLiteral("A"), QStringLiteral("")));
         QVERIFY(fx.workspaceModel()->createWorkspace(QStringLiteral("B"), QStringLiteral("")));
         QCOMPARE(fx.workspaceModel()->rowCount(), 2);
-        const QString idA = fx.workspaceModel()->data(fx.workspaceModel()->index(0, 0),
-                                                      WorkspaceListModel::WorkspaceIdRole)
-                                .toString();
+        const QString idA =
+            fx.workspaceModel()
+                ->data(fx.workspaceModel()->index(0, 0), WorkspaceListModel::WorkspaceIdRole)
+                .toString();
         QVERIFY(!idA.isEmpty());
 
         QObject* obj = nullptr;
@@ -265,7 +292,9 @@ QtObject {
 
     function workspaceExists(id) { return guard.workspaceExists(id) }
 }
-)qml"), &obj, &err), qPrintable(err));
+)qml"),
+                                 &obj, &err),
+                 qPrintable(err));
 
         obj->setProperty("selectedWorkspaceId", idA);
         QCOMPARE(obj->property("selectedWorkspaceId").toString(), idA);
@@ -273,9 +302,8 @@ QtObject {
         QObject* guard = qvariant_cast<QObject*>(obj->property("guard"));
         QVERIFY(guard != nullptr);
         QVariant existsResult;
-        QVERIFY(QMetaObject::invokeMethod(guard, "workspaceExists",
-                                          Q_RETURN_ARG(QVariant, existsResult),
-                                          Q_ARG(QVariant, idA)));
+        QVERIFY(QMetaObject::invokeMethod(
+            guard, "workspaceExists", Q_RETURN_ARG(QVariant, existsResult), Q_ARG(QVariant, idA)));
         QVERIFY(existsResult.toBool());
 
         QVERIFY(fx.workspaceModel()->removeWorkspace(idA));
@@ -284,6 +312,137 @@ QtObject {
         QCOMPARE(obj->property("activeContextSection").toString(),
                  QStringLiteral("context-overview"));
         QVERIFY(obj->property("navigationsToContexts").toInt() >= 1);
+    }
+
+    void backNavigationFollowsHistory() {
+        NavigationFixture fx;
+        QVERIFY2(fx.ok(), qPrintable(fx.error()));
+        QObject* obj = nullptr;
+        QString err;
+        QVERIFY2(fx.createInline(QByteArrayLiteral(R"qml(
+import QtQuick
+import org.linuxcontext.app
+QtObject {
+    id: root
+    property string activeSection: "overview"
+    property string activeContextSection: "context-overview"
+    property string selectedWorkspaceId: ""
+
+    property NavigationHistory navHistory: NavigationHistory {}
+
+    function dest(section, contextSection, workspaceId) {
+        return { section: section, contextSection: contextSection, workspaceId: workspaceId }
+    }
+
+    function currentDest() {
+        return dest(root.activeSection, root.activeContextSection, root.selectedWorkspaceId)
+    }
+
+    function applyDest(d) {
+        root.activeSection = d.section || "overview"
+        root.activeContextSection = d.contextSection || "context-overview"
+        root.selectedWorkspaceId = d.workspaceId || ""
+    }
+
+    function navigate(section, contextSection, workspaceId) {
+        const next = dest(section, contextSection || "context-overview", workspaceId || root.selectedWorkspaceId)
+        navHistory.push(currentDest())
+        applyDest(next)
+    }
+
+    function goBack() {
+        const prev = navHistory.pop()
+        if (prev)
+            applyDest(prev)
+    }
+}
+)qml"),
+                                 &obj, &err),
+                 qPrintable(err));
+
+        // Rule: push current destination before replacing; goBack pops to previous.
+        // Consecutive duplicates and loops are avoided by NavigationHistory.
+        // Sequence: Overview -> Contexts -> Contexto(context-overview) -> Launch -> Back -> Back
+        QMetaObject::invokeMethod(obj, "navigate", Q_ARG(QVariant, QStringLiteral("contexts")),
+                                  Q_ARG(QVariant, QStringLiteral("context-overview")),
+                                  Q_ARG(QVariant, QString()));
+        QCOMPARE(obj->property("activeSection").toString(), QStringLiteral("contexts"));
+
+        QMetaObject::invokeMethod(obj, "navigate", Q_ARG(QVariant, QStringLiteral("context")),
+                                  Q_ARG(QVariant, QStringLiteral("context-overview")),
+                                  Q_ARG(QVariant, QStringLiteral("ws-1")));
+        QCOMPARE(obj->property("activeSection").toString(), QStringLiteral("context"));
+        QCOMPARE(obj->property("activeContextSection").toString(),
+                 QStringLiteral("context-overview"));
+        QCOMPARE(obj->property("selectedWorkspaceId").toString(), QStringLiteral("ws-1"));
+
+        QMetaObject::invokeMethod(obj, "navigate", Q_ARG(QVariant, QStringLiteral("context")),
+                                  Q_ARG(QVariant, QStringLiteral("launch")),
+                                  Q_ARG(QVariant, QStringLiteral("ws-1")));
+        QCOMPARE(obj->property("activeContextSection").toString(), QStringLiteral("launch"));
+
+        // Back from Launch -> Context overview
+        QMetaObject::invokeMethod(obj, "goBack");
+        QCOMPARE(obj->property("activeSection").toString(), QStringLiteral("context"));
+        QCOMPARE(obj->property("activeContextSection").toString(),
+                 QStringLiteral("context-overview"));
+        QCOMPARE(obj->property("selectedWorkspaceId").toString(), QStringLiteral("ws-1"));
+
+        // Back from Context overview -> Contexts
+        QMetaObject::invokeMethod(obj, "goBack");
+        QCOMPARE(obj->property("activeSection").toString(), QStringLiteral("contexts"));
+
+        // Back from Contexts -> Overview
+        QMetaObject::invokeMethod(obj, "goBack");
+        QCOMPARE(obj->property("activeSection").toString(), QStringLiteral("overview"));
+
+        // Extra back at root stays put
+        QMetaObject::invokeMethod(obj, "goBack");
+        QCOMPARE(obj->property("activeSection").toString(), QStringLiteral("overview"));
+    }
+
+    void navigationHistorySkipsDuplicatesAndLoops() {
+        NavigationFixture fx;
+        QVERIFY2(fx.ok(), qPrintable(fx.error()));
+        QObject* obj = nullptr;
+        QString err;
+        QVERIFY2(fx.createInline(QByteArrayLiteral(R"qml(
+import QtQuick
+import org.linuxcontext.app
+QtObject {
+    property NavigationHistory navHistory: NavigationHistory {}
+    function dest(s, cs, ws) { return { section: s, contextSection: cs, workspaceId: ws } }
+}
+)qml"),
+                                 &obj, &err),
+                 qPrintable(err));
+
+        QObject* hist = qvariant_cast<QObject*>(obj->property("navHistory"));
+        QVERIFY(hist != nullptr);
+
+        auto push = [&](const QString& s, const QString& cs, const QString& ws) -> bool {
+            QVariant ok;
+            const QVariant entry = QVariantMap{{QStringLiteral("section"), s},
+                                               {QStringLiteral("contextSection"), cs},
+                                               {QStringLiteral("workspaceId"), ws}};
+            if (!QMetaObject::invokeMethod(hist, "push", Q_RETURN_ARG(QVariant, ok),
+                                           Q_ARG(QVariant, entry)))
+                return false;
+            return ok.toBool();
+        };
+
+        QVERIFY(push(QStringLiteral("overview"), QStringLiteral("context-overview"), QString()));
+        QVERIFY(!push(QStringLiteral("overview"), QStringLiteral("context-overview"),
+                      QString())); // duplicate
+        QVERIFY(push(QStringLiteral("contexts"), QStringLiteral("context-overview"), QString()));
+
+        QVariant prev;
+        QVERIFY(QMetaObject::invokeMethod(hist, "pop", Q_RETURN_ARG(QVariant, prev)));
+        const auto prevMap = prev.toMap();
+        QCOMPARE(prevMap.value(QStringLiteral("section")).toString(), QStringLiteral("contexts"));
+
+        // After popping contexts, top is overview; pushing overview again is a duplicate.
+        QVERIFY(!push(QStringLiteral("overview"), QStringLiteral("context-overview"), QString()));
     }
 };
 

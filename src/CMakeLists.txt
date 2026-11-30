@@ -95,6 +95,7 @@ ecm_target_qml_sources(linux-context
         qml/components/NavButton.qml
         qml/components/AppSidebar.qml
         qml/components/WorkspaceSelectionGuard.qml
+        qml/components/NavigationHistory.qml
         qml/dialogs/ContextEditorDialog.qml
         qml/dialogs/RemoveContextDialog.qml
         qml/dialogs/ActivationPreviewDialog.qml
