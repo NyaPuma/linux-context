@@ -86,3 +86,52 @@ tema escuro, escala 150 %, navegação por setas/Enter dentro do menu nem todas 
 (nomes/estados e ordem de `Tab`, que ficaram apenas nos relatórios da Task 2). A Task 1 não conseguiu
 capturar a página de Preferências com os atalhos globais porque `grim` falha nesta sessão. Ver
 `docs/TESTING.md` e ADR-0010.
+
+## Fase 13 — consolidação UX (2026-11-30)
+
+Capturas obtidas em sessão **Plasma Wayland real** (KDE, `eDP-1` 1920x1080, escala 1),
+com `XDG_DATA_HOME`/`XDG_CONFIG_HOME` isolados e o binário `build/dev/bin/linux-context`
+do worktree `phase13-ux-consolidation`. `grim` falha nesta sessão
+(`compositor doesn't support the screen capture protocol`); capturas obtidas com
+`spectacle -a -b -n -o` (janela activa). Navegação automatizada via AT-SPI
+(`gi.repository.Atspi`, `QT_ACCESSIBILITY=1`) para acções de botões/menu; ydotool usado
+apenas para foco da janela.
+
+| Ficheiro | Estado verificado |
+|---|---|
+| `phase13-overview-dark.png` | Visão geral, tema `Dark`, densidade `Comfortable`, dados isolados vazios. |
+| `phase13-overview-light.png` | Visão geral, tema `Light` explícito, densidade `Comfortable`, dados semeados. |
+| `phase13-overview-compact-dark.png` | Visão geral, tema `Dark`, densidade `Compact`, dados semeados. |
+| `phase13-overview-populated-dark.png` | Visão geral, tema `Dark`, densidade `Comfortable`, dados semeados (2 contextos, 1 favorito). |
+| `phase13-overview-system.png` | Visão geral, tema `System`, densidade `Comfortable`, dados isolados vazios. |
+| `phase13-overview-150-scale-dark.png` | Visão geral, tema `Dark`, `QT_SCALE_FACTOR=1.5`, dados semeados. |
+| `phase13-contexts-populated-dark.png` | Página Contextos, tema `Dark`, lista com contextos semeados. |
+| `phase13-contexts-empty-dark.png` | Página Contextos, tema `Dark`, dados isolados vazios. |
+| `phase13-contexts-filter-empty-dark.png` | Página Contextos, filtro de pesquisa sem resultados (`Nenhum contexto corresponde...`). |
+| `phase13-contexts-light.png` | Página Contextos, tema `Light`. |
+| `phase13-contexts-compact-dark.png` | Página Contextos, tema `Dark`, densidade `Compact`. |
+| `phase13-plugins-dark.png` | Página Plugins, tema `Dark`. |
+| `phase13-plugins-light.png` | Página Plugins, tema `Light`. |
+| `phase13-preferences-dark.png` | Página Preferências, tema `Dark`. |
+| `phase13-preferences-light.png` | Página Preferências, tema `Light`. |
+| `phase13-context-overview-dark.png` | Subpágina Resumo do contexto, tema `Dark`. |
+| `phase13-context-overview-light.png` | Subpágina Resumo do contexto, tema `Light`. |
+| `phase13-context-apps-dark.png` | Subpágina Aplicações do contexto, tema `Dark`. |
+| `phase13-context-layout-dark.png` | Subpágina Disposição do contexto, tema `Dark`. |
+| `phase13-context-automation-dark.png` | Subpágina Automatizações do contexto, tema `Dark`. |
+| `phase13-context-quick-actions.png` | Menu de acções rápidas do contexto (diálogo/menu). |
+| `phase13-dialog-new-context-dark.png` | Diálogo "Novo contexto". |
+| `phase13-dialog-remove-dark.png` | Diálogo de confirmação de remoção. |
+| `phase13-dialog-activate-dark.png` | Diálogo de confirmação de activação. |
+
+### Não verificado (unverified) — motivos específicos
+
+| Item | Motivo |
+|---|---|
+| Matriz de responsividade 1280x800/900x700/620x600/560x480 | Sem ferramenta determinística de resize de janela Wayland nesta sessão automatizada; tentativa de KWin scripting (`org.kde.kwin.Scripting`) falhou com `UnknownObject /Scripting/Script/...`; ydotool drag de borda não fiável. |
+| Runtime theme switching (captura antes/depois na mesma execução) | Mudança de tema via UI ComboBox por AT-SPI não exercitada de forma fiável; apenas capturas por relançamento com `theme=System/Light/Dark` foram obtidas. |
+| Navegação por teclado completa / foco visível / ordem de tabulação | wtype indisponível (virtual keyboard protocol ausente); ydotoold requer socket/uinput e não foi validado para traversal de foco visual; AT-SPI confirmou presença de botões/roles mas não prova foco visível. |
+| Inspeção AT-SPI completa (nomes/estados/descrições em todas as páginas) | AT-SPI usado para navegação pontual; não foi feita auditoria exaustiva de nomes/estados/descrições em todas as páginas/diálogos. |
+| Estados de erro forçados em editores (layout/automação/lançamento) | Requerem interacção específica para gerar erros de validação em campos; não automatizados nesta ronda. |
+| Diálogos de import/export e erro de importação | Não exercitados nesta ronda (exigem selecção de ficheiros/fluxo de diálogo de ficheiro). |
+| Empty/filter states em Plugins/Preferências/Overview favoritos (além dos capturados) | Plugins capturado com ambiente isolado sem manifestos; estados específicos de favoritos/etiquetas adicionais não todos capturados individualmente. |

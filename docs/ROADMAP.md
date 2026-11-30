@@ -426,3 +426,19 @@ publicação; versão `0.1.0` inalterada.
 sessão isolada, não um quinto grau. A Fase 12 redesenha a UI mantendo contratos C++ e
 comportamento; a validação visual completa em Wayland real fica parcialmente `unverified` neste
 ambiente/agente. Versão `0.1.0` inalterada.
+
+## Fase 13 — consolidação da experiência de utilização (2026-11-30)
+
+- [x] `AppTheme.qml` expandido como fonte transversal de tokens (cores/severidade/densidade/tipografia/spacing/raio/ícones), com guardas para carregamento isolado em QuickTest.
+- [x] `selectedWorkspaceId` autoritativo com ciclo de vida validado (`NavigationController` + `WorkspaceSelectionGuard`): seleção inválida/removida limpa e redireciona para Contextos.
+- [x] Navegação com histórico leve (`NavigationHistory`): Voltar/Alt+Left/Esc previsíveis; Ctrl+K preservado.
+- [x] Contextos: Lista/Grelha persistida por `settingsModel.setViewMode()`/`viewMode`; estados vazios distintos para sem contextos, pesquisa sem resultados e sem favoritos.
+- [x] Editores de contexto reorganizados em secções consistentes; `AutomationEditor` decomposto em componentes (`Automation*Section.qml`); modo contexto sem ComboBox de mudança de contexto quando `workspaceId` externo é fornecido.
+- [x] Responsividade/acessibilidade melhoradas em páginas/componentes (fluxo adaptável, `Accessible.name/description`, `activeFocusOnTab` onde aplicável). Cobertura a11y não exaustiva.
+- [x] Validação técnica: dev 24/24, release 24/24, `qmllint` recursivo 0 erros, `git diff --check` limpo (ver `docs/TESTING.md`).
+- [x] Correcção de bloqueio de arranque encontrada na validação: `ContextOverviewPage.qml` usava `EmptyState.description`/`icon.name` inexistentes; corrigido para `message`.
+- [~] Inspeção visual Wayland: capturas reais para Visão geral, Contextos, Plugins, Preferências, subpáginas de contexto (Resumo/Aplicações/Disposição/Automatizações), menu de acções rápidas e diálogos (Novo contexto, Remover, Activar), temas Light/Dark/System, Compact, 150% e estados vazios/filtro capturados. Permanecem `unverified` com motivo específico: matriz responsividade 1280x800/900x700/620x600/560x480 (sem resize Wayland determinístico), runtime theme switching na mesma execução, foco visível/ordem tabulação/teclado completo, auditoria AT-SPI exaustiva, erros forçados em editores, import/export/erro de importação, e combinações adicionais de estados vazios/filtros (ver `docs/TESTING.md` e `docs/screenshots/README.md`).
+
+**Estado:** consolidação UX implementada no branch `phase13-ux-consolidation`, sem alterações de
+contratos C++/backend. Evidência visual expandida mas ainda parcial; itens não verificados estão
+classificados com motivo específico, sem falsa evidência. Versão `0.1.0` inalterada.

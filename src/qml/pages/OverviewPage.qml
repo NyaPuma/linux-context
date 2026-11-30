@@ -9,11 +9,33 @@ Kirigami.Page {
     title: i18n("Visão geral")
 
     property string workspaceId: ""
+    property int favoritesCount: 0
 
     signal openContext(string contextId)
     signal openContexts()
     signal openSection(string section, string contextId)
     signal navigateBackRequested()
+
+    function updateFavoritesCount() {
+        var c = 0
+        for (var i = 0; i < workspaceModel.rowCount(); i++) {
+            var idx = workspaceModel.index(i, 0)
+            if (workspaceModel.data(idx, Qt.UserRole + 8))
+                c++
+        }
+        root.favoritesCount = c
+    }
+
+    Connections {
+        target: workspaceModel
+        function onRowsInserted() { root.updateFavoritesCount() }
+        function onRowsRemoved() { root.updateFavoritesCount() }
+        function onModelReset() { root.updateFavoritesCount() }
+        function onLayoutChanged() { root.updateFavoritesCount() }
+        function onDataChanged() { root.updateFavoritesCount() }
+    }
+
+    Component.onCompleted: root.updateFavoritesCount()
 
     function backendStatusLabel() {
         switch (activationService.backendStatus) {
@@ -143,12 +165,14 @@ Kirigami.Page {
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
+            visible: workspaceModel.count > 0 && root.favoritesCount > 0
 
             ColumnLayout {
                 width: favoritesScroll.availableWidth
                 spacing: AppTheme.tightSpacing
 
                 Repeater {
+                    id: favoritesRepeater
                     model: workspaceModel
 
                     delegate: Surface {
@@ -180,6 +204,15 @@ Kirigami.Page {
                     }
                 }
             }
+        }
+
+        EmptyState {
+            Layout.fillWidth: true
+            visible: workspaceModel.count > 0 && root.favoritesCount === 0
+            title: i18n("Ainda não tens contextos favoritos")
+            message: i18n("Marca um contexto como favorito para o veres aqui.")
+            actionText: i18n("Ver contextos")
+            onActionTriggered: root.openContexts()
         }
 
         EmptyState {

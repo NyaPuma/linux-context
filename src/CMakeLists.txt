@@ -94,6 +94,18 @@ ecm_target_qml_sources(linux-context
         qml/components/EmptyState.qml
         qml/components/NavButton.qml
         qml/components/AppSidebar.qml
+        qml/components/WorkspaceSelectionGuard.qml
+        qml/components/NavigationHistory.qml
+        qml/components/NavigationController.qml
+        qml/components/AutomationIdentificationSection.qml
+        qml/components/AutomationTriggersSection.qml
+        qml/components/AutomationSequenceSection.qml
+        qml/components/AutomationVariablesSection.qml
+        qml/components/AutomationConditionsSection.qml
+        qml/components/AutomationPermissionsSection.qml
+        qml/components/AutomationPreviewSection.qml
+        qml/components/AutomationSavedSection.qml
+        qml/components/AutomationHistorySection.qml
         qml/dialogs/ContextEditorDialog.qml
         qml/dialogs/RemoveContextDialog.qml
         qml/dialogs/ActivationPreviewDialog.qml

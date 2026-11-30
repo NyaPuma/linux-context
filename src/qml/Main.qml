@@ -16,9 +16,9 @@ Kirigami.ApplicationWindow {
     visible: true
     title: i18n("Linux Context")
 
-    property string selectedWorkspaceId: ""
-    property string activeSection: "overview"
-    property string activeContextSection: "context-overview"
+    property alias selectedWorkspaceId: nav.selectedWorkspaceId
+    property alias activeSection: nav.activeSection
+    property alias activeContextSection: nav.activeContextSection
     readonly property bool compactSidebar: width >= 620 && width < 900
     readonly property bool useDrawer: width < 620
 
@@ -37,25 +37,26 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    function openSection(section) {
-        root.activeSection = section
-        if (section !== "context") {
+    NavigationController {
+        id: nav
+        model: workspaceModel
+        onApplied: function(section, contextSection, workspaceId) {
             sidebarDrawer.close()
-            contentStack.replace(null, pageForSection(section), stackProps(section))
+            if (section === "context")
+                contentStack.replace(null, root.pageForContextSection(contextSection), { workspaceId: workspaceId })
+            else
+                contentStack.replace(null, root.pageForSection(section), { workspaceId: root.selectedWorkspaceId })
         }
     }
 
-    function openContextSection(section, workspaceId) {
-        if (workspaceId && workspaceId.length > 0)
-            root.selectedWorkspaceId = workspaceId
-        if (root.selectedWorkspaceId.length === 0) {
-            root.openSection("contexts")
-            return
-        }
-        root.activeSection = "context"
-        root.activeContextSection = section
+    function openSection(section) {
         sidebarDrawer.close()
-        contentStack.replace(null, pageForContextSection(section), { workspaceId: root.selectedWorkspaceId })
+        nav.openSection(section)
+    }
+
+    function openContextSection(section, workspaceId) {
+        sidebarDrawer.close()
+        nav.openContextSection(section, workspaceId)
     }
 
     function pageForSection(section) {
@@ -82,12 +83,27 @@ Kirigami.ApplicationWindow {
         return { workspaceId: root.selectedWorkspaceId }
     }
 
+    WorkspaceSelectionGuard {
+        id: selectionGuard
+        model: workspaceModel
+        selectedWorkspaceId: root.selectedWorkspaceId
+        onSelectionInvalidated: nav.clearSelectionToContexts(false)
+    }
+
+    function workspaceExists(id) {
+        return nav.workspaceExists(id)
+    }
+
+    function clearSelectionToContexts(pushCurrent) {
+        nav.clearSelectionToContexts(pushCurrent)
+    }
+
+    function ensureSelectionValid() {
+        selectionGuard.ensureSelectionValid()
+    }
+
     function goBack() {
-        if (root.activeSection === "context") {
-            root.openSection("contexts")
-        } else if (root.activeSection !== "overview") {
-            root.openSection("overview")
-        }
+        nav.goBack()
     }
 
     function activateWorkspace(workspaceId) {
@@ -116,6 +132,8 @@ Kirigami.ApplicationWindow {
             root.activateWorkspace(workspaceId)
         }
     }
+
+
 
     Shortcut {
         sequence: settingsModel.shortcut
