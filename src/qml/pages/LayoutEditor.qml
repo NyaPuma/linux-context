@@ -17,6 +17,7 @@ Kirigami.Page {
     Kirigami.Theme.positiveTextColor: settingsModel.positiveTextColor
 
     property string workspaceId: ""
+    signal closeRequested()
     property string notice: ""
     property bool loading: false
 
@@ -670,7 +671,11 @@ Kirigami.Page {
                 text: i18n("Cancelar")
                 icon.name: "dialog-cancel"
                 activeFocusOnTab: true
-                onClicked: pageStack.pop()
+                onClicked: {
+                    editor.closeRequested()
+                    if (typeof pageStack !== "undefined" && pageStack.depth > 1)
+                        pageStack.pop()
+                }
                 Accessible.name: text
             }
             Controls.Button {
