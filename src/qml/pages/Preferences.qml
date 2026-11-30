@@ -19,7 +19,7 @@ Kirigami.ScrollablePage {
 
     ColumnLayout {
         width: preferencesPage.width
-        spacing: Kirigami.Units.largeSpacing
+        spacing: AppTheme.spacing
 
         Controls.GroupBox {
             Layout.fillWidth: true
@@ -27,8 +27,8 @@ Kirigami.ScrollablePage {
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: Kirigami.Units.largeSpacing
-                spacing: Kirigami.Units.mediumSpacing
+                anchors.margins: AppTheme.spacing
+                spacing: AppTheme.mediumSpacing
 
                 Controls.Label {
                     text: i18n("Tema")
@@ -74,8 +74,8 @@ Kirigami.ScrollablePage {
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: Kirigami.Units.largeSpacing
-                spacing: Kirigami.Units.mediumSpacing
+                anchors.margins: AppTheme.spacing
+                spacing: AppTheme.mediumSpacing
 
                 Controls.CheckBox {
                     Layout.fillWidth: true
@@ -138,8 +138,8 @@ Kirigami.ScrollablePage {
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: Kirigami.Units.largeSpacing
-                spacing: Kirigami.Units.mediumSpacing
+                anchors.margins: AppTheme.spacing
+                spacing: AppTheme.mediumSpacing
 
                 Controls.Label {
                     Layout.fillWidth: true
@@ -154,7 +154,7 @@ Kirigami.ScrollablePage {
                     delegate: RowLayout {
                         required property var modelData
                         Layout.fillWidth: true
-                        spacing: Kirigami.Units.smallSpacing
+                        spacing: AppTheme.tightSpacing
 
                         Controls.Label {
                             Layout.fillWidth: true

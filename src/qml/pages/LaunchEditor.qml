@@ -74,7 +74,7 @@ Kirigami.Page {
 
     ColumnLayout {
         anchors.fill: parent
-        spacing: Kirigami.Units.smallSpacing
+        spacing: AppTheme.tightSpacing
 
         Controls.ComboBox {
             id: workspaceCombo
@@ -106,7 +106,7 @@ Kirigami.Page {
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: Kirigami.Units.smallSpacing
+            spacing: AppTheme.tightSpacing
 
             Controls.ComboBox {
                 id: typeCombo
@@ -146,7 +146,7 @@ Kirigami.Page {
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: Kirigami.Units.smallSpacing
+            spacing: AppTheme.tightSpacing
             visible: editor.typeIds[typeCombo.currentIndex] === "application"
 
             Controls.TextField {
@@ -177,7 +177,7 @@ Kirigami.Page {
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: Kirigami.Units.smallSpacing
+            spacing: AppTheme.tightSpacing
 
             Controls.Button {
                 text: i18n("Adicionar ou guardar acção")
@@ -227,7 +227,7 @@ Kirigami.Page {
 
                 RowLayout {
                     anchors.fill: parent
-                    spacing: Kirigami.Units.smallSpacing
+                    spacing: AppTheme.tightSpacing
 
                     Controls.Label {
                         Layout.fillWidth: true
