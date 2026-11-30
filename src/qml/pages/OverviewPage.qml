@@ -18,9 +18,9 @@ Kirigami.Page {
 
     function updateFavoritesCount() {
         var c = 0
-        for (var i = 0; i < favoritesRepeater.count; i++) {
-            var item = favoritesRepeater.itemAt(i)
-            if (item && item.visible)
+        for (var i = 0; i < workspaceModel.rowCount(); i++) {
+            var idx = workspaceModel.index(i, 0)
+            if (workspaceModel.data(idx, Qt.UserRole + 8))
                 c++
         }
         root.favoritesCount = c
@@ -28,12 +28,14 @@ Kirigami.Page {
 
     Connections {
         target: workspaceModel
-        function onRowsInserted() { Qt.callLater(root.updateFavoritesCount) }
-        function onRowsRemoved() { Qt.callLater(root.updateFavoritesCount) }
-        function onModelReset() { Qt.callLater(root.updateFavoritesCount) }
-        function onLayoutChanged() { Qt.callLater(root.updateFavoritesCount) }
-        function onDataChanged() { Qt.callLater(root.updateFavoritesCount) }
+        function onRowsInserted() { root.updateFavoritesCount() }
+        function onRowsRemoved() { root.updateFavoritesCount() }
+        function onModelReset() { root.updateFavoritesCount() }
+        function onLayoutChanged() { root.updateFavoritesCount() }
+        function onDataChanged() { root.updateFavoritesCount() }
     }
+
+    Component.onCompleted: root.updateFavoritesCount()
 
     function backendStatusLabel() {
         switch (activationService.backendStatus) {
@@ -179,9 +181,6 @@ Kirigami.Page {
                         interactive: true
                         Accessible.name: i18n("Contexto favorito %1", model.name)
                         onClicked: root.openContext(model.workspaceId)
-
-                        Component.onCompleted: Qt.callLater(root.updateFavoritesCount)
-                        onVisibleChanged: Qt.callLater(root.updateFavoritesCount)
 
                         RowLayout {
                             Layout.fillWidth: true
