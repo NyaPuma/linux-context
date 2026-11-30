@@ -63,7 +63,7 @@ alterado**. Depois do registo do helper aparece `/component/Linux_Context`.
 ## 2. Helper probe — receita de compilação
 
 ```sh
-cd /home/puma/.local/share/opencode/worktree/c6eb2c/phase11-hardware-api
+# A partir da raiz do worktree (o CMakeLists do helper já usa caminhos relativos):
 cmake -S docs/evidence/p11-probe -B /tmp/opencode/p11t2/probe-build -G Ninja \
       -DCMAKE_BUILD_TYPE=Debug
 cmake --build /tmp/opencode/p11t2/probe-build
@@ -135,16 +135,39 @@ DBUS_SESSION_BUS_ADDRESS=$(cat /tmp/opencode/p11t2/bus) \
 
 ### 4a. `org.kde.KGlobalAccel.setShortcut` — resultado parcial, sem notificação
 
-Tentativa com `flags=0` (`Autoloading`, valor por omissão do enum KF6):
+Tentativa descartada com `flags=0` (`Autoloading`, valor por omissão do enum KF6) sobre a
+acção **`ws-p11t2-r1`**, e não sobre `$ID` (= `ws-p11t2-r3`). O monitor cru confirma o alvo
+(`p11t2-dbus-signals.log`, linhas 87-97):
 
 ```text
+method call time=1796039637.184347 sender=:1.30 -> destination=org.kde.kglobalaccel serial=3 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=setShortcut
+   array [
+      string "Linux Context"
+      string "linux-context-workspace-ws-p11t2-r1"
+      string "Linux Context"
+      string "ws-p11t2-r1"
+   ]
+   array [
+      int32 251658322
+   ]
+   uint32 0
+```
+
+Comando e resposta observados:
+
+```text
+2026-11-30T11:53:57Z
 gdbus call --session --dest org.kde.kglobalaccel -o /kglobalaccel \
-  -m org.kde.KGlobalAccel.setShortcut "$ID" "[251658322]" 0
+  -m org.kde.KGlobalAccel.setShortcut \
+  "['Linux Context','linux-context-workspace-ws-p11t2-r1','Linux Context','ws-p11t2-r1']" \
+  "[251658322]" 0
 ([251658321],)
 ```
 
-O daemon devolveu a tecla antiga e não houve `yourShortcutsChanged`; `flags=0` recupera o valor
-guardado em config em vez de aceitar as novas keys. Com `flags=4` (`NoAutoloading`):
+`([251658321],)` é a tecla **antiga de `ws-p11t2-r1`** (F34), não a cache de `ws-p11t2-r3`
+(F33, `251658320`). O daemon devolveu o valor guardado em config em vez de aceitar as novas keys
+e não houve `yourShortcutsChanged`. Com `flags=4` (`NoAutoloading`), já sobre `$ID` =
+`ws-p11t2-r3`:
 
 ```text
 2026-11-30T11:55:52Z
@@ -168,7 +191,15 @@ essa acção e a de teste `ws-p11t2-r2` foram limpas antes do exercício válido
 
 ### 4b. `org.kde.KGlobalAccel.setForeignShortcut` — espelho observado
 
-Chamada de processo independente (unique name `:1.53`) para uma tecla diferente da cache:
+Chamada de processo independente (unique name `:1.53`) para uma tecla diferente da cache.
+
+Estado imediatamente antes: o `setShortcut` com `flags=4` tinha deixado o daemon em F35, mas uma
+chamada anterior de `:1.51` (`setForeignShortcut ... "[251658320]"`,
+`p11t2-dbus-signals.log` linha 257; `yourShortcutsChanged` de serial **195**, linha 267) repôs a
+tecla em **F33**. A leitura D-Bus feita logo a seguir devolveu `([251658320],)` e o `dbus-monitor`
+registou `int32 251658320` nesse sinal. Como F33 era também o valor em cache do helper, essa
+reposição **não** devia gerar `shortcutChanged` e não gerou — por isso a chamada abaixo muda para
+F35, diferente da cache.
 
 ```text
 2026-11-30T11:57:12Z
@@ -275,7 +306,7 @@ de produto que a GUI usa espelhou a alteração, com sinais D-Bus reais» é **`
 |---|---|---|
 | Sessão `dbus-run-session` + KWin 6.8.3 `--virtual --output-count 2`, bus e PIDs registados, `allComponents` lido | `virtual` | Compositor real, ecrãs virtuais; não é monitor físico |
 | Registo F33 pelo `GlobalShortcutManager` de produto, read-back D-Bus `[251658320]` | `virtual` | Config e action id descartáveis; helper, não o processo GUI |
-| `setShortcut` (`flags=0` e `flags=4`) alterou o valor no daemon mas não emitiu sinal nem espelho | `virtual` para o valor; **`unverified`** para o espelho | Não se reivindica espelho por este método |
+| `setShortcut`: `flags=0` devolveu a tecla antiga de `ws-p11t2-r1`; `flags=4` alterou o valor de `ws-p11t2-r3` no daemon mas não emitiu sinal nem espelho | `virtual` para o valor; **`unverified`** para o espelho | Não se reivindica espelho por este método |
 | `setForeignShortcut` de ligação independente → F35, `yourShortcutsChanged` cru, `shortcutChanged(F35)` + `contextsChanged` no código de produto | `virtual` | Sem polling; observado no helper, não na GUI |
 | `setForeignShortcut` com lista vazia → `shortcutChanged("")` + `contextsChanged` | `virtual` | Idem |
 | Estado interno do processo GUI 9434 | **`unverified`** | Sem canal de introspecção fiável na sessão isolada |
@@ -288,7 +319,11 @@ de produto que a GUI usa espelhou a alteração, com sinais D-Bus reais» é **`
   saídas do probe (88 linhas).
 - `p11t2-probe.log` — saída integral do observador de produto (8 linhas).
 - `p11t2-dbus-signals.log` — `dbus-monitor` filtrado por `org.kde.KGlobalAccel` (409 linhas),
-  inclui os quatro `yourShortcutsChanged`.
+  com **cinco** `yourShortcutsChanged` (seriais **195, 200, 205, 211 e 216**). As duas
+  afirmações de espelho apoiam-se nos sinais de serial **200** (F35, §4b) e **205** (lista
+  vazia, §4c); o serial 195 é a reposição para F33 com valor igual à cache, e os seriais 211/216
+  são chamadas posteriores ao `setInactive` do observador (`1796039915.790335`, linha 350), já
+  sem observador activo.
 - `p11t2-failed-attempts.log` — tentativa descartada com tecla ocupada.
 - `p11t2-app-launch.log` — arranque da app real com XDG dirs isolados.
 - `p11t2-kglobalshortcutsrc.txt` — config KGlobalAccel isolada final.
