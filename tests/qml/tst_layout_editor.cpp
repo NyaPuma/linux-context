@@ -4,6 +4,8 @@
 #include "presentation/workspace_list_model.h"
 
 #include <KConfig>
+#include <QDir>
+#include <QFile>
 #include <QQmlComponent>
 #include <QQmlContext>
 #include <QQmlEngine>
@@ -37,6 +39,8 @@ class ActivationServiceStub final : public QObject {
     Q_OBJECT
 
   public:
+    Q_INVOKABLE void captureWorkspaceLayout(const QString&) {}
+    Q_INVOKABLE void restoreWorkspaceLayout(const QString&) {}
     Q_INVOKABLE void restoreWorkspaceLayoutForProfile(const QString&, const QString&) {}
 };
 
@@ -60,6 +64,9 @@ class EditorFixture final {
                                                    &m_activation);
         // QML calls i18n(...) as a function: context-object methods are exposed that way.
         m_engine.rootContext()->setContextObject(&m_translation);
+        if (!setupModule()) {
+            return;
+        }
 
         QQmlComponent component(&m_engine, QUrl::fromLocalFile(qmlPath));
         if (component.isError()) {
@@ -89,6 +96,9 @@ class EditorFixture final {
     }
     [[nodiscard]] WorkspaceListModel& model() {
         return m_model;
+    }
+    [[nodiscard]] SettingsModel* settingsModel() {
+        return &m_settingsModel;
     }
 
     void setAux(const QString& name, QObject* value) {
@@ -121,6 +131,52 @@ class EditorFixture final {
         return value;
     }
 
+    bool setupModule() {
+        const QDir root(m_moduleRoot.path());
+        const QString modPath = root.filePath(QStringLiteral("org/linuxcontext/app"));
+        if (!QDir().mkpath(modPath)) {
+            m_error = QStringLiteral("mkpath failed");
+            return false;
+        }
+        const QString src =
+            QDir(QString::fromUtf8(P11_QML_DIR)).absoluteFilePath(QStringLiteral(".."));
+        QFile qmldir(modPath + QStringLiteral("/qmldir"));
+        if (!qmldir.open(QIODevice::WriteOnly | QIODevice::Text)) {
+            m_error = QStringLiteral("qmldir open failed");
+            return false;
+        }
+        qmldir.write("module org.linuxcontext.app\n");
+
+        auto linkQml = [&](const QString& rel, bool singleton) -> bool {
+            const QString fileName = QFileInfo(rel).fileName();
+            const QString name = QFileInfo(rel).baseName();
+            const QString dst = modPath + QLatin1Char('/') + fileName;
+            QFile::remove(dst);
+            if (!QFile::link(src + QLatin1Char('/') + rel, dst)) {
+                m_error = QStringLiteral("link ") + name + QStringLiteral(" failed");
+                return false;
+            }
+            const QString line = (singleton ? QStringLiteral("singleton ") : QString()) + name +
+                                 QStringLiteral(" 254.0 ") + fileName + QStringLiteral("\n");
+            qmldir.write(line.toUtf8());
+            return true;
+        };
+
+        if (!linkQml(QStringLiteral("theme/AppTheme.qml"), true))
+            return false;
+        const QDir componentsDir(src + QStringLiteral("/components"));
+        const auto components =
+            componentsDir.entryList({QStringLiteral("*.qml")}, QDir::Files, QDir::Name);
+        for (const QString& entry : components) {
+            if (!linkQml(QStringLiteral("components/") + entry, false))
+                return false;
+        }
+        qmldir.close();
+        m_engine.addImportPath(m_moduleRoot.path());
+        return true;
+    }
+
+    QTemporaryDir m_moduleRoot;
     QTemporaryDir m_directory;
     WorkspaceRepository m_repository;
     WorkspaceListModel m_model;
@@ -170,6 +226,7 @@ class LayoutEditorTest final : public QObject {
     void editorLoadsEmptyState();
     void removeProfileButtonUsesAccessibleName();
     void danglingUserRuleIdShowsError();
+    void densityChangesAffectEditorSpacing();
 
   private:
     static QString qmlPath() {
@@ -268,6 +325,26 @@ void LayoutEditorTest::danglingUserRuleIdShowsError() {
     QVERIFY2(m_fixture->model().errorMessage().contains(QStringLiteral(
                  "A regra de utilizador referenciada por um perfil não existe neste contexto.")),
              qPrintable(m_fixture->model().errorMessage()));
+}
+
+void LayoutEditorTest::densityChangesAffectEditorSpacing() {
+    auto* root = qobject_cast<QQuickItem*>(m_fixture->editor());
+    QVERIFY(root != nullptr);
+    QQuickItem* column = findItem(root, [](QQuickItem* item) {
+        return item->objectName() == QStringLiteral("editorRootColumn");
+    });
+    QVERIFY2(column != nullptr, "editorRootColumn not found");
+
+    m_fixture->settingsModel()->setDensity(QStringLiteral("Comfortable"));
+    QTRY_VERIFY(column->property("spacing").toDouble() > 0.0);
+    const double comfortable = column->property("spacing").toDouble();
+
+    m_fixture->settingsModel()->setDensity(QStringLiteral("Compact"));
+    QTRY_VERIFY(column->property("spacing").toDouble() > 0.0);
+    const double compact = column->property("spacing").toDouble();
+
+    QVERIFY2(compact < comfortable,
+             qPrintable(QStringLiteral("compact=%1 comfortable=%2").arg(compact).arg(comfortable)));
 }
 
 QTEST_MAIN(LayoutEditorTest)

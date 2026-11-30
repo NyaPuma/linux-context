@@ -117,7 +117,16 @@ para não-Plasma. Decisão, fontes e limites em `docs/decisions/ADR-0011-portabi
 Modelos Qt e propriedades apresentadas ao QML. `SettingsModel` expõe `globalShortcutContexts`,
 `setGlobalShortcut` e `clearGlobalShortcut` como fachada do `GlobalShortcutManager`; o menu de
 acções rápidas em `Main.qml` apenas encaminha para invokables e diálogos existentes — nenhuma
-regra de negócio foi acrescentada em QML. Não deve conter SQL, comandos de sistema ou regras centrais de activação. O editor de layouts (`LayoutEditor.qml`) usa invokables de `WorkspaceListModel` para listar, validar (`validateLayoutDraft`) e gravar (`saveLayoutDraft`) perfis/regras; os ids recebidos são regenerados quando não pertencem ao workspace pedido e o `workspaceId` da chamada é sempre autoritativo. `saveLayoutDraft` valida antes de escrever e, desde a Fase 9, grava numa única transacção com rollback, sem apagar perfis/regras ausentes do rascunho (ADR-0012). O editor de automatizações (`AutomationEditor.qml`) usa invokables de `AutomationEngine` (`createId`, `buildDraft`, `validateAutomationDraft`, `saveAutomationDraft`, `consentValid`, `repeat`, `runDraft`) e a context property `automationTriggers`; o QML monta mapas/listas e mostra estados vazio/erro/sucesso, mas toda a validação de nomes, operadores, permissões, caminho, intervalo e referências de condição vive em C++. `consentValid()` faz uma leitura SQLite curta na thread da interface — medida em 0,115 ms/leitura e mantida de propósito para revogação imediata (ADR-0009 e ADR-0012).
+regra de negócio foi acrescentada em QML. Não deve conter SQL, comandos de sistema ou regras centrais de activação.
+
+A navegação do shell é coordenada por `NavigationController`/`NavigationHistory` (histórico leve,
+back/Alt+Left/Esc previsíveis) e por `WorkspaceSelectionGuard`, que invalida seleções removidas ou
+inexistentes e redireciona para Contextos. `selectedWorkspaceId` no `Main.qml` é a fonte
+autoritativa; páginas recebem ids por propriedade e emitem sinais. Os editores de contexto
+(`LaunchEditor`/`LayoutEditor`/`AutomationEditor`, via wrappers/páginas) operam em modo contexto
+quando recebem `workspaceId` externo, sem permitir troca silenciosa de contexto.
+
+O editor de layouts (`LayoutEditor.qml`) usa invokables de `WorkspaceListModel` para listar, validar (`validateLayoutDraft`) e gravar (`saveLayoutDraft`) perfis/regras; os ids recebidos são regenerados quando não pertencem ao workspace pedido e o `workspaceId` da chamada é sempre autoritativo. `saveLayoutDraft` valida antes de escrever e, desde a Fase 9, grava numa única transacção com rollback, sem apagar perfis/regras ausentes do rascunho (ADR-0012). O editor de automatizações (`AutomationEditor.qml`) usa invokables de `AutomationEngine` (`createId`, `buildDraft`, `validateAutomationDraft`, `saveAutomationDraft`, `consentValid`, `repeat`, `runDraft`) e a context property `automationTriggers`; o QML monta mapas/listas e mostra estados vazio/erro/sucesso, mas toda a validação de nomes, operadores, permissões, caminho, intervalo e referências de condição vive em C++. A UI de automatizações foi decomposta em secções/componentes (`Automation*Section.qml`) sem mover validação para QML. `consentValid()` faz uma leitura SQLite curta na thread da interface — medida em 0,115 ms/leitura e mantida de propósito para revogação imediata (ADR-0009 e ADR-0012).
 
 ## 3. Persistência
 
@@ -235,6 +244,13 @@ diálogos em `src/qml/dialogs/`, os componentes reutilizáveis em `src/qml/compo
 visuais em `src/qml/theme/AppTheme.qml` (singleton). Os editores existentes foram preservados com a
 sua API e encapsulados por páginas wrapper. O estado `selectedWorkspaceId` é mantido no shell e
 passado por propriedades; nenhuma regra de negócio foi movida para QML.
+
+A Fase 13 consolidou a UX sobre essa estrutura: `AppTheme` passou a expor tokens transversais com
+fallback seguro para testes, `NavigationController`/`NavigationHistory`/`WorkspaceSelectionGuard`
+tornaram navegação e seleção previsíveis, Lista/Grelha passou a usar `settingsModel.viewMode` como
+fonte única, e os editores de contexto foram reorganizados em secções (incluindo decomposição do
+`AutomationEditor` em `Automation*Section.qml`), com melhorias de responsividade/acessibilidade.
+Contratos C++/backend e os quatro graus de evidência de ADR-0007 foram preservados.
 
 O QML continua dedicado à apresentação: o estado do
 backend, o progresso do restauro e `raiseRequested` chegam por propriedades/sinais expostos por

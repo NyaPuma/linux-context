@@ -270,6 +270,16 @@ Kirigami.Page {
                         }
                     }
                 }
+
+                EmptyState {
+                    Layout.fillWidth: true
+                    Layout.topMargin: AppTheme.spacing
+                    visible: root.workspaceId.length === 0
+                    title: i18n("Nenhum contexto seleccionado")
+                    message: i18n("Escolhe um contexto na lista para ver os detalhes.")
+                    actionText: i18n("Ir para contextos")
+                    onActionTriggered: root.openContexts()
+                }
             }
         }
     }

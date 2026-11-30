@@ -9,8 +9,9 @@
 A janela tem uma barra lateral persistente com **Visão geral**, **Contextos**, **Plugins** e
 **Preferências**. Ao abrir um contexto, aparecem secções do contexto: **Resumo**,
 **Aplicações**, **Disposição** e **Automatizações**. Em janelas estreitas a barra lateral
-colapsa para ícones ou gaveta; os atalhos `Ctrl+K` (Contextos), `Alt+Left` (voltar) e `Esc`
-apoiam a navegação por teclado.
+colapsa para ícones ou gaveta; os atalhos `Ctrl+K` (Contextos), `Alt+Left` (voltar no histórico) e `Esc`
+(fechar gaveta ou voltar) apoiam a navegação por teclado. Se o contexto seleccionado for removido
+ou deixar de existir, a selecção é limpa e a aplicação volta a **Contextos**.
 
 ## 1. Contextos
 
@@ -24,7 +25,7 @@ para uma actividade, projecto ou rotina. A gestão faz-se na página **Contextos
 | Duplicar | **Duplicar** (cartão ou menu **Acções rápidas**) | Cria uma cópia do contexto. |
 | Arquivar / restaurar | **Arquivar** / **Restaurar** no cartão ou no menu; caixa **Arquivados** no topo | Arquivados ficam escondidos da lista principal; marque **Arquivados** para os ver. |
 | Favorito | **Favorito**, **Adicionar aos favoritos** ou **Remover dos favoritos** | O nome do contexto passa a começar por `★`. |
-| Pesquisar | Campo **Pesquisar contextos...** | Filtra por nome, descrição ou etiquetas; mensagem **Nenhum contexto corresponde à pesquisa.** quando não há resultados. Sem contextos: **Ainda não existem contextos. Cria o primeiro...**. |
+| Pesquisar | Campo **Pesquisar contextos...** | Filtra por nome, descrição ou etiquetas. Estados vazios distintos: **Nenhum contexto corresponde à pesquisa.**, **Nenhum contexto corresponde à etiqueta.**, **Nenhum contexto corresponde aos filtros.** e, sem contextos, **Ainda não existem contextos. Cria o primeiro...**. Quando há filtros/pesquisa activos, a acção **Limpar filtros** repõe a vista. |
 | Ordenar | **Subir** / **Descer** no cartão | Muda a ordem manual; os botões são desactivados durante uma pesquisa ou com **Arquivados** marcado. |
 | Remover | **Remover** no cartão ou menu | Diálogo **Remover contexto** com aviso de que remove todas as acções, disposições e automatizações; confirme com **Remover**. Não pode ser anulado. |
 
@@ -120,7 +121,8 @@ correspondência** e os respectivos botões de remoção.
 A página **Preferências** organiza-se em três secções:
 
 - **Aparência**: **Tema** (`System`/`Light`/`Dark`), **Densidade**
-  (`Comfortable`/`Compact`) e **Apresentação dos contextos** (`List`/`Grid`).
+  (`Comfortable`/`Compact`) e **Apresentação dos contextos** (`List`/`Grid`). A apresentação é
+  persistida e sincronizada entre **Contextos** e **Preferências**.
 - **Acções e atalhos**: **Pedir confirmação antes de activar um contexto** e
   **Atalho para activar o primeiro contexto (ex.: Ctrl+Alt+L)** — sequência inválida
   produz **Sequência de teclas inválida.**; **Vazio desactiva o atalho**. O atalho local
