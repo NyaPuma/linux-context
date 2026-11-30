@@ -116,6 +116,7 @@ class NavigationFixture final {
         }
         const QStringList files = {
             QStringLiteral("components/NavButton.qml"), QStringLiteral("components/AppSidebar.qml"),
+            QStringLiteral("components/WorkspaceSelectionGuard.qml"),
             QStringLiteral("components/EmptyState.qml"), QStringLiteral("components/StatusBadge.qml"),
             QStringLiteral("components/Surface.qml"), QStringLiteral("components/AppHeader.qml"),
             QStringLiteral("components/SectionHeader.qml"), QStringLiteral("components/ContextCard.qml"),
@@ -243,6 +244,7 @@ class NavigationTest final : public QObject {
         QString err;
         QVERIFY2(fx.createInline(QByteArrayLiteral(R"qml(
 import QtQuick
+import org.linuxcontext.app
 QtObject {
     id: root
     property string selectedWorkspaceId: ""
@@ -250,41 +252,31 @@ QtObject {
     property string activeContextSection: "launch"
     property int navigationsToContexts: 0
 
-    function workspaceExists(id) {
-        if (!id || id.length === 0)
-            return false
-        for (let i = 0; i < workspaceModel.rowCount(); ++i) {
-            const idx = workspaceModel.index(i, 0)
-            if (String(workspaceModel.data(idx, Qt.UserRole + 1)) === id)
-                return true
+    property WorkspaceSelectionGuard guard: WorkspaceSelectionGuard {
+        model: workspaceModel
+        selectedWorkspaceId: root.selectedWorkspaceId
+        onSelectionInvalidated: {
+            root.selectedWorkspaceId = ""
+            root.activeSection = "contexts"
+            root.activeContextSection = "context-overview"
+            root.navigationsToContexts += 1
         }
-        return false
     }
 
-    function clearSelectionToContexts() {
-        selectedWorkspaceId = ""
-        activeSection = "contexts"
-        activeContextSection = "context-overview"
-        navigationsToContexts += 1
-    }
-
-    function ensureSelectionValid() {
-        if (selectedWorkspaceId.length > 0 && !workspaceExists(selectedWorkspaceId))
-            clearSelectionToContexts()
-    }
-
-    property Connections _modelConn: Connections {
-        target: workspaceModel
-        function onRowsRemoved() { root.ensureSelectionValid() }
-        function onModelReset() { root.ensureSelectionValid() }
-        function onDataChanged() { root.ensureSelectionValid() }
-        function onCountChanged() { root.ensureSelectionValid() }
-    }
+    function workspaceExists(id) { return guard.workspaceExists(id) }
 }
 )qml"), &obj, &err), qPrintable(err));
 
         obj->setProperty("selectedWorkspaceId", idA);
         QCOMPARE(obj->property("selectedWorkspaceId").toString(), idA);
+
+        QObject* guard = qvariant_cast<QObject*>(obj->property("guard"));
+        QVERIFY(guard != nullptr);
+        QVariant existsResult;
+        QVERIFY(QMetaObject::invokeMethod(guard, "workspaceExists",
+                                          Q_RETURN_ARG(QVariant, existsResult),
+                                          Q_ARG(QVariant, idA)));
+        QVERIFY(existsResult.toBool());
 
         QVERIFY(fx.workspaceModel()->removeWorkspace(idA));
         QTRY_COMPARE(obj->property("selectedWorkspaceId").toString(), QString());

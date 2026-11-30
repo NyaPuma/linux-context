@@ -82,15 +82,15 @@ Kirigami.ApplicationWindow {
         return { workspaceId: root.selectedWorkspaceId }
     }
 
+    WorkspaceSelectionGuard {
+        id: selectionGuard
+        model: workspaceModel
+        selectedWorkspaceId: root.selectedWorkspaceId
+        onSelectionInvalidated: root.clearSelectionToContexts()
+    }
+
     function workspaceExists(id) {
-        if (!id || id.length === 0)
-            return false
-        for (let i = 0; i < workspaceModel.rowCount(); ++i) {
-            const idx = workspaceModel.index(i, 0)
-            if (String(workspaceModel.data(idx, Qt.UserRole + 1)) === id)
-                return true
-        }
-        return false
+        return selectionGuard.workspaceExists(id)
     }
 
     function clearSelectionToContexts() {
@@ -102,8 +102,7 @@ Kirigami.ApplicationWindow {
     }
 
     function ensureSelectionValid() {
-        if (root.selectedWorkspaceId.length > 0 && !root.workspaceExists(root.selectedWorkspaceId))
-            root.clearSelectionToContexts()
+        selectionGuard.ensureSelectionValid()
     }
 
     function goBack() {
@@ -141,13 +140,7 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    Connections {
-        target: workspaceModel
-        function onRowsRemoved() { root.ensureSelectionValid() }
-        function onModelReset() { root.ensureSelectionValid() }
-        function onDataChanged() { root.ensureSelectionValid() }
-        function onCountChanged() { root.ensureSelectionValid() }
-    }
+
 
     Shortcut {
         sequence: settingsModel.shortcut

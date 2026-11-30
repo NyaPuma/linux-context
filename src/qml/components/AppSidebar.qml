@@ -51,6 +51,19 @@ Controls.Control {
         return ""
     }
 
+    function selectedWorkspaceAccentColor() {
+        const _rev = root._modelRev
+        const id = root.selectedWorkspaceId
+        if (id.length === 0)
+            return ""
+        for (let i = 0; i < workspaceModel.rowCount(); ++i) {
+            const idx = workspaceModel.index(i, 0)
+            if (String(workspaceModel.data(idx, Qt.UserRole + 1)) === id)
+                return String(workspaceModel.data(idx, Qt.UserRole + 6) || "")
+        }
+        return ""
+    }
+
     padding: AppTheme.tightSpacing
     Accessible.name: i18n("Navegação lateral")
 
@@ -154,6 +167,15 @@ Controls.Control {
                 Layout.preferredHeight: Kirigami.Units.iconSizes.small
                 source: root.selectedWorkspaceIcon().length > 0 ? root.selectedWorkspaceIcon() : "folder"
                 visible: root.compact || root.selectedWorkspaceName().length > 0
+            }
+
+            Rectangle {
+                visible: root.selectedWorkspaceAccentColor().length > 0 && !root.compact
+                Layout.preferredWidth: Kirigami.Units.gridUnit / 2
+                Layout.preferredHeight: Kirigami.Units.gridUnit / 2
+                radius: width / 2
+                color: root.selectedWorkspaceAccentColor()
+                Accessible.name: i18n("Cor do contexto")
             }
 
             Controls.Label {
