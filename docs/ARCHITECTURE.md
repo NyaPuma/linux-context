@@ -7,7 +7,8 @@ Adoptar uma arquitectura modular em camadas, sem criar um sistema de microservi�
 ```text
 ┌──────────────────────────────────────────────────────────┐
 │                    UI — Qt Quick / Kirigami               │
-│          Pages · Dialogs · Views · Theme · Shortcuts       │
+│  Main shell · AppSidebar · Pages · Dialogs · Components   │
+│             AppTheme tokens · Shortcuts · StackView       │
 └───────────────────────────┬──────────────────────────────┘
                             │ QAbstractItemModel / invokables
 ┌───────────────────────────▼──────────────────────────────┐
@@ -226,7 +227,16 @@ e repetição segura, com migração SQLite 6 (ADR-0009). A Fase 6 acrescenta
 em `Main.qml` e a CLI `plugin_tool` com exemplos — todos os metadados, sem execução de plugins
 (ADR-0010). No shutdown
 limpo, `main.cpp` desregista os serviços e descarrega o script pelo caminho completo usado no
-carregamento, sem afectar scripts alheios. O QML continua dedicado à apresentação: o estado do
+carregamento, sem afectar scripts alheios.
+
+A Fase 12 modularizou o QML: `Main.qml` ficou limitado ao shell (janela, paleta, sidebar, StackView,
+diálogos globais e ligações/atalhos globais); as áreas funcionais vivem em `src/qml/pages/`, os
+diálogos em `src/qml/dialogs/`, os componentes reutilizáveis em `src/qml/components/` e os tokens
+visuais em `src/qml/theme/AppTheme.qml` (singleton). Os editores existentes foram preservados com a
+sua API e encapsulados por páginas wrapper. O estado `selectedWorkspaceId` é mantido no shell e
+passado por propriedades; nenhuma regra de negócio foi movida para QML.
+
+O QML continua dedicado à apresentação: o estado do
 backend, o progresso do restauro e `raiseRequested` chegam por propriedades/sinais expostos por
 C++, sem regras de negócio em QML.
 

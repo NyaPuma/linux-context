@@ -10,10 +10,10 @@ Kirigami.Page {
 
     property string workspaceId: ""
 
-    signal openContext(string workspaceId)
+    signal openContext(string contextId)
     signal openContexts()
-    signal openSection(string section, string workspaceId)
-    signal backRequested()
+    signal openSection(string section, string contextId)
+    signal navigateBackRequested()
 
     function backendStatusLabel() {
         switch (activationService.backendStatus) {

@@ -174,7 +174,7 @@ Kirigami.ApplicationWindow {
             onOpenContext: function(workspaceId) { root.openContextSection("context-overview", workspaceId) }
             onOpenContexts: root.openSection("contexts")
             onOpenSection: function(section, workspaceId) { root.openContextSection(section, workspaceId) }
-            onBackRequested: root.goBack()
+            onNavigateBackRequested: root.goBack()
         }
     }
 
@@ -184,7 +184,7 @@ Kirigami.ApplicationWindow {
             workspaceId: root.selectedWorkspaceId
             onOpenContexts: root.openSection("contexts")
             onOpenSection: function(section, workspaceId) { root.openContextSection(section, workspaceId) }
-            onBackRequested: root.goBack()
+            onNavigateBackRequested: root.goBack()
         }
     }
 
@@ -192,7 +192,7 @@ Kirigami.ApplicationWindow {
         id: launchPageComponent
         LaunchActionsPage {
             workspaceId: root.selectedWorkspaceId
-            onBackRequested: root.goBack()
+            onNavigateBackRequested: root.goBack()
         }
     }
 
@@ -200,7 +200,7 @@ Kirigami.ApplicationWindow {
         id: layoutPageComponent
         WindowLayoutPage {
             workspaceId: root.selectedWorkspaceId
-            onBackRequested: root.goBack()
+            onNavigateBackRequested: root.goBack()
         }
     }
 
@@ -208,7 +208,7 @@ Kirigami.ApplicationWindow {
         id: automationsPageComponent
         AutomationsPage {
             workspaceId: root.selectedWorkspaceId
-            onBackRequested: root.goBack()
+            onNavigateBackRequested: root.goBack()
         }
     }
 
@@ -216,7 +216,7 @@ Kirigami.ApplicationWindow {
         id: pluginsPageComponent
         PluginsPage {
             workspaceId: root.selectedWorkspaceId
-            onBackRequested: root.goBack()
+            onNavigateBackRequested: root.goBack()
         }
     }
 
@@ -224,7 +224,7 @@ Kirigami.ApplicationWindow {
         id: preferencesPageComponent
         PreferencesPage {
             workspaceId: root.selectedWorkspaceId
-            onBackRequested: root.goBack()
+            onNavigateBackRequested: root.goBack()
         }
     }
 
