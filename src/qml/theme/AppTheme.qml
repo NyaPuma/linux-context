@@ -38,6 +38,7 @@ QtObject {
 
     readonly property real radius: Kirigami.Units.smallSpacing
     readonly property real spacing: Kirigami.Units.largeSpacing * densityScale
+    readonly property real mediumSpacing: Kirigami.Units.mediumSpacing * densityScale
     readonly property real tightSpacing: Kirigami.Units.smallSpacing * densityScale
     readonly property real sectionSpacing: Kirigami.Units.largeSpacing * 1.5 * densityScale
 

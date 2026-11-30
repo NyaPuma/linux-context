@@ -95,6 +95,9 @@ class EditorFixture final {
     [[nodiscard]] WorkspaceListModel& model() {
         return m_model;
     }
+    [[nodiscard]] SettingsModel* settingsModel() {
+        return &m_settingsModel;
+    }
 
     void setAux(const QString& name, QObject* value) {
         m_engine.rootContext()->setContextProperty(name, value);
@@ -201,6 +204,7 @@ class LayoutEditorTest final : public QObject {
     void editorLoadsEmptyState();
     void removeProfileButtonUsesAccessibleName();
     void danglingUserRuleIdShowsError();
+    void densityChangesAffectEditorSpacing();
 
   private:
     static QString qmlPath() {
@@ -299,6 +303,26 @@ void LayoutEditorTest::danglingUserRuleIdShowsError() {
     QVERIFY2(m_fixture->model().errorMessage().contains(QStringLiteral(
                  "A regra de utilizador referenciada por um perfil não existe neste contexto.")),
              qPrintable(m_fixture->model().errorMessage()));
+}
+
+void LayoutEditorTest::densityChangesAffectEditorSpacing() {
+    auto* root = qobject_cast<QQuickItem*>(m_fixture->editor());
+    QVERIFY(root != nullptr);
+    QQuickItem* column = findItem(root, [](QQuickItem* item) {
+        return item->objectName() == QStringLiteral("editorRootColumn");
+    });
+    QVERIFY2(column != nullptr, "editorRootColumn not found");
+
+    m_fixture->settingsModel()->setDensity(QStringLiteral("Comfortable"));
+    QTRY_VERIFY(column->property("spacing").toDouble() > 0.0);
+    const double comfortable = column->property("spacing").toDouble();
+
+    m_fixture->settingsModel()->setDensity(QStringLiteral("Compact"));
+    QTRY_VERIFY(column->property("spacing").toDouble() > 0.0);
+    const double compact = column->property("spacing").toDouble();
+
+    QVERIFY2(compact < comfortable,
+             qPrintable(QStringLiteral("compact=%1 comfortable=%2").arg(compact).arg(comfortable)));
 }
 
 QTEST_MAIN(LayoutEditorTest)

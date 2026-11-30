@@ -168,8 +168,9 @@ Kirigami.Page {
     }
 
     ColumnLayout {
+        objectName: "editorRootColumn"
         anchors.fill: parent
-        spacing: Kirigami.Units.smallSpacing
+        spacing: AppTheme.tightSpacing
 
         Controls.Label {
             Layout.fillWidth: true
@@ -181,7 +182,7 @@ Kirigami.Page {
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: Kirigami.Units.smallSpacing
+            spacing: AppTheme.tightSpacing
 
             Controls.BusyIndicator {
                 visible: editor.loading
@@ -215,7 +216,7 @@ Kirigami.Page {
 
             ColumnLayout {
                 width: editor.width
-                spacing: Kirigami.Units.mediumSpacing
+                spacing: AppTheme.mediumSpacing
 
                 Controls.Label {
                     Layout.fillWidth: true
@@ -245,13 +246,13 @@ Kirigami.Page {
 
                         ColumnLayout {
                             anchors.fill: parent
-                            spacing: Kirigami.Units.smallSpacing
+                            spacing: AppTheme.tightSpacing
 
                             GridLayout {
                                 Layout.fillWidth: true
                                 columns: 2
-                                rowSpacing: Kirigami.Units.smallSpacing
-                                columnSpacing: Kirigami.Units.smallSpacing
+                                rowSpacing: AppTheme.tightSpacing
+                                columnSpacing: AppTheme.tightSpacing
 
                                 Controls.Label {
                                     text: i18n("Nome")
@@ -360,13 +361,13 @@ Kirigami.Page {
 
                                     ColumnLayout {
                                         anchors.fill: parent
-                                        spacing: Kirigami.Units.smallSpacing
+                                        spacing: AppTheme.tightSpacing
 
                                         GridLayout {
                                             Layout.fillWidth: true
                                             columns: 2
-                                            rowSpacing: Kirigami.Units.smallSpacing
-                                            columnSpacing: Kirigami.Units.smallSpacing
+                                            rowSpacing: AppTheme.tightSpacing
+                                            columnSpacing: AppTheme.tightSpacing
 
                                             Controls.TextField {
                                                 Layout.fillWidth: true
@@ -504,7 +505,7 @@ Kirigami.Page {
 
                             RowLayout {
                                 Layout.fillWidth: true
-                                spacing: Kirigami.Units.smallSpacing
+                                spacing: AppTheme.tightSpacing
 
                                 Controls.Button {
                                     text: i18n("Adicionar regra")
@@ -573,13 +574,13 @@ Kirigami.Page {
 
                         ColumnLayout {
                             anchors.fill: parent
-                            spacing: Kirigami.Units.smallSpacing
+                            spacing: AppTheme.tightSpacing
 
                             GridLayout {
                                 Layout.fillWidth: true
                                 columns: 2
-                                rowSpacing: Kirigami.Units.smallSpacing
-                                columnSpacing: Kirigami.Units.smallSpacing
+                                rowSpacing: AppTheme.tightSpacing
+                                columnSpacing: AppTheme.tightSpacing
 
                                 Controls.TextField {
                                     Layout.fillWidth: true
@@ -644,7 +645,7 @@ Kirigami.Page {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: Kirigami.Units.smallSpacing
+                    spacing: AppTheme.tightSpacing
 
                     Controls.Button {
                         text: i18n("Adicionar regra de correspondência")
@@ -662,7 +663,7 @@ Kirigami.Page {
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: Kirigami.Units.smallSpacing
+            spacing: AppTheme.tightSpacing
 
             Item {
                 Layout.fillWidth: true

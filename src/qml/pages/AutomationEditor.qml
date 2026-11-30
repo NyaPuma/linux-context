@@ -245,7 +245,7 @@ Kirigami.Page {
 
         ColumnLayout {
             width: scroll.availableWidth
-            spacing: Kirigami.Units.smallSpacing
+            spacing: AppTheme.tightSpacing
 
             Controls.ComboBox {
                 id: workspaceCombo
@@ -273,7 +273,7 @@ Kirigami.Page {
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: Kirigami.Units.smallSpacing
+                spacing: AppTheme.tightSpacing
 
                 Controls.TextField {
                     id: nameField
@@ -300,7 +300,7 @@ Kirigami.Page {
                 title: i18n("Gatilho e consentimento")
                 ColumnLayout {
                     anchors.fill: parent
-                    spacing: Kirigami.Units.smallSpacing
+                    spacing: AppTheme.tightSpacing
 
                     RowLayout {
                         Layout.fillWidth: true
@@ -375,7 +375,7 @@ Kirigami.Page {
                 title: i18n("Variáveis")
                 ColumnLayout {
                     anchors.fill: parent
-                    spacing: Kirigami.Units.smallSpacing
+                    spacing: AppTheme.tightSpacing
 
                     Repeater {
                         model: variableModel
@@ -446,7 +446,7 @@ Kirigami.Page {
                 title: i18n("Condições")
                 ColumnLayout {
                     anchors.fill: parent
-                    spacing: Kirigami.Units.smallSpacing
+                    spacing: AppTheme.tightSpacing
 
                     Repeater {
                         model: conditionModel
@@ -573,7 +573,7 @@ Kirigami.Page {
 
                     ColumnLayout {
                         anchors.fill: parent
-                        spacing: Kirigami.Units.smallSpacing
+                        spacing: AppTheme.tightSpacing
 
                         RowLayout {
                             Layout.fillWidth: true
@@ -683,7 +683,7 @@ Kirigami.Page {
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: Kirigami.Units.smallSpacing
+                spacing: AppTheme.tightSpacing
 
                 Controls.Button {
                     text: i18n("Adicionar acção")
@@ -803,7 +803,7 @@ Kirigami.Page {
 
                     ColumnLayout {
                         anchors.fill: parent
-                        spacing: Kirigami.Units.smallSpacing
+                        spacing: AppTheme.tightSpacing
 
                         Controls.Label {
                             Layout.fillWidth: true
@@ -899,7 +899,7 @@ Kirigami.Page {
 
                     ColumnLayout {
                         anchors.fill: parent
-                        spacing: Kirigami.Units.smallSpacing
+                        spacing: AppTheme.tightSpacing
 
                         RowLayout {
                             Layout.fillWidth: true

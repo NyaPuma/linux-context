@@ -22,7 +22,7 @@ Kirigami.ScrollablePage {
         title: i18n("Confiar em %1", trustDialog.pluginName)
         modal: true
         standardButtons: Controls.Dialog.NoButton
-        width: Math.min(pluginsPage.width - Kirigami.Units.largeSpacing * 4, 520)
+        width: Math.min(pluginsPage.width - AppTheme.spacing * 4, 520)
 
         property string pluginId: ""
         property string pluginName: ""
@@ -30,7 +30,7 @@ Kirigami.ScrollablePage {
 
         ColumnLayout {
             width: parent.width
-            spacing: Kirigami.Units.mediumSpacing
+            spacing: AppTheme.mediumSpacing
 
             Controls.Label {
                 Layout.fillWidth: true
@@ -79,7 +79,7 @@ Kirigami.ScrollablePage {
 
     ColumnLayout {
         width: pluginsPage.width
-        spacing: Kirigami.Units.largeSpacing
+        spacing: AppTheme.spacing
 
         Controls.Label {
             Layout.fillWidth: true
@@ -107,8 +107,8 @@ Kirigami.ScrollablePage {
 
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: Kirigami.Units.largeSpacing
-                    spacing: Kirigami.Units.smallSpacing
+                    anchors.margins: AppTheme.spacing
+                    spacing: AppTheme.tightSpacing
 
                     Controls.Label {
                         Layout.fillWidth: true
@@ -169,7 +169,7 @@ Kirigami.ScrollablePage {
 
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: Kirigami.Units.smallSpacing
+                        spacing: AppTheme.tightSpacing
 
                         Controls.Button {
                             visible: !modelData.trusted
