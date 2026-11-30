@@ -16,9 +16,9 @@ Kirigami.ApplicationWindow {
     visible: true
     title: i18n("Linux Context")
 
-    property string selectedWorkspaceId: ""
-    property string activeSection: "overview"
-    property string activeContextSection: "context-overview"
+    property alias selectedWorkspaceId: nav.selectedWorkspaceId
+    property alias activeSection: nav.activeSection
+    property alias activeContextSection: nav.activeContextSection
     readonly property bool compactSidebar: width >= 620 && width < 900
     readonly property bool useDrawer: width < 620
 
@@ -37,35 +37,26 @@ Kirigami.ApplicationWindow {
         }
     }
 
+    NavigationController {
+        id: nav
+        model: workspaceModel
+        onApplied: function(section, contextSection, workspaceId) {
+            sidebarDrawer.close()
+            if (section === "context")
+                contentStack.replace(null, root.pageForContextSection(contextSection), { workspaceId: workspaceId })
+            else
+                contentStack.replace(null, root.pageForSection(section), { workspaceId: root.selectedWorkspaceId })
+        }
+    }
+
     function openSection(section) {
-        if (section === "context")
-            return
-        const next = { section: section, contextSection: root.activeContextSection, workspaceId: root.selectedWorkspaceId }
-        if (root.isSameNavDest(root.currentNavDest(), next))
-            return
-        root.pushNav(root.currentNavDest())
-        root.activeSection = section
         sidebarDrawer.close()
-        contentStack.replace(null, pageForSection(section), stackProps(section))
+        nav.openSection(section)
     }
 
     function openContextSection(section, workspaceId) {
-        if (workspaceId && workspaceId.length > 0)
-            root.selectedWorkspaceId = workspaceId
-        if (root.selectedWorkspaceId.length === 0 || !root.workspaceExists(root.selectedWorkspaceId)) {
-            root.clearSelectionToContexts()
-            return
-        }
-        const next = { section: "context", contextSection: section, workspaceId: root.selectedWorkspaceId }
-        if (root.isSameNavDest(root.currentNavDest(), next)) {
-            sidebarDrawer.close()
-            return
-        }
-        root.pushNav(root.currentNavDest())
-        root.activeSection = "context"
-        root.activeContextSection = section
         sidebarDrawer.close()
-        contentStack.replace(null, pageForContextSection(section), { workspaceId: root.selectedWorkspaceId })
+        nav.openContextSection(section, workspaceId)
     }
 
     function pageForSection(section) {
@@ -92,93 +83,19 @@ Kirigami.ApplicationWindow {
         return { workspaceId: root.selectedWorkspaceId }
     }
 
-    NavigationHistory {
-        id: navHistory
-    }
-
     WorkspaceSelectionGuard {
         id: selectionGuard
         model: workspaceModel
         selectedWorkspaceId: root.selectedWorkspaceId
-        onSelectionInvalidated: root.clearSelectionToContexts()
+        onSelectionInvalidated: nav.clearSelectionToContexts(false)
     }
 
     function workspaceExists(id) {
-        return selectionGuard.workspaceExists(id)
-    }
-
-    function currentNavDest() {
-        return {
-            section: root.activeSection,
-            contextSection: root.activeContextSection,
-            workspaceId: root.selectedWorkspaceId
-        }
-    }
-
-    function isSameNavDest(a, b) {
-        if (!a || !b)
-            return false
-        return String(a.section || "") === String(b.section || "")
-            && String(a.contextSection || "") === String(b.contextSection || "")
-            && String(a.workspaceId || "") === String(b.workspaceId || "")
-    }
-
-    function pushNav(dest) {
-        if (!dest)
-            return
-        const cur = root.currentNavDest()
-        if (root.isSameNavDest(cur, dest))
-            return
-        navHistory.push(cur)
-    }
-
-    function applyNavDest(dest) {
-        if (!dest)
-            return
-        const section = String(dest.section || "overview")
-        const contextSection = String(dest.contextSection || "context-overview")
-        const workspaceId = String(dest.workspaceId || "")
-
-        if (section === "context") {
-            if (workspaceId.length === 0 || !root.workspaceExists(workspaceId)) {
-                root.clearSelectionToContexts(false)
-                return
-            }
-            root.selectedWorkspaceId = workspaceId
-            root.activeSection = "context"
-            root.activeContextSection = contextSection
-            sidebarDrawer.close()
-            contentStack.replace(null, root.pageForContextSection(contextSection), { workspaceId: root.selectedWorkspaceId })
-            return
-        }
-
-        root.activeSection = section
-        root.activeContextSection = contextSection
-        if (workspaceId.length > 0 && root.workspaceExists(workspaceId))
-            root.selectedWorkspaceId = workspaceId
-        sidebarDrawer.close()
-        contentStack.replace(null, root.pageForSection(section), root.stackProps(section))
+        return nav.workspaceExists(id)
     }
 
     function clearSelectionToContexts(pushCurrent) {
-        const shouldPush = pushCurrent === undefined ? false : pushCurrent
-        if (shouldPush)
-            root.pushNav(root.currentNavDest())
-        // Drop history entries pointing to the removed/invalid selection.
-        if (root.selectedWorkspaceId.length > 0) {
-            const kept = []
-            for (let i = 0; i < navHistory.entries.length; ++i) {
-                const e = navHistory.entries[i]
-                if (String(e.workspaceId || "") !== root.selectedWorkspaceId)
-                    kept.push(e)
-            }
-            navHistory.entries = kept
-        }
-        root.selectedWorkspaceId = ""
-        root.activeSection = "contexts"
-        root.activeContextSection = "context-overview"
-        sidebarDrawer.close()
-        contentStack.replace(null, contextsPageComponent, { workspaceId: "" })
+        nav.clearSelectionToContexts(pushCurrent)
     }
 
     function ensureSelectionValid() {
@@ -186,22 +103,7 @@ Kirigami.ApplicationWindow {
     }
 
     function goBack() {
-        while (navHistory.canGoBack()) {
-            const prev = navHistory.pop()
-            if (!prev)
-                break
-            if (root.isSameNavDest(prev, root.currentNavDest()))
-                continue
-            if (String(prev.section || "") === "context") {
-                const wid = String(prev.workspaceId || "")
-                if (wid.length === 0 || !root.workspaceExists(wid))
-                    continue
-            }
-            root.applyNavDest(prev)
-            return
-        }
-        if (root.activeSection !== "overview")
-            root.openSection("overview")
+        nav.goBack()
     }
 
     function activateWorkspace(workspaceId) {

@@ -136,6 +136,7 @@ class NavigationFixture final {
                                    QStringLiteral("components/AppSidebar.qml"),
                                    QStringLiteral("components/WorkspaceSelectionGuard.qml"),
                                    QStringLiteral("components/NavigationHistory.qml"),
+                                   QStringLiteral("components/NavigationController.qml"),
                                    QStringLiteral("components/EmptyState.qml"),
                                    QStringLiteral("components/StatusBadge.qml"),
                                    QStringLiteral("components/Surface.qml"),
@@ -317,88 +318,137 @@ QtObject {
     void backNavigationFollowsHistory() {
         NavigationFixture fx;
         QVERIFY2(fx.ok(), qPrintable(fx.error()));
+        QVERIFY(fx.workspaceModel()->createWorkspace(QStringLiteral("WS"), QStringLiteral("")));
+        const QString wsId =
+            fx.workspaceModel()
+                ->data(fx.workspaceModel()->index(0, 0), WorkspaceListModel::WorkspaceIdRole)
+                .toString();
+        QVERIFY(!wsId.isEmpty());
+
         QObject* obj = nullptr;
         QString err;
         QVERIFY2(fx.createInline(QByteArrayLiteral(R"qml(
 import QtQuick
 import org.linuxcontext.app
 QtObject {
-    id: root
-    property string activeSection: "overview"
-    property string activeContextSection: "context-overview"
-    property string selectedWorkspaceId: ""
-
-    property NavigationHistory navHistory: NavigationHistory {}
-
-    function dest(section, contextSection, workspaceId) {
-        return { section: section, contextSection: contextSection, workspaceId: workspaceId }
-    }
-
-    function currentDest() {
-        return dest(root.activeSection, root.activeContextSection, root.selectedWorkspaceId)
-    }
-
-    function applyDest(d) {
-        root.activeSection = d.section || "overview"
-        root.activeContextSection = d.contextSection || "context-overview"
-        root.selectedWorkspaceId = d.workspaceId || ""
-    }
-
-    function navigate(section, contextSection, workspaceId) {
-        const next = dest(section, contextSection || "context-overview", workspaceId || root.selectedWorkspaceId)
-        navHistory.push(currentDest())
-        applyDest(next)
-    }
-
-    function goBack() {
-        const prev = navHistory.pop()
-        if (prev)
-            applyDest(prev)
-    }
+    property NavigationController nav: NavigationController { model: workspaceModel }
 }
 )qml"),
                                  &obj, &err),
                  qPrintable(err));
 
-        // Rule: push current destination before replacing; goBack pops to previous.
-        // Consecutive duplicates and loops are avoided by NavigationHistory.
-        // Sequence: Overview -> Contexts -> Contexto(context-overview) -> Launch -> Back -> Back
-        QMetaObject::invokeMethod(obj, "navigate", Q_ARG(QVariant, QStringLiteral("contexts")),
-                                  Q_ARG(QVariant, QStringLiteral("context-overview")),
-                                  Q_ARG(QVariant, QString()));
-        QCOMPARE(obj->property("activeSection").toString(), QStringLiteral("contexts"));
+        QObject* nav = qvariant_cast<QObject*>(obj->property("nav"));
+        QVERIFY(nav != nullptr);
 
-        QMetaObject::invokeMethod(obj, "navigate", Q_ARG(QVariant, QStringLiteral("context")),
-                                  Q_ARG(QVariant, QStringLiteral("context-overview")),
-                                  Q_ARG(QVariant, QStringLiteral("ws-1")));
-        QCOMPARE(obj->property("activeSection").toString(), QStringLiteral("context"));
-        QCOMPARE(obj->property("activeContextSection").toString(),
+        // Sequence: Overview -> Contexts -> Context(context-overview) -> Launch -> Back...
+        QVERIFY(QMetaObject::invokeMethod(nav, "openSection",
+                                          Q_ARG(QVariant, QStringLiteral("contexts"))));
+        QCOMPARE(nav->property("activeSection").toString(), QStringLiteral("contexts"));
+
+        QVERIFY(QMetaObject::invokeMethod(nav, "openContextSection",
+                                          Q_ARG(QVariant, QStringLiteral("context-overview")),
+                                          Q_ARG(QVariant, wsId)));
+        QCOMPARE(nav->property("activeSection").toString(), QStringLiteral("context"));
+        QCOMPARE(nav->property("activeContextSection").toString(),
                  QStringLiteral("context-overview"));
-        QCOMPARE(obj->property("selectedWorkspaceId").toString(), QStringLiteral("ws-1"));
+        QCOMPARE(nav->property("selectedWorkspaceId").toString(), wsId);
 
-        QMetaObject::invokeMethod(obj, "navigate", Q_ARG(QVariant, QStringLiteral("context")),
-                                  Q_ARG(QVariant, QStringLiteral("launch")),
-                                  Q_ARG(QVariant, QStringLiteral("ws-1")));
-        QCOMPARE(obj->property("activeContextSection").toString(), QStringLiteral("launch"));
+        QVERIFY(QMetaObject::invokeMethod(nav, "openContextSection",
+                                          Q_ARG(QVariant, QStringLiteral("launch")),
+                                          Q_ARG(QVariant, wsId)));
+        QCOMPARE(nav->property("activeContextSection").toString(), QStringLiteral("launch"));
 
         // Back from Launch -> Context overview
-        QMetaObject::invokeMethod(obj, "goBack");
-        QCOMPARE(obj->property("activeSection").toString(), QStringLiteral("context"));
-        QCOMPARE(obj->property("activeContextSection").toString(),
+        QVERIFY(QMetaObject::invokeMethod(nav, "goBack"));
+        QCOMPARE(nav->property("activeSection").toString(), QStringLiteral("context"));
+        QCOMPARE(nav->property("activeContextSection").toString(),
                  QStringLiteral("context-overview"));
-        QCOMPARE(obj->property("selectedWorkspaceId").toString(), QStringLiteral("ws-1"));
 
         // Back from Context overview -> Contexts
-        QMetaObject::invokeMethod(obj, "goBack");
-        QCOMPARE(obj->property("activeSection").toString(), QStringLiteral("contexts"));
+        QVERIFY(QMetaObject::invokeMethod(nav, "goBack"));
+        QCOMPARE(nav->property("activeSection").toString(), QStringLiteral("contexts"));
 
         // Back from Contexts -> Overview
-        QMetaObject::invokeMethod(obj, "goBack");
-        QCOMPARE(obj->property("activeSection").toString(), QStringLiteral("overview"));
+        QVERIFY(QMetaObject::invokeMethod(nav, "goBack"));
+        QCOMPARE(nav->property("activeSection").toString(), QStringLiteral("overview"));
 
         // Extra back at root stays put
-        QMetaObject::invokeMethod(obj, "goBack");
-        QCOMPARE(obj->property("activeSection").toString(), QStringLiteral("overview"));
+        QVERIFY(QMetaObject::invokeMethod(nav, "goBack"));
+        QCOMPARE(nav->property("activeSection").toString(), QStringLiteral("overview"));
+    }
+
+    void backSkipsInvalidContextHistory() {
+        NavigationFixture fx;
+        QVERIFY2(fx.ok(), qPrintable(fx.error()));
+        QVERIFY(fx.workspaceModel()->createWorkspace(QStringLiteral("WS"), QStringLiteral("")));
+        const QString wsId =
+            fx.workspaceModel()
+                ->data(fx.workspaceModel()->index(0, 0), WorkspaceListModel::WorkspaceIdRole)
+                .toString();
+        QVERIFY(!wsId.isEmpty());
+
+        QObject* obj = nullptr;
+        QString err;
+        QVERIFY2(fx.createInline(QByteArrayLiteral(R"qml(
+import QtQuick
+import org.linuxcontext.app
+QtObject {
+    property NavigationController nav: NavigationController { model: workspaceModel }
+}
+)qml"),
+                                 &obj, &err),
+                 qPrintable(err));
+        QObject* nav = qvariant_cast<QObject*>(obj->property("nav"));
+        QVERIFY(nav != nullptr);
+
+        QVERIFY(QMetaObject::invokeMethod(nav, "openSection",
+                                          Q_ARG(QVariant, QStringLiteral("contexts"))));
+        QVERIFY(QMetaObject::invokeMethod(nav, "openContextSection",
+                                          Q_ARG(QVariant, QStringLiteral("context-overview")),
+                                          Q_ARG(QVariant, wsId)));
+        QVERIFY(QMetaObject::invokeMethod(nav, "openSection",
+                                          Q_ARG(QVariant, QStringLiteral("preferences"))));
+        QCOMPARE(nav->property("activeSection").toString(), QStringLiteral("preferences"));
+
+        // Remove the workspace; history may still contain the context dest. goBack must not land on
+        // it.
+        QVERIFY(fx.workspaceModel()->removeWorkspace(wsId));
+        QVERIFY(QMetaObject::invokeMethod(nav, "goBack"));
+        const QString section = nav->property("activeSection").toString();
+        QVERIFY(section == QStringLiteral("contexts") || section == QStringLiteral("overview"));
+        QVERIFY(nav->property("selectedWorkspaceId").toString().isEmpty());
+    }
+
+    void backWithEmptyHistoryDoesNotPush() {
+        NavigationFixture fx;
+        QVERIFY2(fx.ok(), qPrintable(fx.error()));
+        QObject* obj = nullptr;
+        QString err;
+        QVERIFY2(fx.createInline(QByteArrayLiteral(R"qml(
+import QtQuick
+import org.linuxcontext.app
+QtObject {
+    property NavigationController nav: NavigationController { model: workspaceModel }
+}
+)qml"),
+                                 &obj, &err),
+                 qPrintable(err));
+        QObject* nav = qvariant_cast<QObject*>(obj->property("nav"));
+        QVERIFY(nav != nullptr);
+
+        // No history: goBack from contexts should go to overview without creating a back entry.
+        nav->setProperty("activeSection", QStringLiteral("contexts"));
+        QVERIFY(QMetaObject::invokeMethod(nav, "goBack"));
+        QCOMPARE(nav->property("activeSection").toString(), QStringLiteral("overview"));
+
+        QObject* hist = qvariant_cast<QObject*>(nav->property("navHistory"));
+        QVERIFY(hist != nullptr);
+        QCOMPARE(hist->property("entries").toList().size(), 0);
+
+        // Going back again at overview stays put, still no history.
+        QVERIFY(QMetaObject::invokeMethod(nav, "goBack"));
+        QCOMPARE(nav->property("activeSection").toString(), QStringLiteral("overview"));
+        QCOMPARE(hist->property("entries").toList().size(), 0);
     }
 
     void navigationHistorySkipsDuplicatesAndLoops() {
