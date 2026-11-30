@@ -48,8 +48,8 @@ Kirigami.ApplicationWindow {
     function openContextSection(section, workspaceId) {
         if (workspaceId && workspaceId.length > 0)
             root.selectedWorkspaceId = workspaceId
-        if (root.selectedWorkspaceId.length === 0) {
-            root.openSection("contexts")
+        if (root.selectedWorkspaceId.length === 0 || !root.workspaceExists(root.selectedWorkspaceId)) {
+            root.clearSelectionToContexts()
             return
         }
         root.activeSection = "context"
@@ -80,6 +80,30 @@ Kirigami.ApplicationWindow {
 
     function stackProps(section) {
         return { workspaceId: root.selectedWorkspaceId }
+    }
+
+    function workspaceExists(id) {
+        if (!id || id.length === 0)
+            return false
+        for (let i = 0; i < workspaceModel.rowCount(); ++i) {
+            const idx = workspaceModel.index(i, 0)
+            if (String(workspaceModel.data(idx, Qt.UserRole + 1)) === id)
+                return true
+        }
+        return false
+    }
+
+    function clearSelectionToContexts() {
+        root.selectedWorkspaceId = ""
+        root.activeSection = "contexts"
+        root.activeContextSection = "context-overview"
+        sidebarDrawer.close()
+        contentStack.replace(null, contextsPageComponent, { workspaceId: "" })
+    }
+
+    function ensureSelectionValid() {
+        if (root.selectedWorkspaceId.length > 0 && !root.workspaceExists(root.selectedWorkspaceId))
+            root.clearSelectionToContexts()
     }
 
     function goBack() {
@@ -115,6 +139,14 @@ Kirigami.ApplicationWindow {
         function onGlobalActivationRequested(workspaceId) {
             root.activateWorkspace(workspaceId)
         }
+    }
+
+    Connections {
+        target: workspaceModel
+        function onRowsRemoved() { root.ensureSelectionValid() }
+        function onModelReset() { root.ensureSelectionValid() }
+        function onDataChanged() { root.ensureSelectionValid() }
+        function onCountChanged() { root.ensureSelectionValid() }
     }
 
     Shortcut {

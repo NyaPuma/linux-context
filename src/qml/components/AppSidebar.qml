@@ -12,9 +12,44 @@ Controls.Control {
     property string selectedWorkspaceId: ""
     property bool compact: false
     property bool showContextSections: selectedWorkspaceId.length > 0
+    property int _modelRev: 0
 
     signal sectionRequested(string section)
     signal contextSectionRequested(string section)
+
+    Connections {
+        target: workspaceModel
+        function onDataChanged() { root._modelRev += 1 }
+        function onRowsRemoved() { root._modelRev += 1 }
+        function onRowsInserted() { root._modelRev += 1 }
+        function onModelReset() { root._modelRev += 1 }
+    }
+
+    function selectedWorkspaceName() {
+        const _rev = root._modelRev
+        const id = root.selectedWorkspaceId
+        if (id.length === 0)
+            return ""
+        for (let i = 0; i < workspaceModel.rowCount(); ++i) {
+            const idx = workspaceModel.index(i, 0)
+            if (String(workspaceModel.data(idx, Qt.UserRole + 1)) === id)
+                return String(workspaceModel.data(idx, Qt.UserRole + 2) || "")
+        }
+        return ""
+    }
+
+    function selectedWorkspaceIcon() {
+        const _rev = root._modelRev
+        const id = root.selectedWorkspaceId
+        if (id.length === 0)
+            return ""
+        for (let i = 0; i < workspaceModel.rowCount(); ++i) {
+            const idx = workspaceModel.index(i, 0)
+            if (String(workspaceModel.data(idx, Qt.UserRole + 1)) === id)
+                return String(workspaceModel.data(idx, Qt.UserRole + 5) || "")
+        }
+        return ""
+    }
 
     padding: AppTheme.tightSpacing
     Accessible.name: i18n("Navegação lateral")
@@ -106,13 +141,31 @@ Controls.Control {
             color: AppTheme.border
         }
 
-        Controls.Label {
-            visible: root.showContextSections && !root.compact
+        RowLayout {
+            visible: root.showContextSections
             Layout.fillWidth: true
-            Layout.leftMargin: AppTheme.tightSpacing
-            text: i18n("Contexto")
-            font.pixelSize: AppTheme.captionFontSize
-            color: AppTheme.textSecondary
+            Layout.leftMargin: root.compact ? 0 : AppTheme.tightSpacing
+            Layout.rightMargin: root.compact ? 0 : AppTheme.tightSpacing
+            spacing: AppTheme.tightSpacing
+
+            Kirigami.Icon {
+                Layout.alignment: Qt.AlignVCenter | (root.compact ? Qt.AlignHCenter : Qt.AlignLeft)
+                Layout.preferredWidth: Kirigami.Units.iconSizes.small
+                Layout.preferredHeight: Kirigami.Units.iconSizes.small
+                source: root.selectedWorkspaceIcon().length > 0 ? root.selectedWorkspaceIcon() : "folder"
+                visible: root.compact || root.selectedWorkspaceName().length > 0
+            }
+
+            Controls.Label {
+                visible: !root.compact
+                Layout.fillWidth: true
+                text: root.selectedWorkspaceName().length > 0
+                      ? i18n("Contexto: %1", root.selectedWorkspaceName())
+                      : i18n("Contexto")
+                font.pixelSize: AppTheme.captionFontSize
+                color: AppTheme.textSecondary
+                elide: Text.ElideRight
+            }
         }
 
         NavButton {
