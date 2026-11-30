@@ -1,0 +1,17 @@
+=== probe registration ===
+SIGNAL contextsChanged pid=9096
+PROBE pid=9096 component=Linux Context id=ws-p11t2-r2 requested=Ctrl+Alt+Shift+F34 keycode=251658321 setShortcut=false readback='' error='Essa sequência está ocupada por outra aplicação.'
+=== BEFORE: shortcut(['Linux Context','linux-context-workspace-ws-p11t2-r2','Linux Context','ws-p11t2-r2']) ===
+(@ai [],)
+=== EXTERNAL setShortcut (flags=4 NoAutoloading) ===
+2026-11-30T11:54:37Z
+gdbus call --session --dest org.kde.kglobalaccel -o /kglobalaccel -m org.kde.KGlobalAccel.setShortcut "['Linux Context','linux-context-workspace-ws-p11t2-r2','Linux Context','ws-p11t2-r2']" "[251658322]" 4
+([251658322],)
+rc=0
+=== AFTER: shortcut(['Linux Context','linux-context-workspace-ws-p11t2-r2','Linux Context','ws-p11t2-r2']) ===
+([251658322],)
+=== probe log after ===
+SIGNAL contextsChanged pid=9096
+PROBE pid=9096 component=Linux Context id=ws-p11t2-r2 requested=Ctrl+Alt+Shift+F34 keycode=251658321 setShortcut=false readback='' error='Essa sequência está ocupada por outra aplicação.'
+=== allShortcutInfos ===
+([('linux-context-workspace-ws-p11t2-r1', 'ws-p11t2-r1', 'Linux Context', 'Linux Context', 'default', 'Default Context', [251658321], @ai []), ('linux-context-workspace-ws-p11t2-r2', 'ws-p11t2-r2', 'Linux Context', 'Linux Context', 'default', 'Default Context', [251658322], [])],)

@@ -1,0 +1,88 @@
+=== registration (probe r3) ===
+SIGNAL contextsChanged pid=9223
+SIGNAL shortcutChanged id=ws-p11t2-r3 seq='Ctrl+Alt+Shift+F33' pid=9223
+SIGNAL contextsChanged pid=9223
+PROBE pid=9223 component=Linux Context id=ws-p11t2-r3 requested=Ctrl+Alt+Shift+F33 keycode=251658320 setShortcut=true readback='Ctrl+Alt+Shift+F33' error=''
+=== BEFORE shortcut(['Linux Context','linux-context-workspace-ws-p11t2-r3','Linux Context','ws-p11t2-r3']) ===
+([251658320],)
+=== EXTERNAL setShortcut from independent gdbus (flags=4) ===
+2026-11-30T11:55:52Z
+gdbus call --session --dest org.kde.kglobalaccel -o /kglobalaccel -m org.kde.KGlobalAccel.setShortcut "['Linux Context','linux-context-workspace-ws-p11t2-r3','Linux Context','ws-p11t2-r3']" "[251658322]" 4
+([251658322],)
+rc=0
+=== AFTER shortcut(['Linux Context','linux-context-workspace-ws-p11t2-r3','Linux Context','ws-p11t2-r3']) ===
+([251658322],)
+=== probe log after external change ===
+SIGNAL contextsChanged pid=9223
+SIGNAL shortcutChanged id=ws-p11t2-r3 seq='Ctrl+Alt+Shift+F33' pid=9223
+SIGNAL contextsChanged pid=9223
+PROBE pid=9223 component=Linux Context id=ws-p11t2-r3 requested=Ctrl+Alt+Shift+F33 keycode=251658320 setShortcut=true readback='Ctrl+Alt+Shift+F33' error=''
+=== dbus-monitor KGlobalAccel signals (tail) ===
+            int32 0
+         ]
+      }
+   ]
+   uint32 6
+method call time=1796039752.157010 sender=:1.45 -> destination=org.kde.kglobalaccel serial=3 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=shortcut
+   array [
+      string "Linux Context"
+      string "linux-context-workspace-ws-p11t2-r3"
+      string "Linux Context"
+      string "ws-p11t2-r3"
+   ]
+method call time=1796039752.164795 sender=:1.46 -> destination=org.kde.kglobalaccel serial=3 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=setShortcut
+   array [
+      string "Linux Context"
+      string "linux-context-workspace-ws-p11t2-r3"
+      string "Linux Context"
+      string "ws-p11t2-r3"
+   ]
+   array [
+      int32 251658322
+   ]
+   uint32 4
+method call time=1796039752.171704 sender=:1.47 -> destination=org.kde.kglobalaccel serial=3 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=shortcut
+   array [
+      string "Linux Context"
+      string "linux-context-workspace-ws-p11t2-r3"
+      string "Linux Context"
+      string "ws-p11t2-r3"
+   ]
+=== allShortcutInfos ===
+([('linux-context-workspace-ws-p11t2-r1', 'ws-p11t2-r1', 'Linux Context', 'Linux Context', 'default', 'Default Context', [251658321], @ai []), ('linux-context-workspace-ws-p11t2-r3', 'ws-p11t2-r3', 'Linux Context', 'Linux Context', 'default', 'Default Context', [251658322], [])],)
+=== probe alive before ===
+9223 /tmp/opencode/p11t2/probe-build/p11-shortcut-probe watch ws-p11t2-r3 Ctrl+Alt+Shift+F33 180000 Linux Context
+=== A) setForeignShortcut -> F35 (different key) ===
+2026-11-30T11:57:12Z
+gdbus call --session --dest org.kde.kglobalaccel -o /kglobalaccel -m org.kde.KGlobalAccel.setForeignShortcut "['Linux Context','linux-context-workspace-ws-p11t2-r3','Linux Context','ws-p11t2-r3']" "[251658322]"
+()
+rc=0
+=== readback daemon ===
+([251658322],)
+=== probe log now ===
+SIGNAL contextsChanged pid=9223
+SIGNAL shortcutChanged id=ws-p11t2-r3 seq='Ctrl+Alt+Shift+F33' pid=9223
+SIGNAL contextsChanged pid=9223
+PROBE pid=9223 component=Linux Context id=ws-p11t2-r3 requested=Ctrl+Alt+Shift+F33 keycode=251658320 setShortcut=true readback='Ctrl+Alt+Shift+F33' error=''
+SIGNAL shortcutChanged id=ws-p11t2-r3 seq='Ctrl+Alt+Shift+F35' pid=9223
+SIGNAL contextsChanged pid=9223
+=== B) setForeignShortcut -> empty list (clear) ===
+2026-11-30T11:57:12Z
+gdbus call --session --dest org.kde.kglobalaccel -o /kglobalaccel -m org.kde.KGlobalAccel.setForeignShortcut "['Linux Context','linux-context-workspace-ws-p11t2-r3','Linux Context','ws-p11t2-r3']" "[]"
+()
+rc=0
+=== readback daemon ===
+(@ai [],)
+=== probe log final ===
+SIGNAL contextsChanged pid=9223
+SIGNAL shortcutChanged id=ws-p11t2-r3 seq='Ctrl+Alt+Shift+F33' pid=9223
+SIGNAL contextsChanged pid=9223
+PROBE pid=9223 component=Linux Context id=ws-p11t2-r3 requested=Ctrl+Alt+Shift+F33 keycode=251658320 setShortcut=true readback='Ctrl+Alt+Shift+F33' error=''
+SIGNAL shortcutChanged id=ws-p11t2-r3 seq='Ctrl+Alt+Shift+F35' pid=9223
+SIGNAL contextsChanged pid=9223
+SIGNAL shortcutChanged id=ws-p11t2-r3 seq='' pid=9223
+SIGNAL contextsChanged pid=9223
+=== emitted signals (all-monitor) ===
+signal time=1796039783.835111 sender=:1.0 -> destination=(null destination) serial=195 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=yourShortcutsChanged
+signal time=1796039832.283394 sender=:1.0 -> destination=(null destination) serial=200 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=yourShortcutsChanged
+signal time=1796039832.298902 sender=:1.0 -> destination=(null destination) serial=205 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=yourShortcutsChanged

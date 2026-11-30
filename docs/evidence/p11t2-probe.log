@@ -1,0 +1,8 @@
+SIGNAL contextsChanged pid=9223
+SIGNAL shortcutChanged id=ws-p11t2-r3 seq='Ctrl+Alt+Shift+F33' pid=9223
+SIGNAL contextsChanged pid=9223
+PROBE pid=9223 component=Linux Context id=ws-p11t2-r3 requested=Ctrl+Alt+Shift+F33 keycode=251658320 setShortcut=true readback='Ctrl+Alt+Shift+F33' error=''
+SIGNAL shortcutChanged id=ws-p11t2-r3 seq='Ctrl+Alt+Shift+F35' pid=9223
+SIGNAL contextsChanged pid=9223
+SIGNAL shortcutChanged id=ws-p11t2-r3 seq='' pid=9223
+SIGNAL contextsChanged pid=9223
