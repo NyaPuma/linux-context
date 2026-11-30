@@ -33,6 +33,8 @@ class ActivationServiceStub final : public QObject {
     Q_PROPERTY(QString layoutProgress READ layoutProgress CONSTANT)
     Q_PROPERTY(QString backendStatus READ backendStatus CONSTANT)
     Q_PROPERTY(QString backendId READ backendId CONSTANT)
+    Q_PROPERTY(QString previewStatus READ previewStatus NOTIFY previewStatusChanged)
+    Q_PROPERTY(QStringList previewList READ previewList NOTIFY previewListChanged)
   public:
     QString layoutStatus() const {
         return {};
@@ -46,10 +48,81 @@ class ActivationServiceStub final : public QObject {
     QString backendId() const {
         return QStringLiteral("kwin-wayland");
     }
+    QString previewStatus() const {
+        return QStringLiteral("empty");
+    }
+    QStringList previewList() const {
+        return {};
+    }
     Q_INVOKABLE void activateWorkspace(const QString&) {}
     Q_INVOKABLE void captureWorkspaceLayout(const QString&) {}
     Q_INVOKABLE void restoreWorkspaceLayout(const QString&) {}
     Q_INVOKABLE void refreshBackendStatus() {}
+    Q_INVOKABLE void showPreview(const QString&) {}
+  Q_SIGNALS:
+    void previewStatusChanged();
+    void previewListChanged();
+};
+
+class AutomationEngineStub final : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(bool running READ running CONSTANT)
+    Q_PROPERTY(QVariantList runHistory READ runHistory CONSTANT)
+    Q_PROPERTY(QString saveError READ saveError CONSTANT)
+  public:
+    bool running() const {
+        return false;
+    }
+    QVariantList runHistory() const {
+        return {};
+    }
+    QString saveError() const {
+        return {};
+    }
+    Q_INVOKABLE QString createId() const {
+        return QStringLiteral("stub-id");
+    }
+    Q_INVOKABLE bool triggerRequiresConsent(const QString&) const {
+        return false;
+    }
+    Q_INVOKABLE bool validateAutomationDraft(const QVariantMap&, const QStringList&) const {
+        return false;
+    }
+    Q_INVOKABLE QString saveAutomationDraft(const QString&, const QString&, const QVariantMap&,
+                                            const QStringList&) const {
+        return {};
+    }
+    Q_INVOKABLE QString runDraft(const QString&, const QString&, const QString&, const QStringList&,
+                                 bool, const QString&) const {
+        return {};
+    }
+    Q_INVOKABLE QString runSaved(const QString&, const QString&, bool) const {
+        return {};
+    }
+    Q_INVOKABLE QStringList previewDraft(const QStringList&, const QString&, bool) const {
+        return {};
+    }
+    Q_INVOKABLE QVariantList savedAutomations(const QString&) const {
+        return {};
+    }
+    Q_INVOKABLE void cancelRun(const QString&) {}
+    Q_INVOKABLE void clearError() {}
+    Q_INVOKABLE bool consentValid(const QString&, const QString&) const {
+        return false;
+    }
+    Q_INVOKABLE QString repeat(const QString&) const {
+        return {};
+    }
+};
+
+class AutomationTriggersStub final : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(QVariantList registeredTriggers READ registeredTriggers CONSTANT)
+  public:
+    QVariantList registeredTriggers() const {
+        return {};
+    }
+    Q_INVOKABLE void registerTriggers(bool = true) {}
 };
 
 class NavigationFixture final {
@@ -75,6 +148,10 @@ class NavigationFixture final {
                                                    &m_workspaceModel);
         m_engine.rootContext()->setContextProperty(QStringLiteral("activationService"),
                                                    &m_activation);
+        m_engine.rootContext()->setContextProperty(QStringLiteral("automationEngine"),
+                                                   &m_automationEngine);
+        m_engine.rootContext()->setContextProperty(QStringLiteral("automationTriggers"),
+                                                   &m_automationTriggers);
         m_engine.rootContext()->setContextObject(&m_translation);
     }
 
@@ -202,6 +279,8 @@ class NavigationFixture final {
     SettingsModel m_settingsModel;
     TranslationStub m_translation;
     ActivationServiceStub m_activation;
+    AutomationEngineStub m_automationEngine;
+    AutomationTriggersStub m_automationTriggers;
     QQmlEngine m_engine;
     QScopedPointer<QObject> m_obj;
     bool m_ok = false;
@@ -563,9 +642,9 @@ QtObject {
         page->setProperty("favoritesOnly", true);
         QTRY_VERIFY(findByText(page, QStringLiteral("Limpar filtros")) != nullptr);
         QVERIFY(findByText(page, QStringLiteral("Ainda não existem contextos")) == nullptr);
-        QVERIFY(findByText(page, QStringLiteral("Não existem contextos favoritos.")) != nullptr
-                || findByText(page, QStringLiteral("Nenhum contexto corresponde aos filtros."))
-                       != nullptr);
+        QVERIFY(findByText(page, QStringLiteral("Não existem contextos favoritos.")) != nullptr ||
+                findByText(page, QStringLiteral("Nenhum contexto corresponde aos filtros.")) !=
+                    nullptr);
 
         QObject* clear = findByText(page, QStringLiteral("Limpar filtros"));
         QVERIFY2(clear != nullptr, "clear filters action not found");
@@ -582,9 +661,52 @@ QtObject {
         QString err;
         QVERIFY2(fx.create(QStringLiteral("OverviewPage"), &page, &err), qPrintable(err));
 
-        QTRY_VERIFY(findByText(page, QStringLiteral("Ainda não tens contextos favoritos")) != nullptr);
+        QTRY_VERIFY(findByText(page, QStringLiteral("Ainda não tens contextos favoritos")) !=
+                    nullptr);
         QObject* action = findByText(page, QStringLiteral("Ver contextos"));
         QVERIFY2(action != nullptr, "open contexts action not found");
+    }
+
+    void contextEditorsIsolateWorkspaceInContextMode() {
+        NavigationFixture fx;
+        QVERIFY2(fx.ok(), qPrintable(fx.error()));
+        QVERIFY(fx.workspaceModel()->createWorkspace(QStringLiteral("Ctx"), QStringLiteral("")));
+        const QString wsId =
+            fx.workspaceModel()
+                ->data(fx.workspaceModel()->index(0, 0), WorkspaceListModel::WorkspaceIdRole)
+                .toString();
+        QVERIFY(!wsId.isEmpty());
+
+        {
+            QObject* editor = nullptr;
+            QString err;
+            QVERIFY2(fx.create(QStringLiteral("LaunchEditor"), &editor, &err), qPrintable(err));
+            editor->setProperty("workspaceId", wsId);
+            QTRY_COMPARE(editor->property("contextMode").toBool(), true);
+            QObject* combo =
+                findByProperty(editor, QStringLiteral("valueRole"), QStringLiteral("workspaceId"));
+            QVERIFY2(combo != nullptr, "workspace ComboBox not found in LaunchEditor");
+            QCOMPARE(combo->property("visible").toBool(), false);
+            QVariant selected;
+            QVERIFY(QMetaObject::invokeMethod(editor, "selectedWorkspaceId",
+                                              Q_RETURN_ARG(QVariant, selected)));
+            QCOMPARE(selected.toString(), wsId);
+        }
+        {
+            QObject* editor = nullptr;
+            QString err;
+            QVERIFY2(fx.create(QStringLiteral("AutomationEditor"), &editor, &err), qPrintable(err));
+            editor->setProperty("workspaceId", wsId);
+            QTRY_COMPARE(editor->property("contextMode").toBool(), true);
+            QObject* combo =
+                findByProperty(editor, QStringLiteral("valueRole"), QStringLiteral("workspaceId"));
+            QVERIFY2(combo != nullptr, "workspace ComboBox not found in AutomationEditor");
+            QCOMPARE(combo->property("visible").toBool(), false);
+            QVariant selected;
+            QVERIFY(QMetaObject::invokeMethod(editor, "selectedWorkspaceId",
+                                              Q_RETURN_ARG(QVariant, selected)));
+            QCOMPARE(selected.toString(), wsId);
+        }
     }
 
   private:
@@ -600,6 +722,20 @@ QtObject {
         const auto children = root->children();
         for (QObject* child : children) {
             if (QObject* found = findByText(child, text))
+                return found;
+        }
+        return nullptr;
+    }
+
+    static QObject* findByProperty(QObject* root, const QString& name, const QVariant& value) {
+        if (root == nullptr)
+            return nullptr;
+        const QVariant v = root->property(name.toUtf8().constData());
+        if (v.isValid() && v == value)
+            return root;
+        const auto children = root->children();
+        for (QObject* child : children) {
+            if (QObject* found = findByProperty(child, name, value))
                 return found;
         }
         return nullptr;

@@ -111,7 +111,7 @@ Kirigami.Page {
 
     ColumnLayout {
         anchors.fill: parent
-        spacing: AppTheme.tightSpacing
+        spacing: AppTheme.spacing
 
         RowLayout {
             Layout.fillWidth: true
@@ -119,8 +119,8 @@ Kirigami.Page {
             visible: editor.contextMode
 
             Kirigami.Icon {
-                Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
-                Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
+                Layout.preferredWidth: AppTheme.iconSizeMedium
+                Layout.preferredHeight: AppTheme.iconSizeMedium
                 source: editor.workspaceIcon().length > 0 ? editor.workspaceIcon() : "folder"
                 Accessible.name: i18n("Ícone do contexto")
             }
@@ -131,6 +131,12 @@ Kirigami.Page {
                 font.weight: Font.DemiBold
                 wrapMode: Text.WordWrap
                 Accessible.name: text
+            }
+
+            StatusBadge {
+                visible: editor.contextMode
+                text: i18n("Contexto")
+                severity: "info"
             }
         }
 
@@ -157,215 +163,284 @@ Kirigami.Page {
             wrapMode: Text.WordWrap
         }
 
-        Controls.Label {
+        Controls.ScrollView {
+            id: editorScroll
             Layout.fillWidth: true
-            text: i18n("Nova acção (ou edita uma acção existente)")
-            font.weight: Font.DemiBold
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: AppTheme.tightSpacing
-
-            Controls.ComboBox {
-                id: typeCombo
-                model: editor.typeNames
-                enabled: workspaceModel.count > 0
-                Accessible.name: i18n("Tipo de acção")
-            }
-
-            Controls.TextField {
-                id: desktopField
-                Layout.fillWidth: true
-                visible: editor.typeIds[typeCombo.currentIndex] === "application"
-                placeholderText: i18n("ID .desktop, ex.: org.kde.kate.desktop")
-                enabled: workspaceModel.count > 0
-                Accessible.name: i18n("Identificador da aplicação")
-            }
-
-            Controls.TextField {
-                id: pathField
-                Layout.fillWidth: true
-                visible: editor.typeIds[typeCombo.currentIndex] !== "application"
-                placeholderText: editor.typeIds[typeCombo.currentIndex] === "url"
-                                 ? i18n("URL http, https, mailto ou file")
-                                 : i18n("Caminho local do ficheiro ou pasta")
-                enabled: workspaceModel.count > 0
-                Accessible.name: i18n("Caminho ou URL da acção")
-            }
-
-            Controls.SpinBox {
-                id: orderField
-                from: 0
-                to: 9999
-                enabled: workspaceModel.count > 0
-                Accessible.name: i18n("Ordem da acção")
-            }
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: AppTheme.tightSpacing
-            visible: editor.typeIds[typeCombo.currentIndex] === "application"
-
-            Controls.TextField {
-                id: argsField
-                Layout.fillWidth: true
-                placeholderText: i18n("Argumentos separados por vírgula")
-                enabled: workspaceModel.count > 0
-                Accessible.name: i18n("Argumentos da aplicação")
-            }
-
-            Controls.TextField {
-                id: workdirField
-                Layout.fillWidth: true
-                placeholderText: i18n("Pasta de trabalho (opcional)")
-                enabled: workspaceModel.count > 0
-                Accessible.name: i18n("Pasta de trabalho")
-            }
-        }
-
-        Controls.Label {
-            Layout.fillWidth: true
-            visible: workspaceModel.errorMessage.length > 0
-            text: workspaceModel.errorMessage
-            color: AppTheme.negative
-            wrapMode: Text.WordWrap
-            Accessible.name: text
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: AppTheme.tightSpacing
-
-            Controls.Button {
-                text: i18n("Adicionar ou guardar acção")
-                icon.name: "document-save"
-                enabled: workspaceModel.count > 0
-                onClicked: editor.saveEntry()
-                Accessible.name: text
-            }
-
-            Controls.Button {
-                text: i18n("Limpar formulário")
-                icon.name: "edit-clear"
-                onClicked: editor.clearForm()
-                Accessible.name: text
-            }
-
-            Controls.Button {
-                text: i18n("Pré-visualizar")
-                icon.name: "view-list-details"
-                enabled: workspaceModel.count > 0
-                onClicked: activationService.showPreview(editor.selectedWorkspaceId())
-                Accessible.name: text
-            }
-        }
-
-        Controls.Label {
-            Layout.fillWidth: true
-            text: i18n("Acções do contexto (%1)", entryModel.count)
-            font.weight: Font.DemiBold
-        }
-
-        ListView {
-            Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(contentHeight, Kirigami.Units.gridUnit * 12)
-            model: entryModel
+            Layout.fillHeight: true
             clip: true
-            boundsBehavior: Flickable.StopAtBounds
 
-            delegate: Controls.Frame {
-                id: actionRow
-                required property int index
-                required property string desktopId
-                required property string path
-                required property string type
-                required property int sortOrder
-                width: ListView.view.width
+            ColumnLayout {
+                width: editorScroll.availableWidth
+                spacing: AppTheme.sectionSpacing
 
-                RowLayout {
-                    anchors.fill: parent
-                    spacing: AppTheme.tightSpacing
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: AppTheme.spacing
+
+                    SectionHeader {
+                        Layout.fillWidth: true
+                        title: i18n("Acção")
+                        description: i18n("Define o tipo, o destino e os detalhes da acção.")
+                    }
+
+                    Controls.Frame {
+                        Layout.fillWidth: true
+
+                        ColumnLayout {
+                            anchors.fill: parent
+                            spacing: AppTheme.spacing
+
+                            GridLayout {
+                                Layout.fillWidth: true
+                                columns: 2
+                                columnSpacing: AppTheme.spacing
+                                rowSpacing: AppTheme.tightSpacing
+
+                                Controls.Label {
+                                    text: i18n("Tipo")
+                                    font.weight: Font.DemiBold
+                                }
+                                Controls.ComboBox {
+                                    id: typeCombo
+                                    Layout.fillWidth: true
+                                    model: editor.typeNames
+                                    enabled: workspaceModel.count > 0
+                                    Accessible.name: i18n("Tipo de acção")
+                                }
+
+                                Controls.Label {
+                                    visible: editor.typeIds[typeCombo.currentIndex] === "application"
+                                    text: i18n("Aplicação")
+                                    font.weight: Font.DemiBold
+                                }
+                                Controls.TextField {
+                                    id: desktopField
+                                    Layout.fillWidth: true
+                                    visible: editor.typeIds[typeCombo.currentIndex] === "application"
+                                    placeholderText: i18n("ID .desktop, ex.: org.kde.kate.desktop")
+                                    enabled: workspaceModel.count > 0
+                                    Accessible.name: i18n("Identificador da aplicação")
+                                }
+
+                                Controls.Label {
+                                    visible: editor.typeIds[typeCombo.currentIndex] !== "application"
+                                    text: i18n("Destino")
+                                    font.weight: Font.DemiBold
+                                }
+                                Controls.TextField {
+                                    id: pathField
+                                    Layout.fillWidth: true
+                                    visible: editor.typeIds[typeCombo.currentIndex] !== "application"
+                                    placeholderText: editor.typeIds[typeCombo.currentIndex] === "url"
+                                                     ? i18n("URL http, https, mailto ou file")
+                                                     : i18n("Caminho local do ficheiro ou pasta")
+                                    enabled: workspaceModel.count > 0
+                                    Accessible.name: i18n("Caminho ou URL da acção")
+                                }
+
+                                Controls.Label {
+                                    visible: editor.typeIds[typeCombo.currentIndex] === "application"
+                                    text: i18n("Argumentos")
+                                    font.weight: Font.DemiBold
+                                }
+                                Controls.TextField {
+                                    id: argsField
+                                    Layout.fillWidth: true
+                                    visible: editor.typeIds[typeCombo.currentIndex] === "application"
+                                    placeholderText: i18n("Argumentos separados por vírgula")
+                                    enabled: workspaceModel.count > 0
+                                    Accessible.name: i18n("Argumentos da aplicação")
+                                }
+
+                                Controls.Label {
+                                    visible: editor.typeIds[typeCombo.currentIndex] === "application"
+                                    text: i18n("Pasta de trabalho")
+                                    font.weight: Font.DemiBold
+                                }
+                                Controls.TextField {
+                                    id: workdirField
+                                    Layout.fillWidth: true
+                                    visible: editor.typeIds[typeCombo.currentIndex] === "application"
+                                    placeholderText: i18n("Pasta de trabalho (opcional)")
+                                    enabled: workspaceModel.count > 0
+                                    Accessible.name: i18n("Pasta de trabalho")
+                                }
+
+                                Controls.Label {
+                                    text: i18n("Ordem")
+                                    font.weight: Font.DemiBold
+                                }
+                                Controls.SpinBox {
+                                    id: orderField
+                                    Layout.fillWidth: true
+                                    from: 0
+                                    to: 9999
+                                    enabled: workspaceModel.count > 0
+                                    Accessible.name: i18n("Ordem da acção")
+                                }
+                            }
+
+                            Controls.Label {
+                                Layout.fillWidth: true
+                                visible: workspaceModel.errorMessage.length > 0
+                                text: workspaceModel.errorMessage
+                                color: AppTheme.negative
+                                wrapMode: Text.WordWrap
+                                Accessible.name: text
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: AppTheme.tightSpacing
+
+                                Controls.Button {
+                                    text: editor.editingId.length > 0 ? i18n("Guardar alterações") : i18n("Adicionar acção")
+                                    icon.name: "document-save"
+                                    enabled: workspaceModel.count > 0
+                                    onClicked: editor.saveEntry()
+                                    Accessible.name: text
+                                }
+
+                                Controls.Button {
+                                    text: i18n("Limpar formulário")
+                                    icon.name: "edit-clear"
+                                    onClicked: editor.clearForm()
+                                    Accessible.name: text
+                                }
+
+                                Item { Layout.fillWidth: true }
+
+                                Controls.Button {
+                                    text: i18n("Pré-visualizar")
+                                    icon.name: "view-list-details"
+                                    enabled: workspaceModel.count > 0
+                                    onClicked: activationService.showPreview(editor.selectedWorkspaceId())
+                                    Accessible.name: text
+                                }
+                            }
+                        }
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: AppTheme.spacing
+
+                    SectionHeader {
+                        Layout.fillWidth: true
+                        title: i18n("Acções configuradas (%1)", entryModel.count)
+                        description: i18n("Edita, remove ou reordena as acções do contexto.")
+                    }
 
                     Controls.Label {
                         Layout.fillWidth: true
-                        text: actionRow.sortOrder + ". " + actionRow.type + " — "
-                              + (actionRow.desktopId.length > 0 ? actionRow.desktopId
-                                                                 : actionRow.path)
+                        visible: entryModel.count === 0
+                        text: i18n("Ainda não existem acções neste contexto.")
+                        color: AppTheme.textSecondary
                         wrapMode: Text.WordWrap
-                        Accessible.name: text
                     }
 
-                    Controls.ToolButton {
-                        text: i18n("Editar acção")
-                        icon.name: "document-edit"
-                        display: Controls.AbstractButton.IconOnly
-                        onClicked: {
-                            editor.editingId = entryModel.get(actionRow.index).id
-                            const item = entryModel.get(actionRow.index)
-                            typeCombo.currentIndex = Math.max(0, editor.typeIds.indexOf(item.type))
-                            desktopField.text = item.desktopId
-                            pathField.text = item.path
-                            argsField.text = item.arguments.join(", ")
-                            workdirField.text = item.workingDirectory
-                            orderField.value = item.sortOrder
-                        }
-                        Accessible.name: text
-                    }
+                    Repeater {
+                        model: entryModel
 
-                    Controls.ToolButton {
-                        text: i18n("Remover acção")
-                        icon.name: "list-remove"
-                        display: Controls.AbstractButton.IconOnly
-                        onClicked: {
-                            const id = entryModel.get(actionRow.index).id
-                            if (workspaceModel.removeLaunchEntry(id)) {
-                                if (editor.editingId === id) {
-                                    editor.clearForm()
+                        delegate: Controls.Frame {
+                            id: actionRow
+                            required property int index
+                            required property string desktopId
+                            required property string path
+                            required property string type
+                            required property int sortOrder
+                            Layout.fillWidth: true
+
+                            RowLayout {
+                                anchors.fill: parent
+                                spacing: AppTheme.tightSpacing
+
+                                Controls.Label {
+                                    Layout.fillWidth: true
+                                    text: actionRow.sortOrder + ". " + actionRow.type + " — "
+                                          + (actionRow.desktopId.length > 0 ? actionRow.desktopId
+                                                                             : actionRow.path)
+                                    wrapMode: Text.WordWrap
+                                    Accessible.name: text
                                 }
-                                editor.refresh()
+
+                                Controls.ToolButton {
+                                    text: i18n("Editar acção")
+                                    icon.name: "document-edit"
+                                    display: Controls.AbstractButton.IconOnly
+                                    onClicked: {
+                                        editor.editingId = entryModel.get(actionRow.index).id
+                                        const item = entryModel.get(actionRow.index)
+                                        typeCombo.currentIndex = Math.max(0, editor.typeIds.indexOf(item.type))
+                                        desktopField.text = item.desktopId
+                                        pathField.text = item.path
+                                        argsField.text = item.arguments.join(", ")
+                                        workdirField.text = item.workingDirectory
+                                        orderField.value = item.sortOrder
+                                    }
+                                    Accessible.name: text
+                                }
+
+                                Controls.ToolButton {
+                                    text: i18n("Remover acção")
+                                    icon.name: "list-remove"
+                                    display: Controls.AbstractButton.IconOnly
+                                    onClicked: {
+                                        const id = entryModel.get(actionRow.index).id
+                                        if (workspaceModel.removeLaunchEntry(id)) {
+                                            if (editor.editingId === id)
+                                                editor.clearForm()
+                                            editor.refresh()
+                                        }
+                                    }
+                                    Accessible.name: text
+                                }
                             }
                         }
-                        Accessible.name: text
                     }
                 }
-            }
-        }
 
-        Controls.Label {
-            Layout.fillWidth: true
-            text: i18n("Pré-visualização (comandos resolvidos)")
-            font.weight: Font.DemiBold
-        }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: AppTheme.spacing
 
-        Controls.Label {
-            Layout.fillWidth: true
-            visible: activationService.previewStatus === "empty"
-            text: i18n("Este contexto não tem acções para pré-visualizar.")
-            color: AppTheme.textSecondary
-            wrapMode: Text.WordWrap
-        }
+                    SectionHeader {
+                        Layout.fillWidth: true
+                        title: i18n("Pré-visualização")
+                        description: i18n("Comandos resolvidos antes de activar o contexto.")
+                    }
 
-        Controls.Label {
-            Layout.fillWidth: true
-            visible: activationService.previewStatus === "error"
-            text: i18n("Não foi possível pré-visualizar as acções: %1",
-                       activationService.previewList.length > 0
-                       ? activationService.previewList[0] : i18n("erro desconhecido"))
-            color: AppTheme.negative
-            wrapMode: Text.WordWrap
-        }
+                    Controls.Label {
+                        Layout.fillWidth: true
+                        visible: activationService.previewStatus === "empty"
+                        text: i18n("Este contexto não tem acções para pré-visualizar.")
+                        color: AppTheme.textSecondary
+                        wrapMode: Text.WordWrap
+                    }
 
-        Repeater {
-            model: activationService.previewStatus === "ready" ? activationService.previewList : []
+                    Controls.Label {
+                        Layout.fillWidth: true
+                        visible: activationService.previewStatus === "error"
+                        text: i18n("Não foi possível pré-visualizar as acções: %1",
+                                   activationService.previewList.length > 0
+                                   ? activationService.previewList[0] : i18n("erro desconhecido"))
+                        color: AppTheme.negative
+                        wrapMode: Text.WordWrap
+                    }
 
-            delegate: Controls.Label {
-                width: editor.width
-                text: modelData
-                color: AppTheme.textSecondary
-                wrapMode: Text.WordWrap
-                Accessible.name: text
+                    Repeater {
+                        model: activationService.previewStatus === "ready" ? activationService.previewList : []
+
+                        delegate: Controls.Label {
+                            Layout.fillWidth: true
+                            text: modelData
+                            color: AppTheme.textSecondary
+                            wrapMode: Text.WordWrap
+                            Accessible.name: text
+                        }
+                    }
+                }
             }
         }
     }

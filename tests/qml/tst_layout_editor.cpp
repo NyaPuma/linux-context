@@ -136,19 +136,39 @@ class EditorFixture final {
             m_error = QStringLiteral("mkpath failed");
             return false;
         }
-        const QString src = QDir(QString::fromUtf8(P11_QML_DIR)).absoluteFilePath(QStringLiteral(".."));
-        const QString dst = modPath + QStringLiteral("/AppTheme.qml");
-        QFile::remove(dst);
-        if (!QFile::link(src + QStringLiteral("/theme/AppTheme.qml"), dst)) {
-            m_error = QStringLiteral("link AppTheme failed");
-            return false;
-        }
+        const QString src =
+            QDir(QString::fromUtf8(P11_QML_DIR)).absoluteFilePath(QStringLiteral(".."));
         QFile qmldir(modPath + QStringLiteral("/qmldir"));
         if (!qmldir.open(QIODevice::WriteOnly | QIODevice::Text)) {
             m_error = QStringLiteral("qmldir open failed");
             return false;
         }
-        qmldir.write("module org.linuxcontext.app\nsingleton AppTheme 254.0 AppTheme.qml\n");
+        qmldir.write("module org.linuxcontext.app\n");
+
+        auto linkQml = [&](const QString& rel, bool singleton) -> bool {
+            const QString fileName = QFileInfo(rel).fileName();
+            const QString name = QFileInfo(rel).baseName();
+            const QString dst = modPath + QLatin1Char('/') + fileName;
+            QFile::remove(dst);
+            if (!QFile::link(src + QLatin1Char('/') + rel, dst)) {
+                m_error = QStringLiteral("link ") + name + QStringLiteral(" failed");
+                return false;
+            }
+            const QString line = (singleton ? QStringLiteral("singleton ") : QString()) + name +
+                                 QStringLiteral(" 254.0 ") + fileName + QStringLiteral("\n");
+            qmldir.write(line.toUtf8());
+            return true;
+        };
+
+        if (!linkQml(QStringLiteral("theme/AppTheme.qml"), true))
+            return false;
+        const QDir componentsDir(src + QStringLiteral("/components"));
+        const auto components =
+            componentsDir.entryList({QStringLiteral("*.qml")}, QDir::Files, QDir::Name);
+        for (const QString& entry : components) {
+            if (!linkQml(QStringLiteral("components/") + entry, false))
+                return false;
+        }
         qmldir.close();
         m_engine.addImportPath(m_moduleRoot.path());
         return true;
