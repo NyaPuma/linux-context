@@ -170,7 +170,7 @@ Kirigami.Page {
     ColumnLayout {
         objectName: "editorRootColumn"
         anchors.fill: parent
-        spacing: AppTheme.tightSpacing
+        spacing: AppTheme.spacing
 
         Controls.Label {
             Layout.fillWidth: true
@@ -210,442 +210,384 @@ Kirigami.Page {
         }
 
         Controls.ScrollView {
+            id: editorScroll
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
 
             ColumnLayout {
-                width: editor.width
-                spacing: AppTheme.mediumSpacing
+                width: editorScroll.availableWidth
+                spacing: AppTheme.sectionSpacing
 
-                Controls.Label {
+                ColumnLayout {
                     Layout.fillWidth: true
-                    text: i18n("Perfis (%1)", profileModel.count)
-                    font.weight: Font.DemiBold
-                    Accessible.name: text
-                }
+                    spacing: AppTheme.spacing
 
-                Controls.Label {
-                    Layout.fillWidth: true
-                    visible: !editor.loading && profileModel.count === 0
-                    text: i18n("Ainda não existem perfis. Captura as janelas ou adiciona um perfil.")
-                    color: AppTheme.textSecondary
-                    wrapMode: Text.WordWrap
-                    Accessible.name: text
-                }
-
-                Repeater {
-                    model: profileModel
-
-                    delegate: Controls.Frame {
-                        id: profileRow
-                        required property int index
-                        required property string profileJson
-                        property var form: JSON.parse(profileRow.profileJson)
+                    SectionHeader {
                         Layout.fillWidth: true
+                        title: i18n("Perfis de disposição (%1)", profileModel.count)
+                        description: i18n("Cada perfil corresponde a uma configuração de ecrãs e regras de janelas.")
+                    }
 
-                        ColumnLayout {
-                            anchors.fill: parent
-                            spacing: AppTheme.tightSpacing
+                    Controls.Label {
+                        Layout.fillWidth: true
+                        visible: !editor.loading && profileModel.count === 0
+                        text: i18n("Ainda não existem perfis. Captura as janelas ou adiciona um perfil.")
+                        color: AppTheme.textSecondary
+                        wrapMode: Text.WordWrap
+                        Accessible.name: text
+                    }
 
-                            GridLayout {
-                                Layout.fillWidth: true
-                                columns: 2
-                                rowSpacing: AppTheme.tightSpacing
-                                columnSpacing: AppTheme.tightSpacing
+                    Repeater {
+                        model: profileModel
+
+                        delegate: Controls.Frame {
+                            id: profileRow
+                            required property int index
+                            required property string profileJson
+                            property var form: JSON.parse(profileRow.profileJson)
+                            Layout.fillWidth: true
+
+                            ColumnLayout {
+                                anchors.fill: parent
+                                spacing: AppTheme.spacing
+
+                                SectionHeader {
+                                    Layout.fillWidth: true
+                                    title: profileRow.form.name.length > 0 ? profileRow.form.name : i18n("Perfil %1", profileRow.index + 1)
+                                    description: profileRow.form.isDefault ? i18n("Perfil por omissão") : i18n("Perfil de disposição")
+                                }
+
+                                GridLayout {
+                                    Layout.fillWidth: true
+                                    columns: 2
+                                    rowSpacing: AppTheme.tightSpacing
+                                    columnSpacing: AppTheme.tightSpacing
+
+                                    Controls.Label { text: i18n("Nome"); Accessible.name: text }
+                                    Controls.TextField {
+                                        Layout.fillWidth: true
+                                        text: profileRow.form.name
+                                        onTextEdited: editor.changeProfileField(profileRow.index, "name", text)
+                                        Accessible.name: i18n("Nome do perfil")
+                                    }
+
+                                    Controls.Label { text: i18n("Saída"); Accessible.name: text }
+                                    Controls.TextField {
+                                        Layout.fillWidth: true
+                                        text: profileRow.form.outputKey
+                                        onTextEdited: editor.changeProfileField(profileRow.index, "outputKey", text)
+                                        Accessible.name: i18n("Nome da saída do perfil")
+                                    }
+
+                                    Controls.Label { text: i18n("Serial da saída"); Accessible.name: text }
+                                    Controls.TextField {
+                                        Layout.fillWidth: true
+                                        text: profileRow.form.outputSerial
+                                        onTextEdited: editor.changeProfileField(profileRow.index, "outputSerial", text)
+                                        Accessible.name: i18n("Serial da saída do perfil")
+                                    }
+
+                                    Controls.Label { text: i18n("Largura"); Accessible.name: text }
+                                    Controls.SpinBox {
+                                        Layout.fillWidth: true
+                                        from: 0; to: 100000
+                                        value: profileRow.form.width
+                                        onValueModified: editor.changeProfileField(profileRow.index, "width", value)
+                                        Accessible.name: i18n("Largura da saída")
+                                    }
+
+                                    Controls.Label { text: i18n("Altura"); Accessible.name: text }
+                                    Controls.SpinBox {
+                                        Layout.fillWidth: true
+                                        from: 0; to: 100000
+                                        value: profileRow.form.height
+                                        onValueModified: editor.changeProfileField(profileRow.index, "height", value)
+                                        Accessible.name: i18n("Altura da saída")
+                                    }
+
+                                    Controls.Label { text: i18n("Escala (%)"); Accessible.name: text }
+                                    Controls.SpinBox {
+                                        Layout.fillWidth: true
+                                        from: 1; to: 1000
+                                        value: profileRow.form.scalePercent
+                                        onValueModified: editor.changeProfileField(profileRow.index, "scalePercent", value)
+                                        Accessible.name: i18n("Escala do perfil em porcentagem")
+                                    }
+
+                                    Controls.CheckBox {
+                                        Layout.columnSpan: 2
+                                        text: i18n("Perfil por omissão")
+                                        checked: profileRow.form.isDefault
+                                        onToggled: editor.changeProfileField(profileRow.index, "isDefault", checked)
+                                        Accessible.name: text
+                                    }
+                                }
 
                                 Controls.Label {
-                                    text: i18n("Nome")
+                                    Layout.fillWidth: true
+                                    text: i18n("Regras de janela (%1)", profileRow.form.rules.length)
+                                    font.weight: Font.DemiBold
                                     Accessible.name: text
                                 }
-                                Controls.TextField {
-                                    Layout.fillWidth: true
-                                    text: profileRow.form.name
-                                    onTextEdited: editor.changeProfileField(profileRow.index,
-                                                                           "name", text)
-                                    Accessible.name: i18n("Nome do perfil")
-                                }
 
-                                Controls.Label {
-                                    text: i18n("Saída")
-                                    Accessible.name: text
-                                }
-                                Controls.TextField {
-                                    Layout.fillWidth: true
-                                    text: profileRow.form.outputKey
-                                    onTextEdited: editor.changeProfileField(profileRow.index,
-                                                                           "outputKey", text)
-                                    Accessible.name: i18n("Nome da saída do perfil")
-                                }
+                                Repeater {
+                                    model: profileRow.form.rules
 
-                                Controls.Label {
-                                    text: i18n("Serial da saída")
-                                    Accessible.name: text
-                                }
-                                Controls.TextField {
-                                    Layout.fillWidth: true
-                                    text: profileRow.form.outputSerial
-                                    onTextEdited: editor.changeProfileField(profileRow.index,
-                                                                           "outputSerial", text)
-                                    Accessible.name: i18n("Serial da saída do perfil")
-                                }
+                                    delegate: Controls.Frame {
+                                        id: ruleRow
+                                        required property int index
+                                        required property var modelData
+                                        Layout.fillWidth: true
 
-                                Controls.Label {
-                                    text: i18n("Largura")
-                                    Accessible.name: text
-                                }
-                                Controls.SpinBox {
-                                    Layout.fillWidth: true
-                                    from: 0
-                                    to: 100000
-                                    value: profileRow.form.width
-                                    onValueModified: editor.changeProfileField(profileRow.index,
-                                                                              "width", value)
-                                    Accessible.name: i18n("Largura da saída")
-                                }
+                                        ColumnLayout {
+                                            anchors.fill: parent
+                                            spacing: AppTheme.tightSpacing
 
-                                Controls.Label {
-                                    text: i18n("Altura")
-                                    Accessible.name: text
-                                }
-                                Controls.SpinBox {
-                                    Layout.fillWidth: true
-                                    from: 0
-                                    to: 100000
-                                    value: profileRow.form.height
-                                    onValueModified: editor.changeProfileField(profileRow.index,
-                                                                              "height", value)
-                                    Accessible.name: i18n("Altura da saída")
-                                }
+                                            GridLayout {
+                                                Layout.fillWidth: true
+                                                columns: 2
+                                                rowSpacing: AppTheme.tightSpacing
+                                                columnSpacing: AppTheme.tightSpacing
 
-                                Controls.Label {
-                                    text: i18n("Escala (%)")
-                                    Accessible.name: text
-                                }
-                                Controls.SpinBox {
-                                    Layout.fillWidth: true
-                                    from: 1
-                                    to: 1000
-                                    value: profileRow.form.scalePercent
-                                    onValueModified: editor.changeProfileField(profileRow.index,
-                                                                              "scalePercent", value)
-                                    Accessible.name: i18n("Escala do perfil em porcentagem")
-                                }
+                                                Controls.TextField {
+                                                    Layout.fillWidth: true
+                                                    placeholderText: i18n("Aplicação (appId)")
+                                                    text: ruleRow.modelData.selector.desktopFileName
+                                                    onTextEdited: editor.changeRuleField(profileRow.index, ruleRow.index, "desktopFileName", text, false)
+                                                    Accessible.name: i18n("Identificador da aplicação")
+                                                }
+                                                Controls.TextField {
+                                                    Layout.fillWidth: true
+                                                    placeholderText: i18n("Classe do recurso")
+                                                    text: ruleRow.modelData.selector.resourceClass
+                                                    onTextEdited: editor.changeRuleField(profileRow.index, ruleRow.index, "resourceClass", text, false)
+                                                    Accessible.name: i18n("Classe do recurso")
+                                                }
+                                                Controls.TextField {
+                                                    Layout.fillWidth: true
+                                                    placeholderText: i18n("Papel da janela")
+                                                    text: ruleRow.modelData.selector.windowRole
+                                                    onTextEdited: editor.changeRuleField(profileRow.index, ruleRow.index, "windowRole", text, false)
+                                                    Accessible.name: i18n("Papel da janela")
+                                                }
+                                                Controls.TextField {
+                                                    Layout.fillWidth: true
+                                                    placeholderText: i18n("Título normalizado")
+                                                    text: ruleRow.modelData.selector.normalizedTitle
+                                                    onTextEdited: editor.changeRuleField(profileRow.index, ruleRow.index, "normalizedTitle", text, false)
+                                                    Accessible.name: i18n("Título normalizado")
+                                                }
+                                                Controls.TextField {
+                                                    Layout.fillWidth: true
+                                                    placeholderText: i18n("Nome da saída")
+                                                    text: ruleRow.modelData.selector.outputName
+                                                    onTextEdited: editor.changeRuleField(profileRow.index, ruleRow.index, "outputName", text, false)
+                                                    Accessible.name: i18n("Nome da saída da regra")
+                                                }
+                                                Controls.TextField {
+                                                    Layout.fillWidth: true
+                                                    placeholderText: i18n("Serial da saída")
+                                                    text: ruleRow.modelData.selector.outputSerial
+                                                    onTextEdited: editor.changeRuleField(profileRow.index, ruleRow.index, "outputSerial", text, false)
+                                                    Accessible.name: i18n("Serial da saída da regra")
+                                                }
+                                                Controls.TextField {
+                                                    Layout.fillWidth: true
+                                                    placeholderText: i18n("ID da regra do utilizador")
+                                                    text: ruleRow.modelData.selector.userRuleId
+                                                    onTextEdited: editor.changeRuleField(profileRow.index, ruleRow.index, "userRuleId", text, false)
+                                                    Accessible.name: i18n("Identificador da regra do utilizador")
+                                                }
+                                                Controls.SpinBox {
+                                                    Layout.fillWidth: true
+                                                    from: 0; to: 100000
+                                                    value: ruleRow.modelData.desktop
+                                                    onValueModified: editor.changeRuleField(profileRow.index, ruleRow.index, "desktop", value, true)
+                                                    Accessible.name: i18n("Área de trabalho virtual")
+                                                }
+                                                Controls.SpinBox {
+                                                    Layout.fillWidth: true
+                                                    from: -1; to: 100000
+                                                    value: ruleRow.modelData.screen
+                                                    onValueModified: editor.changeRuleField(profileRow.index, ruleRow.index, "screen", value, true)
+                                                    Accessible.name: i18n("Ecrã da janela")
+                                                }
+                                                Controls.SpinBox {
+                                                    Layout.fillWidth: true
+                                                    from: -100000; to: 100000
+                                                    value: ruleRow.modelData.x
+                                                    onValueModified: editor.changeRuleField(profileRow.index, ruleRow.index, "x", value, true)
+                                                    Accessible.name: i18n("Posição x da janela")
+                                                }
+                                                Controls.SpinBox {
+                                                    Layout.fillWidth: true
+                                                    from: -100000; to: 100000
+                                                    value: ruleRow.modelData.y
+                                                    onValueModified: editor.changeRuleField(profileRow.index, ruleRow.index, "y", value, true)
+                                                    Accessible.name: i18n("Posição y da janela")
+                                                }
+                                                Controls.SpinBox {
+                                                    Layout.fillWidth: true
+                                                    from: 0; to: 100000
+                                                    value: ruleRow.modelData.width
+                                                    onValueModified: editor.changeRuleField(profileRow.index, ruleRow.index, "width", value, true)
+                                                    Accessible.name: i18n("Largura da janela")
+                                                }
+                                                Controls.SpinBox {
+                                                    Layout.fillWidth: true
+                                                    from: 0; to: 100000
+                                                    value: ruleRow.modelData.height
+                                                    onValueModified: editor.changeRuleField(profileRow.index, ruleRow.index, "height", value, true)
+                                                    Accessible.name: i18n("Altura da janela")
+                                                }
+                                            }
 
-                                Controls.CheckBox {
-                                    Layout.columnSpan: 2
-                                    text: i18n("Perfil por omissão")
-                                    checked: profileRow.form.isDefault
-                                    onToggled: editor.changeProfileField(profileRow.index,
-                                                                        "isDefault", checked)
-                                    Accessible.name: text
-                                }
-                            }
-
-                            Controls.Label {
-                                Layout.fillWidth: true
-                                text: i18n("Regras de janela") + " ("
-                                      + profileRow.form.rules.length + ")"
-                                font.weight: Font.DemiBold
-                                Accessible.name: text
-                            }
-
-                            Repeater {
-                                model: profileRow.form.rules
-
-                                delegate: Controls.Frame {
-                                    id: ruleRow
-                                    required property int index
-                                    required property var modelData
-                                    Layout.fillWidth: true
-
-                                    ColumnLayout {
-                                        anchors.fill: parent
-                                        spacing: AppTheme.tightSpacing
-
-                                        GridLayout {
-                                            Layout.fillWidth: true
-                                            columns: 2
-                                            rowSpacing: AppTheme.tightSpacing
-                                            columnSpacing: AppTheme.tightSpacing
-
-                                            Controls.TextField {
-                                                Layout.fillWidth: true
-                                                placeholderText: i18n("Aplicação (appId)")
-                                                text: ruleRow.modelData.selector.desktopFileName
-                                                onTextEdited: editor.changeRuleField(
-                                                    profileRow.index, ruleRow.index,
-                                                    "desktopFileName", text, false)
-                                                Accessible.name: i18n("Identificador da aplicação")
+                                            Controls.Button {
+                                                text: i18n("Remover regra")
+                                                icon.name: "list-remove"
+                                                onClicked: editor.removeRule(profileRow.index, ruleRow.index)
+                                                Accessible.name: text
                                             }
-                                            Controls.TextField {
-                                                Layout.fillWidth: true
-                                                placeholderText: i18n("Classe do recurso")
-                                                text: ruleRow.modelData.selector.resourceClass
-                                                onTextEdited: editor.changeRuleField(
-                                                    profileRow.index, ruleRow.index,
-                                                    "resourceClass", text, false)
-                                                Accessible.name: i18n("Classe do recurso")
-                                            }
-                                            Controls.TextField {
-                                                Layout.fillWidth: true
-                                                placeholderText: i18n("Papel da janela")
-                                                text: ruleRow.modelData.selector.windowRole
-                                                onTextEdited: editor.changeRuleField(
-                                                    profileRow.index, ruleRow.index,
-                                                    "windowRole", text, false)
-                                                Accessible.name: i18n("Papel da janela")
-                                            }
-                                            Controls.TextField {
-                                                Layout.fillWidth: true
-                                                placeholderText: i18n("Título normalizado")
-                                                text: ruleRow.modelData.selector.normalizedTitle
-                                                onTextEdited: editor.changeRuleField(
-                                                    profileRow.index, ruleRow.index,
-                                                    "normalizedTitle", text, false)
-                                                Accessible.name: i18n("Título normalizado")
-                                            }
-                                            Controls.TextField {
-                                                Layout.fillWidth: true
-                                                placeholderText: i18n("Nome da saída")
-                                                text: ruleRow.modelData.selector.outputName
-                                                onTextEdited: editor.changeRuleField(
-                                                    profileRow.index, ruleRow.index,
-                                                    "outputName", text, false)
-                                                Accessible.name: i18n("Nome da saída da regra")
-                                            }
-                                            Controls.TextField {
-                                                Layout.fillWidth: true
-                                                placeholderText: i18n("Serial da saída")
-                                                text: ruleRow.modelData.selector.outputSerial
-                                                onTextEdited: editor.changeRuleField(
-                                                    profileRow.index, ruleRow.index,
-                                                    "outputSerial", text, false)
-                                                Accessible.name: i18n("Serial da saída da regra")
-                                            }
-                                            Controls.TextField {
-                                                Layout.fillWidth: true
-                                                placeholderText: i18n("ID da regra do utilizador")
-                                                text: ruleRow.modelData.selector.userRuleId
-                                                onTextEdited: editor.changeRuleField(
-                                                    profileRow.index, ruleRow.index,
-                                                    "userRuleId", text, false)
-                                                Accessible.name: i18n("Identificador da regra do utilizador")
-                                            }
-                                            Controls.SpinBox {
-                                                Layout.fillWidth: true
-                                                from: 0
-                                                to: 100000
-                                                value: ruleRow.modelData.desktop
-                                                onValueModified: editor.changeRuleField(
-                                                    profileRow.index, ruleRow.index,
-                                                    "desktop", value, true)
-                                                Accessible.name: i18n("Área de trabalho virtual")
-                                            }
-                                            Controls.SpinBox {
-                                                Layout.fillWidth: true
-                                                from: -1
-                                                to: 100000
-                                                value: ruleRow.modelData.screen
-                                                onValueModified: editor.changeRuleField(
-                                                    profileRow.index, ruleRow.index,
-                                                    "screen", value, true)
-                                                Accessible.name: i18n("Ecrã da janela")
-                                            }
-                                            Controls.SpinBox {
-                                                Layout.fillWidth: true
-                                                from: -100000
-                                                to: 100000
-                                                value: ruleRow.modelData.x
-                                                onValueModified: editor.changeRuleField(
-                                                    profileRow.index, ruleRow.index, "x", value, true)
-                                                Accessible.name: i18n("Posição x da janela")
-                                            }
-                                            Controls.SpinBox {
-                                                Layout.fillWidth: true
-                                                from: -100000
-                                                to: 100000
-                                                value: ruleRow.modelData.y
-                                                onValueModified: editor.changeRuleField(
-                                                    profileRow.index, ruleRow.index, "y", value, true)
-                                                Accessible.name: i18n("Posição y da janela")
-                                            }
-                                            Controls.SpinBox {
-                                                Layout.fillWidth: true
-                                                from: 0
-                                                to: 100000
-                                                value: ruleRow.modelData.width
-                                                onValueModified: editor.changeRuleField(
-                                                    profileRow.index, ruleRow.index,
-                                                    "width", value, true)
-                                                Accessible.name: i18n("Largura da janela")
-                                            }
-                                            Controls.SpinBox {
-                                                Layout.fillWidth: true
-                                                from: 0
-                                                to: 100000
-                                                value: ruleRow.modelData.height
-                                                onValueModified: editor.changeRuleField(
-                                                    profileRow.index, ruleRow.index,
-                                                    "height", value, true)
-                                                Accessible.name: i18n("Altura da janela")
-                                            }
-                                        }
-
-                                        Controls.Button {
-                                            text: i18n("Remover regra")
-                                            icon.name: "list-remove"
-                                            onClicked: editor.removeRule(profileRow.index,
-                                                                         ruleRow.index)
-                                            Accessible.name: text
                                         }
                                     }
                                 }
-                            }
 
-                            RowLayout {
-                                Layout.fillWidth: true
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: AppTheme.tightSpacing
+
+                                    Controls.Button {
+                                        text: i18n("Adicionar regra")
+                                        icon.name: "list-add"
+                                        onClicked: editor.addRule(profileRow.index)
+                                        Accessible.name: text
+                                    }
+                                    Controls.Button {
+                                        text: i18n("Restaurar este perfil")
+                                        icon.name: "view-restore"
+                                        enabled: editor.workspaceId.length > 0 && profileRow.form.id.length > 0
+                                        onClicked: activationService.restoreWorkspaceLayoutForProfile(editor.workspaceId, profileRow.form.id)
+                                        Accessible.name: text
+                                    }
+                                    Controls.Button {
+                                        text: i18n("Remover perfil")
+                                        icon.name: "list-remove"
+                                        onClicked: editor.removeProfileAt(profileRow.index)
+                                        Accessible.name: text
+                                        Accessible.description: i18n("Remove este perfil e recarrega a lista de perfis.")
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Controls.Button {
+                        Layout.alignment: Qt.AlignLeft
+                        text: i18n("Adicionar perfil")
+                        icon.name: "list-add"
+                        onClicked: profileModel.append({profileJson: JSON.stringify({
+                                                            id: "", name: "", outputKey: "",
+                                                            outputSerial: "", width: 0, height: 0,
+                                                            scalePercent: 100, isDefault: false,
+                                                            rules: []})})
+                        Accessible.name: text
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: AppTheme.spacing
+
+                    SectionHeader {
+                        Layout.fillWidth: true
+                        title: i18n("Regras do utilizador (%1)", userRuleModel.count)
+                        description: i18n("Regras de correspondência para associar janelas a perfis.")
+                    }
+
+                    Controls.Label {
+                        Layout.fillWidth: true
+                        visible: !editor.loading && userRuleModel.count === 0
+                        text: i18n("Ainda não existem regras de correspondência. Adiciona uma para associar uma janela pelo identificador da aplicação ou classe.")
+                        color: AppTheme.textSecondary
+                        wrapMode: Text.WordWrap
+                        Accessible.name: text
+                    }
+
+                    Repeater {
+                        model: userRuleModel
+
+                        delegate: Controls.Frame {
+                            id: matchRow
+                            required property int index
+                            required property string ruleJson
+                            property var entry: JSON.parse(matchRow.ruleJson)
+                            Layout.fillWidth: true
+
+                            ColumnLayout {
+                                anchors.fill: parent
                                 spacing: AppTheme.tightSpacing
 
-                                Controls.Button {
-                                    text: i18n("Adicionar regra")
-                                    icon.name: "list-add"
-                                    onClicked: editor.addRule(profileRow.index)
-                                    Accessible.name: text
+                                GridLayout {
+                                    Layout.fillWidth: true
+                                    columns: 2
+                                    rowSpacing: AppTheme.tightSpacing
+                                    columnSpacing: AppTheme.tightSpacing
+
+                                    Controls.TextField {
+                                        Layout.fillWidth: true
+                                        placeholderText: i18n("Aplicação (appId)")
+                                        text: matchRow.entry.desktopFileName
+                                        onTextEdited: editor.changeUserRuleField(matchRow.index, "desktopFileName", text)
+                                        Accessible.name: i18n("Aplicação da regra do utilizador")
+                                    }
+                                    Controls.TextField {
+                                        Layout.fillWidth: true
+                                        placeholderText: i18n("Classe do recurso")
+                                        text: matchRow.entry.resourceClass
+                                        onTextEdited: editor.changeUserRuleField(matchRow.index, "resourceClass", text)
+                                        Accessible.name: i18n("Classe da regra do utilizador")
+                                    }
+                                    Controls.TextField {
+                                        Layout.fillWidth: true
+                                        placeholderText: i18n("Papel da janela")
+                                        text: matchRow.entry.windowRole
+                                        onTextEdited: editor.changeUserRuleField(matchRow.index, "windowRole", text)
+                                        Accessible.name: i18n("Papel da regra do utilizador")
+                                    }
+                                    Controls.TextField {
+                                        Layout.fillWidth: true
+                                        placeholderText: i18n("Título normalizado")
+                                        text: matchRow.entry.normalizedTitle
+                                        onTextEdited: editor.changeUserRuleField(matchRow.index, "normalizedTitle", text)
+                                        Accessible.name: i18n("Título da regra do utilizador")
+                                    }
+                                    Controls.TextField {
+                                        Layout.fillWidth: true
+                                        placeholderText: i18n("Nome da saída")
+                                        text: matchRow.entry.outputName
+                                        onTextEdited: editor.changeUserRuleField(matchRow.index, "outputName", text)
+                                        Accessible.name: i18n("Saída da regra do utilizador")
+                                    }
+                                    Controls.CheckBox {
+                                        Layout.columnSpan: 2
+                                        text: i18n("Regra activa")
+                                        checked: matchRow.entry.enabled
+                                        onToggled: editor.changeUserRuleField(matchRow.index, "enabled", checked)
+                                        Accessible.name: text
+                                    }
                                 }
+
                                 Controls.Button {
-                                    text: i18n("Restaurar este perfil")
-                                    icon.name: "view-restore"
-                                    enabled: editor.workspaceId.length > 0
-                                             && profileRow.form.id.length > 0
-                                    onClicked: activationService.restoreWorkspaceLayoutForProfile(
-                                        editor.workspaceId, profileRow.form.id)
-                                    Accessible.name: text
-                                }
-                                Controls.Button {
-                                    text: i18n("Remover perfil")
+                                    text: i18n("Remover regra do utilizador")
                                     icon.name: "list-remove"
-                                    onClicked: editor.removeProfileAt(profileRow.index)
+                                    onClicked: editor.removeUserRuleAt(matchRow.index)
                                     Accessible.name: text
-                                    Accessible.description: i18n("Remove este perfil e recarrega a lista de perfis.")
+                                    Accessible.description: i18n("Remove esta regra do utilizador e recarrega a lista de regras.")
                                 }
                             }
                         }
                     }
-                }
-
-                Controls.Button {
-                    Layout.alignment: Qt.AlignLeft
-                    text: i18n("Adicionar perfil")
-                    icon.name: "list-add"
-                    onClicked: profileModel.append({profileJson: JSON.stringify({
-                                                        id: "", name: "", outputKey: "",
-                                                        outputSerial: "", width: 0, height: 0,
-                                                        scalePercent: 100, isDefault: false,
-                                                        rules: []})})
-                    Accessible.name: text
-                }
-
-                Controls.Label {
-                    Layout.fillWidth: true
-                    text: i18n("Regras do utilizador (%1)", userRuleModel.count)
-                    font.weight: Font.DemiBold
-                    Accessible.name: text
-                }
-
-                Controls.Label {
-                    Layout.fillWidth: true
-                    visible: !editor.loading && userRuleModel.count === 0
-                    text: i18n("Ainda não existem regras de correspondência. Adiciona uma para associar uma janela pelo identificador da aplicação ou classe.")
-                    color: AppTheme.textSecondary
-                    wrapMode: Text.WordWrap
-                    Accessible.name: text
-                }
-
-                Repeater {
-                    model: userRuleModel
-
-                    delegate: Controls.Frame {
-                        id: matchRow
-                        required property int index
-                        required property string ruleJson
-                        property var entry: JSON.parse(matchRow.ruleJson)
-                        Layout.fillWidth: true
-
-                        ColumnLayout {
-                            anchors.fill: parent
-                            spacing: AppTheme.tightSpacing
-
-                            GridLayout {
-                                Layout.fillWidth: true
-                                columns: 2
-                                rowSpacing: AppTheme.tightSpacing
-                                columnSpacing: AppTheme.tightSpacing
-
-                                Controls.TextField {
-                                    Layout.fillWidth: true
-                                    placeholderText: i18n("Aplicação (appId)")
-                                    text: matchRow.entry.desktopFileName
-                                    onTextEdited: editor.changeUserRuleField(matchRow.index,
-                                                                            "desktopFileName", text)
-                                    Accessible.name: i18n("Aplicação da regra do utilizador")
-                                }
-                                Controls.TextField {
-                                    Layout.fillWidth: true
-                                    placeholderText: i18n("Classe do recurso")
-                                    text: matchRow.entry.resourceClass
-                                    onTextEdited: editor.changeUserRuleField(matchRow.index,
-                                                                            "resourceClass", text)
-                                    Accessible.name: i18n("Classe da regra do utilizador")
-                                }
-                                Controls.TextField {
-                                    Layout.fillWidth: true
-                                    placeholderText: i18n("Papel da janela")
-                                    text: matchRow.entry.windowRole
-                                    onTextEdited: editor.changeUserRuleField(matchRow.index,
-                                                                            "windowRole", text)
-                                    Accessible.name: i18n("Papel da regra do utilizador")
-                                }
-                                Controls.TextField {
-                                    Layout.fillWidth: true
-                                    placeholderText: i18n("Título normalizado")
-                                    text: matchRow.entry.normalizedTitle
-                                    onTextEdited: editor.changeUserRuleField(matchRow.index,
-                                                                            "normalizedTitle", text)
-                                    Accessible.name: i18n("Título da regra do utilizador")
-                                }
-                                Controls.TextField {
-                                    Layout.fillWidth: true
-                                    placeholderText: i18n("Nome da saída")
-                                    text: matchRow.entry.outputName
-                                    onTextEdited: editor.changeUserRuleField(matchRow.index,
-                                                                            "outputName", text)
-                                    Accessible.name: i18n("Saída da regra do utilizador")
-                                }
-                                Controls.CheckBox {
-                                    Layout.columnSpan: 2
-                                    text: i18n("Regra activa")
-                                    checked: matchRow.entry.enabled
-                                    onToggled: editor.changeUserRuleField(matchRow.index,
-                                                                         "enabled", checked)
-                                    Accessible.name: text
-                                }
-                            }
-
-                            Controls.Button {
-                                text: i18n("Remover regra do utilizador")
-                                icon.name: "list-remove"
-                                onClicked: editor.removeUserRuleAt(matchRow.index)
-                                Accessible.name: text
-                                Accessible.description: i18n("Remove esta regra do utilizador e recarrega a lista de regras.")
-                            }
-                        }
-                    }
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: AppTheme.tightSpacing
 
                     Controls.Button {
                         text: i18n("Adicionar regra de correspondência")
@@ -658,6 +600,35 @@ Kirigami.Page {
                         Accessible.name: text
                     }
                 }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: AppTheme.spacing
+
+                    SectionHeader {
+                        Layout.fillWidth: true
+                        title: i18n("Validação e compatibilidade")
+                        description: i18n("Valida o rascunho, captura/reposição e verifica compatibilidade do backend.")
+                    }
+
+                    Controls.Label {
+                        Layout.fillWidth: true
+                        text: (typeof activationService !== "undefined" && activationService.backendStatus !== undefined)
+                              ? i18n("Estado do backend: %1 (%2)", activationService.backendStatus, activationService.backendId || "")
+                              : i18n("Estado do backend indisponível neste contexto.")
+                        color: AppTheme.textSecondary
+                        wrapMode: Text.WordWrap
+                        Accessible.name: text
+                    }
+
+                    Controls.Label {
+                        Layout.fillWidth: true
+                        text: i18n("A captura e reposição dependem das capacidades do gestor de janelas. Se o backend for limitado, o comportamento pode ser parcial.")
+                        color: AppTheme.textSecondary
+                        wrapMode: Text.WordWrap
+                        Accessible.name: text
+                    }
+                }
             }
         }
 
@@ -665,9 +636,7 @@ Kirigami.Page {
             Layout.fillWidth: true
             spacing: AppTheme.tightSpacing
 
-            Item {
-                Layout.fillWidth: true
-            }
+            Item { Layout.fillWidth: true }
 
             Controls.Button {
                 text: i18n("Cancelar")
