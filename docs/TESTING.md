@@ -1621,45 +1621,80 @@ regra de negócio foi duplicada no QML de teste e não há pixel-diff.
 
 ## Fase 13 — consolidação da experiência de utilização (validação, 2026-11-30)
 
-Worktree: `phase13-ux-consolidation`, HEAD `2916068` (código Tasks 1-6 já presente; esta task
-regista validação e documentação). Ambiente: CachyOS, Plasma Wayland (`XDG_SESSION_TYPE=wayland`,
-`WAYLAND_DISPLAY=wayland-1`, `XDG_CURRENT_DESKTOP=KDE`).
+Worktree: `phase13-ux-consolidation`, HEAD da validação: `2916068` (Tasks 1-6) + docs/correções desta task.
+Ambiente: CachyOS, Plasma Wayland (`XDG_SESSION_TYPE=wayland`, `WAYLAND_DISPLAY=wayland-1`,
+`XDG_CURRENT_DESKTOP=KDE`), ecrã `eDP-1` 1920x1080 escala 1.
+
+### Correcção encontrada durante validação
+
+- `src/qml/pages/ContextOverviewPage.qml`: `EmptyState` usava `icon.name` e `description`,
+  propriedades inexistentes na API do componente (`message` é a propriedade correcta). O erro
+  QML impedia o arranque da aplicação (`QQmlApplicationEngine failed to load component`,
+  `Type ContextOverviewPage unavailable`, `Cannot assign to non-existent property "icon"`).
+  Corrigido para `message`; dev/release reconstruídos e ctests verdes.
 
 ### Comandos executados
 
 ```text
 cmake --preset dev && cmake --build --preset dev -j4 && ctest --preset dev --output-on-failure
-  exit 0; build dev concluído; 100% tests passed, 24/24; Total Test time (real) = 23.74 sec
+  exit 0; 100% tests passed, 24/24; Total Test time (real) = 23.74 sec (antes da correcção QML)
+  após correcção QML: rebuild dev + ctest --preset dev --output-on-failure
+  exit 0; 100% tests passed, 24/24; Total Test time (real) = 24.14 sec
 
 cmake --preset release && cmake --build --preset release -j4 && ctest --preset release --output-on-failure
-  exit 0; build release concluído; 100% tests passed, 24/24; Total Test time (real) = 23.46 sec
+  exit 0; 100% tests passed, 24/24; Total Test time (real) = 23.46 sec (antes da correcção QML)
+  após correcção QML: rebuild release + ctest --preset release --output-on-failure
+  exit 0; 100% tests passed, 24/24; Total Test time (real) = 23.34 sec
 
 find src/qml -name '*.qml' -print0 | xargs -0 /usr/lib/qt6/bin/qmllint
-  exit 0; 0 erros reportados ("Error:" count = 0); avisos existentes (unqualified access / imports opcionais), sem regressão de erro
+  exit 0; 0 erros reportados ("Error:" count = 0); avisos existentes, sem regressão de erro
 
 git diff --check
-  exit 0 (antes da adição de docs/capturas desta task)
+  exit 0
 ```
 
 ### Evidência visual (Plasma Wayland real)
 
-`grim` falha nesta sessão (`compositor doesn't support the screen capture protocol`); capturas
-obtidas com `spectacle -a -b -n -o` (janela activa). App lançado com `XDG_DATA_HOME`/`XDG_CONFIG_HOME`
-isolados; logs sem erros/avisos críticos.
+`grim` falha nesta sessão (`compositor doesn't support the screen capture protocol`).
+Capturas com `spectacle -a -b -n -o` (janela activa). Navegação por AT-SPI
+(`gi.repository.Atspi`, `QT_ACCESSIBILITY=1`) para botões/menu; ydotool usado apenas para
+foco da janela. App lançado com `XDG_DATA_HOME`/`XDG_CONFIG_HOME` isolados.
 
 | Captura | O que mostra | Grau |
 |---|---|---|
-| `docs/screenshots/phase13-overview-dark.png` | Visão geral, Dark/Comfortable, dados vazios | `actual compositor verification` (limitado) |
-| `docs/screenshots/phase13-overview-light.png` | Visão geral, Light/Comfortable, dados vazios | `actual compositor verification` (limitado) |
-| `docs/screenshots/phase13-overview-compact-dark.png` | Visão geral, Dark/Compact, dados vazios | `actual compositor verification` (limitado) |
-| `docs/screenshots/phase13-overview-populated-dark.png` | Visão geral, Dark/Comfortable, Grid, 2 contextos semeados (1 favorito) | `actual compositor verification` (limitado) |
+| `phase13-overview-dark.png` | Visão geral, Dark/Comfortable, vazio | `actual compositor verification` (limitado) |
+| `phase13-overview-light.png` | Visão geral, Light/Comfortable, semeado | `actual compositor verification` (limitado) |
+| `phase13-overview-compact-dark.png` | Visão geral, Dark/Compact, semeado | `actual compositor verification` (limitado) |
+| `phase13-overview-populated-dark.png` | Visão geral, Dark/Comfortable, semeado | `actual compositor verification` (limitado) |
+| `phase13-overview-system.png` | Visão geral, System/Comfortable, vazio | `actual compositor verification` (limitado) |
+| `phase13-overview-150-scale-dark.png` | Visão geral, Dark, `QT_SCALE_FACTOR=1.5` | `actual compositor verification` (limitado) |
+| `phase13-contexts-populated-dark.png` | Contextos, Dark, lista semeada | `actual compositor verification` (limitado) |
+| `phase13-contexts-empty-dark.png` | Contextos, Dark, vazio | `actual compositor verification` (limitado) |
+| `phase13-contexts-filter-empty-dark.png` | Contextos, pesquisa sem resultados | `actual compositor verification` (limitado) |
+| `phase13-contexts-light.png` | Contextos, Light | `actual compositor verification` (limitado) |
+| `phase13-contexts-compact-dark.png` | Contextos, Dark/Compact | `actual compositor verification` (limitado) |
+| `phase13-plugins-dark.png` | Plugins, Dark | `actual compositor verification` (limitado) |
+| `phase13-plugins-light.png` | Plugins, Light | `actual compositor verification` (limitado) |
+| `phase13-preferences-dark.png` | Preferências, Dark | `actual compositor verification` (limitado) |
+| `phase13-preferences-light.png` | Preferências, Light | `actual compositor verification` (limitado) |
+| `phase13-context-overview-dark.png` | Resumo do contexto, Dark | `actual compositor verification` (limitado) |
+| `phase13-context-overview-light.png` | Resumo do contexto, Light | `actual compositor verification` (limitado) |
+| `phase13-context-apps-dark.png` | Aplicações do contexto, Dark | `actual compositor verification` (limitado) |
+| `phase13-context-layout-dark.png` | Disposição do contexto, Dark | `actual compositor verification` (limitado) |
+| `phase13-context-automation-dark.png` | Automatizações do contexto, Dark | `actual compositor verification` (limitado) |
+| `phase13-context-quick-actions.png` | Menu acções rápidas do contexto | `actual compositor verification` (limitado) |
+| `phase13-dialog-new-context-dark.png` | Diálogo Novo contexto | `actual compositor verification` (limitado) |
+| `phase13-dialog-remove-dark.png` | Diálogo confirmação remoção | `actual compositor verification` (limitado) |
+| `phase13-dialog-activate-dark.png` | Diálogo confirmação activação | `actual compositor verification` (limitado) |
 
-### Não verificado (`unverified`)
+### Não verificado (`unverified`) — motivos específicos
 
-- Capturas de páginas principais além da Visão geral (Contextos, Plugins, Preferências, Resumo/Aplicações/Disposição/Automatizações de contexto): sem automação GUI fiável nesta sessão.
-- Estados de erro e diálogos forçados por interação (remoção, activar, import/export inválido): não exercitados visualmente.
-- Matriz de responsividade (1280x800, 900x700, 620x600, 560x480) e escala 150%: não capturada.
-- Navegação por teclado, foco visível, ordem de tabulação e AT-SPI na UI consolidada: não inspecionados nesta task; QuickTests cobrem parte do comportamento.
-- System theme, mudança de tema em runtime, e todos os estados vazios/filtrados nas páginas: não capturados.
-
-Estas lacunas são documentadas; não são apresentadas como verificação visual completa.
+| Item | Motivo específico |
+|---|---|
+| Matriz responsividade 1280x800/900x700/620x600/560x480 | Sem ferramenta determinística de resize Wayland nesta sessão automatizada; KWin scripting `org.kde.kwin.Scripting.loadScript/run` falhou com `UnknownObject /Scripting/Script/...`; arrastar borda por ydotool não fiável. |
+| Runtime theme switching (antes/depois na mesma execução) | ComboBox de tema por AT-SPI não exercitado de forma fiável; evidência obtida por relançamento com `theme=System/Light/Dark`. |
+| Navegação por teclado completa / foco visível / ordem de tabulação | `wtype` indisponível (Compositor does not support the virtual keyboard protocol); ydotoold não validado para traversal visual de foco; AT-SPI confirmou roles/nomes pontuais mas não foco visível. |
+| Inspeção AT-SPI exaustiva (nomes/estados/descrições em todas as páginas) | AT-SPI usado para navegação pontual; sem auditoria exaustiva de todos os nós/estados/descrições. |
+| Erros forçados em editores (layout/automatização/lançamento) | Requerem interacção específica em campos; não automatizados nesta ronda. |
+| Diálogos de import/export e erro de importação | Não exercitados (requerem diálogo de ficheiro e selecção). |
+| Estados vazios/filtros adicionais (favoritos, etiquetas, arquivados em todas as combinações) | Apenas pesquisa sem resultados capturada; outros estados não todos capturados individualmente. |
