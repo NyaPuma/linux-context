@@ -1,0 +1,409 @@
+signal time=1796039574.101053 sender=org.freedesktop.DBus -> destination=:1.19 serial=2 path=/org/freedesktop/DBus; interface=org.freedesktop.DBus; member=NameAcquired
+   string ":1.19"
+signal time=1796039574.101087 sender=org.freedesktop.DBus -> destination=:1.19 serial=4 path=/org/freedesktop/DBus; interface=org.freedesktop.DBus; member=NameLost
+   string ":1.19"
+method call time=1796039574.110674 sender=:1.20 -> destination=org.kde.kglobalaccel serial=9 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=doRegister
+   array [
+      string "Linux Context"
+      string "linux-context-workspace-ws-p11t2-r1"
+      string "Linux Context"
+      string "ws-p11t2-r1"
+   ]
+method call time=1796039574.110709 sender=:1.20 -> destination=org.kde.kglobalaccel serial=10 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=setShortcutKeys
+   array [
+      string "Linux Context"
+      string "linux-context-workspace-ws-p11t2-r1"
+      string "Linux Context"
+      string "ws-p11t2-r1"
+   ]
+   array [
+   ]
+   uint32 2
+method call time=1796039574.110732 sender=:1.20 -> destination=org.kde.kglobalaccel serial=11 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=getComponent
+   string "Linux Context"
+method call time=1796039574.111653 sender=:1.20 -> destination=org.kde.kglobalaccel serial=18 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=globalShortcutAvailable
+   struct {
+      array [
+         int32 251658321
+         int32 0
+         int32 0
+         int32 0
+      ]
+   }
+   string "Linux Context"
+method call time=1796039574.112346 sender=:1.20 -> destination=org.kde.kglobalaccel serial=19 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=setShortcutKeys
+   array [
+      string "Linux Context"
+      string "linux-context-workspace-ws-p11t2-r1"
+      string "Linux Context"
+      string "ws-p11t2-r1"
+   ]
+   array [
+      struct {
+         array [
+            int32 251658321
+            int32 0
+            int32 0
+            int32 0
+         ]
+      }
+   ]
+   uint32 6
+method call time=1796039591.832026 sender=:1.22 -> destination=org.kde.kglobalaccel serial=3 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=shortcut
+   array [
+      string "Linux Context"
+      string "linux-context-workspace-ws-p11t2-r1"
+   ]
+method call time=1796039591.838094 sender=:1.23 -> destination=org.kde.kglobalaccel serial=3 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=getComponent
+   string "Linux Context"
+method call time=1796039598.513250 sender=:1.26 -> destination=org.kde.kglobalaccel serial=3 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=shortcut
+   array [
+      string "linux-context-workspace-ws-p11t2-r1"
+   ]
+method call time=1796039598.519191 sender=:1.27 -> destination=org.kde.kglobalaccel serial=3 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=allActionsForComponent
+   array [
+      string "Linux Context"
+      string "linux-context-workspace-ws-p11t2-r1"
+   ]
+method call time=1796039607.940985 sender=:1.28 -> destination=org.kde.kglobalaccel serial=3 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=shortcut
+   array [
+      string "linux-context-workspace-ws-p11t2-r1"
+      string "Linux Context"
+   ]
+method call time=1796039607.948381 sender=:1.29 -> destination=org.kde.kglobalaccel serial=3 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=shortcut
+   array [
+      string "Linux Context"
+      string "linux-context-workspace-ws-p11t2-r1"
+      string "Linux Context"
+      string "ws-p11t2-r1"
+   ]
+method call time=1796039618.751077 sender=:1.20 -> destination=org.kde.kglobalaccel serial=20 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=setInactive
+   array [
+      string "Linux Context"
+      string "linux-context-workspace-ws-p11t2-r1"
+      string "Linux Context"
+      string "ws-p11t2-r1"
+   ]
+method call time=1796039637.184347 sender=:1.30 -> destination=org.kde.kglobalaccel serial=3 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=setShortcut
+   array [
+      string "Linux Context"
+      string "linux-context-workspace-ws-p11t2-r1"
+      string "Linux Context"
+      string "ws-p11t2-r1"
+   ]
+   array [
+      int32 251658322
+   ]
+   uint32 0
+method call time=1796039637.190462 sender=:1.31 -> destination=org.kde.kglobalaccel serial=3 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=shortcut
+   array [
+      string "Linux Context"
+      string "linux-context-workspace-ws-p11t2-r1"
+      string "Linux Context"
+      string "ws-p11t2-r1"
+   ]
+method call time=1796039656.871543 sender=:1.32 -> destination=org.kde.kglobalaccel serial=3 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=isGlobalShortcutAvailable
+   int32 251658322
+   string "Linux Context"
+method call time=1796039670.154697 sender=:1.34 -> destination=org.kde.kglobalaccel serial=9 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=doRegister
+   array [
+      string "Linux Context"
+      string "linux-context-workspace-ws-p11t2-r2"
+      string "Linux Context"
+      string "ws-p11t2-r2"
+   ]
+method call time=1796039670.154792 sender=:1.34 -> destination=org.kde.kglobalaccel serial=10 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=setShortcutKeys
+   array [
+      string "Linux Context"
+      string "linux-context-workspace-ws-p11t2-r2"
+      string "Linux Context"
+      string "ws-p11t2-r2"
+   ]
+   array [
+   ]
+   uint32 2
+method call time=1796039670.154857 sender=:1.34 -> destination=org.kde.kglobalaccel serial=11 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=getComponent
+   string "Linux Context"
+method call time=1796039670.155647 sender=:1.34 -> destination=org.kde.kglobalaccel serial=18 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=globalShortcutAvailable
+   struct {
+      array [
+         int32 251658321
+         int32 0
+         int32 0
+         int32 0
+      ]
+   }
+   string "Linux Context"
+method call time=1796039677.611286 sender=:1.35 -> destination=org.kde.kglobalaccel serial=3 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=shortcut
+   array [
+      string "Linux Context"
+      string "linux-context-workspace-ws-p11t2-r2"
+      string "Linux Context"
+      string "ws-p11t2-r2"
+   ]
+method call time=1796039677.618937 sender=:1.36 -> destination=org.kde.kglobalaccel serial=3 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=setShortcut
+   array [
+      string "Linux Context"
+      string "linux-context-workspace-ws-p11t2-r2"
+      string "Linux Context"
+      string "ws-p11t2-r2"
+   ]
+   array [
+      int32 251658322
+   ]
+   uint32 4
+method call time=1796039677.624965 sender=:1.37 -> destination=org.kde.kglobalaccel serial=3 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=shortcut
+   array [
+      string "Linux Context"
+      string "linux-context-workspace-ws-p11t2-r2"
+      string "Linux Context"
+      string "ws-p11t2-r2"
+   ]
+method call time=1796039694.272350 sender=:1.39 -> destination=org.kde.kglobalaccel serial=3 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=setShortcut
+   array [
+      string "Linux Context"
+      string "linux-context-workspace-ws-p11t2-r2"
+      string "Linux Context"
+      string "ws-p11t2-r2"
+   ]
+   array [
+   ]
+   uint32 4
+method call time=1796039694.279006 sender=:1.40 -> destination=org.kde.kglobalaccel serial=3 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=unRegister
+   array [
+      string "Linux Context"
+      string "linux-context-workspace-ws-p11t2-r2"
+      string "Linux Context"
+      string "ws-p11t2-r2"
+   ]
+method call time=1796039694.285210 sender=:1.41 -> destination=org.kde.kglobalaccel serial=3 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=isGlobalShortcutAvailable
+   int32 251658320
+   string "Linux Context"
+method call time=1796039694.291514 sender=:1.42 -> destination=org.kde.kglobalaccel serial=3 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=isGlobalShortcutAvailable
+   int32 251658322
+   string "Linux Context"
+method call time=1796039736.189621 sender=:1.44 -> destination=org.kde.kglobalaccel serial=9 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=doRegister
+   array [
+      string "Linux Context"
+      string "linux-context-workspace-ws-p11t2-r3"
+      string "Linux Context"
+      string "ws-p11t2-r3"
+   ]
+method call time=1796039736.189660 sender=:1.44 -> destination=org.kde.kglobalaccel serial=10 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=setShortcutKeys
+   array [
+      string "Linux Context"
+      string "linux-context-workspace-ws-p11t2-r3"
+      string "Linux Context"
+      string "ws-p11t2-r3"
+   ]
+   array [
+   ]
+   uint32 2
+method call time=1796039736.189709 sender=:1.44 -> destination=org.kde.kglobalaccel serial=11 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=getComponent
+   string "Linux Context"
+method call time=1796039736.190334 sender=:1.44 -> destination=org.kde.kglobalaccel serial=18 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=globalShortcutAvailable
+   struct {
+      array [
+         int32 251658320
+         int32 0
+         int32 0
+         int32 0
+      ]
+   }
+   string "Linux Context"
+method call time=1796039736.190804 sender=:1.44 -> destination=org.kde.kglobalaccel serial=19 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=setShortcutKeys
+   array [
+      string "Linux Context"
+      string "linux-context-workspace-ws-p11t2-r3"
+      string "Linux Context"
+      string "ws-p11t2-r3"
+   ]
+   array [
+      struct {
+         array [
+            int32 251658320
+            int32 0
+            int32 0
+            int32 0
+         ]
+      }
+   ]
+   uint32 6
+method call time=1796039752.157010 sender=:1.45 -> destination=org.kde.kglobalaccel serial=3 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=shortcut
+   array [
+      string "Linux Context"
+      string "linux-context-workspace-ws-p11t2-r3"
+      string "Linux Context"
+      string "ws-p11t2-r3"
+   ]
+method call time=1796039752.164795 sender=:1.46 -> destination=org.kde.kglobalaccel serial=3 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=setShortcut
+   array [
+      string "Linux Context"
+      string "linux-context-workspace-ws-p11t2-r3"
+      string "Linux Context"
+      string "ws-p11t2-r3"
+   ]
+   array [
+      int32 251658322
+   ]
+   uint32 4
+method call time=1796039752.171704 sender=:1.47 -> destination=org.kde.kglobalaccel serial=3 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=shortcut
+   array [
+      string "Linux Context"
+      string "linux-context-workspace-ws-p11t2-r3"
+      string "Linux Context"
+      string "ws-p11t2-r3"
+   ]
+method call time=1796039783.834639 sender=:1.51 -> destination=org.kde.kglobalaccel serial=3 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=setForeignShortcut
+   array [
+      string "Linux Context"
+      string "linux-context-workspace-ws-p11t2-r3"
+      string "Linux Context"
+      string "ws-p11t2-r3"
+   ]
+   array [
+      int32 251658320
+   ]
+signal time=1796039783.834998 sender=:1.0 -> destination=(null destination) serial=195 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=yourShortcutsChanged
+   array [
+      string "Linux Context"
+      string "linux-context-workspace-ws-p11t2-r3"
+      string "Linux Context"
+      string "ws-p11t2-r3"
+   ]
+   array [
+      struct {
+         array [
+            int32 251658320
+            int32 0
+            int32 0
+            int32 0
+         ]
+      }
+   ]
+method call time=1796039783.841259 sender=:1.52 -> destination=org.kde.kglobalaccel serial=3 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=shortcut
+   array [
+      string "Linux Context"
+      string "linux-context-workspace-ws-p11t2-r3"
+      string "Linux Context"
+      string "ws-p11t2-r3"
+   ]
+method call time=1796039832.282804 sender=:1.53 -> destination=org.kde.kglobalaccel serial=3 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=setForeignShortcut
+   array [
+      string "Linux Context"
+      string "linux-context-workspace-ws-p11t2-r3"
+      string "Linux Context"
+      string "ws-p11t2-r3"
+   ]
+   array [
+      int32 251658322
+   ]
+signal time=1796039832.283220 sender=:1.0 -> destination=(null destination) serial=200 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=yourShortcutsChanged
+   array [
+      string "Linux Context"
+      string "linux-context-workspace-ws-p11t2-r3"
+      string "Linux Context"
+      string "ws-p11t2-r3"
+   ]
+   array [
+      struct {
+         array [
+            int32 251658322
+            int32 0
+            int32 0
+            int32 0
+         ]
+      }
+   ]
+method call time=1796039832.290082 sender=:1.54 -> destination=org.kde.kglobalaccel serial=3 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=shortcut
+   array [
+      string "Linux Context"
+      string "linux-context-workspace-ws-p11t2-r3"
+      string "Linux Context"
+      string "ws-p11t2-r3"
+   ]
+method call time=1796039832.298560 sender=:1.55 -> destination=org.kde.kglobalaccel serial=3 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=setForeignShortcut
+   array [
+      string "Linux Context"
+      string "linux-context-workspace-ws-p11t2-r3"
+      string "Linux Context"
+      string "ws-p11t2-r3"
+   ]
+   array [
+   ]
+signal time=1796039832.298866 sender=:1.0 -> destination=(null destination) serial=205 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=yourShortcutsChanged
+   array [
+      string "Linux Context"
+      string "linux-context-workspace-ws-p11t2-r3"
+      string "Linux Context"
+      string "ws-p11t2-r3"
+   ]
+   array [
+   ]
+method call time=1796039832.306424 sender=:1.56 -> destination=org.kde.kglobalaccel serial=3 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=shortcut
+   array [
+      string "Linux Context"
+      string "linux-context-workspace-ws-p11t2-r3"
+      string "Linux Context"
+      string "ws-p11t2-r3"
+   ]
+method call time=1796039915.790335 sender=:1.44 -> destination=org.kde.kglobalaccel serial=20 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=setInactive
+   array [
+      string "Linux Context"
+      string "linux-context-workspace-ws-p11t2-r3"
+      string "Linux Context"
+      string "ws-p11t2-r3"
+   ]
+method call time=1796039928.789175 sender=:1.57 -> destination=org.kde.kglobalaccel serial=3 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=setForeignShortcut
+   array [
+      string "Linux Context"
+      string "linux-context-workspace-ws-p11t2-r3"
+      string "Linux Context"
+      string "ws-p11t2-r3"
+   ]
+   array [
+      int32 251658320
+   ]
+signal time=1796039928.789517 sender=:1.0 -> destination=(null destination) serial=211 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=yourShortcutsChanged
+   array [
+      string "Linux Context"
+      string "linux-context-workspace-ws-p11t2-r3"
+      string "Linux Context"
+      string "ws-p11t2-r3"
+   ]
+   array [
+      struct {
+         array [
+            int32 251658320
+            int32 0
+            int32 0
+            int32 0
+         ]
+      }
+   ]
+method call time=1796039928.795300 sender=:1.58 -> destination=org.kde.kglobalaccel serial=3 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=shortcut
+   array [
+      string "Linux Context"
+      string "linux-context-workspace-ws-p11t2-r3"
+      string "Linux Context"
+      string "ws-p11t2-r3"
+   ]
+method call time=1796039928.802336 sender=:1.59 -> destination=org.kde.kglobalaccel serial=3 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=setForeignShortcut
+   array [
+      string "Linux Context"
+      string "linux-context-workspace-ws-p11t2-r3"
+      string "Linux Context"
+      string "ws-p11t2-r3"
+   ]
+   array [
+   ]
+signal time=1796039928.802572 sender=:1.0 -> destination=(null destination) serial=216 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=yourShortcutsChanged
+   array [
+      string "Linux Context"
+      string "linux-context-workspace-ws-p11t2-r3"
+      string "Linux Context"
+      string "ws-p11t2-r3"
+   ]
+   array [
+   ]
+method call time=1796039962.339609 sender=:1.69 -> destination=org.kde.kglobalaccel serial=5 path=/kglobalaccel; interface=org.kde.KGlobalAccel; member=allComponents

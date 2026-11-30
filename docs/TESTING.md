@@ -1487,3 +1487,37 @@ Evidência integral em `docs/evidence/p10-theme-a11y.md`, transcrição AT-SPI e
     22/22 em **19,85 s**; `ctest --preset release` → 22/22 em **17,12 s**.
   CI remoto: `https://github.com/NyaPuma/linux-context/actions/runs/46283717225`
   (`success`, 19/19 passos, `headSha=e8e2268`) — baseline anterior a esta fase, não reexecutado.
+
+## Fase 11, Task 2 — espelho de alteração externa do KGlobalAccel (2026-11-30)
+
+HEAD `3faa3be`, **sem alterações de código de produto**. Evidência manual integral, com
+comandos crus, PIDs, buses, action ids e teclas: `docs/evidence/p11-shortcut-external-change.md`.
+Não é alvo de CTest (decisão 4 do builder-check); o teste de seam da Task 1 continua no CTest.
+
+- **`virtual`**: `dbus-run-session` isolado com `kwin_wayland --virtual --output-count 2`
+  (KWin PID **8482**, bus `unix:path=/tmp/dbus-NOz3CpTFXT,...`), socket `p11-kwin`, XDG dirs e
+  config próprios. `allComponents` cru registado antes de qualquer acção da app; nenhum atalho
+  real do utilizador foi tocado.
+- **`virtual`**: o `GlobalShortcutManager` de produto (compilado no helper
+  `docs/evidence/p11-shortcut-probe.cpp`, mesmo componente `Linux Context`) registou
+  `Ctrl+Alt+Shift+F33` (`251658320`) para `ws-p11t2-r3`; read-back D-Bus `[251658320]` e
+  `allShortcutInfos` com o action id de 4 campos. `Ctrl+Alt+Shift+F40` não é tecla Qt válida
+  (`Key_unknown`), pelo que F33/F35 foram usadas.
+- **`virtual`**: `org.kde.KGlobalAccel.setForeignShortcut` chamado por ligação D-Bus independente
+  (`gdbus`, unique name `:1.53`) mudou a tecla para F35 (`251658322`); o `dbus-monitor` capturou
+  `yourShortcutsChanged` e o helper emitiu `shortcutChanged(id, 'Ctrl+Alt+Shift+F35')` e
+  `contextsChanged` sem polling e sem escrever no daemon. Repetido com lista de keys vazia:
+  daemon `(@ai [],)` e `shortcutChanged(id, '')` + `contextsChanged`.
+- **`unverified`**: o mesmo espelho por `org.kde.KGlobalAccel.setShortcut`. Com `flags=0`
+  (`Autoloading`) o daemon devolveu a tecla antiga; com `flags=4` (`NoAutoloading`) o valor no
+  daemon mudou mas nenhum sinal foi emitido e o helper não reagiu. Não se afirma que este método
+  espelha — apenas o valor no daemon foi observado (`virtual`).
+- **`unverified`**: estado interno do processo GUI real (PID **9434**), lançado com os mesmos
+  XDG dirs isolados e sem erros de runtime (`timeout`, exit 124). O canal observável foi o código
+  de produto compilado no helper, não a heap da GUI; sem `gdb`, AT-SPI fiável ou D-Bus de estado
+  da app nesta sessão.
+- Verificação: `cmake --build --preset dev` → `ninja: no work to do.`;
+  `ctest --preset dev --output-on-failure` → **22/22** em 20,21 s. O helper passou em
+  `clang-format --dry-run --Werror` e recompilou após a formatação.
+- Limite inalterado: `virtual` não é monitor físico nem `actual compositor verification`; dois
+  monitores físicos, escala mista, serial e topologia dinâmica continuam `unverified`.
