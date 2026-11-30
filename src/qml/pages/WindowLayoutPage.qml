@@ -42,6 +42,7 @@ Kirigami.Page {
                 Layout.fillHeight: true
                 title: ""
                 workspaceId: root.workspaceId
+                onCloseRequested: root.backRequested()
             }
         }
     }
