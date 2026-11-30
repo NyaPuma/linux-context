@@ -55,6 +55,7 @@ target_include_directories(plugin_tool PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(plugin_tool PRIVATE Qt6::Core)
 
 if(BUILD_TESTING)
+    find_package(Qt6 COMPONENTS QuickTest REQUIRED)
     add_subdirectory(tests)
 endif()
 
