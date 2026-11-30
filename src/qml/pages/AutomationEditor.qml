@@ -25,6 +25,9 @@ Kirigami.Page {
     property var variableKinds: ["Text", "Number", "Path"]
     property var conditionOps: ["Equals", "NotEquals", "IsSet", "IsUnset"]
     property var permissionNames: ["launch", "openUrl", "setDesktop"]
+    // Quando definido pela página wrapper, pré-selecciona este contexto; vazio mantém o ComboBox.
+    property string workspaceId: ""
+
     property string draftId: ""
     property string savedId: ""
     property string lastRunId: ""
@@ -35,6 +38,16 @@ Kirigami.Page {
 
     function selectedWorkspaceId() {
         return workspaceCombo.currentValue !== undefined ? workspaceCombo.currentValue : ""
+    }
+
+    function selectWorkspace() {
+        if (editor.workspaceId.length === 0) {
+            return
+        }
+        const index = workspaceCombo.indexOfValue(editor.workspaceId)
+        if (index >= 0) {
+            workspaceCombo.setCurrentIndex(index)
+        }
     }
 
     function triggerValue() {
@@ -929,7 +942,10 @@ Kirigami.Page {
         }
     }
 
+    onWorkspaceIdChanged: editor.selectWorkspace()
+
     Component.onCompleted: {
+        editor.selectWorkspace()
         editor.newSequence()
         editor.refreshSaved()
     }

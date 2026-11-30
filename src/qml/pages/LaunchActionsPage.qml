@@ -1,0 +1,48 @@
+import QtQuick
+import QtQuick.Controls as Controls
+import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
+import org.linuxcontext.app
+
+Kirigami.Page {
+    id: root
+    title: i18n("Acções do contexto")
+
+    property string workspaceId: ""
+
+    signal openContext(string workspaceId)
+    signal backRequested()
+
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: AppTheme.spacing
+
+        AppHeader {
+            Layout.fillWidth: true
+            title: root.title
+            subtitle: root.workspaceId.length > 0 ? i18n("Contexto seleccionado")
+                                                  : i18n("Escolhe o contexto na caixa do editor")
+
+            Controls.ToolButton {
+                text: i18n("Voltar")
+                icon.name: "go-previous"
+                activeFocusOnTab: true
+                onClicked: root.backRequested()
+                Accessible.name: text
+            }
+        }
+
+        Surface {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+
+            LaunchEditor {
+                id: editor
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                title: ""
+                workspaceId: root.workspaceId
+            }
+        }
+    }
+}
