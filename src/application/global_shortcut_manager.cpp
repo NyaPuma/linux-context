@@ -3,14 +3,20 @@
 #include <KGlobalAccel>
 #include <QAction>
 #include <QCoreApplication>
+#include <QDBusConnection>
+#include <QDBusServiceWatcher>
 #include <QKeySequence>
 #include <QSet>
 #include <QVariantMap>
 
 namespace {
 
+QString actionPrefix() {
+    return QStringLiteral("linux-context-workspace-");
+}
+
 QString actionName(const QString& workspaceId) {
-    return QStringLiteral("linux-context-workspace-") + workspaceId;
+    return actionPrefix() + workspaceId;
 }
 
 QString componentName() {
@@ -20,7 +26,22 @@ QString componentName() {
 
 } // namespace
 
-GlobalShortcutManager::GlobalShortcutManager(QObject* parent) : QObject(parent) {}
+GlobalShortcutManager::GlobalShortcutManager(QObject* parent, const QString& daemonService)
+    : QObject(parent), m_daemonWatcher(daemonService, QDBusConnection::sessionBus(),
+                                       QDBusServiceWatcher::WatchForRegistration) {
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (bus.isConnected()) {
+        for (const QString& signal :
+             {QStringLiteral("yourShortcutGotChanged"), QStringLiteral("yourShortcutsChanged")}) {
+            bus.connect(daemonService, QStringLiteral("/kglobalaccel"),
+                        QStringLiteral("org.kde.KGlobalAccel"), signal, this,
+                        SLOT(onDaemonShortcutChanged(QStringList)));
+        }
+    }
+    // O daemon pode arrancar depois da app: nesse caso não há sinal a receber.
+    connect(&m_daemonWatcher, &QDBusServiceWatcher::serviceRegistered, this,
+            &GlobalShortcutManager::refreshShortcuts);
+}
 
 GlobalShortcutManager::~GlobalShortcutManager() {
     // Não desregistar aqui: a destruição da QAction usa o SetInactive do KGlobalAccel e preserva
@@ -193,6 +214,59 @@ void GlobalShortcutManager::sync(const QStringList& workspaceIds) {
     }
     if (changed) {
         Q_EMIT contextsChanged();
+    }
+}
+
+void GlobalShortcutManager::refreshShortcuts() {
+    QHash<QString, QString> mirrored;
+    for (auto it = m_actions.constBegin(); it != m_actions.constEnd(); ++it) {
+        mirrored.insert(it.key(), QString());
+        for (const QKeySequence& stored : storedShortcut(it.value())) {
+            if (!stored.isEmpty()) {
+                mirrored.insert(it.key(), stored.toString(QKeySequence::PortableText));
+                break;
+            }
+        }
+    }
+
+    QSet<QString> seen;
+    bool duplicate = false;
+    for (auto it = mirrored.constBegin(); it != mirrored.constEnd(); ++it) {
+        if (it.value().isEmpty()) {
+            continue;
+        }
+        if (seen.contains(it.value())) {
+            duplicate = true;
+        }
+        seen.insert(it.value());
+    }
+
+    bool changed = false;
+    for (auto it = mirrored.constBegin(); it != mirrored.constEnd(); ++it) {
+        if (m_sequences.value(it.key()) == it.value()) {
+            continue;
+        }
+        m_sequences.insert(it.key(), it.value());
+        Q_EMIT shortcutChanged(it.key(), it.value());
+        changed = true;
+    }
+    if (changed) {
+        Q_EMIT contextsChanged();
+    }
+    // O daemon é a verdade: mantemos o valor espelhado e não apagamos a entrada. Também não
+    // limpamos m_errorMessage — pode pertencer a um setShortcut em curso.
+    if (duplicate) {
+        setError(QStringLiteral("Sequências guardadas em conflito com outro contexto; valores do "
+                                "KGlobalAccel espelhados."));
+    }
+}
+
+void GlobalShortcutManager::onDaemonShortcutChanged(const QStringList& actionIds) {
+    for (const QString& actionId : actionIds) {
+        if (actionId.startsWith(actionPrefix())) {
+            refreshShortcuts();
+            return;
+        }
     }
 }
 

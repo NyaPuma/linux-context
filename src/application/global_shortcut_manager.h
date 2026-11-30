@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QDBusServiceWatcher>
 #include <QHash>
 #include <QList>
 #include <QObject>
@@ -15,7 +16,9 @@ class GlobalShortcutManager : public QObject {
     Q_PROPERTY(QString errorMessage READ errorMessage NOTIFY errorMessageChanged)
 
   public:
-    explicit GlobalShortcutManager(QObject* parent = nullptr);
+    explicit GlobalShortcutManager(
+        QObject* parent = nullptr,
+        const QString& daemonService = QStringLiteral("org.kde.kglobalaccel"));
     ~GlobalShortcutManager() override;
 
     [[nodiscard]] QStringList workspaceIds() const;
@@ -27,6 +30,7 @@ class GlobalShortcutManager : public QObject {
     bool setShortcut(const QString& workspaceId, const QString& sequence);
     bool clearShortcut(const QString& workspaceId);
     void sync(const QStringList& workspaceIds);
+    void refreshShortcuts();
     // Remove as sequências de todos os contextos, mas mantém os QAction. Só para testes:
     // remoção/arquivação em produção usa sync()/removeAction().
     void unregisterAll();
@@ -47,10 +51,14 @@ class GlobalShortcutManager : public QObject {
     virtual void autoloadShortcut(QAction* action);
     virtual void removeStoredShortcuts(QAction* action);
 
+  private Q_SLOTS:
+    void onDaemonShortcutChanged(const QStringList& actionIds);
+
   private:
     void removeAction(const QString& workspaceId);
     void setError(const QString& message);
 
+    QDBusServiceWatcher m_daemonWatcher;
     QHash<QString, QAction*> m_actions;
     QHash<QString, QMetaObject::Connection> m_triggerConnections;
     QHash<QString, QString> m_sequences;

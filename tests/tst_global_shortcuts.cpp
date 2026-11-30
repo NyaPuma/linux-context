@@ -2,7 +2,10 @@
 
 #include <QAction>
 #include <QCoreApplication>
+#include <QDBusConnection>
 #include <QDBusInterface>
+#include <QDBusMessage>
+#include <QDBusMetaType>
 #include <QDBusObjectPath>
 #include <QDBusReply>
 #include <QHash>
@@ -41,10 +44,21 @@ bool liveGlobalAccelAvailable() {
 }
 
 // Costura de registo/leitura em memória: os casos que não dependem do daemon correm sem ele.
-class SeamManager final : public GlobalShortcutManager {
+class SeamManager : public GlobalShortcutManager {
   public:
+    explicit SeamManager(const QString& daemonService = QStringLiteral("org.kde.kglobalaccel"))
+        : GlobalShortcutManager(nullptr, daemonService) {}
+
     bool externalConflict = false;
     bool keepsNothing = false;
+    int removeCalls = 0;
+
+    void setStoredSequence(const QString& actionObjectName, const QKeySequence& sequence) {
+        store().insert(actionObjectName, {sequence});
+    }
+    [[nodiscard]] QString storedSequence(const QString& actionObjectName) const {
+        return store().value(actionObjectName).value(0).toString(QKeySequence::PortableText);
+    }
 
   protected:
     [[nodiscard]] bool isGlobalShortcutAvailable(const QKeySequence&,
@@ -62,6 +76,7 @@ class SeamManager final : public GlobalShortcutManager {
     }
     void autoloadShortcut(QAction*) override {}
     void removeStoredShortcuts(QAction* action) override {
+        ++removeCalls;
         store().remove(action->objectName());
     }
 
@@ -90,6 +105,9 @@ class GlobalShortcutsTest final : public QObject {
     void restoredShortcutPersistsWithoutConflict();
     void syncRemovesMissingAndArchived();
     void emptySequenceRejected();
+    void externalKeyRemovalIsMirroredWithoutWritingDaemon();
+    void externalDuplicateIsMirroredAndReported();
+    void daemonSignalsDriveExternalSync();
 };
 
 void GlobalShortcutsTest::registerReadChangeClear() {
@@ -315,6 +333,101 @@ void GlobalShortcutsTest::emptySequenceRejected() {
     QVERIFY(!manager.setShortcut(id, QString()));
     QVERIFY(!manager.setShortcut(id, QStringLiteral("Ctrl+Alt+NotAKey")));
     QCOMPARE(manager.shortcut(id), canonical(sequence(28)));
+}
+
+void GlobalShortcutsTest::externalKeyRemovalIsMirroredWithoutWritingDaemon() {
+    SeamManager manager;
+    const auto cleanup = qScopeGuard([&manager]() { manager.unregisterAll(); });
+    const QString id = uniqueWorkspaceId();
+    manager.sync({id});
+    QVERIFY(manager.setShortcut(id, sequence(34)));
+    QCOMPARE(manager.shortcut(id), canonical(sequence(34)));
+
+    QSignalSpy changedSpy(&manager, &GlobalShortcutManager::shortcutChanged);
+    QSignalSpy contextsSpy(&manager, &GlobalShortcutManager::contextsChanged);
+    manager.keepsNothing = true; // o daemon limpou a tecla
+
+    manager.refreshShortcuts();
+    QVERIFY(manager.shortcut(id).isEmpty());
+    QCOMPARE(changedSpy.count(), 1);
+    QCOMPARE(changedSpy.at(0).at(0).toString(), id);
+    QCOMPARE(changedSpy.at(0).at(1).toString(), QString());
+    QCOMPARE(contextsSpy.count(), 1);
+    QCOMPARE(manager.removeCalls, 0);
+
+    manager.refreshShortcuts();
+    QCOMPARE(changedSpy.count(), 1);
+    QCOMPARE(contextsSpy.count(), 1);
+    QCOMPARE(manager.removeCalls, 0);
+}
+
+void GlobalShortcutsTest::externalDuplicateIsMirroredAndReported() {
+    SeamManager manager;
+    const auto cleanup = qScopeGuard([&manager]() { manager.unregisterAll(); });
+    const QString first = uniqueWorkspaceId();
+    const QString second = uniqueWorkspaceId();
+    manager.sync({first, second});
+    QVERIFY(manager.setShortcut(first, sequence(34)));
+
+    manager.setStoredSequence(actionName(first), QKeySequence(sequence(35)));
+    manager.setStoredSequence(actionName(second), QKeySequence(sequence(35)));
+
+    QSignalSpy changedSpy(&manager, &GlobalShortcutManager::shortcutChanged);
+    manager.refreshShortcuts();
+    QCOMPARE(manager.shortcut(first), canonical(sequence(35)));
+    QCOMPARE(manager.shortcut(second), canonical(sequence(35)));
+    QVERIFY(manager.errorMessage().contains(QStringLiteral("conflito")));
+    QCOMPARE(changedSpy.count(), 2);
+    QCOMPARE(manager.removeCalls, 0);
+    QCOMPARE(manager.storedSequence(actionName(first)), canonical(sequence(35)));
+    QCOMPARE(manager.storedSequence(actionName(second)), canonical(sequence(35)));
+}
+
+void GlobalShortcutsTest::daemonSignalsDriveExternalSync() {
+    const QString service = QStringLiteral("org.kde.kglobalaccel.tst-") +
+                            QUuid::createUuid().toString(QUuid::WithoutBraces);
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    QVERIFY(bus.isConnected());
+    QVERIFY(bus.registerService(service));
+    const auto unregister = qScopeGuard([&bus, &service]() { bus.unregisterService(service); });
+
+    SeamManager manager(service);
+    const QString id = uniqueWorkspaceId();
+    manager.sync({id});
+    QVERIFY(manager.setShortcut(id, sequence(34)));
+
+    const auto emitChange = [&bus](const QString& member, const QString& actionId) {
+        QDBusMessage signal = QDBusMessage::createSignal(
+            QStringLiteral("/kglobalaccel"), QStringLiteral("org.kde.KGlobalAccel"), member);
+        signal << QStringList{actionId};
+        if (member == QStringLiteral("yourShortcutGotChanged")) {
+            signal << QVariant::fromValue(QList<int>{});
+        } else {
+            qDBusRegisterMetaType<QList<QList<int>>>();
+            signal << QVariant::fromValue(QList<QList<int>>{});
+        }
+        return bus.send(signal);
+    };
+
+    QSignalSpy changedSpy(&manager, &GlobalShortcutManager::shortcutChanged);
+    manager.setStoredSequence(actionName(id), QKeySequence(sequence(35)));
+    QVERIFY2(emitChange(QStringLiteral("yourShortcutGotChanged"), actionName(id)),
+             "envio do sinal yourShortcutGotChanged");
+    QTRY_COMPARE(changedSpy.count(), 1);
+    QCOMPARE(manager.shortcut(id), canonical(sequence(35)));
+
+    manager.setStoredSequence(actionName(id), QKeySequence(sequence(33)));
+    QVERIFY2(emitChange(QStringLiteral("yourShortcutsChanged"), QStringLiteral("outro-componente")),
+             "envio do sinal filtrado");
+    QTest::qWait(100);
+    QCOMPARE(changedSpy.count(), 1);
+    QCOMPARE(manager.shortcut(id), canonical(sequence(35)));
+
+    QVERIFY2(emitChange(QStringLiteral("yourShortcutsChanged"), actionName(id)),
+             "envio do sinal yourShortcutsChanged");
+    QTRY_COMPARE(changedSpy.count(), 2);
+    QCOMPARE(manager.shortcut(id), canonical(sequence(33)));
+    QCOMPARE(manager.removeCalls, 0);
 }
 
 QTEST_MAIN(GlobalShortcutsTest)
