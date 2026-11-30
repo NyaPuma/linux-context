@@ -1,0 +1,350 @@
+import QtQuick
+import QtQuick.Controls as Controls
+import QtQuick.Dialogs as Dialogs
+import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
+import org.linuxcontext.app
+
+Kirigami.Page {
+    id: root
+    title: i18n("Os teus contextos")
+
+    property string workspaceId: ""
+
+    signal openContext(string workspaceId)
+    signal openContexts()
+    signal openSection(string section, string workspaceId)
+    signal backRequested()
+
+    property bool gridView: settingsModel.viewMode === "Grid"
+    property bool favoritesOnly: false
+    property string tagFilter: ""
+    property string searchText: searchField.text
+    property real cardWidth: root.gridView
+                             ? Math.max(Kirigami.Units.gridUnit * 18,
+                                        (cards.width - AppTheme.spacing) / 2)
+                             : cards.width
+
+    function activate(id) {
+        if (settingsModel.confirmBeforeActivate) {
+            previewDialog.openFor(id, true)
+        } else {
+            activationService.activateWorkspace(id)
+            resultsDialog.open()
+        }
+    }
+
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: AppTheme.spacing
+
+        AppHeader {
+            Layout.fillWidth: true
+            title: root.title
+            subtitle: i18n("Organiza o teu ambiente de trabalho")
+
+            Controls.ToolButton {
+                text: root.gridView ? i18n("Lista") : i18n("Grelha")
+                icon.name: root.gridView ? "view-list-details" : "view-grid"
+                activeFocusOnTab: true
+                onClicked: root.gridView = !root.gridView
+                Accessible.name: text
+            }
+
+            Controls.ToolButton {
+                text: i18n("Voltar")
+                icon.name: "go-previous"
+                activeFocusOnTab: true
+                onClicked: root.backRequested()
+                Accessible.name: text
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: AppTheme.tightSpacing
+
+            SearchField {
+                id: searchField
+                Layout.fillWidth: true
+                placeholderText: i18n("Pesquisar contextos...")
+                onTextChanged: workspaceModel.setSearchFilter(text)
+            }
+
+            Controls.TextField {
+                id: tagField
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 10
+                placeholderText: i18n("Filtrar por etiqueta")
+                onTextChanged: root.tagFilter = text
+                Accessible.name: i18n("Filtrar por etiqueta")
+            }
+
+            Controls.CheckBox {
+                text: i18n("Favoritos")
+                checked: root.favoritesOnly
+                onToggled: root.favoritesOnly = checked
+                activeFocusOnTab: true
+                Accessible.name: text
+            }
+
+            Controls.CheckBox {
+                text: i18n("Arquivados")
+                checked: workspaceModel.showArchived
+                onToggled: workspaceModel.showArchived = checked
+                activeFocusOnTab: true
+                Accessible.name: text
+            }
+
+            Controls.Button {
+                id: createButton
+                text: i18n("Novo contexto")
+                icon.name: "list-add"
+                activeFocusOnTab: true
+                onClicked: createDialog.openForCreate()
+                Accessible.name: text
+            }
+
+            Controls.Button {
+                text: i18n("Importar")
+                icon.name: "document-open"
+                activeFocusOnTab: true
+                onClicked: importDialog.open()
+                Accessible.name: text
+            }
+        }
+
+        StatusBadge {
+            Layout.fillWidth: true
+            visible: workspaceModel.errorMessage.length > 0
+            text: workspaceModel.errorMessage
+            severity: "error"
+        }
+
+        StatusBadge {
+            Layout.fillWidth: true
+            visible: workspaceModel.statusMessage.length > 0
+            text: workspaceModel.statusMessage
+            severity: "success"
+        }
+
+        StatusBadge {
+            Layout.fillWidth: true
+            visible: activationService.layoutStatus.length > 0
+            text: activationService.layoutStatus
+            severity: activationService.layoutStatus.startsWith(i18n("Falha")) ? "error"
+                                                                              : "success"
+        }
+
+        StatusBadge {
+            Layout.fillWidth: true
+            visible: activationService.layoutProgress.length > 0
+            text: activationService.layoutProgress
+            severity: "info"
+        }
+
+        Controls.ScrollView {
+            id: cardsScroll
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+            visible: workspaceModel.count > 0
+            Accessible.name: i18n("Lista de contextos")
+
+            Flow {
+                id: cards
+                width: cardsScroll.availableWidth
+                height: childrenRect.height
+                spacing: AppTheme.spacing
+
+                Repeater {
+                    model: workspaceModel
+
+                    delegate: ContextCard {
+                        required property string workspaceId
+                        required property string name
+                        required property string description
+                        required property string iconName
+                        required property string accentColor
+                        required property var tags
+                        required property bool favorite
+                        required property bool archived
+
+                        width: root.cardWidth
+                        visible: (!root.favoritesOnly || favorite)
+                                 && (root.tagFilter.length === 0
+                                     || tags.join(", ").toLowerCase().includes(root.tagFilter.toLowerCase()))
+
+                        onClicked: root.openContext(workspaceId)
+
+                        menuItems: [
+                            Controls.MenuItem {
+                                text: i18n("Abrir contexto")
+                                icon.name: "document-open"
+                                activeFocusOnTab: true
+                                Accessible.name: text
+                                onTriggered: root.openContext(workspaceId)
+                            },
+                            Controls.MenuItem {
+                                text: i18n("Activar contexto")
+                                icon.name: "system-run"
+                                activeFocusOnTab: true
+                                Accessible.name: text
+                                onTriggered: root.activate(workspaceId)
+                            },
+                            Controls.MenuItem {
+                                text: i18n("Capturar janelas")
+                                icon.name: "window-new"
+                                activeFocusOnTab: true
+                                Accessible.name: text
+                                onTriggered: activationService.captureWorkspaceLayout(workspaceId)
+                            },
+                            Controls.MenuItem {
+                                text: i18n("Repor janelas")
+                                icon.name: "edit-undo"
+                                activeFocusOnTab: true
+                                Accessible.name: text
+                                onTriggered: activationService.restoreWorkspaceLayout(workspaceId)
+                            },
+                            Controls.MenuItem {
+                                text: favorite ? i18n("Remover dos favoritos") : i18n("Adicionar aos favoritos")
+                                icon.name: favorite ? "star" : "star-outline"
+                                activeFocusOnTab: true
+                                Accessible.name: text
+                                onTriggered: workspaceModel.toggleFavorite(workspaceId)
+                            },
+                            Controls.MenuItem {
+                                text: i18n("Duplicar")
+                                icon.name: "edit-copy"
+                                activeFocusOnTab: true
+                                Accessible.name: text
+                                onTriggered: workspaceModel.duplicateWorkspace(workspaceId)
+                            },
+                            Controls.MenuItem {
+                                text: archived ? i18n("Restaurar") : i18n("Arquivar")
+                                icon.name: archived ? "edit-undo" : "archive"
+                                activeFocusOnTab: true
+                                Accessible.name: text
+                                onTriggered: workspaceModel.archiveWorkspace(workspaceId, !archived)
+                            },
+                            Controls.MenuItem {
+                                enabled: root.searchText.length === 0 && !workspaceModel.showArchived
+                                text: i18n("Subir")
+                                icon.name: "go-up"
+                                activeFocusOnTab: true
+                                Accessible.name: text
+                                onTriggered: workspaceModel.moveWorkspace(workspaceId, -1)
+                            },
+                            Controls.MenuItem {
+                                enabled: root.searchText.length === 0 && !workspaceModel.showArchived
+                                text: i18n("Descer")
+                                icon.name: "go-down"
+                                activeFocusOnTab: true
+                                Accessible.name: text
+                                onTriggered: workspaceModel.moveWorkspace(workspaceId, 1)
+                            },
+                            Controls.MenuItem {
+                                text: i18n("Editar")
+                                icon.name: "document-edit"
+                                activeFocusOnTab: true
+                                Accessible.name: text
+                                onTriggered: editDialog.openFor(workspaceId, name, description,
+                                                                tags, iconName, accentColor)
+                            },
+                            Controls.MenuItem {
+                                text: i18n("Exportar")
+                                icon.name: "document-save-as"
+                                activeFocusOnTab: true
+                                Accessible.name: text
+                                onTriggered: {
+                                    exportDialog.workspaceId = workspaceId
+                                    exportDialog.open()
+                                }
+                            },
+                            Controls.MenuItem {
+                                text: i18n("Pré-visualizar acções")
+                                icon.name: "view-list-details"
+                                activeFocusOnTab: true
+                                Accessible.name: text
+                                onTriggered: previewDialog.openFor(workspaceId, false)
+                            },
+                            Controls.MenuItem {
+                                text: i18n("Editar disposição")
+                                icon.name: "document-edit"
+                                activeFocusOnTab: true
+                                Accessible.name: text
+                                onTriggered: root.openSection("layout", workspaceId)
+                            },
+                            Controls.MenuItem {
+                                text: i18n("Remover")
+                                icon.name: "edit-delete"
+                                activeFocusOnTab: true
+                                Accessible.name: text
+                                onTriggered: removeDialog.openFor(workspaceId, name)
+                            }
+                        ]
+                    }
+                }
+            }
+        }
+
+        EmptyState {
+            Layout.fillWidth: true
+            visible: workspaceModel.count === 0
+            title: root.searchText.length > 0 ? i18n("Nenhum contexto corresponde à pesquisa.")
+                                               : i18n("Ainda não existem contextos")
+            message: root.searchText.length > 0 ? ""
+                                                : i18n("Cria o primeiro contexto para começares a organizar o teu trabalho.")
+            actionText: root.searchText.length > 0 ? "" : i18n("Novo contexto")
+            onActionTriggered: createDialog.openForCreate()
+        }
+
+        Controls.Label {
+            Layout.fillWidth: true
+            text: i18n("Os contextos podem ser editados, duplicados, ordenados, marcados como favoritos, arquivados, pesquisados, importados, exportados e activados. A captura e reposição de janelas funcionam em Plasma Wayland com KWin 6 e backend validado; noutros ambientes são recusadas com estado explícito.")
+            color: AppTheme.textSecondary
+            font.pixelSize: AppTheme.captionFontSize
+            wrapMode: Text.WordWrap
+            Accessible.name: text
+        }
+    }
+
+    ContextEditorDialog {
+        id: createDialog
+    }
+
+    ContextEditorDialog {
+        id: editDialog
+    }
+
+    RemoveContextDialog {
+        id: removeDialog
+    }
+
+    ActivationPreviewDialog {
+        id: previewDialog
+        onActivationConfirmed: function(id) {
+            activationService.activateWorkspace(id)
+            resultsDialog.open()
+        }
+    }
+
+    ActivationResultsDialog {
+        id: resultsDialog
+    }
+
+    Dialogs.FileDialog {
+        id: importDialog
+        title: i18n("Importar contexto")
+        nameFilters: [i18n("Ficheiros JSON (*.json)")]
+        onAccepted: workspaceModel.importWorkspaceFromFile(selectedFile)
+    }
+
+    Dialogs.FileDialog {
+        id: exportDialog
+        title: i18n("Exportar contexto")
+        fileMode: Dialogs.FileDialog.SaveFile
+        nameFilters: [i18n("Ficheiros JSON (*.json)")]
+        property string workspaceId: ""
+        onAccepted: workspaceModel.exportWorkspaceToFile(exportDialog.workspaceId, selectedFile)
+    }
+}

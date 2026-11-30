@@ -33,7 +33,7 @@ target_include_directories(tst_layout_editor
 
 target_compile_definitions(tst_layout_editor
     PRIVATE
-        P11_QML_DIR=\"${CMAKE_SOURCE_DIR}/src/qml\"
+        P11_QML_DIR=\"${CMAKE_SOURCE_DIR}/src/qml/pages\"
 )
 
 target_link_libraries(tst_layout_editor

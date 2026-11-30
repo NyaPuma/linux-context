@@ -71,11 +71,19 @@ set_source_files_properties(qml/theme/AppTheme.qml PROPERTIES QT_QML_SINGLETON_T
 ecm_target_qml_sources(linux-context
     SOURCES
         qml/Main.qml
-        qml/LaunchEditor.qml
-        qml/Preferences.qml
-        qml/AutomationEditor.qml
-        qml/LayoutEditor.qml
-        qml/Plugins.qml
+        qml/pages/OverviewPage.qml
+        qml/pages/ContextsPage.qml
+        qml/pages/ContextOverviewPage.qml
+        qml/pages/LaunchActionsPage.qml
+        qml/pages/WindowLayoutPage.qml
+        qml/pages/AutomationsPage.qml
+        qml/pages/PluginsPage.qml
+        qml/pages/PreferencesPage.qml
+        qml/pages/LaunchEditor.qml
+        qml/pages/Preferences.qml
+        qml/pages/AutomationEditor.qml
+        qml/pages/LayoutEditor.qml
+        qml/pages/Plugins.qml
         qml/theme/AppTheme.qml
         qml/components/Surface.qml
         qml/components/AppHeader.qml

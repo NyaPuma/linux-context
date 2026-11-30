@@ -8,8 +8,21 @@ Kirigami.Page {
     title: i18n("Acções do contexto")
 
     property string editingId: ""
+    // Quando definido pela página wrapper, pré-selecciona este contexto; vazio mantém o ComboBox.
+    property string workspaceId: ""
+
     property var typeIds: ["application", "file", "url"]
     property var typeNames: [i18n("Aplicação (.desktop)"), i18n("Ficheiro ou pasta"), i18n("URL")]
+
+    function selectWorkspace() {
+        if (editor.workspaceId.length === 0) {
+            return
+        }
+        const index = workspaceCombo.indexOfValue(editor.workspaceId)
+        if (index >= 0) {
+            workspaceCombo.setCurrentIndex(index)
+        }
+    }
 
     function selectedWorkspaceId() {
         return workspaceCombo.currentValue !== undefined ? workspaceCombo.currentValue : ""
@@ -297,5 +310,10 @@ Kirigami.Page {
         }
     }
 
-    Component.onCompleted: editor.refresh()
+    onWorkspaceIdChanged: editor.selectWorkspace()
+
+    Component.onCompleted: {
+        editor.selectWorkspace()
+        editor.refresh()
+    }
 }
