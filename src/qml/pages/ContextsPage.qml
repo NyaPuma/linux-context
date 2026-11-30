@@ -101,23 +101,28 @@ Kirigami.Page {
             }
         }
 
-        RowLayout {
+        Flow {
+            id: filterBar
+            objectName: "filterBar"
             Layout.fillWidth: true
             spacing: AppTheme.tightSpacing
 
             SearchField {
                 id: searchField
-                Layout.fillWidth: true
+                width: Math.min(filterBar.width, Kirigami.Units.gridUnit * 24)
                 placeholderText: i18n("Pesquisar contextos...")
+                Accessible.name: i18n("Pesquisar contextos")
                 onTextChanged: workspaceModel.setSearchFilter(text)
             }
 
             Controls.TextField {
                 id: tagField
-                Layout.preferredWidth: Kirigami.Units.gridUnit * 10
+                width: Kirigami.Units.gridUnit * 10
                 placeholderText: i18n("Filtrar por etiqueta")
                 onTextChanged: root.tagFilter = text
+                activeFocusOnTab: true
                 Accessible.name: i18n("Filtrar por etiqueta")
+                Accessible.description: i18n("Mostra apenas contextos com a etiqueta indicada")
             }
 
             Controls.CheckBox {
@@ -126,6 +131,7 @@ Kirigami.Page {
                 onToggled: root.favoritesOnly = checked
                 activeFocusOnTab: true
                 Accessible.name: text
+                Accessible.description: i18n("Mostra apenas contextos favoritos")
             }
 
             Controls.CheckBox {
@@ -134,6 +140,7 @@ Kirigami.Page {
                 onToggled: workspaceModel.showArchived = checked
                 activeFocusOnTab: true
                 Accessible.name: text
+                Accessible.description: i18n("Inclui contextos arquivados na lista")
             }
 
             Controls.Button {
