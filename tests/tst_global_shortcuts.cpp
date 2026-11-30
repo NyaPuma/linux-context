@@ -44,7 +44,7 @@ bool liveGlobalAccelAvailable() {
 }
 
 // Costura de registo/leitura em memória: os casos que não dependem do daemon correm sem ele.
-class SeamManager : public GlobalShortcutManager {
+class SeamManager final : public GlobalShortcutManager {
   public:
     explicit SeamManager(const QString& daemonService = QStringLiteral("org.kde.kglobalaccel"))
         : GlobalShortcutManager(nullptr, daemonService) {}

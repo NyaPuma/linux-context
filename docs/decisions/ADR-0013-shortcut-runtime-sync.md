@@ -3,7 +3,7 @@
 - Estado: aceite
 - Data: 2026-11-30
 - Relacionado: design e plano em `docs/superpowers/specs/2026-11-30-hardware-and-api-design.md`
-  (decisões de implementação 1–2 e builder-check 2–4), ADR-0010, ADR-0012, `docs/ROADMAP.md`
+  (decisões de implementação 1–2 e builder-check 2–3), ADR-0010, ADR-0012, `docs/ROADMAP.md`
 
 ## Contexto
 
@@ -45,4 +45,5 @@ de UI.
 - A confirmação de activação continua em `Main.qml:activateWorkspace()`; o handler nunca activa
   um workspace.
 - A verificação manual com `kglobalacceld` real e `setShortcut` desde processo independente fica
-  fora do CTest (builder-check 4), por risco de interferir com atalhos do utilizador.
+  fora do CTest (builder-check 4, diferido para a Task 2), por risco de interferir com atalhos do
+  utilizador.
