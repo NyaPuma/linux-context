@@ -1,8 +1,8 @@
 # Testes e validação
 
 > As secções de evidência mais recentes ficam no fim deste ficheiro: Fase 9 (Task 7), Fase 10
-> (Tasks 5–9) e Fase 11 (Tasks 1–5). As secções anteriores são o histórico das fases 0–6; a QA
-> final da Fase 6 está na secção «Fase 6 — conclusão da extensibilidade».
+> (Tasks 5–9), Fase 11 (Tasks 1–5), Fase 12 e Fase 13. As secções anteriores são o histórico
+> das fases 0–6; a QA final da Fase 6 está na secção «Fase 6 — conclusão da extensibilidade».
 
 ## Camadas de teste
 
@@ -1618,3 +1618,48 @@ regra de negócio foi duplicada no QML de teste e não há pixel-diff.
   1600x900 e 600x700, estados vazios/erro, foco/teclado, todas as páginas) não verificada
   visualmente por este agente (modelo sem entrada de imagem; AT-SPI não expôs árvore).
   Evidência visual completa deve ser confirmada por um humano na sessão Wayland.
+
+## Fase 13 — consolidação da experiência de utilização (validação, 2026-11-30)
+
+Worktree: `phase13-ux-consolidation`, HEAD `2916068` (código Tasks 1-6 já presente; esta task
+regista validação e documentação). Ambiente: CachyOS, Plasma Wayland (`XDG_SESSION_TYPE=wayland`,
+`WAYLAND_DISPLAY=wayland-1`, `XDG_CURRENT_DESKTOP=KDE`).
+
+### Comandos executados
+
+```text
+cmake --preset dev && cmake --build --preset dev -j4 && ctest --preset dev --output-on-failure
+  exit 0; build dev concluído; 100% tests passed, 24/24; Total Test time (real) = 23.74 sec
+
+cmake --preset release && cmake --build --preset release -j4 && ctest --preset release --output-on-failure
+  exit 0; build release concluído; 100% tests passed, 24/24; Total Test time (real) = 23.46 sec
+
+find src/qml -name '*.qml' -print0 | xargs -0 /usr/lib/qt6/bin/qmllint
+  exit 0; 0 erros reportados ("Error:" count = 0); avisos existentes (unqualified access / imports opcionais), sem regressão de erro
+
+git diff --check
+  exit 0 (antes da adição de docs/capturas desta task)
+```
+
+### Evidência visual (Plasma Wayland real)
+
+`grim` falha nesta sessão (`compositor doesn't support the screen capture protocol`); capturas
+obtidas com `spectacle -a -b -n -o` (janela activa). App lançado com `XDG_DATA_HOME`/`XDG_CONFIG_HOME`
+isolados; logs sem erros/avisos críticos.
+
+| Captura | O que mostra | Grau |
+|---|---|---|
+| `docs/screenshots/phase13-overview-dark.png` | Visão geral, Dark/Comfortable, dados vazios | `actual compositor verification` (limitado) |
+| `docs/screenshots/phase13-overview-light.png` | Visão geral, Light/Comfortable, dados vazios | `actual compositor verification` (limitado) |
+| `docs/screenshots/phase13-overview-compact-dark.png` | Visão geral, Dark/Compact, dados vazios | `actual compositor verification` (limitado) |
+| `docs/screenshots/phase13-overview-populated-dark.png` | Visão geral, Dark/Comfortable, Grid, 2 contextos semeados (1 favorito) | `actual compositor verification` (limitado) |
+
+### Não verificado (`unverified`)
+
+- Capturas de páginas principais além da Visão geral (Contextos, Plugins, Preferências, Resumo/Aplicações/Disposição/Automatizações de contexto): sem automação GUI fiável nesta sessão.
+- Estados de erro e diálogos forçados por interação (remoção, activar, import/export inválido): não exercitados visualmente.
+- Matriz de responsividade (1280x800, 900x700, 620x600, 560x480) e escala 150%: não capturada.
+- Navegação por teclado, foco visível, ordem de tabulação e AT-SPI na UI consolidada: não inspecionados nesta task; QuickTests cobrem parte do comportamento.
+- System theme, mudança de tema em runtime, e todos os estados vazios/filtrados nas páginas: não capturados.
+
+Estas lacunas são documentadas; não são apresentadas como verificação visual completa.

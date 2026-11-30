@@ -86,3 +86,24 @@ tema escuro, escala 150 %, navegação por setas/Enter dentro do menu nem todas 
 (nomes/estados e ordem de `Tab`, que ficaram apenas nos relatórios da Task 2). A Task 1 não conseguiu
 capturar a página de Preferências com os atalhos globais porque `grim` falha nesta sessão. Ver
 `docs/TESTING.md` e ADR-0010.
+
+## Fase 13 — consolidação UX (2026-11-30)
+
+Capturas obtidas em sessão **Plasma Wayland real** (`grim` continua sem protocolo; usado
+`spectacle -a -b -n -o`), com `XDG_DATA_HOME`/`XDG_CONFIG_HOME` isolados e o binário
+`build/dev/bin/linux-context` do worktree `phase13-ux-consolidation`.
+
+| Ficheiro | Estado verificado |
+|---|---|
+| `phase13-overview-dark.png` | Visão geral, tema `Dark`, densidade `Comfortable`, dados isolados vazios: shell da Fase 12/13 com sidebar e estado vazio. |
+| `phase13-overview-light.png` | Visão geral, tema `Light` explícito, densidade `Comfortable`, dados isolados vazios. |
+| `phase13-overview-compact-dark.png` | Visão geral, tema `Dark`, densidade `Compact`, dados isolados vazios. |
+| `phase13-overview-populated-dark.png` | Visão geral, tema `Dark`, densidade `Comfortable`, `viewMode=Grid`, dois contextos semeados no SQLite isolado (um favorito). |
+
+**Não verificado nesta task (unverified):** navegação completa por todas as páginas principais em
+captura (Contextos, Plugins, Preferências, editores de contexto), estados de erro/diálogos
+forçados por interação, validação visual de responsividade em 1280x800/900x700/620x600/560x480 e
+150%, navegação por teclado/foco visível, e inspeção AT-SPI. Motivo: validação feita por agente
+sem automação GUI fiável neste ambiente (sem kwin-mcp; `grim` sem protocolo; sem driver de
+interação Wayland integrado nesta sessão). Os testes QuickTest/CTest e qmllint cobrem
+comportamento, não substituem inspeção visual completa.
