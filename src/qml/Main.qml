@@ -38,11 +38,15 @@ Kirigami.ApplicationWindow {
     }
 
     function openSection(section) {
+        if (section === "context")
+            return
+        const next = { section: section, contextSection: root.activeContextSection, workspaceId: root.selectedWorkspaceId }
+        if (root.isSameNavDest(root.currentNavDest(), next))
+            return
+        root.pushNav(root.currentNavDest())
         root.activeSection = section
-        if (section !== "context") {
-            sidebarDrawer.close()
-            contentStack.replace(null, pageForSection(section), stackProps(section))
-        }
+        sidebarDrawer.close()
+        contentStack.replace(null, pageForSection(section), stackProps(section))
     }
 
     function openContextSection(section, workspaceId) {
@@ -52,6 +56,12 @@ Kirigami.ApplicationWindow {
             root.clearSelectionToContexts()
             return
         }
+        const next = { section: "context", contextSection: section, workspaceId: root.selectedWorkspaceId }
+        if (root.isSameNavDest(root.currentNavDest(), next)) {
+            sidebarDrawer.close()
+            return
+        }
+        root.pushNav(root.currentNavDest())
         root.activeSection = "context"
         root.activeContextSection = section
         sidebarDrawer.close()
@@ -82,6 +92,10 @@ Kirigami.ApplicationWindow {
         return { workspaceId: root.selectedWorkspaceId }
     }
 
+    NavigationHistory {
+        id: navHistory
+    }
+
     WorkspaceSelectionGuard {
         id: selectionGuard
         model: workspaceModel
@@ -93,7 +107,73 @@ Kirigami.ApplicationWindow {
         return selectionGuard.workspaceExists(id)
     }
 
-    function clearSelectionToContexts() {
+    function currentNavDest() {
+        return {
+            section: root.activeSection,
+            contextSection: root.activeContextSection,
+            workspaceId: root.selectedWorkspaceId
+        }
+    }
+
+    function isSameNavDest(a, b) {
+        if (!a || !b)
+            return false
+        return String(a.section || "") === String(b.section || "")
+            && String(a.contextSection || "") === String(b.contextSection || "")
+            && String(a.workspaceId || "") === String(b.workspaceId || "")
+    }
+
+    function pushNav(dest) {
+        if (!dest)
+            return
+        const cur = root.currentNavDest()
+        if (root.isSameNavDest(cur, dest))
+            return
+        navHistory.push(cur)
+    }
+
+    function applyNavDest(dest) {
+        if (!dest)
+            return
+        const section = String(dest.section || "overview")
+        const contextSection = String(dest.contextSection || "context-overview")
+        const workspaceId = String(dest.workspaceId || "")
+
+        if (section === "context") {
+            if (workspaceId.length === 0 || !root.workspaceExists(workspaceId)) {
+                root.clearSelectionToContexts(false)
+                return
+            }
+            root.selectedWorkspaceId = workspaceId
+            root.activeSection = "context"
+            root.activeContextSection = contextSection
+            sidebarDrawer.close()
+            contentStack.replace(null, root.pageForContextSection(contextSection), { workspaceId: root.selectedWorkspaceId })
+            return
+        }
+
+        root.activeSection = section
+        root.activeContextSection = contextSection
+        if (workspaceId.length > 0 && root.workspaceExists(workspaceId))
+            root.selectedWorkspaceId = workspaceId
+        sidebarDrawer.close()
+        contentStack.replace(null, root.pageForSection(section), root.stackProps(section))
+    }
+
+    function clearSelectionToContexts(pushCurrent) {
+        const shouldPush = pushCurrent === undefined ? false : pushCurrent
+        if (shouldPush)
+            root.pushNav(root.currentNavDest())
+        // Drop history entries pointing to the removed/invalid selection.
+        if (root.selectedWorkspaceId.length > 0) {
+            const kept = []
+            for (let i = 0; i < navHistory.entries.length; ++i) {
+                const e = navHistory.entries[i]
+                if (String(e.workspaceId || "") !== root.selectedWorkspaceId)
+                    kept.push(e)
+            }
+            navHistory.entries = kept
+        }
         root.selectedWorkspaceId = ""
         root.activeSection = "contexts"
         root.activeContextSection = "context-overview"
@@ -106,11 +186,22 @@ Kirigami.ApplicationWindow {
     }
 
     function goBack() {
-        if (root.activeSection === "context") {
-            root.openSection("contexts")
-        } else if (root.activeSection !== "overview") {
-            root.openSection("overview")
+        while (navHistory.canGoBack()) {
+            const prev = navHistory.pop()
+            if (!prev)
+                break
+            if (root.isSameNavDest(prev, root.currentNavDest()))
+                continue
+            if (String(prev.section || "") === "context") {
+                const wid = String(prev.workspaceId || "")
+                if (wid.length === 0 || !root.workspaceExists(wid))
+                    continue
+            }
+            root.applyNavDest(prev)
+            return
         }
+        if (root.activeSection !== "overview")
+            root.openSection("overview")
     }
 
     function activateWorkspace(workspaceId) {
