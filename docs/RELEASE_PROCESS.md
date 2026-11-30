@@ -38,10 +38,12 @@ versionados.
 
 Na Fase 9 (Task 8, 2026-11-29) o workflow `.github/workflows/ci.yml` passou a configurar, compilar
 e testar também o preset `release`; as execuções locais dos dois presets voltaram a **21/21**, com
-um build release completo (76 alvos). A Fase 10 acrescentou o harness JS ao CTest e as execuções
-locais passaram a **22/22**. A execução remota daquele baseline terminou 19/19 passos `success`
-(`https://github.com/NyaPuma/linux-context/actions/runs/46283717225`), mas **precede os commits
-desta fase**; nenhuma nova run foi pedida.
+um build release completo (76 alvos). A Fase 10 acrescentou o harness JS ao CTest (**22/22**) e a
+Fase 11 acrescentou `qml-layout-editor` (**23/23** em dev e release). As execuções remotas
+`https://github.com/NyaPuma/linux-context/actions/runs/46283717225` e
+`https://github.com/NyaPuma/linux-context/actions/runs/46306674576` terminaram 19/19 passos
+`success`, mas **precedem os commits da Fase 11**; o CI do código actual deste branch não correu
+e nenhuma nova run foi pedida.
 
 ## 2. Formatação e análise estática
 
@@ -174,7 +176,7 @@ compositor nem um ecrã físico a dois monitores. O detalhe item a item está em
 
 | Bloqueio / critério | Classificação | Evidência da Fase 9 e limite |
 |---|---|---|
-| Build/teste dev + release e verificações locais do CI | `verified` | 21/21 na RC e 22/22 após a Fase 10 em cada preset; passos locais do workflow (qmllint, manifestos, metadados) executados. O CI remoto só tem a run baseline `46283717225` (19/19, anterior a esta fase), não uma execução do código actual. |
+| Build/teste dev + release e verificações locais do CI | `verified` | 21/21 na RC, 22/22 após a Fase 10 e **23/23** após a Fase 11 em cada preset; passos locais do workflow (qmllint, manifestos, metadados) executados. O CI remoto tem apenas as runs `46283717225` e `46306674576` (19/19 cada, anteriores à Fase 11), não uma execução do código actual. |
 | Rascunho atómico, `0700`/`0600`, migração 7/repetição, gatilhos e custo de consentimento | `verified` (`unit-tested`) | Tasks 1–5; rollback por gatilho SQLite, symlink rejeitado e `strace`, repetição após reinício com consentimento corrente, 0,115 ms/leitura. |
 | Ciclo real em Plasma Wayland | `verified` (`actual compositor verification`) | Task 7: novos IDs/PIDs, geometria exacta e logs D-Bus em `docs/evidence/p7-real-kwin-*.log`. |
 | `listDisplays` e restauro por perfil | `partial` | Task 7 num único ecrã (`eDP-1`, serial vazio, `desktopCount:1`, 5 regras); por auto-selecção e por ID. |
@@ -183,6 +185,23 @@ compositor nem um ecrã físico a dois monitores. O detalhe item a item está em
 | Gatilhos automáticos no compositor | `verified` | Fase 10 Task 7: `SessionStart`, `FileAppeared` e `Timer` dispararam na aplicação real em Plasma Wayland (`actual compositor verification`); limites documentados: rótulos de estado na UI e reentrância de `Timer` < 60 s permanecem `unverified`/`unit-tested`. |
 | Tema `Light` | `partial` | Sintoma histórico não reproduzido; paleta global declarada, sem mudança visual atribuível. |
 | Identidade/domínio, assinatura/tag/artefactos, Flatpak/pacotes nativos e POCs de outros compositores | `blocked` | Inalterado face à Fase 8; ver secções 4 e 5 e a tabela «O que NÃO foi executado». |
+
+### Reconciliação da Fase 11 (2026-11-30)
+
+- **Atalhos externos:** os sinais `yourShortcutGotChanged`/`yourShortcutsChanged` passaram a ser
+  espelhados em runtime sem polling nem escrita no daemon (ADR-0013). Evidência `virtual` no
+  código de produto compilado num helper (`docs/evidence/p11-shortcut-external-change.md`);
+  `unverified` dentro do processo GUI, no kcm da sessão live e no `setShortcut` sem sinal.
+- **QuickTest:** `qml-layout-editor` no CTest (3 casos; 23/23 em dev e release), sem pixel-diff;
+  a tabela acima reflecte a contagem actual.
+- **AT-SPI:** árvore lida com `pyatspi` em KWin isolado (`virtual`,
+  `docs/evidence/p11-atspi.md`); diálogo de confirmação e «Remover regra» de janela não
+  exercitados/não alcançados; AT-SPI na sessão live continua `unverified`.
+- **Hardware:** uma única saída física `eDP-1` (`1920x1080@60`, escala 1) observada com
+  `kscreen-doctor -o` e `wayland-info` (`docs/evidence/p11-hardware.md`); dois monitores físicos,
+  escala mista, serial não vazio e topologia dinâmica permanecem `unverified`/`blocked`. Nenhuma
+  saída virtual criada na Fase 11 e nenhuma promoção de `virtual` a `actual compositor
+  verification`. Os quatro graus de ADR-0007 mantêm-se.
 
 ## O que NÃO foi executado nesta máquina (e porquê)
 
@@ -193,7 +212,7 @@ compositor nem um ecrã físico a dois monitores. O detalhe item a item está em
 | GitHub Actions (CI remoto) | **não executado** | Só corre no GitHub; a execução local não foi reproduzida. `ci.yml` existe, mas a validação YAML local falhou por falta do módulo `yaml` |
 | Outras distribuições | **não executado** | Apenas Arch/CachyOS está disponível nesta máquina; Debian/Fedora/etc. permanecem `unverified` |
 | Outros compositores (X11, GNOME, Sway, Hyprland) | **não executado** | Sem sessões reais; apenas adaptadores de investigação e servidores IPC falsos (`unit-tested`) |
-| Suíte QML automatizada | **não executada** | Não existe alvo QTest QML; a interface foi exercitada em sessões Wayland reais e verificada por `qmllint` + cache QML |
+| Suíte QML automatizada | **executada na Fase 11** (`qml-layout-editor`, 3 casos, 23/23) | O bloqueio da Fase 10 foi superado com context properties antes de `create()`; corre `offscreen` no CTest. Não há pixel-diff nem verificação de renderização em ecrã físico — a interface continua exercitada em sessões Wayland reais |
 | Revisão jurídica formal / redistribuição de licenças | **não executada** | A revisão das licenças **declaradas pelos pacotes** está concluída em `docs/DEPENDENCIES.md`; a leitura dos textos legais e a decisão sobre redistribuir dependências exigem decisão separada |
 
 Os quatro graus de evidência (`unit-tested`, `simulated backend`, `actual compositor

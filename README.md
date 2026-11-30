@@ -35,7 +35,7 @@ A escolha é explicada em `docs/TOOLING_AND_MCP.md` e nas decisões em `docs/dec
 
 ## Estado do protótipo
 
-- [x] Estrutura CMake/ECM/KF6 e 21 alvos CTest aprovados.
+- [x] Estrutura CMake/ECM/KF6 e 23 alvos CTest aprovados.
 - [x] Interface Kirigami completa (gestão, acções do contexto, preferências, automatizações, plugins).
 - [x] Modelo de lista ligado a QML.
 - [x] Repositório SQLite com migrações transaccionais.
@@ -57,7 +57,7 @@ A escolha é explicada em `docs/TOOLING_AND_MCP.md` e nas decisões em `docs/dec
 - [x] Adaptadores **de investigação** Sway/i3, Hyprland e GNOME (Fase 7): IPC documentado e testes com servidor falso; sem factory, sem movimento de janelas e sem capacidades globais anunciadas (ADR-0011).
 - [ ] Suporte validado a Sway, Hyprland e GNOME em sessão real — exige prova de conceito por compositor; nesta máquina só existe Plasma Wayland.
 - [ ] Carregamento/execução de plugins nativos (a API continua declarativa; exige nova decisão de segurança).
-- [ ] Validação de conflito real de atalho entre processos e de alterações feitas no kcm do Plasma enquanto a app corre.
+- [ ] Validação de conflito real de atalho entre processos na sessão live e de alterações feitas no kcm do Plasma enquanto a app corre. Desde a Fase 11 a app espelha os sinais `yourShortcutGotChanged`/`yourShortcutsChanged` do KGlobalAccel sem polling nem escrita no daemon (ADR-0013); o espelho foi observado em KWin isolado com `setForeignShortcut` (`virtual`), mas dentro do processo GUI e no kcm da sessão live continua `unverified`.
 - [ ] Artefactos assinados e pacotes nativos publicados.
 - [x] Teste completo de upgrade SQLite v1→v6 com dados preservados e rollback em linha
       corrompida (fixture representativa construída no teste; não existe BD v1 publicada).
@@ -259,6 +259,25 @@ atalho por kcm em execução, suíte QuickTest/pixel-diff e nova execução do C
 `https://github.com/NyaPuma/linux-context/actions/runs/46283717225` terminou com 19/19 passos
 `success`, mas **precede os commits desta fase** e não é prova do código actual. Versão,
 identidade, tag e publicação mantêm-se inalterados.
+
+A Fase 11 (2026-11-30) fechou as três lacunas da Fase 10. Os atalhos passaram a espelhar
+alterações externas em runtime pelos sinais D-Bus do `KGlobalAccel`, **sem polling e sem
+escrever no daemon** (ADR-0013); o espelho foi observado com `setForeignShortcut` num KWin
+isolado (`virtual`, `docs/evidence/p11-shortcut-external-change.md`), enquanto o estado dentro
+do processo GUI e o `setShortcut` sem sinal permanecem `unverified`. O QuickTest entrou no
+CTest como `qml-layout-editor` (3 casos, suíte **23/23** em dev e release; sem pixel-diff).
+A árvore AT-SPI foi lida com `pyatspi` em KWin virtual (`virtual`, 193 nós = soma de dois
+snapshots, `docs/evidence/p11-atspi.md`); diálogo de confirmação e «Remover regra» de janela
+não foram exercitados. `kscreen-doctor -o` e `wayland-info` na sessão real confirmam **um**
+ecrã físico `eDP-1`, `1920x1080@60`, escala 1 (`docs/evidence/p11-hardware.md`); nenhuma saída
+virtual foi criada para fingir hardware. **`unverified`/`blocked`**: dois monitores físicos,
+escala mista, `outputSerial` não vazio, topologia dinâmica e AT-SPI na sessão live. Verificação
+final: dev **23/23** (18,06 s) e release **23/23** (17,55 s), `qmllint` 0 erros/786 avisos,
+`git diff --check` e `git clang-format --diff` limpos. As runs
+`https://github.com/NyaPuma/linux-context/actions/runs/46283717225` e
+`https://github.com/NyaPuma/linux-context/actions/runs/46306674576` (19/19 `success` cada)
+**precedem esta fase**; o CI deste branch ainda não correu. Nenhuma versão, identidade, tag,
+assinatura ou publicação foi alterada.
 
 A revisão 0.1.0 corrigiu a utilização de `signals`/`slots`/`emit` incompatível com `QT_NO_KEYWORDS`
 (usar `Q_SIGNALS`, `Q_SLOTS` e `Q_EMIT`) e a inclusão explícita de `QQmlContext`. Ver `docs/BUILD_FIXES.md`.

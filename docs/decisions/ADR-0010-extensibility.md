@@ -78,8 +78,10 @@ aceitação de metadados. Mudanças futuras exigem nova versão de API e nova de
   verification` (apenas menu e diálogos em Plasma Wayland real, capturas `task2-*.png`); o smoke
   de arranque sem erros de runtime não é verificação de compositor, e a persistência é
   `unit-tested` com `kglobalacceld` vivo (sem Plasma Wayland). `unverified` (conflito real entre
-  processos, alteração feita no kcm enquanto a app corre, plugins executados, navegação por setas
-  dentro do menu, tema escuro e escala 150 % no menu).
+  processos na sessão live, alteração feita no kcm **dentro do processo GUI** enquanto a app corre
+  — **superseded por ADR-0013** para os sinais D-Bus, com evidência `virtual` no helper e sem
+  polling —, plugins executados, navegação por setas dentro do menu, tema escuro e escala 150 % no
+  menu).
 - A persistência depende do KDE (`kglobalacceld`). **Superseded by ADR-0013:** antes de ADR-0013,
   uma mudança externa feita no kcm enquanto a app corria não era relecta em tempo real — era
   necessário reiniciar ou gravar um valor diferente. Desde ADR-0013, os sinais D-Bus do daemon são
@@ -93,3 +95,14 @@ aceitação de metadados. Mudanças futuras exigem nova versão de API e nova de
   por ambiente. A execução de plugins nativos continua fora do âmbito.
   > **Superseded by ADR-0011 / ADR-0012:** Fase 7 fechada com adaptadores de investigação
   > `unverified`; nenhum compositor não-KWin foi provado em sessão real.
+
+## Reconciliação da Fase 11 (2026-11-30)
+
+- Os quatro graus de evidência de ADR-0007 mantêm-se; `virtual` (KWin isolado, inclui o helper
+  de atalhos e o probe `pyatspi` da Fase 11) não é um quinto grau nem prova de monitor físico.
+  Nesta fase foi confirmada uma única saída física `eDP-1` (`docs/evidence/p11-hardware.md`).
+- O QuickTest entrou no CTest como `qml-layout-editor` (3 casos; suíte **23/23** em dev e release),
+  sem pixel-diff e sem alterar a decisão sobre plugins declarativos ou execução de código nativo.
+- As runs de CI `https://github.com/NyaPuma/linux-context/actions/runs/46283717225` e
+  `https://github.com/NyaPuma/linux-context/actions/runs/46306674576` terminaram 19/19 `success`,
+  mas precedem a Fase 11; o CI do código actual deste branch não correu.

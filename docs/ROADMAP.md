@@ -354,10 +354,51 @@ publicação; versão `0.1.0` inalterada.
       AT-SPI dos botões de remoção com `Accessible.description` acrescentado — `actual
       compositor verification` para o visual e `virtual` para AT-SPI (Task 9,
       `docs/evidence/p10-theme-a11y.md`). O sintoma histórico do tema `Light` não se reproduziu.
-- [ ] QuickTest/pixel-diff: `unverified`. `Qt6::QuickTest` compila, mas instanciar
+- [ ] QuickTest/pixel-diff: `unverified` **na Fase 10** (na Fase 11 Task 3 o QuickTest passou a
+      correr no CTest como `qml-layout-editor`; pixel-diff continua `unverified`). `Qt6::QuickTest` compila, mas instanciar
       `LayoutEditor.qml` sem o wiring de `src/main.cpp` dá `ReferenceError` para `i18n`,
       `workspaceModel` e `settingsModel`; o módulo QML está dentro do executável. Bloqueio e
       comando em `docs/evidence/p10t9-quicktest/`.
-- [ ] CI remoto desta fase: `unverified`. A run
-      `https://github.com/NyaPuma/linux-context/actions/runs/46283717225` (19/19 `success`)
-      precede os commits da Fase 10 e não foi reexecutada. Nenhuma tag, assinatura ou publicação.
+- [x] CI remoto (facto observado): as runs
+      `https://github.com/NyaPuma/linux-context/actions/runs/46283717225` e
+      `https://github.com/NyaPuma/linux-context/actions/runs/46306674576` terminaram
+      `success` com **19/19 passos** cada. Ambas precedem os commits da Fase 11; não são
+      evidência do código actual deste branch, cujo CI ainda não correu. Nenhuma tag,
+      assinatura ou publicação.
+
+## Fase 11 — hardware, sincronização de atalhos e fecho documental (2026-11-30)
+
+- [x] Task 1: `GlobalShortcutManager` subscreve `yourShortcutGotChanged`/
+      `yourShortcutsChanged` do KGlobalAccel e expõe `refreshShortcuts()`; o handler apenas
+      relê o valor gravado, nunca escreve no daemon e não há polling (ADR-0013). Teste de seam
+      no CTest; `QDBusServiceWatcher` cobre arranque tardio do daemon.
+- [x] Task 2: sinais reais `yourShortcutsChanged` observados em KWin isolado; o código de
+      produto compilado no helper espelhou `setForeignShortcut` (F35 e limpeza) com
+      `shortcutChanged`/`contextsChanged` — **`virtual`**. Evidência em
+      `docs/evidence/p11-shortcut-external-change.md`.
+- [x] Task 3: QuickTest no CTest como `qml-layout-editor` (3 casos; harness com context
+      properties e `WorkspaceListModel` real sobre SQLite temporário). Suíte **23/23** em dev e
+      release; sem pixel-diff e sem alteração de produto.
+- [x] Task 4: árvore AT-SPI lida com `pyatspi` 1.9.0 num KWin virtual isolado (193 nós = soma
+      de dois snapshots), com botões «Remover perfil» e «Remover regra do utilizador» e
+      descrições/estados — **`virtual`**. Diálogo de confirmação e «Remover regra» de janela:
+      **não exercitados/não alcançados**. Evidência em `docs/evidence/p11-atspi.md`.
+- [x] Task 5: `kscreen-doctor -o` e `wayland-info` na sessão real confirmam **uma** saída
+      física `eDP-1`, `1920x1080@60`, escala 1; nenhuma saída virtual criada. Documentação,
+      roadmap e ADR-0010 reconciliados; verificação final dev/release 23/23, `qmllint` 0
+      erros/786 avisos, `git diff --check` e `git clang-format --diff` limpos. Evidência em
+      `docs/evidence/p11-hardware.md`.
+- [ ] Dois monitores **físicos**, escala mista, `outputSerial` não vazio e topologia dinâmica:
+      `unverified` / `blocked`. Nada promove as saídas `Virtual-0`/`Virtual-1` a físicas.
+- [ ] AT-SPI na sessão live do utilizador, espelho no processo GUI e `setShortcut` sem sinal:
+      `unverified` (o helper compila o código de produto, mas não introspecta a heap da GUI).
+- [ ] CI do código actual deste branch (`phase11-hardware-api`): **não correu**. As duas runs
+      com 19/19 `success` precedem esta fase e não o substituem.
+- [ ] Publicação, tag assinada, artefactos, identidade/domínio e POCs noutros compositores:
+      inalterados e fora do âmbito.
+
+**Estado:** quatro graus de evidência de ADR-0007 preservados (`unit-tested`,
+`simulated backend`, `actual compositor verification`, `unverified`); `virtual` é rótulo de
+sessão isolada, não um quinto grau. A Fase 11 fecha as lacunas de atalhos externos, QuickTest e
+AT-SPI dentro das capacidades disponíveis, mas não reivindica hardware duplo, CI corrente nem
+lançamento. Versão `0.1.0` inalterada.

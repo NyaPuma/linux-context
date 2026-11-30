@@ -245,3 +245,26 @@ completa em `docs/evidence/p10-two-output-kwin-virtual.md`.
 
 6. **Limpeza:** `session_stop`, terminar apenas os PIDs da aplicação e do KWin isolado
    registados nos passos 1 e 4, e confirmar que o socket desapareceu do runtime dir.
+
+## 7. Fase 11 — confirmação de hardware e evidências isoladas (2026-11-30)
+
+Antes de qualquer cenário multi-saída, confirmar o que existe fisicamente **sem criar saídas
+virtuais**:
+
+```bash
+echo "$XDG_SESSION_TYPE" "$WAYLAND_DISPLAY"   # -> wayland wayland-1
+kscreen-doctor -o
+wayland-info
+```
+
+Nesta máquina há **uma** saída física: `eDP-1`, `1920x1080@60.05`, `Geometry: 0,0 1920x1080`,
+`Scale: 1`, descrita por `wayland-info` como `Built-in Screen`. Saída bruta e blocos legíveis em
+`docs/evidence/p11-hardware.md` (ficheiros integrais `p11-kscreen-doctor-raw.txt` e
+`p11-wayland-info-raw.txt`). Dois monitores físicos, escala mista, `outputSerial` não vazio e
+topologia dinâmica permanecem `unverified`/`blocked`.
+
+As evidências de atalho externo e de AT-SPI da Fase 11 não alteram este procedimento: decorreram
+em `dbus-run-session` com KWin `--virtual --output-count 2` e XDG dirs isolados, são `virtual` e
+não revalidam a sessão live (`docs/evidence/p11-shortcut-external-change.md` e
+`docs/evidence/p11-atspi.md`). O harness `session.sh` do exercício AT-SPI ficou em `/tmp` e não
+foi versionado; o probe `tests/qml/p11_atspi_probe.py` e as transcrições foram.
