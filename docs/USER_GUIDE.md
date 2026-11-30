@@ -4,10 +4,18 @@
 > sincronização remota nem telemetria. Este guia usa os termos exactos da interface,
 > que está em português. O que não foi verificado está assinalado como **por validar**.
 
+## Navegação
+
+A janela tem uma barra lateral persistente com **Visão geral**, **Contextos**, **Plugins** e
+**Preferências**. Ao abrir um contexto, aparecem secções do contexto: **Resumo**,
+**Aplicações**, **Disposição** e **Automatizações**. Em janelas estreitas a barra lateral
+colapsa para ícones ou gaveta; os atalhos `Ctrl+K` (Contextos), `Alt+Left` (voltar) e `Esc`
+apoiam a navegação por teclado.
+
 ## 1. Contextos
 
 Um contexto reúne aplicações, ficheiros, URLs, uma disposição de janelas e automatizações
-para uma actividade, projecto ou rotina.
+para uma actividade, projecto ou rotina. A gestão faz-se na página **Contextos**.
 
 | Acção | Onde | Como |
 |---|---|---|

@@ -10,8 +10,8 @@ Kirigami.Page {
 
     property string workspaceId: ""
 
-    signal openContext(string workspaceId)
-    signal backRequested()
+    signal openContext(string contextId)
+    signal navigateBackRequested()
 
     ColumnLayout {
         anchors.fill: parent
@@ -27,7 +27,7 @@ Kirigami.Page {
                 text: i18n("Voltar")
                 icon.name: "go-previous"
                 activeFocusOnTab: true
-                onClicked: root.backRequested()
+                onClicked: root.navigateBackRequested()
                 Accessible.name: text
             }
         }
@@ -42,7 +42,7 @@ Kirigami.Page {
                 Layout.fillHeight: true
                 title: ""
                 workspaceId: root.workspaceId
-                onCloseRequested: root.backRequested()
+                onCloseRequested: root.navigateBackRequested()
             }
         }
     }

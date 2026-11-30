@@ -397,8 +397,32 @@ publicação; versão `0.1.0` inalterada.
 - [ ] Publicação, tag assinada, artefactos, identidade/domínio e POCs noutros compositores:
       inalterados e fora do âmbito.
 
+## Fase 12 — redesign da interface e separação funcional (2026-11-30)
+
+- [x] `Main.qml` reduzido a shell: janela, paleta, sidebar/Drawer, `StackView`, diálogos globais
+      de activação e ligações/atalhos globais (`instanceController`, `globalShortcuts`,
+      `Ctrl+K`, `Alt+Left`, `Esc`, atalho configurado).
+- [x] Navegação lateral persistente com `Visão geral`, `Contextos`, `Plugins`, `Preferências` e
+      sub-navegação por contexto (`Resumo`, `Aplicações`, `Disposição`, `Automatizações`).
+      Breakpoints: 224px, 72px compacto (620–900) e Drawer <620; `minimumWidth: 560`.
+- [x] Estrutura modular: `src/qml/pages/`, `components/`, `dialogs/`, `theme/AppTheme.qml`
+      (singleton, tokens derivados de `settingsModel` + acento). Editores existentes preservados
+      com API/contratos e encapsulados por wrappers.
+- [x] Estado único `selectedWorkspaceId` no shell; páginas recebem ids por propriedade e emitem
+      sinais. Nenhuma regra de negócio movida para QML; 8 context properties C++ preservadas.
+- [x] `src/CMakeLists.txt` atualizado; `qmllint` recursivo no CI; teste QuickTest `qml-navigation`
+      acrescentado. Dev/release CTest **24/24**.
+- [x] Correção de bloqueio descoberta na validação: parâmetros de sinal QML com o mesmo nome de
+      propriedade (`workspaceId`) e sinal `backRequested` conflituoso foram renomeados
+      (`contextId`, `navigateBackRequested`); app arranca em Wayland após a correção.
+- [ ] Inspecção visual Wayland completa: lançamento em Plasma Wayland real verificado (processo
+      activo, timeout sem erro) e captura `docs/screenshots/phase12-overview-dark.png` obtida;
+      matriz completa de temas/densidades/tamanhos/estados/foco não verificada visualmente por este
+      agente (modelo sem entrada de imagem; AT-SPI não expôs a árvore). **`unverified`** na matriz
+      completa.
+
 **Estado:** quatro graus de evidência de ADR-0007 preservados (`unit-tested`,
 `simulated backend`, `actual compositor verification`, `unverified`); `virtual` é rótulo de
-sessão isolada, não um quinto grau. A Fase 11 fecha as lacunas de atalhos externos, QuickTest e
-AT-SPI dentro das capacidades disponíveis, mas não reivindica hardware duplo, CI corrente nem
-lançamento. Versão `0.1.0` inalterada.
+sessão isolada, não um quinto grau. A Fase 12 redesenha a UI mantendo contratos C++ e
+comportamento; a validação visual completa em Wayland real fica parcialmente `unverified` neste
+ambiente/agente. Versão `0.1.0` inalterada.

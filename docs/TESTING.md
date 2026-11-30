@@ -1601,3 +1601,20 @@ regra de negócio foi duplicada no QML de teste e não há pixel-diff.
   (Fase 10, `success`, 19/19). **Ambas precedem a Fase 11**; o CI do código actual deste branch
   não correu. Nenhuma tag, assinatura, publicação, identidade/versão nova ou suporte a outro
   compositor é reivindicado.
+
+## Fase 12 — redesign da interface e validação (2026-11-30)
+
+- **`unit-tested`**: `qml-navigation` acrescentado ao CTest (NavButton/AppSidebar/EmptyState com
+  fixture de `settingsModel`/`i18n` e módulo QML temporário); `qml-layout-editor` preservado.
+  `ctest --preset dev` e `ctest --preset release` → **24/24**.
+- **`qmllint`**: `find src/qml -name '*.qml' -print0 | xargs -0 /usr/lib/qt6/bin/qmllint` → 0
+  erros (avisos conhecidos de binding não qualificado em `AppTheme`/context properties C++).
+  CI atualizado para lint recursivo.
+- **`actual compositor verification` (limitado)**: app lançado em Plasma Wayland real; após
+  correção de sinais QML conflituosos (`contextId`, `navigateBackRequested`), o processo permaneceu
+  activo até timeout (exit 124). Captura `docs/screenshots/phase12-overview-dark.png` obtida por
+  `spectacle -f -b -n`.
+- **`unverified`**: matriz visual completa pedida (temas System/Light/Dark, densidades,
+  1600x900 e 600x700, estados vazios/erro, foco/teclado, todas as páginas) não verificada
+  visualmente por este agente (modelo sem entrada de imagem; AT-SPI não expôs árvore).
+  Evidência visual completa deve ser confirmada por um humano na sessão Wayland.
