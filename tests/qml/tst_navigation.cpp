@@ -27,6 +27,31 @@ class TranslationStub final : public QObject {
     }
 };
 
+class ActivationServiceStub final : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(QString layoutStatus READ layoutStatus CONSTANT)
+    Q_PROPERTY(QString layoutProgress READ layoutProgress CONSTANT)
+    Q_PROPERTY(QString backendStatus READ backendStatus CONSTANT)
+    Q_PROPERTY(QString backendId READ backendId CONSTANT)
+  public:
+    QString layoutStatus() const {
+        return {};
+    }
+    QString layoutProgress() const {
+        return {};
+    }
+    QString backendStatus() const {
+        return QStringLiteral("supported");
+    }
+    QString backendId() const {
+        return QStringLiteral("kwin-wayland");
+    }
+    Q_INVOKABLE void activateWorkspace(const QString&) {}
+    Q_INVOKABLE void captureWorkspaceLayout(const QString&) {}
+    Q_INVOKABLE void restoreWorkspaceLayout(const QString&) {}
+    Q_INVOKABLE void refreshBackendStatus() {}
+};
+
 class NavigationFixture final {
   public:
     NavigationFixture()
@@ -48,6 +73,8 @@ class NavigationFixture final {
                                                    &m_settingsModel);
         m_engine.rootContext()->setContextProperty(QStringLiteral("workspaceModel"),
                                                    &m_workspaceModel);
+        m_engine.rootContext()->setContextProperty(QStringLiteral("activationService"),
+                                                   &m_activation);
         m_engine.rootContext()->setContextObject(&m_translation);
     }
 
@@ -132,18 +159,6 @@ class NavigationFixture final {
             m_error = QStringLiteral("link AppTheme");
             return false;
         }
-        const QStringList files = {QStringLiteral("components/NavButton.qml"),
-                                   QStringLiteral("components/AppSidebar.qml"),
-                                   QStringLiteral("components/WorkspaceSelectionGuard.qml"),
-                                   QStringLiteral("components/NavigationHistory.qml"),
-                                   QStringLiteral("components/NavigationController.qml"),
-                                   QStringLiteral("components/EmptyState.qml"),
-                                   QStringLiteral("components/StatusBadge.qml"),
-                                   QStringLiteral("components/Surface.qml"),
-                                   QStringLiteral("components/AppHeader.qml"),
-                                   QStringLiteral("components/SectionHeader.qml"),
-                                   QStringLiteral("components/ContextCard.qml"),
-                                   QStringLiteral("components/SearchField.qml")};
         QFile qmldir(modPath + QStringLiteral("/qmldir"));
         if (!qmldir.open(QIODevice::WriteOnly | QIODevice::Text)) {
             m_error = QStringLiteral("qmldir open");
@@ -151,15 +166,29 @@ class NavigationFixture final {
         }
         qmldir.write("module org.linuxcontext.app\n");
         qmldir.write("singleton AppTheme 254.0 AppTheme.qml\n");
-        for (const QString& f : files) {
-            const QString name = QFileInfo(f).baseName();
-            if (!link(f, name + QStringLiteral(".qml"))) {
-                m_error = QStringLiteral("link ") + name;
-                return false;
+
+        auto linkDir = [&](const QString& dir) -> bool {
+            const QDir d(src + QLatin1Char('/') + dir);
+            const auto entries = d.entryList({QStringLiteral("*.qml")}, QDir::Files, QDir::Name);
+            for (const QString& entry : entries) {
+                const QString rel = dir + QLatin1Char('/') + entry;
+                const QString name = QFileInfo(entry).baseName();
+                if (!link(rel, entry)) {
+                    m_error = QStringLiteral("link ") + name;
+                    return false;
+                }
+                qmldir.write(
+                    (name + QStringLiteral(" 254.0 ") + entry + QStringLiteral("\n")).toUtf8());
             }
-            qmldir.write(
-                (name + QStringLiteral(" 254.0 ") + name + QStringLiteral(".qml\n")).toUtf8());
-        }
+            return true;
+        };
+
+        if (!linkDir(QStringLiteral("components")))
+            return false;
+        if (!linkDir(QStringLiteral("dialogs")))
+            return false;
+        if (!linkDir(QStringLiteral("pages")))
+            return false;
         qmldir.close();
         return true;
     }
@@ -172,6 +201,7 @@ class NavigationFixture final {
     Settings m_settings;
     SettingsModel m_settingsModel;
     TranslationStub m_translation;
+    ActivationServiceStub m_activation;
     QQmlEngine m_engine;
     QScopedPointer<QObject> m_obj;
     bool m_ok = false;
@@ -493,6 +523,86 @@ QtObject {
 
         // After popping contexts, top is overview; pushing overview again is a duplicate.
         QVERIFY(!push(QStringLiteral("overview"), QStringLiteral("context-overview"), QString()));
+    }
+
+    void contextsGridTogglePersistsViewMode() {
+        NavigationFixture fx;
+        QVERIFY2(fx.ok(), qPrintable(fx.error()));
+        fx.settingsModel()->setViewMode(QStringLiteral("Grid"));
+
+        QObject* page = nullptr;
+        QString err;
+        QVERIFY2(fx.create(QStringLiteral("ContextsPage"), &page, &err), qPrintable(err));
+        QCOMPARE(page->property("gridView").toBool(), true);
+
+        QObject* toggle = findByText(page, QStringLiteral("Lista"));
+        QVERIFY2(toggle != nullptr, "grid toggle button not found");
+
+        QMetaObject::invokeMethod(toggle, "clicked");
+        QTRY_COMPARE(fx.settingsModel()->viewMode(), QStringLiteral("List"));
+        QTRY_COMPARE(page->property("gridView").toBool(), false);
+
+        QObject* toggleList = findByText(page, QStringLiteral("Grelha"));
+        QVERIFY2(toggleList != nullptr, "list toggle button not found");
+        QMetaObject::invokeMethod(toggleList, "clicked");
+        QTRY_COMPARE(fx.settingsModel()->viewMode(), QStringLiteral("Grid"));
+        QTRY_COMPARE(page->property("gridView").toBool(), true);
+    }
+
+    void contextsEmptyStateReflectsLocalFilters() {
+        NavigationFixture fx;
+        QVERIFY2(fx.ok(), qPrintable(fx.error()));
+        QVERIFY(fx.workspaceModel()->createWorkspace(QStringLiteral("A"), QStringLiteral("")));
+        QVERIFY(fx.workspaceModel()->createWorkspace(QStringLiteral("B"), QStringLiteral("")));
+
+        QObject* page = nullptr;
+        QString err;
+        QVERIFY2(fx.create(QStringLiteral("ContextsPage"), &page, &err), qPrintable(err));
+        QCOMPARE(fx.workspaceModel()->rowCount(), 2);
+
+        page->setProperty("favoritesOnly", true);
+        QTRY_VERIFY(findByText(page, QStringLiteral("Limpar filtros")) != nullptr);
+        QVERIFY(findByText(page, QStringLiteral("Ainda não existem contextos")) == nullptr);
+        QVERIFY(findByText(page, QStringLiteral("Não existem contextos favoritos.")) != nullptr
+                || findByText(page, QStringLiteral("Nenhum contexto corresponde aos filtros."))
+                       != nullptr);
+
+        QObject* clear = findByText(page, QStringLiteral("Limpar filtros"));
+        QVERIFY2(clear != nullptr, "clear filters action not found");
+        QMetaObject::invokeMethod(clear, "actionTriggered");
+        QTRY_COMPARE(page->property("favoritesOnly").toBool(), false);
+    }
+
+    void overviewShowsNoFavoritesState() {
+        NavigationFixture fx;
+        QVERIFY2(fx.ok(), qPrintable(fx.error()));
+        QVERIFY(fx.workspaceModel()->createWorkspace(QStringLiteral("A"), QStringLiteral("")));
+
+        QObject* page = nullptr;
+        QString err;
+        QVERIFY2(fx.create(QStringLiteral("OverviewPage"), &page, &err), qPrintable(err));
+
+        QTRY_VERIFY(findByText(page, QStringLiteral("Ainda não tens contextos favoritos")) != nullptr);
+        QObject* action = findByText(page, QStringLiteral("Ver contextos"));
+        QVERIFY2(action != nullptr, "open contexts action not found");
+    }
+
+  private:
+    static QObject* findByText(QObject* root, const QString& text) {
+        if (root == nullptr)
+            return nullptr;
+        const QVariant v = root->property("text");
+        if (v.isValid() && v.toString() == text)
+            return root;
+        const QVariant actionText = root->property("actionText");
+        if (actionText.isValid() && actionText.toString() == text)
+            return root;
+        const auto children = root->children();
+        for (QObject* child : children) {
+            if (QObject* found = findByText(child, text))
+                return found;
+        }
+        return nullptr;
     }
 };
 
