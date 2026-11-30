@@ -1,5 +1,7 @@
 #include "infrastructure/settings.h"
+#include "infrastructure/workspace_repository.h"
 #include "presentation/settings_model.h"
+#include "presentation/workspace_list_model.h"
 
 #include <KConfig>
 #include <QDir>
@@ -23,12 +25,23 @@ class TranslationStub final : public QObject {
 
 class NavigationFixture final {
   public:
-    NavigationFixture() : m_config(m_dir.filePath(QStringLiteral("settings.rc")), KConfig::SimpleConfig),
-                         m_settings(&m_config), m_settingsModel(&m_settings, nullptr) {
+    NavigationFixture()
+        : m_repository(m_dir.filePath(QStringLiteral("nav.sqlite3"))),
+          m_workspaceModel(&m_repository),
+          m_config(m_dir.filePath(QStringLiteral("settings.rc")), KConfig::SimpleConfig),
+          m_settings(&m_config), m_settingsModel(&m_settings, nullptr) {
+        QString dbError;
+        m_ok = m_repository.initialize(&dbError);
+        if (!m_ok) {
+            m_error = QStringLiteral("db: ") + dbError;
+            return;
+        }
         m_ok = setupModule();
-        if (!m_ok) return;
+        if (!m_ok)
+            return;
         m_engine.addImportPath(m_moduleRoot.path());
         m_engine.rootContext()->setContextProperty(QStringLiteral("settingsModel"), &m_settingsModel);
+        m_engine.rootContext()->setContextProperty(QStringLiteral("workspaceModel"), &m_workspaceModel);
         m_engine.rootContext()->setContextObject(&m_translation);
     }
 
@@ -36,17 +49,46 @@ class NavigationFixture final {
     QString error() const { return m_error; }
     QQmlEngine* engine() { return &m_engine; }
     SettingsModel* settingsModel() { return &m_settingsModel; }
+    WorkspaceListModel* workspaceModel() { return &m_workspaceModel; }
+    WorkspaceRepository* repository() { return &m_repository; }
 
     bool create(const QString& typeName, QObject** out, QString* error) {
         QQmlComponent c(&m_engine, QStringLiteral("org.linuxcontext.app"), typeName);
-        if (c.status() == QQmlComponent::Loading) c.loadUrl(c.url());
-        if (c.isError()) { *error = c.errorString(); return false; }
+        if (c.status() == QQmlComponent::Loading)
+            c.loadUrl(c.url());
+        if (c.isError()) {
+            *error = c.errorString();
+            return false;
+        }
         QObject* obj = c.create();
         if (!obj) {
             QStringList errs;
-            for (const auto& e : c.errors()) errs << e.toString();
+            for (const auto& e : c.errors())
+                errs << e.toString();
             *error = errs.join(QStringLiteral(" | "));
-            if (error->isEmpty()) *error = QStringLiteral("create failed, status=") + QString::number(c.status());
+            if (error->isEmpty())
+                *error = QStringLiteral("create failed, status=") + QString::number(c.status());
+            return false;
+        }
+        m_obj.reset(obj);
+        *out = obj;
+        return true;
+    }
+
+    bool createInline(const QByteArray& qml, QObject** out, QString* error) {
+        QQmlComponent c(&m_engine);
+        c.setData(qml, QUrl(QStringLiteral("inline:NavTest.qml")));
+        for (int i = 0; i < 500 && c.status() == QQmlComponent::Loading; ++i)
+            QTest::qWait(10);
+        if (c.isError()) {
+            *error = c.errorString();
+            return false;
+        }
+        QObject* obj = c.create();
+        if (!obj) {
+            *error = c.errorString();
+            if (error->isEmpty())
+                *error = QStringLiteral("inline create failed");
             return false;
         }
         m_obj.reset(obj);
@@ -58,14 +100,20 @@ class NavigationFixture final {
     bool setupModule() {
         const QDir root(m_moduleRoot.path());
         const QString modPath = root.filePath(QStringLiteral("org/linuxcontext/app"));
-        if (!QDir().mkpath(modPath)) { m_error = QStringLiteral("mkpath failed"); return false; }
+        if (!QDir().mkpath(modPath)) {
+            m_error = QStringLiteral("mkpath failed");
+            return false;
+        }
         const QString src = QString::fromUtf8(P12_QML_SRC_DIR);
         auto link = [&](const QString& rel, const QString& targetName) -> bool {
             const QString dst = modPath + QLatin1Char('/') + targetName;
             QFile::remove(dst);
             return QFile::link(src + QStringLiteral("/") + rel, dst);
         };
-        if (!link(QStringLiteral("theme/AppTheme.qml"), QStringLiteral("AppTheme.qml"))) { m_error = QStringLiteral("link AppTheme"); return false; }
+        if (!link(QStringLiteral("theme/AppTheme.qml"), QStringLiteral("AppTheme.qml"))) {
+            m_error = QStringLiteral("link AppTheme");
+            return false;
+        }
         const QStringList files = {
             QStringLiteral("components/NavButton.qml"), QStringLiteral("components/AppSidebar.qml"),
             QStringLiteral("components/EmptyState.qml"), QStringLiteral("components/StatusBadge.qml"),
@@ -73,12 +121,18 @@ class NavigationFixture final {
             QStringLiteral("components/SectionHeader.qml"), QStringLiteral("components/ContextCard.qml"),
             QStringLiteral("components/SearchField.qml")};
         QFile qmldir(modPath + QStringLiteral("/qmldir"));
-        if (!qmldir.open(QIODevice::WriteOnly | QIODevice::Text)) { m_error = QStringLiteral("qmldir open"); return false; }
+        if (!qmldir.open(QIODevice::WriteOnly | QIODevice::Text)) {
+            m_error = QStringLiteral("qmldir open");
+            return false;
+        }
         qmldir.write("module org.linuxcontext.app\n");
         qmldir.write("singleton AppTheme 254.0 AppTheme.qml\n");
         for (const QString& f : files) {
             const QString name = QFileInfo(f).baseName();
-            if (!link(f, name + QStringLiteral(".qml"))) { m_error = QStringLiteral("link ") + name; return false; }
+            if (!link(f, name + QStringLiteral(".qml"))) {
+                m_error = QStringLiteral("link ") + name;
+                return false;
+            }
             qmldir.write((name + QStringLiteral(" 254.0 ") + name + QStringLiteral(".qml\n")).toUtf8());
         }
         qmldir.close();
@@ -87,6 +141,8 @@ class NavigationFixture final {
 
     QTemporaryDir m_moduleRoot;
     QTemporaryDir m_dir;
+    WorkspaceRepository m_repository;
+    WorkspaceListModel m_workspaceModel;
     KConfig m_config;
     Settings m_settings;
     SettingsModel m_settingsModel;
@@ -170,6 +226,72 @@ class NavigationTest final : public QObject {
         const double compactSpacing = obj->property("spacing").toDouble();
         QVERIFY(compactSpacing > 0.0);
         QVERIFY(compactSpacing < comfortableSpacing);
+    }
+
+    void removingSelectedWorkspaceClearsSelection() {
+        NavigationFixture fx;
+        QVERIFY2(fx.ok(), qPrintable(fx.error()));
+        QVERIFY(fx.workspaceModel()->createWorkspace(QStringLiteral("A"), QStringLiteral("")));
+        QVERIFY(fx.workspaceModel()->createWorkspace(QStringLiteral("B"), QStringLiteral("")));
+        QCOMPARE(fx.workspaceModel()->rowCount(), 2);
+        const QString idA = fx.workspaceModel()->data(fx.workspaceModel()->index(0, 0),
+                                                      WorkspaceListModel::WorkspaceIdRole)
+                                .toString();
+        QVERIFY(!idA.isEmpty());
+
+        QObject* obj = nullptr;
+        QString err;
+        QVERIFY2(fx.createInline(QByteArrayLiteral(R"qml(
+import QtQuick
+QtObject {
+    id: root
+    property string selectedWorkspaceId: ""
+    property string activeSection: "context"
+    property string activeContextSection: "launch"
+    property int navigationsToContexts: 0
+
+    function workspaceExists(id) {
+        if (!id || id.length === 0)
+            return false
+        for (let i = 0; i < workspaceModel.rowCount(); ++i) {
+            const idx = workspaceModel.index(i, 0)
+            if (String(workspaceModel.data(idx, Qt.UserRole + 1)) === id)
+                return true
+        }
+        return false
+    }
+
+    function clearSelectionToContexts() {
+        selectedWorkspaceId = ""
+        activeSection = "contexts"
+        activeContextSection = "context-overview"
+        navigationsToContexts += 1
+    }
+
+    function ensureSelectionValid() {
+        if (selectedWorkspaceId.length > 0 && !workspaceExists(selectedWorkspaceId))
+            clearSelectionToContexts()
+    }
+
+    property Connections _modelConn: Connections {
+        target: workspaceModel
+        function onRowsRemoved() { root.ensureSelectionValid() }
+        function onModelReset() { root.ensureSelectionValid() }
+        function onDataChanged() { root.ensureSelectionValid() }
+        function onCountChanged() { root.ensureSelectionValid() }
+    }
+}
+)qml"), &obj, &err), qPrintable(err));
+
+        obj->setProperty("selectedWorkspaceId", idA);
+        QCOMPARE(obj->property("selectedWorkspaceId").toString(), idA);
+
+        QVERIFY(fx.workspaceModel()->removeWorkspace(idA));
+        QTRY_COMPARE(obj->property("selectedWorkspaceId").toString(), QString());
+        QCOMPARE(obj->property("activeSection").toString(), QStringLiteral("contexts"));
+        QCOMPARE(obj->property("activeContextSection").toString(),
+                 QStringLiteral("context-overview"));
+        QVERIFY(obj->property("navigationsToContexts").toInt() >= 1);
     }
 };
 

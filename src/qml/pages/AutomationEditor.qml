@@ -37,18 +37,55 @@ Kirigami.Page {
     property var previewLines: []
     property var savedList: []
 
+    readonly property bool contextMode: editor.workspaceId.length > 0
+    property int _modelRev: 0
+
+    Connections {
+        target: workspaceModel
+        function onDataChanged() { editor._modelRev += 1 }
+        function onRowsRemoved() { editor._modelRev += 1 }
+        function onRowsInserted() { editor._modelRev += 1 }
+        function onModelReset() { editor._modelRev += 1 }
+    }
+
+    function workspaceName() {
+        const _rev = editor._modelRev
+        const id = editor.workspaceId
+        if (id.length === 0)
+            return ""
+        for (let i = 0; i < workspaceModel.rowCount(); ++i) {
+            const idx = workspaceModel.index(i, 0)
+            if (String(workspaceModel.data(idx, Qt.UserRole + 1)) === id)
+                return String(workspaceModel.data(idx, Qt.UserRole + 2) || "")
+        }
+        return ""
+    }
+
+    function workspaceIcon() {
+        const _rev = editor._modelRev
+        const id = editor.workspaceId
+        if (id.length === 0)
+            return ""
+        for (let i = 0; i < workspaceModel.rowCount(); ++i) {
+            const idx = workspaceModel.index(i, 0)
+            if (String(workspaceModel.data(idx, Qt.UserRole + 1)) === id)
+                return String(workspaceModel.data(idx, Qt.UserRole + 5) || "")
+        }
+        return ""
+    }
+
     function selectedWorkspaceId() {
-        return workspaceCombo.currentValue !== undefined ? workspaceCombo.currentValue : ""
+        if (editor.contextMode)
+            return editor.workspaceId
+        return workspaceCombo.currentValue !== undefined ? String(workspaceCombo.currentValue) : ""
     }
 
     function selectWorkspace() {
-        if (editor.workspaceId.length === 0) {
+        if (!editor.contextMode)
             return
-        }
         const index = workspaceCombo.indexOfValue(editor.workspaceId)
-        if (index >= 0) {
+        if (index >= 0)
             workspaceCombo.setCurrentIndex(index)
-        }
     }
 
     function triggerValue() {
@@ -247,9 +284,31 @@ Kirigami.Page {
             width: scroll.availableWidth
             spacing: AppTheme.tightSpacing
 
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: AppTheme.tightSpacing
+                visible: editor.contextMode
+
+                Kirigami.Icon {
+                    Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
+                    Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
+                    source: editor.workspaceIcon().length > 0 ? editor.workspaceIcon() : "folder"
+                    Accessible.name: i18n("Ícone do contexto")
+                }
+
+                Controls.Label {
+                    Layout.fillWidth: true
+                    text: editor.workspaceName().length > 0 ? editor.workspaceName() : i18n("Contexto seleccionado")
+                    font.weight: Font.DemiBold
+                    wrapMode: Text.WordWrap
+                    Accessible.name: text
+                }
+            }
+
             Controls.ComboBox {
                 id: workspaceCombo
                 Layout.fillWidth: true
+                visible: !editor.contextMode
                 model: workspaceModel
                 textRole: "name"
                 valueRole: "workspaceId"
