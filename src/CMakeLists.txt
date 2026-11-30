@@ -84,6 +84,10 @@ ecm_target_qml_sources(linux-context
         qml/components/SearchField.qml
         qml/components/StatusBadge.qml
         qml/components/EmptyState.qml
+        qml/dialogs/ContextEditorDialog.qml
+        qml/dialogs/RemoveContextDialog.qml
+        qml/dialogs/ActivationPreviewDialog.qml
+        qml/dialogs/ActivationResultsDialog.qml
 )
 
 set_target_properties(linux-context PROPERTIES AUTORCC ON)
