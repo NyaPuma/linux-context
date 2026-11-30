@@ -81,7 +81,8 @@ aceitação de metadados. Mudanças futuras exigem nova versão de API e nova de
   processos, alteração feita no kcm enquanto a app corre, plugins executados, navegação por setas
   dentro do menu, tema escuro e escala 150 % no menu).
 - A persistência depende do KDE (`kglobalacceld`); uma mudança externa feita no kcm não é relecta em
-  tempo real — é necessário reiniciar ou gravar um valor diferente. Regravar a sequência igual é
+  tempo real — é necessário reiniciar ou gravar um valor diferente (desde ADR-0013, os sinais
+  D-Bus do daemon são espelhados em runtime, sem escrita no daemon pelo handler). Regravar a sequência igual é
   idempotente por desenho. Cada contexto suporta uma sequência: `sync()` usa apenas a primeira
   devolvida pelo daemon; arquivar/remover um contexto limpa o seu atalho sem o preservar.
 - `grim` não funciona nesta sessão; as capturas `task2-*` foram obtidas com o backend `screenshot2`
