@@ -39,6 +39,8 @@ class ActivationServiceStub final : public QObject {
     Q_OBJECT
 
   public:
+    Q_INVOKABLE void captureWorkspaceLayout(const QString&) {}
+    Q_INVOKABLE void restoreWorkspaceLayout(const QString&) {}
     Q_INVOKABLE void restoreWorkspaceLayoutForProfile(const QString&, const QString&) {}
 };
 

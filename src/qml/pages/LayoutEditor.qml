@@ -621,6 +621,29 @@ Kirigami.Page {
                         Accessible.name: text
                     }
 
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: AppTheme.tightSpacing
+
+                        Controls.Button {
+                            text: i18n("Capturar disposição")
+                            icon.name: "camera-photo"
+                            enabled: !editor.loading && editor.workspaceId.length > 0
+                                     && typeof activationService !== "undefined"
+                            onClicked: activationService.captureWorkspaceLayout(editor.workspaceId)
+                            Accessible.name: text
+                        }
+
+                        Controls.Button {
+                            text: i18n("Repor disposição")
+                            icon.name: "view-restore"
+                            enabled: !editor.loading && editor.workspaceId.length > 0
+                                     && typeof activationService !== "undefined"
+                            onClicked: activationService.restoreWorkspaceLayout(editor.workspaceId)
+                            Accessible.name: text
+                        }
+                    }
+
                     Controls.Label {
                         Layout.fillWidth: true
                         text: i18n("A captura e reposição dependem das capacidades do gestor de janelas. Se o backend for limitado, o comportamento pode ser parcial.")
