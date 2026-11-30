@@ -1,0 +1,205 @@
+# probe=/home/puma/.local/share/opencode/worktree/c6eb2c/phase11-hardware-api/tests/qml/p11_atspi_probe.py
+# XDG_RUNTIME_DIR=/tmp/opencode/p11-atspi-runtime
+# DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/dbus-kh0b9GucgG,guid=5bd63006578f6db362c7c0796b0d7068
+# WAYLAND_DISPLAY=/tmp/opencode/p11-atspi-runtime/p11-atspi-kwin
+# pyatspi=(1, 9, 0)
+# APP FOUND name='Linux Context' role=application children=1
+# TREE initial
+[0] role=application name='Linux Context' description='/home/puma/.local/share/opencode/worktree/c6eb2c/phase11-hardware-api/build/dev/bin/linux-context' states=['enabled', 'sensitive', 'showing', 'visible'] actions=[]
+  [1] role=frame name='Linux Context' description='' states=['active', 'enabled', 'sensitive', 'showing', 'visible'] actions=[]
+    [2] role=filler name='' description='' states=['enabled', 'sensitive', 'showing', 'visible'] actions=[]
+      [3] role=filler name='' description='' states=['enabled', 'sensitive', 'showing', 'visible'] actions=[]
+        [4] role=panel name='' description='' states=['enabled', 'focused', 'sensitive', 'showing', 'visible'] actions=[]
+          [5] role=separator name='' description='' states=['enabled', 'sensitive'] actions=[]
+          [5] role=separator name='' description='' states=['enabled', 'sensitive'] actions=[]
+          [5] role=heading name='Os teus contextos' description='' states=['enabled', 'sensitive', 'showing', 'visible'] actions=[]
+          [5] role=filler name='' description='' states=['enabled', 'sensitive', 'showing', 'visible'] actions=[]
+          [5] role=separator name='' description='' states=['enabled', 'sensitive', 'showing', 'visible'] actions=[]
+          [5] role=panel name='Os teus contextos' description='' states=['enabled', 'focused', 'sensitive', 'showing', 'visible'] actions=[]
+            [6] role=label name='Organiza o teu ambiente de trabalho' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible', 'read only'] actions=['Set Focus']
+            [6] role=label name='Cria contextos para actividades, projectos e rotinas diferentes.' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible', 'read only'] actions=['Set Focus']
+            [6] role=text name='Pesquisar contextos' description='Filtra por nome, descrição ou etiquetas' states=['editable', 'enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Set Focus'] <interactive>
+            [6] role=check box name='Arquivados' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible', 'checkable'] actions=['Toggle', 'Press', 'Set Focus'] <interactive>
+            [6] role=button name='Novo contexto' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+            [6] role=button name='Importar' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+            [6] role=button name='Preferências' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+            [6] role=button name='Acções do contexto' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+            [6] role=button name='Automatizações' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+            [6] role=button name='Plugins' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+            [6] role=label name='' description='' states=['enabled', 'focusable', 'sensitive', 'read only'] actions=['Set Focus']
+            [6] role=label name='' description='' states=['enabled', 'focusable', 'sensitive', 'read only'] actions=['Set Focus']
+            [6] role=check box name='Capacidades do compositor: Backend kwin-wayland pronto' description='Mostra o estado real do backend de janelas' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible', 'checkable'] actions=['Toggle', 'Press', 'Set Focus'] <interactive>
+            [6] role=label name='' description='' states=['enabled', 'focusable', 'sensitive', 'read only'] actions=['Set Focus']
+            [6] role=label name='' description='' states=['enabled', 'focusable', 'sensitive', 'read only'] actions=['Set Focus']
+            [6] role=panel name='' description='' states=['enabled', 'sensitive'] actions=[]
+              [7] role=unknown name='A verificar capacidades' description='' states=['enabled', 'sensitive'] actions=[]
+              [7] role=label name='A verificar capacidades do compositor...' description='' states=['enabled', 'focusable', 'sensitive', 'read only'] actions=['Set Focus']
+              [7] role=label name='Backend: kwin-wayland — Backend kwin-wayland pronto' description='' states=['enabled', 'focusable', 'sensitive', 'read only'] actions=['Set Focus']
+              [7] role=button name='Actualizar' description='' states=['enabled', 'focusable', 'sensitive'] actions=['Press', 'Set Focus'] <interactive>
+              [7] role=label name='Compositor detectado: KDE Plasma / Wayland' description='' states=['enabled', 'focusable', 'sensitive', 'read only'] actions=['Set Focus']
+              [7] role=label name='' description='' states=['enabled', 'focusable', 'sensitive', 'read only'] actions=['Set Focus']
+              [7] role=label name='Enumerar janelas' description='' states=['enabled', 'focusable', 'sensitive', 'read only'] actions=['Set Focus']
+              [7] role=label name='Suportada' description='' states=['enabled', 'focusable', 'sensitive', 'read only'] actions=['Set Focus']
+              [7] role=label name='Mover e redimensionar janelas' description='' states=['enabled', 'focusable', 'sensitive', 'read only'] actions=['Set Focus']
+              [7] role=label name='Suportada' description='' states=['enabled', 'focusable', 'sensitive', 'read only'] actions=['Set Focus']
+              [7] role=label name='Trocar de área de trabalho' description='' states=['enabled', 'focusable', 'sensitive', 'read only'] actions=['Set Focus']
+              [7] role=label name='Suportada' description='' states=['enabled', 'focusable', 'sensitive', 'read only'] actions=['Set Focus']
+              [7] role=label name='Mover janela entre áreas de trabalho' description='' states=['enabled', 'focusable', 'sensitive', 'read only'] actions=['Set Focus']
+              [7] role=label name='Suportada' description='' states=['enabled', 'focusable', 'sensitive', 'read only'] actions=['Set Focus']
+              [7] role=label name='Identificar ecrãs' description='' states=['enabled', 'focusable', 'sensitive', 'read only'] actions=['Set Focus']
+              [7] role=label name='Suportada' description='' states=['enabled', 'focusable', 'sensitive', 'read only'] actions=['Set Focus']
+            [6] role=label name='Ainda não existem contextos. Cria o primeiro para começares a organizar o teu trabalho.' description='' states=['enabled', 'focusable', 'sensitive', 'read only'] actions=['Set Focus']
+            [6] role=filler name='Lista de contextos' description='' states=['enabled', 'focused', 'sensitive', 'showing', 'visible'] actions=[]
+              [7] role=panel name='Contexto Contexto AT-SPI' description='semente para evidencia' states=['enabled', 'focused', 'sensitive', 'showing', 'visible'] actions=[]
+                [8] role=filler name='Ícone do contexto' description='' states=['enabled', 'sensitive', 'showing', 'visible'] actions=[]
+                [8] role=label name='Contexto AT-SPI' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible', 'read only'] actions=['Set Focus']
+                [8] role=label name='semente para evidencia' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible', 'read only'] actions=['Set Focus']
+                [8] role=label name='' description='' states=['enabled', 'focusable', 'sensitive', 'read only'] actions=['Set Focus']
+                [8] role=button name='Acções rápidas' description='Abre o menu de acções do contexto' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+                [8] role=button name='Subir' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+                [8] role=button name='Descer' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+                [8] role=button name='Favorito' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+                [8] role=button name='Editar' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+                [8] role=button name='Duplicar' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+                [8] role=button name='Exportar' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+                [8] role=button name='Pré-visualizar acções' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+                [8] role=button name='Activar contexto' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+                [8] role=button name='Capturar janelas' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+                [8] role=button name='Repor janelas' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+                [8] role=button name='Editar disposição' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+                [8] role=button name='Arquivar' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+                [8] role=button name='Remover' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+            [6] role=filler name='Grelha de contextos' description='' states=['enabled', 'sensitive'] actions=[]
+            [6] role=label name='Os contextos podem ser editados, duplicados, ordenados, marcados como favoritos, arquivados, pesquisados, importados, exportados e activados. A captura e reposição de janelas funcionam em Plasma Wayland com KWin 6 e backend validado; noutros ambientes são recusadas com estado explícito.' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible', 'read only'] actions=['Set Focus']
+            [6] role=separator name='' description='' states=['enabled', 'sensitive'] actions=[]
+            [6] role=separator name='' description='' states=['enabled', 'sensitive'] actions=[]
+        [4] role=separator name='' description='' states=['enabled', 'sensitive'] actions=[]
+        [4] role=separator name='' description='' states=['enabled', 'sensitive'] actions=[]
+# ACTION Press on own app button 'Editar disposição' ('Editar disposição')
+# TREE after opening editor
+[0] role=application name='Linux Context' description='/home/puma/.local/share/opencode/worktree/c6eb2c/phase11-hardware-api/build/dev/bin/linux-context' states=['enabled', 'sensitive', 'showing', 'visible'] actions=[]
+  [1] role=frame name='Linux Context' description='' states=['active', 'enabled', 'sensitive', 'showing', 'visible'] actions=[]
+    [2] role=filler name='' description='' states=['enabled', 'sensitive', 'showing', 'visible'] actions=[]
+      [3] role=filler name='' description='' states=['enabled', 'sensitive', 'showing', 'visible'] actions=[]
+        [4] role=panel name='' description='' states=['enabled', 'focused', 'sensitive', 'showing', 'visible'] actions=[]
+          [5] role=separator name='' description='' states=['enabled', 'sensitive'] actions=[]
+          [5] role=separator name='' description='' states=['enabled', 'sensitive'] actions=[]
+          [5] role=heading name='Os teus contextos' description='' states=['enabled', 'sensitive', 'showing', 'visible'] actions=[]
+          [5] role=filler name='' description='' states=['enabled', 'sensitive', 'showing', 'visible'] actions=[]
+          [5] role=separator name='' description='' states=['enabled', 'sensitive', 'showing', 'visible'] actions=[]
+          [5] role=separator name='' description='' states=['enabled', 'sensitive'] actions=[]
+          [5] role=separator name='' description='' states=['enabled', 'sensitive', 'showing', 'visible'] actions=[]
+          [5] role=heading name='Editor de disposição' description='' states=['enabled', 'sensitive', 'showing', 'visible'] actions=[]
+          [5] role=filler name='' description='' states=['enabled', 'sensitive', 'showing', 'visible'] actions=[]
+          [5] role=separator name='' description='' states=['enabled', 'sensitive', 'showing', 'visible'] actions=[]
+          [5] role=panel name='Os teus contextos' description='' states=['enabled', 'sensitive', 'showing', 'visible'] actions=[]
+            [6] role=label name='Organiza o teu ambiente de trabalho' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible', 'read only'] actions=['Set Focus']
+            [6] role=label name='Cria contextos para actividades, projectos e rotinas diferentes.' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible', 'read only'] actions=['Set Focus']
+            [6] role=text name='Pesquisar contextos' description='Filtra por nome, descrição ou etiquetas' states=['editable', 'enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Set Focus'] <interactive>
+            [6] role=check box name='Arquivados' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible', 'checkable'] actions=['Toggle', 'Press', 'Set Focus'] <interactive>
+            [6] role=button name='Novo contexto' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+            [6] role=button name='Importar' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+            [6] role=button name='Preferências' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+            [6] role=button name='Acções do contexto' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+            [6] role=button name='Automatizações' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+            [6] role=button name='Plugins' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+            [6] role=label name='' description='' states=['enabled', 'focusable', 'sensitive', 'read only'] actions=['Set Focus']
+            [6] role=label name='' description='' states=['enabled', 'focusable', 'sensitive', 'read only'] actions=['Set Focus']
+            [6] role=check box name='Capacidades do compositor: Backend kwin-wayland pronto' description='Mostra o estado real do backend de janelas' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible', 'checkable'] actions=['Toggle', 'Press', 'Set Focus'] <interactive>
+            [6] role=label name='' description='' states=['enabled', 'focusable', 'sensitive', 'read only'] actions=['Set Focus']
+            [6] role=label name='' description='' states=['enabled', 'focusable', 'sensitive', 'read only'] actions=['Set Focus']
+            [6] role=panel name='' description='' states=['enabled', 'sensitive'] actions=[]
+              [7] role=unknown name='A verificar capacidades' description='' states=['enabled', 'sensitive'] actions=[]
+              [7] role=label name='A verificar capacidades do compositor...' description='' states=['enabled', 'focusable', 'sensitive', 'read only'] actions=['Set Focus']
+              [7] role=label name='Backend: kwin-wayland — Backend kwin-wayland pronto' description='' states=['enabled', 'focusable', 'sensitive', 'read only'] actions=['Set Focus']
+              [7] role=button name='Actualizar' description='' states=['enabled', 'focusable', 'sensitive'] actions=['Press', 'Set Focus'] <interactive>
+              [7] role=label name='Compositor detectado: KDE Plasma / Wayland' description='' states=['enabled', 'focusable', 'sensitive', 'read only'] actions=['Set Focus']
+              [7] role=label name='' description='' states=['enabled', 'focusable', 'sensitive', 'read only'] actions=['Set Focus']
+              [7] role=label name='Enumerar janelas' description='' states=['enabled', 'focusable', 'sensitive', 'read only'] actions=['Set Focus']
+              [7] role=label name='Suportada' description='' states=['enabled', 'focusable', 'sensitive', 'read only'] actions=['Set Focus']
+              [7] role=label name='Mover e redimensionar janelas' description='' states=['enabled', 'focusable', 'sensitive', 'read only'] actions=['Set Focus']
+              [7] role=label name='Suportada' description='' states=['enabled', 'focusable', 'sensitive', 'read only'] actions=['Set Focus']
+              [7] role=label name='Trocar de área de trabalho' description='' states=['enabled', 'focusable', 'sensitive', 'read only'] actions=['Set Focus']
+              [7] role=label name='Suportada' description='' states=['enabled', 'focusable', 'sensitive', 'read only'] actions=['Set Focus']
+              [7] role=label name='Mover janela entre áreas de trabalho' description='' states=['enabled', 'focusable', 'sensitive', 'read only'] actions=['Set Focus']
+              [7] role=label name='Suportada' description='' states=['enabled', 'focusable', 'sensitive', 'read only'] actions=['Set Focus']
+              [7] role=label name='Identificar ecrãs' description='' states=['enabled', 'focusable', 'sensitive', 'read only'] actions=['Set Focus']
+              [7] role=label name='Suportada' description='' states=['enabled', 'focusable', 'sensitive', 'read only'] actions=['Set Focus']
+            [6] role=label name='Ainda não existem contextos. Cria o primeiro para começares a organizar o teu trabalho.' description='' states=['enabled', 'focusable', 'sensitive', 'read only'] actions=['Set Focus']
+            [6] role=filler name='Lista de contextos' description='' states=['enabled', 'sensitive', 'showing', 'visible'] actions=[]
+              [7] role=panel name='Contexto Contexto AT-SPI' description='semente para evidencia' states=['enabled', 'sensitive', 'showing', 'visible'] actions=[]
+                [8] role=filler name='Ícone do contexto' description='' states=['enabled', 'sensitive', 'showing', 'visible'] actions=[]
+                [8] role=label name='Contexto AT-SPI' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible', 'read only'] actions=['Set Focus']
+                [8] role=label name='semente para evidencia' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible', 'read only'] actions=['Set Focus']
+                [8] role=label name='' description='' states=['enabled', 'focusable', 'sensitive', 'read only'] actions=['Set Focus']
+                [8] role=button name='Acções rápidas' description='Abre o menu de acções do contexto' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+                [8] role=button name='Subir' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+                [8] role=button name='Descer' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+                [8] role=button name='Favorito' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+                [8] role=button name='Editar' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+                [8] role=button name='Duplicar' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+                [8] role=button name='Exportar' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+                [8] role=button name='Pré-visualizar acções' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+                [8] role=button name='Activar contexto' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+                [8] role=button name='Capturar janelas' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+                [8] role=button name='Repor janelas' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+                [8] role=button name='Editar disposição' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+                [8] role=button name='Arquivar' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+                [8] role=button name='Remover' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+            [6] role=filler name='Grelha de contextos' description='' states=['enabled', 'sensitive'] actions=[]
+            [6] role=label name='Os contextos podem ser editados, duplicados, ordenados, marcados como favoritos, arquivados, pesquisados, importados, exportados e activados. A captura e reposição de janelas funcionam em Plasma Wayland com KWin 6 e backend validado; noutros ambientes são recusadas com estado explícito.' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible', 'read only'] actions=['Set Focus']
+            [6] role=separator name='' description='' states=['enabled', 'sensitive'] actions=[]
+            [6] role=separator name='' description='' states=['enabled', 'sensitive', 'showing', 'visible'] actions=[]
+          [5] role=panel name='Editor de disposição' description='' states=['enabled', 'focused', 'sensitive', 'showing', 'visible'] actions=[]
+            [6] role=label name='Contexto: p11-atspi-ws' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible', 'read only'] actions=['Set Focus']
+            [6] role=unknown name='A carregar a disposição' description='' states=['enabled', 'sensitive'] actions=[]
+            [6] role=label name='' description='' states=['enabled', 'focusable', 'sensitive', 'read only'] actions=['Set Focus']
+            [6] role=label name='' description='' states=['enabled', 'focusable', 'sensitive', 'read only'] actions=['Set Focus']
+            [6] role=panel name='' description='' states=['enabled', 'sensitive', 'showing', 'visible'] actions=[]
+              [7] role=label name='Perfis (1)' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible', 'read only'] actions=['Set Focus']
+              [7] role=label name='Ainda não existem perfis. Captura as janelas ou adiciona um perfil.' description='' states=['enabled', 'focusable', 'sensitive', 'read only'] actions=['Set Focus']
+              [7] role=panel name='' description='' states=['enabled', 'sensitive', 'showing', 'visible'] actions=[]
+                [8] role=label name='Nome' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible', 'read only'] actions=['Set Focus']
+                [8] role=text name='Nome do perfil' description='' states=['editable', 'enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Set Focus'] <interactive>
+                [8] role=label name='Saída' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible', 'read only'] actions=['Set Focus']
+                [8] role=text name='Nome da saída do perfil' description='' states=['editable', 'enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Set Focus'] <interactive>
+                [8] role=label name='Serial da saída' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible', 'read only'] actions=['Set Focus']
+                [8] role=text name='Serial da saída do perfil' description='' states=['editable', 'enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Set Focus'] <interactive>
+                [8] role=label name='Largura' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible', 'read only'] actions=['Set Focus']
+                [8] role=spin button name='Largura da saída' description='' states=['editable', 'enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Increase', 'Decrease', 'Set Focus'] <interactive>
+                  [9] role=text name='Largura da saída' description='' states=['editable', 'enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Set Focus'] <interactive>
+                [8] role=label name='Altura' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible', 'read only'] actions=['Set Focus']
+                [8] role=spin button name='Altura da saída' description='' states=['editable', 'enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Increase', 'Decrease', 'Set Focus'] <interactive>
+                  [9] role=text name='Altura da saída' description='' states=['editable', 'enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Set Focus'] <interactive>
+                [8] role=label name='Escala (%)' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible', 'read only'] actions=['Set Focus']
+                [8] role=spin button name='Escala do perfil em porcentagem' description='' states=['editable', 'enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Increase', 'Decrease', 'Set Focus'] <interactive>
+                  [9] role=text name='Escala do perfil em porcentagem' description='' states=['editable', 'enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Set Focus'] <interactive>
+                [8] role=check box name='Perfil por omissão' description='' states=['checked', 'enabled', 'focusable', 'sensitive', 'showing', 'visible', 'checkable'] actions=['Toggle', 'Press', 'Set Focus'] <interactive>
+                [8] role=label name='Regras de janela (0)' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible', 'read only'] actions=['Set Focus']
+                [8] role=button name='Adicionar regra' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+                [8] role=button name='Restaurar este perfil' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+                [8] role=button name='Remover perfil' description='Remove este perfil e recarrega a lista de perfis.' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive target>
+              [7] role=button name='Adicionar perfil' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+              [7] role=label name='Regras do utilizador (1)' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible', 'read only'] actions=['Set Focus']
+              [7] role=label name='Ainda não existem regras de correspondência. Adiciona uma para associar uma janela pelo identificador da aplicação ou classe.' description='' states=['enabled', 'focusable', 'sensitive', 'read only'] actions=['Set Focus']
+              [7] role=panel name='' description='' states=['enabled', 'sensitive', 'showing', 'visible'] actions=[]
+                [8] role=text name='Aplicação da regra do utilizador' description='Aplicação (appId)' states=['editable', 'enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Set Focus'] <interactive>
+                [8] role=text name='Classe da regra do utilizador' description='Classe do recurso' states=['editable', 'enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Set Focus'] <interactive>
+                [8] role=text name='Papel da regra do utilizador' description='Papel da janela' states=['editable', 'enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Set Focus'] <interactive>
+                [8] role=text name='Título da regra do utilizador' description='Título normalizado' states=['editable', 'enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Set Focus'] <interactive>
+                [8] role=text name='Saída da regra do utilizador' description='Nome da saída' states=['editable', 'enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Set Focus'] <interactive>
+                [8] role=check box name='Regra activa' description='' states=['checked', 'enabled', 'focusable', 'sensitive', 'showing', 'visible', 'checkable'] actions=['Toggle', 'Press', 'Set Focus'] <interactive>
+                [8] role=button name='Remover regra do utilizador' description='Remove esta regra do utilizador e recarrega a lista de regras.' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive target>
+              [7] role=button name='Adicionar regra de correspondência' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+              [7] role=scroll bar name='' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'vertical', 'visible'] actions=['Increase', 'Decrease', 'Set Focus', 'Increase', 'Decrease']
+              [7] role=scroll bar name='' description='' states=['enabled', 'focusable', 'horizontal', 'sensitive'] actions=['Increase', 'Decrease', 'Set Focus', 'Increase', 'Decrease']
+            [6] role=button name='Cancelar' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+            [6] role=button name='Validar' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+            [6] role=button name='Guardar' description='' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible'] actions=['Press', 'Set Focus'] <interactive>
+            [6] role=separator name='' description='' states=['enabled', 'sensitive', 'showing', 'visible'] actions=[]
+            [6] role=separator name='' description='' states=['enabled', 'sensitive'] actions=[]
+        [4] role=separator name='' description='' states=['enabled', 'sensitive'] actions=[]
+        [4] role=separator name='' description='' states=['enabled', 'sensitive'] actions=[]
+# SUMMARY nodes=193 targets=2
+# MATCH role=button name='Remover perfil' description='Remove este perfil e recarrega a lista de perfis.' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible']
+# MATCH role=button name='Remover regra do utilizador' description='Remove esta regra do utilizador e recarrega a lista de regras.' states=['enabled', 'focusable', 'sensitive', 'showing', 'visible']

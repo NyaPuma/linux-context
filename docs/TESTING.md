@@ -1521,3 +1521,27 @@ Não é alvo de CTest (decisão 4 do builder-check); o teste de seam da Task 1 c
   `clang-format --dry-run --Werror` e recompilou após a formatação.
 - Limite inalterado: `virtual` não é monitor físico nem `actual compositor verification`; dois
   monitores físicos, escala mista, serial e topologia dinâmica continuam `unverified`.
+
+## Fase 11, Task 4 — árvore AT-SPI com `pyatspi` em KWin isolado (2026-11-30)
+
+HEAD de entrada `dbf2ad2`, sem alterações de código de produto. Evidência integral:
+`docs/evidence/p11-atspi.md`; saída bruta: `docs/evidence/p11-atspi-tree.log`;
+script versionado: `tests/qml/p11_atspi_probe.py` (manual, não registado no CTest — decisão 5
+do builder-check).
+
+- **`virtual`**: `dbus-run-session` + `kwin_wayland --virtual --output-count 2 --socket
+  p11-atspi-kwin`, com `at-spi-bus-launcher --launch-immediately` e `at-spi2-registryd` no mesmo
+  bus e XDG dirs/runtime isolados. `XDG_RUNTIME_DIR=/tmp/opencode/p11-atspi-runtime` produziu
+  `unix:path=/tmp/opencode/p11-atspi-runtime/at-spi/bus_0`, distinto do socket da sessão do
+  utilizador (`/run/user/1000/at-spi/bus_0`). O `org.a11y.Bus` real não foi alterado.
+- **`virtual`**: `timeout 60s python3 tests/qml/p11_atspi_probe.py` → **exit 0** na primeira e
+  única tentativa (sem `-6`, sem bus inacessível; sem repetição). O probe ligou via `pyatspi`
+  1.9.0, encontrou `Linux Context`, imprimiu 193 nós com `role`/`name`/`description`/
+  `states`/`actions` e leu os botões «Remover perfil» e «Remover regra do utilizador» com as
+  descrições acrescentadas na Fase 10 e estados `enabled`,`focusable`,`sensitive`,`showing`,
+  `visible`. O único accionamento foi `Press` em «Editar disposição» da própria app; nenhuma
+  janela alheia foi clicada. Não apareceu diálogo de confirmação nesta sonda e o botão
+  «Remover regra» de regra de janela não estava presente (perfil semeado sem `rules`).
+- **`unverified` (inalterado)**: AT-SPI na sessão live do utilizador, onde o worker falhou com
+  `-6` na Fase 10; o rótulo `virtual` não a revalida. Também permanecem `unverified` leitor de
+  ecrã real, indicador visual de foco e traduções/escala nesta sonda.
