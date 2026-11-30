@@ -13,6 +13,8 @@ QtObject {
             && String(a.workspaceId || "") === String(b.workspaceId || "")
     }
 
+    // Pushes current destination before navigation. Consecutive duplicates are ignored;
+    // longer A,B,A loops are left to stack semantics (back pops) to keep behavior predictable.
     function push(entry) {
         if (!entry)
             return false
