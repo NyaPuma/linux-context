@@ -97,7 +97,7 @@ jobs:
             echo "qmllint not found (install qt6-declarative)" >&2
             exit 1
           fi
-          "$QMLINT" src/qml/*.qml
+          find src/qml -name '*.qml' -print0 | xargs -0 "$QMLINT"
 
       - name: Validate example plugin manifests
         run: |
