@@ -387,6 +387,9 @@ void GlobalShortcutsTest::daemonSignalsDriveExternalSync() {
     const QString service = QStringLiteral("org.kde.kglobalaccel.tst-") +
                             QUuid::createUuid().toString(QUuid::WithoutBraces);
     QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected()) {
+        QSKIP("Sem barramento de sessão.");
+    }
     QVERIFY(bus.isConnected());
     QVERIFY(bus.registerService(service));
     const auto unregister = qScopeGuard([&bus, &service]() { bus.unregisterService(service); });
