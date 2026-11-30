@@ -1,8 +1,8 @@
 # Testes e validação
 
 > As secções de evidência mais recentes ficam no fim deste ficheiro: Fase 9 (Task 7), Fase 10
-> (Tasks 5–9). As secções anteriores são o histórico das fases 0–6; a QA final da Fase 6 está
-> na secção «Fase 6 — conclusão da extensibilidade».
+> (Tasks 5–9) e Fase 11 (Tasks 1–5). As secções anteriores são o histórico das fases 0–6; a QA
+> final da Fase 6 está na secção «Fase 6 — conclusão da extensibilidade».
 
 ## Camadas de teste
 
@@ -831,9 +831,11 @@ algumas dessas observações não têm artefacto cometido (detalhes no relatóri
   da sessão, sem Plasma Wayland. Sem o serviço `org.kde.kglobalaccel`, os dois casos reais são
   `QSKIP` e os outros oito casos correm com a costura de registo em memória (incluindo conflito,
   idempotência e validação).
-- `unverified`: conflito real com outra aplicação, alteração no kcm enquanto a app corre, tema
-  escuro/escala 150 % e setas/Enter no menu, plugins executados, Fase 7 (outros compositores) e
-  todas as limitações anteriores já registadas nas secções das fases 3–5.
+- `unverified`: conflito real com outra aplicação, alteração no kcm enquanto a app corre (em
+  Fase 11 a app passou a espelhar os sinais D-Bus do `KGlobalAccel` — ver secção da Fase 11;
+  a observação dentro do processo GUI continua `unverified`), tema escuro/escala 150 % e
+  setas/Enter no menu, plugins executados, Fase 7 (outros compositores) e todas as limitações
+  anteriores já registadas nas secções das fases 3–5.
 
 Limitações e disposição em `docs/decisions/ADR-0010-extensibility.md`, `docs/SECURITY_AUDIT.md`
 (§5.2 e tabela da Fase 6), `docs/capability-matrix.md` e no relatório final da Task 4.
@@ -1476,6 +1478,10 @@ Evidência integral em `docs/evidence/p10-theme-a11y.md`, transcrição AT-SPI e
   reproduzir nove context properties + KLocalization no alvo de teste — sem mudanças de
   produção isso não é pequeno nem estável. Nenhuma suíte QML foi adicionada e nenhum teste
   foi enfraquecido.
+  > **Actualização (Fase 11, Task 3):** o texto acima é o estado histórico da Fase 10. O
+  > harness passou a fornecer os context properties antes de `create()` e o alvo
+  > `qml-layout-editor` corre no CTest (3 casos de teste, suíte 23/23 em dev e release);
+  > ver a secção da Fase 11 abaixo. Não foi feito pixel-diff.
 - Verificação: `/usr/lib/qt6/bin/qmllint src/qml/*.qml` → 0 erros, 786 avisos (784 antes,
   +2 `unqualified` das novas chamadas `i18n`). Duas execuções locais distintas em 2026-11-29,
   ambas **22/22**, não confundidas entre si:
@@ -1487,6 +1493,10 @@ Evidência integral em `docs/evidence/p10-theme-a11y.md`, transcrição AT-SPI e
     22/22 em **19,85 s**; `ctest --preset release` → 22/22 em **17,12 s**.
   CI remoto: `https://github.com/NyaPuma/linux-context/actions/runs/46283717225`
   (`success`, 19/19 passos, `headSha=e8e2268`) — baseline anterior a esta fase, não reexecutado.
+  > **Actualização (Fase 11):** existe também a run
+  > `https://github.com/NyaPuma/linux-context/actions/runs/46306674576` (`success`, 19/19
+  > passos). Ambas precedem os commits da Fase 11; o CI do código actual deste branch
+  > (`phase11-hardware-api`) **não correu** — ver a secção final da Fase 11.
 
 ## Fase 11, Task 2 — espelho de alteração externa do KGlobalAccel (2026-11-30)
 
@@ -1536,12 +1546,58 @@ do builder-check).
   utilizador (`/run/user/1000/at-spi/bus_0`). O `org.a11y.Bus` real não foi alterado.
 - **`virtual`**: `timeout 60s python3 tests/qml/p11_atspi_probe.py` → **exit 0** na primeira e
   única tentativa (sem `-6`, sem bus inacessível; sem repetição). O probe ligou via `pyatspi`
-  1.9.0, encontrou `Linux Context`, imprimiu 193 nós com `role`/`name`/`description`/
-  `states`/`actions` e leu os botões «Remover perfil» e «Remover regra do utilizador» com as
-  descrições acrescentadas na Fase 10 e estados `enabled`,`focusable`,`sensitive`,`showing`,
-  `visible`. O único accionamento foi `Press` em «Editar disposição» da própria app; nenhuma
-  janela alheia foi clicada. Não apareceu diálogo de confirmação nesta sonda e o botão
-  «Remover regra» de regra de janela não estava presente (perfil semeado sem `rules`).
+  1.9.0, encontrou `Linux Context`, imprimiu `# SUMMARY nodes=193 targets=2` — **193 é a soma
+  de dois snapshots** (árvore inicial + árvore após abrir o editor), não nós simultâneos —,
+  com `role`/`name`/`description`/`states`/`actions`, e leu os botões «Remover perfil» e
+  «Remover regra do utilizador» com as descrições acrescentadas na Fase 10 e estados
+  `enabled`,`focusable`,`sensitive`,`showing`,`visible`. O único accionamento foi `Press` em
+  «Editar disposição» da própria app; nenhuma janela alheia foi clicada. **Diálogo de
+  confirmação: não exercitado** (nenhum botão de remoção foi premido); o botão «Remover regra»
+  de regra de janela **não foi alcançado** (perfil semeado com `Regras de janela (0)`,
+  `rules=[]`). Nada nestes dois pontos é afirmado como comportamento da aplicação.
 - **`unverified` (inalterado)**: AT-SPI na sessão live do utilizador, onde o worker falhou com
   `-6` na Fase 10; o rótulo `virtual` não a revalida. Também permanecem `unverified` leitor de
   ecrã real, indicador visual de foco e traduções/escala nesta sonda.
+
+## Fase 11, Task 3 — QuickTest registado no CTest (2026-11-30)
+
+HEAD `dbf2ad2`, sem alterações de produto: `tests/qml/tst_layout_editor.cpp` e
+`tests/qml/CMakeLists.txt` registam o alvo `tst_layout_editor` e o teste CTest
+**`qml-layout-editor`**. O harness fornece `settingsModel`, `workspaceModel`, `activationService`
+e `i18n` como context properties **antes** de `create()`, usa `WorkspaceListModel` real sobre
+base SQLite temporária e stubs mínimos apenas para o serviço de activação/tradução; nenhuma
+regra de negócio foi duplicada no QML de teste e não há pixel-diff.
+
+- **`unit-tested` / `virtual`**: o QML é carregado com `QT_QPA_PLATFORM=offscreen`; não é
+  `actual compositor verification` nem prova de renderização em ecrã físico.
+- Casos do alvo (3): `editorLoadsEmptyState`, `removeProfileButtonUsesAccessibleName` e
+  `danglingUserRuleIdShowsError`. A contagem do Qt Test é `Totals: 5 passed` porque inclui
+  `initTestCase`/`cleanupTestCase`. Minor: não há teste dedicado de `removeUserRule`; attached
+  properties são lidos via `QQmlExpression`; `P11_QML_DIR` é valor absoluto gerado em configure.
+- Suíte: **23/23** em `ctest --preset dev` e `ctest --preset release` (alvo 23, antes 22),
+  com 5 repetições estáveis na Task 3.
+
+## Fase 11, Task 5 — hardware real e verificação final (2026-11-30)
+
+- **`actual compositor verification` (limitado a uma saída)**: `kscreen-doctor -o` e
+  `wayland-info` na sessão do utilizador mostram **uma** saída física `eDP-1`
+  (`1920x1080@60.05`, ≈60 Hz, `Geometry: 0,0 1920x1080`, `Scale: 1`), descrita por
+  `wayland-info` como `Built-in Screen`. Saída bruta e blocos legíveis em
+  `docs/evidence/p11-hardware.md`; ficheiros integrais em `docs/evidence/p11-kscreen-doctor-raw.txt`
+  e `docs/evidence/p11-wayland-info-raw.txt`. **Nenhuma saída virtual foi criada nesta task.**
+- **`unverified` / `blocked` (inalterado)**: dois monitores físicos, escala mista, `outputSerial`
+  não vazio e topologia dinâmica. O rótulo `virtual` das Tasks 2 e 4 não é promovido e os quatro
+  graus de ADR-0007 mantêm-se.
+- Verificação final deste branch, com contagens exactas: `git diff --check` limpo;
+  `cmake --build --preset dev` e `cmake --build --preset release` → `ninja: no work to do.`;
+  `ctest --preset dev` → **23/23** em **18,06 s**; `ctest --preset release` → **23/23** em
+  **17,55 s**; `/usr/lib/qt6/bin/qmllint src/qml/*.qml` → **0 erros, 786 avisos** (exit 0);
+  `git clang-format --diff 7cb38d5 -- src/application/global_shortcut_manager.cpp
+  src/application/global_shortcut_manager.h` → `clang-format did not modify any files`.
+  Não houve alteração de C++ nesta task, pelo que `clang-tidy`/`clazy` não foram reexecutados
+  face à Fase 10.
+- CI remoto: `https://github.com/NyaPuma/linux-context/actions/runs/46283717225` (Fase 9,
+  `success`, 19/19) e `https://github.com/NyaPuma/linux-context/actions/runs/46306674576`
+  (Fase 10, `success`, 19/19). **Ambas precedem a Fase 11**; o CI do código actual deste branch
+  não correu. Nenhuma tag, assinatura, publicação, identidade/versão nova ou suporte a outro
+  compositor é reivindicado.

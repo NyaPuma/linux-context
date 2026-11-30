@@ -101,6 +101,11 @@ correspondência** e os respectivos botões de remoção.
   recarrega a lista (edições por gravar no editor são perdidas). A matriz de temas foi amostrada
   em Wayland live e a confirmação por atalho continua a seguir a preferência **Pedir confirmação
   antes de activar um contexto** (`docs/evidence/p10-theme-a11y.md`).
+- **Fase 11:** os atalhos globais passaram a acompanhar alterações externas anunciadas pelo
+  `KGlobalAccel` sem sondagem e sem alterar a configuração do daemon (ADR-0013); a confirmação
+  de activação mantém-se. `kscreen-doctor -o` e `wayland-info` confirmaram um único ecrã físico
+  (`eDP-1`, `1920x1080@60`, escala 1); dois monitores físicos, escala mista, serial não vazio
+  e mudanças dinâmicas de topologia continuam por validar (`docs/evidence/p11-hardware.md`).
 
 ## 5. Preferências e atalhos
 
@@ -121,8 +126,9 @@ A página **Preferências** organiza-se em três secções:
   roubados. **Os atalhos globais não contornam a confirmação**: activam pelo mesmo fluxo
   de pré-visualização/confirmação das preferências — com a opção activa, aparece
   **Confirmar acções** → **Executar acções**. A persistência depende do `kglobalacceld`;
-  alterações feitas no kcm do Plasma enquanto a app corre não são relectas em tempo real
-  (por validar).
+  Desde a Fase 11, alterações externas anunciadas pelo `KGlobalAccel` são espelhadas em tempo
+  real sem polling nem escrita no daemon (ADR-0013). A observação real foi feita em KWin isolado
+  (`virtual`), pelo que o kcm da sessão live e o estado interno da janela permanecem por validar.
 
 ## 6. Plugins declarativos
 

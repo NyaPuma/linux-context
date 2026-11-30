@@ -24,7 +24,12 @@
   KWin virtual, gatilhos executados em sessão real e duas `Accessible.description` a11y-only nos
   botões de remoção. Sem nova dependência, privilégio, root, rede, telemetria, identidade ou
   comportamento de confirmação; decisões em
-  `docs/superpowers/specs/2026-11-29-desktop-integration-design.md`.
+  `docs/superpowers/specs/2026-11-29-desktop-integration-design.md`. Acrescenta a Fase 11
+  (Tasks 1–5): o `GlobalShortcutManager` passou a espelhar os sinais D-Bus do `KGlobalAccel`
+  em runtime (handler **só lê**, sem polling e sem escrita no daemon; ADR-0013), QuickTest entrou
+  no CTest, a árvore AT-SPI foi lida com `pyatspi` em KWin isolado e foi confirmada uma única
+  saída física. Sem nova dependência, privilégio, root, rede, telemetria, identidade, versão ou
+  publicação; decisões em `docs/superpowers/specs/2026-11-30-hardware-and-api-design.md`.
 - Método: revisão estática dirigida ao código, com verificação do comportamento em tempo de
   execução já registada nas fases anteriores (sessão Plasma Wayland real com KWin 6.8.3, incluindo
   KWin virtual com dois ecrãs) e nos testes automáticos (16/16 em dev e release na QA da Fase 4).
@@ -57,7 +62,7 @@
 | Dados locais | SQLite/KConfig do utilizador; sem rede; pasta da aplicação `0700` com symlink rejeitado; `0600` em SQLite, `-wal`, `-shm` e KConfig após `sync()`, sem alterar o `umask` global | `-wal`/`-shm` recriados depois da última reaplicação dependem do `umask`; directório partilhado com outros UIDs fora do controlo da aplicação; script KWin `0644` por necessidade do compositor |
 | Perfis/regras (Fase 4 + RC) | Validação em C++, `safeRuleText`, igualdade exacta, compatibilidade falha fechada, FK só para `workspaces`; remoção ligada na UI e limitada ao workspace; `saveLayoutDraft` numa única transacção sem apagar omissos | `userRuleId` em selector não passa por `safeRuleText` (é id de ligação validado em C++); razão `user-rule:<id>` é contrato de facto; botões de remoção não revalidados por AT-SPI |
 | Automatização (Fase 5 + RC) | Dados orientados a dados (sem expressões), revalidação após substituição, condições por id, consentimento por revisão, permissões v1 *fail-closed*, repetição só de `Completed` com novo UUID, migrações 6/7 e esquema 4 transaccionais; repetição após reinício usa a automatização e o consentimento actuais da BD | Ids órfãos em registos legados recusados ao regravar; aviso de consentimento impreciso para automatização nova; `consentValid()` lê SQLite na thread da interface (medido: 0,115 ms/leitura, mantido); rascunhos e histórico legado sem origem não repetíveis; `setDesktop` sem backend (`Weak`/`Probable` e rótulos de UI permanecem `unverified`) |
-| Atalhos globais (Fase 6) | Sem atalho por omissão; registo explícito em Preferências; duplicados internos e sequências ocupadas recusados sem roubo; leitura após registo; activação com `confirmBeforeActivate=true` pelo diálogo de confirmação existente | Persistência depende do `kglobalacceld`; conflito inter-processos, duplicado rejeitado, idempotência e limpeza observados em KWin `virtual` (Fase 10 Task 8), não em dois monitores físicos; com a preferência desligada o atalho activa directamente (contrato existente, sem mudança nesta fase); alteração no kcm não relecta em tempo real |
+| Atalhos globais (Fase 6) | Sem atalho por omissão; registo explícito em Preferências; duplicados internos e sequências ocupadas recusados sem roubo; leitura após registo; activação com `confirmBeforeActivate=true` pelo diálogo de confirmação existente | Persistência depende do `kglobalacceld`; conflito inter-processos, duplicado rejeitado, idempotência e limpeza observados em KWin `virtual` (Fase 10 Task 8), não em dois monitores físicos; com a preferência desligada o atalho activa directamente (contrato existente, sem mudança nesta fase); desde a Fase 11 os sinais do daemon são espelhados sem polling (ADR-0013), observado em `virtual` no helper; kcm dentro do processo GUI e `setShortcut` sem sinal permanecem `unverified` |
 | Acções rápidas (Fase 6) | Reutilizam invokables/diálogos existentes; remoção e activação mantêm confirmação; nomes acessíveis e foco por tab; nenhuma regra de negócio nova em QML | Tema escuro, escala 150 % e navegação por setas dentro do menu não exercitados; algumas observações AT-SPI sem artefacto cometido |
 | Adaptadores IPC (Fase 7) | Sway/Hyprland usam apenas sockets locais com caminho validado, payload ≤ 4 MiB, limites de nós/itens, timeout/cancelamento e JSON fail-closed; sem shell, `RUN_COMMAND` ou `dispatch`; IDs só de sessão | Sway `boundedInt()` trunca fracções e IDs inválidos abortam toda a listagem; workspaces/outputs Sway e Hyprland falham em vez de devolver inventário parcial; o chamador deve manter o adaptador vivo até os callbacks terminarem; servidor falso não é sessão real |
 | GNOME (Fase 7) | `Unsupported` síncrono em todas as operações, sem `QtDBus`, sem chamadas assíncronas | Nenhuma API de Shell ou D-Bus foi confirmada em sessão real; ausência de D-Bus provada por código/teste, não por spy |
@@ -459,8 +464,11 @@ que compara vários ficheiros.
 
 **Riscos residuosos (disposição na tabela abaixo):** a persistência depende do `kglobalacceld`;
 um conflito real entre processos foi observado em KWin `virtual` na Fase 10 Task 8 (barramento e
-sequências isoladas reais; sem dois monitores físicos); uma alteração feita no kcm não é relecta
-enquanto a app corre; regravar a sequência igual é idempotente; o menu não foi exercitado em tema
+sequências isoladas reais; sem dois monitores físicos); uma alteração feita no kcm não era
+relecta até à Fase 11, que passou a espelhar os sinais `yourShortcutGotChanged`/
+`yourShortcutsChanged` num handler **só de leitura**, sem polling, timers ou escrita no daemon
+(ADR-0013); o espelho foi observado no código de produto compilado num helper (`virtual`), mas
+dentro do processo GUI continua `unverified`; regravar a sequência igual é idempotente; o menu não foi exercitado em tema
 escuro, escala 150 %
 nem com setas/Enter dentro dele, e algumas observações AT-SPI não têm artefacto cometido.
 
@@ -547,7 +555,7 @@ Comandos, saídas e capturas da QA final em `docs/TESTING.md`.
 |---|---|---|---|
 | 5.2 | Conflito real de atalho entre processos | `unverified` | `isGlobalShortcutAvailable` é o contrato usado; o teste substitui esse virtual por uma seam, sem segundo processo a disputar a tecla. Nenhum atalho é roubado por desenho; ADR-0010. |
 | 5.2 | Persistência dependente do `kglobalacceld` | Aceite / Verificado em parte | `unit-tested` com daemon vivo (sem sessão Plasma Wayland): leitura após gravação e restauro num novo manager com o mesmo `applicationName`; sem o serviço o caso é `QSKIP`. `KGlobalAccel` usa o daemon do KDE e não há ficheiro próprio nem fallback documentado fora do KDE. |
-| 5.2 | Alteração no kcm enquanto a app corre | Aceite / Documentado | `sync()` corre no arranque e em `modelReset`; o manager não escuta `globalShortcutChanged`. Reiniciar ou gravar outro valor. |
+| 5.2 | Alteração no kcm enquanto a app corre | **Superseded by ADR-0013** (Fase 11) | Antes: `sync()` só no arranque/`modelReset`, sem escuta. Desde ADR-0013: handler ligado aos sinais D-Bus do KGlobalAccel, só leitura, sem polling nem escrita no daemon; `refreshShortcuts()` público e `QDBusServiceWatcher` para daemon tardio. Espelho observado em `virtual` no helper (`docs/evidence/p11-shortcut-external-change.md`); o estado interno do processo GUI e o kcm da sessão live permanecem `unverified`. |
 | 5.2 | Regravar a sequência igual é idempotente | Aceite | Evita confundir o próprio atalho com conflito externo; se outro processo mudou a tecla, é preciso um valor diferente. |
 | 5.2 | Teste D-Bus com `applicationName` por omissão | Verificado em parte | `getComponent`/`invokeShortcut` chega ao manager pelo ID de acção único; o nome do componente é o da aplicação, sem teste com nome explicitamente personalizado. |
 | 5.2 | Menu: tema escuro, escala 150 %, setas/Enter, AT-SPI sem artefacto | `unverified` / Parcialmente verificado | Capturas `task2-*.png` em Wayland real cobrem abertura por botão/clique direito e as confirmações; `activeFocusOnTab` e nomes acessíveis observados na árvore AT-SPI, sem captura para todas as observações. |
@@ -627,8 +635,10 @@ Antes de uma publicação ampla devem ser priorizados: vinculação da confianç
 manifestos (antes de qualquer plugin nativo), validação com dois monitores físicos, escala mista,
 `outputSerial` não vazio e janelas GTK/XWayland/transitórias, um ponto de reaplicação de permissões
 para `-wal`/`-shm` recriados, o saneamento de ids órfãos e o texto do aviso de consentimento da
-Fase 5, e, na Fase 6, a releitura de alterações do kcm em tempo real (o conflito inter-processos
-tem evidência `virtual` na Fase 10, Task 8). A gravação composta transaccional, `listDisplays` em
+Fase 5 e, na Fase 6, a releitura de alterações do kcm em tempo real — **resolvida na Fase 11
+por ADR-0013** para alterações que chegam pelos sinais D-Bus (sem polling), com o limite de que
+o kcm da sessão live e o estado interno da GUI permanecem `unverified`; o conflito inter-processos
+tem evidência `virtual` na Fase 10, Task 8. A gravação composta transaccional, `listDisplays` em
 KWin real (um ecrã) e a repetição após reinício do motor ficaram resolvidas na Fase 9 (ADR-0012),
 sem reivindicar por isso dois monitores
 físicos. A Fase 7 acrescentou apenas adaptadores de investigação com
@@ -636,3 +646,30 @@ sockets locais validados, limites rígidos, falha explícita e IDs de sessão, s
 nem capacidades globais; os riscos próprios estão na secção da Fase 7 e em ADR-0011. A próxima fase
 recomendada é a Fase 8 (lançamento) **apenas após** provas de conceito reais por compositor — sem
 iniciar execução de plugins nativos sem uma nova decisão de segurança.
+
+## Fase 11 — sincronização de atalhos, testes e hardware (2026-11-30)
+
+- **Superfície de ataque:** o handler dos sinais `yourShortcutGotChanged`/
+  `yourShortcutsChanged` filtra pelo prefixo `linux-context-workspace-` e **só lê** o valor
+  gravado; não chama `setShortcut`, `registerShortcut`, `removeStoredShortcuts` nem
+  `isGlobalShortcutAvailable`, não apaga entradas do daemon e não limpa `m_errorMessage` de outras
+  operações (ADR-0013). Não há polling, timers nem daemon próprio; o watcher cobre apenas o
+  arranque tardio do serviço. Um duplicado local é mantido como espelho truthful com erro
+  informativo, sem destruir a configuração do KGlobalAccel.
+- **Evidência e limites:** `setForeignShortcut` de uma ligação D-Bus independente espelhou no
+  código de produto compilado num helper (`virtual`, `docs/evidence/p11-shortcut-external-change.md`);
+  o estado interno do processo GUI e o espelho por `setShortcut` são `unverified`. A árvore
+  AT-SPI lida com `pyatspi` em KWin isolado (`virtual`) não revalida a sessão live do utilizador;
+  diálogo de confirmação e «Remover regra» de janela não foram exercitados
+  (`docs/evidence/p11-atspi.md`). O QuickTest entrou no CTest (`qml-layout-editor`, 3 casos;
+  suíte 23/23 em dev e release), sem pixel-diff nem nova superfície de UI.
+- **Hardware e privacidade:** `kscreen-doctor -o`/`wayland-info` na sessão real observaram apenas
+  `eDP-1` (`1920x1080@60`, escala 1); nenhuma saída virtual foi criada e nenhum dado do
+  utilizador foi lido ou alterado. Dois monitores físicos, escala mista, serial e topologia
+  dinâmica permanecem `unverified`/`blocked`; os quatro graus de ADR-0007 e o rótulo `virtual`
+  mantêm-se sem promoção.
+- **Processo:** sem tag, assinatura, publicação, telemetria, rede, root, mudança de identidade ou
+  versão. As runs de CI com 19/19 passos
+  (`https://github.com/NyaPuma/linux-context/actions/runs/46283717225` e
+  `https://github.com/NyaPuma/linux-context/actions/runs/46306674576`) precedem esta fase; o CI
+  do código actual não correu.

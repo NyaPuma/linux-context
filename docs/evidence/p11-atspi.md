@@ -4,7 +4,8 @@
 - **Rótulo: `virtual`** — KWin 6.8.3 real, AT-SPI real, mas `kwin_wayland --virtual` com dois
   ecrãs `Virtual-0`/`Virtual-1`. **Nenhuma afirmação sobre AT-SPI na sessão live do utilizador.**
 - Log bruto (stdout+stderr do probe, sem edição): `docs/evidence/p11-atspi-tree.log`
-  (205 linhas, 32 625 bytes, 193 nós). Script versionado: `tests/qml/p11_atspi_probe.py`.
+  (205 linhas, 32 625 bytes; `# SUMMARY nodes=193` = soma de dois snapshots — inicial e depois
+  de abrir o editor). Script versionado: `tests/qml/p11_atspi_probe.py`.
 
 ## Verificação do barramento (antes de qualquer tentativa)
 
@@ -35,7 +36,9 @@ de paragem do builder-check para `blocked` por partilha de socket **não** se ap
 
 ## Comandos executados (uma única tentativa; sem repetição)
 
-Harness manual não versionado em `/tmp/opencode/p11-atspi-attempt1/session.sh`, executado uma vez:
+Harness manual **não versionado** em `/tmp/opencode/p11-atspi-attempt1/session.sh` (ficou em
+`/tmp`; o que está versionado é o probe `tests/qml/p11_atspi_probe.py` e esta transcrição),
+executado uma vez:
 
 ```sh
 dbus-run-session -- bash /tmp/opencode/p11-atspi-attempt1/session.sh \
@@ -86,13 +89,16 @@ foi clicada. Depois disso, a árvore continha:
          states=['enabled','focusable','sensitive','showing','visible'] actions=['Press','Set Focus']
 ```
 
-O resumo impresso foi `# SUMMARY nodes=193 targets=2`. Além destes botões, a árvore regista
-rótulos, `text`, `spin button`, `check box`, separadores e barras de deslocação, todos com
-nome/estados observados (ver log). **Não foi observado diálogo de confirmação nesta sonda**:
-não foi pressionado o botão «Remover» de um contexto (acção destrutiva) e o editor aberto não
-abre diálogo ao remover perfis/regras. O botão «Remover regra» de uma regra de janela também
-não estava presente porque o perfil semeado não tinha regras de janela (`rules=[]`); o botão
-de regra do utilizador, sim. Diálogos modais de remoção já têm evidência anterior em
+O resumo impresso foi `# SUMMARY nodes=193 targets=2`; **193 é a soma de dois snapshots**
+(árvore inicial + árvore depois de abrir o editor), não uma contagem de nós simultâneos — o
+script soma `walk(app)` nas duas passagens. Além destes botões, a árvore regista rótulos,
+`text`, `spin button`, `check box`, separadores e barras de deslocação, todos com nome/estados
+observados (ver log). **Diálogo de confirmação: não exercitado nesta sonda** — não foi
+pressionado o botão «Remover» de um contexto nem qualquer botão de remoção gravado; nada aqui
+afirma que o editor abre ou não abre diálogo ao remover perfis/regras. O botão «Remover regra»
+de uma regra de janela **não foi alcançado**: o perfil semeado não tinha regras de janela
+(`Regras de janela (0)`, `rules=[]`), enquanto o botão «Remover regra do utilizador» estava
+presente. Diálogos modais de remoção já têm evidência anterior em
 `docs/evidence/p10-theme-a11y.md` (secção 3, `virtual`), não reivindicada aqui.
 
 ## Limites e grau

@@ -122,7 +122,11 @@ verificada na Task 8 (`p10t8-confirm-dialog.png`); `Main.qml` não foi alterado 
 setas no diálogo, escala 150 %, traduções alternativas, e a repetição desta árvore AT-SPI em
 sessão live com ecrã físico (bloqueio descrito acima).
 
-## 4. QuickTest — bloqueio documentado (`unverified`)
+## 4. QuickTest — bloqueio documentado (`unverified` na Fase 10)
+
+> **Actualização (Fase 11, Task 3):** o bloqueio abaixo é histórico. O harness passou a fornecer
+> os context properties antes de `create()` e `qml-layout-editor` corre no CTest (3 casos, suíte
+> **23/23** em dev e release). Sem pixel-diff. Ver `docs/TESTING.md`, secção da Fase 11.
 
 `Qt6::QuickTest` está instalado (`/usr/lib/cmake/Qt6QuickTest`) e um teste mínimo compila e
 passa. O spike está copiado em `docs/evidence/p10t9-quicktest/` (`CMakeLists.txt`,
