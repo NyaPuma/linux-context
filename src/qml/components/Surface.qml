@@ -21,17 +21,21 @@ Controls.Control {
     background: Rectangle {
         id: surfaceBackground
         radius: AppTheme.radius
-        color: surfaceMouse.containsMouse && root.interactive ? AppTheme.surfaceHover : root.surfaceColor
+        color: hoverHandler.hovered && root.interactive ? AppTheme.surfaceHover : root.surfaceColor
         border.color: root.activeFocus ? AppTheme.accent : AppTheme.border
         border.width: root.activeFocus ? 2 : 1
+    }
 
-        MouseArea {
-            id: surfaceMouse
-            anchors.fill: parent
-            enabled: root.interactive
-            cursorShape: Qt.PointingHandCursor
-            onClicked: root.clicked()
-        }
+    // Direct children so the whole control, including its content, is clickable.
+    HoverHandler {
+        id: hoverHandler
+        enabled: root.interactive
+    }
+
+    TapHandler {
+        enabled: root.interactive
+        cursorShape: Qt.PointingHandCursor
+        onTapped: root.clicked()
     }
 
     contentItem: ColumnLayout {
