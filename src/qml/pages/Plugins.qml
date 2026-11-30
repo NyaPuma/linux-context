@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
+import org.linuxcontext.app
 
 Kirigami.ScrollablePage {
     id: pluginsPage
@@ -34,7 +35,7 @@ Kirigami.ScrollablePage {
             Controls.Label {
                 Layout.fillWidth: true
                 text: i18n("Confiar apenas em plugins de origem conhecida. Nesta fase a aplicação lê só metadados: nenhum código nativo é carregado ou executado. A confiança fica guardada no teu perfil e pode habilitar capacidades futuras.")
-                color: Kirigami.Theme.negativeTextColor
+                color: AppTheme.negative
                 wrapMode: Text.WordWrap
                 Accessible.name: text
             }
@@ -83,7 +84,7 @@ Kirigami.ScrollablePage {
         Controls.Label {
             Layout.fillWidth: true
             text: i18n("Nesta fase os plugins são apenas metadados declarativos em ficheiros JSON. Nenhum código é carregado ou executado.")
-            color: Kirigami.Theme.disabledTextColor
+            color: AppTheme.textSecondary
             wrapMode: Text.WordWrap
             Accessible.name: text
         }
@@ -92,7 +93,7 @@ Kirigami.ScrollablePage {
             Layout.fillWidth: true
             visible: pluginRegistry.plugins.length === 0
             text: i18n("Não existem manifestos válidos em $XDG_DATA_HOME/linuxcontext/plugins.")
-            color: Kirigami.Theme.disabledTextColor
+            color: AppTheme.textSecondary
             wrapMode: Text.WordWrap
             Accessible.name: text
         }
@@ -135,7 +136,7 @@ Kirigami.ScrollablePage {
                         Layout.fillWidth: true
                         visible: modelData.description.length > 0
                         text: modelData.description
-                        color: Kirigami.Theme.disabledTextColor
+                        color: AppTheme.textSecondary
                         wrapMode: Text.WordWrap
                         Accessible.name: text
                     }
@@ -150,7 +151,7 @@ Kirigami.ScrollablePage {
                     Controls.Label {
                         Layout.fillWidth: true
                         text: i18n("Origem: %1", modelData.origin)
-                        color: Kirigami.Theme.disabledTextColor
+                        color: AppTheme.textSecondary
                         elide: Text.ElideMiddle
                         Accessible.name: text
                     }
@@ -160,8 +161,8 @@ Kirigami.ScrollablePage {
                         text: !modelData.trusted ? i18n("Não confiável — desactivado")
                                                  : (modelData.enabled ? i18n("Confiável e activo")
                                                                       : i18n("Confiável, desactivado"))
-                        color: modelData.trusted ? Kirigami.Theme.positiveTextColor
-                                                 : Kirigami.Theme.negativeTextColor
+                        color: modelData.trusted ? AppTheme.positive
+                                                 : AppTheme.negative
                         wrapMode: Text.WordWrap
                         Accessible.name: text
                     }

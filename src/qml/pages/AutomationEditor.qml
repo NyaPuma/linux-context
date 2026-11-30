@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
+import org.linuxcontext.app
 
 Kirigami.Page {
     id: editor
@@ -265,7 +266,7 @@ Kirigami.Page {
                 Layout.fillWidth: true
                 visible: workspaceModel.count === 0
                 text: i18n("Cria primeiro um contexto para definir automatizações.")
-                color: Kirigami.Theme.disabledTextColor
+                color: AppTheme.textSecondary
                 wrapMode: Text.WordWrap
                 Accessible.name: text
             }
@@ -362,7 +363,7 @@ Kirigami.Page {
                         Layout.fillWidth: true
                         visible: !automationEngine.triggerRequiresConsent(editor.triggerValue())
                         text: i18n("Este gatilho não precisa de consentimento adicional.")
-                        color: Kirigami.Theme.disabledTextColor
+                        color: AppTheme.textSecondary
                         wrapMode: Text.WordWrap
                         Accessible.name: text
                     }
@@ -424,7 +425,7 @@ Kirigami.Page {
                         Layout.fillWidth: true
                         visible: variableModel.count === 0
                         text: i18n("Sem variáveis. Usa ${nome} nos destinos das acções.")
-                        color: Kirigami.Theme.disabledTextColor
+                        color: AppTheme.textSecondary
                         wrapMode: Text.WordWrap
                         Accessible.name: text
                     }
@@ -461,7 +462,7 @@ Kirigami.Page {
                                 Layout.preferredWidth: Kirigami.Units.gridUnit * 10
                                 text: conditionId
                                 wrapMode: Text.WrapAnywhere
-                                color: Kirigami.Theme.disabledTextColor
+                                color: AppTheme.textSecondary
                                 Accessible.name: i18n("Identificador da condição %1", conditionId)
                             }
                             Controls.TextField {
@@ -503,7 +504,7 @@ Kirigami.Page {
                         Layout.fillWidth: true
                         visible: conditionModel.count === 0
                         text: i18n("Sem condições: todas as acções são executadas.")
-                        color: Kirigami.Theme.disabledTextColor
+                        color: AppTheme.textSecondary
                         wrapMode: Text.WordWrap
                         Accessible.name: text
                     }
@@ -542,7 +543,7 @@ Kirigami.Page {
                     Controls.Label {
                         Layout.fillWidth: true
                         text: i18n("Cada acção ainda precisa de declarar as permissões que exige.")
-                        color: Kirigami.Theme.disabledTextColor
+                        color: AppTheme.textSecondary
                         wrapMode: Text.WordWrap
                         Accessible.name: text
                     }
@@ -663,7 +664,7 @@ Kirigami.Page {
                             Layout.fillWidth: true
                             visible: type === "setDesktop"
                             text: i18n("Aviso: alterar a área de trabalho exige confirmação e modifica o ambiente.")
-                            color: Kirigami.Theme.negativeTextColor
+                            color: AppTheme.negative
                             wrapMode: Text.WordWrap
                             Accessible.name: text
                         }
@@ -675,7 +676,7 @@ Kirigami.Page {
                 Layout.fillWidth: true
                 visible: actionModel.count === 0
                 text: i18n("Ainda não existem acções. Adiciona um atraso ou uma acção para começar.")
-                color: Kirigami.Theme.disabledTextColor
+                color: AppTheme.textSecondary
                 wrapMode: Text.WordWrap
                 Accessible.name: text
             }
@@ -760,7 +761,7 @@ Kirigami.Page {
                 delegate: Controls.Label {
                     Layout.fillWidth: true
                     text: modelData
-                    color: Kirigami.Theme.disabledTextColor
+                    color: AppTheme.textSecondary
                     wrapMode: Text.WordWrap
                     Accessible.name: text
                 }
@@ -770,7 +771,7 @@ Kirigami.Page {
                 Layout.fillWidth: true
                 visible: editor.statusMessage.length > 0
                 text: editor.statusMessage
-                color: Kirigami.Theme.positiveTextColor
+                color: AppTheme.positive
                 wrapMode: Text.WordWrap
                 Accessible.name: text
             }
@@ -779,7 +780,7 @@ Kirigami.Page {
                 Layout.fillWidth: true
                 visible: automationEngine.saveError.length > 0
                 text: automationEngine.saveError
-                color: Kirigami.Theme.negativeTextColor
+                color: AppTheme.negative
                 wrapMode: Text.WordWrap
                 Accessible.name: text
             }
@@ -808,7 +809,7 @@ Kirigami.Page {
                             Layout.fillWidth: true
                             text: i18n("Revisão de consentimento: %1 (autorizada na revisão %2).",
                                        modelData.consentRevision, modelData.consentRevisionAtGrant)
-                            color: Kirigami.Theme.disabledTextColor
+                            color: AppTheme.textSecondary
                             wrapMode: Text.WordWrap
                             Accessible.name: text
                         }
@@ -850,7 +851,7 @@ Kirigami.Page {
                 Layout.fillWidth: true
                 visible: editor.savedList.length === 0
                 text: i18n("Ainda não existem automatizações guardadas neste contexto.")
-                color: Kirigami.Theme.disabledTextColor
+                color: AppTheme.textSecondary
                 wrapMode: Text.WordWrap
                 Accessible.name: text
             }
@@ -868,7 +869,7 @@ Kirigami.Page {
                     required property var modelData
                     Layout.fillWidth: true
                     text: modelData.name + " (" + modelData.workspaceId + ") — " + modelData.status
-                    color: Kirigami.Theme.disabledTextColor
+                    color: AppTheme.textSecondary
                     wrapMode: Text.WordWrap
                     Accessible.name: text
                 }
@@ -878,7 +879,7 @@ Kirigami.Page {
                 Layout.fillWidth: true
                 visible: automationTriggers.registeredTriggers.length === 0
                 text: i18n("Nenhum gatilho automático registado.")
-                color: Kirigami.Theme.disabledTextColor
+                color: AppTheme.textSecondary
                 wrapMode: Text.WordWrap
                 Accessible.name: text
             }
@@ -923,7 +924,7 @@ Kirigami.Page {
                             Layout.fillWidth: true
                             visible: modelData.log.length > 0
                             text: modelData.log.join("\n")
-                            color: Kirigami.Theme.disabledTextColor
+                            color: AppTheme.textSecondary
                             wrapMode: Text.WordWrap
                             Accessible.name: text
                         }
@@ -935,7 +936,7 @@ Kirigami.Page {
                 Layout.fillWidth: true
                 visible: automationEngine.runHistory.length === 0
                 text: i18n("Sem execuções registadas.")
-                color: Kirigami.Theme.disabledTextColor
+                color: AppTheme.textSecondary
                 wrapMode: Text.WordWrap
                 Accessible.name: text
             }

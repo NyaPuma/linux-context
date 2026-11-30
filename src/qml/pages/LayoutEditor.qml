@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
+import org.linuxcontext.app
 
 Kirigami.Page {
     id: editor
@@ -173,7 +174,7 @@ Kirigami.Page {
         Controls.Label {
             Layout.fillWidth: true
             text: i18n("Contexto: %1", editor.workspaceId)
-            color: Kirigami.Theme.disabledTextColor
+            color: AppTheme.textSecondary
             elide: Text.ElideMiddle
             Accessible.name: text
         }
@@ -192,7 +193,7 @@ Kirigami.Page {
                 Layout.fillWidth: true
                 visible: workspaceModel.errorMessage.length > 0
                 text: workspaceModel.errorMessage
-                color: Kirigami.Theme.negativeTextColor
+                color: AppTheme.negative
                 wrapMode: Text.WordWrap
                 Accessible.name: text
             }
@@ -201,7 +202,7 @@ Kirigami.Page {
                 Layout.fillWidth: true
                 visible: editor.notice.length > 0 && workspaceModel.errorMessage.length === 0
                 text: editor.notice
-                color: Kirigami.Theme.positiveTextColor
+                color: AppTheme.positive
                 wrapMode: Text.WordWrap
                 Accessible.name: text
             }
@@ -227,7 +228,7 @@ Kirigami.Page {
                     Layout.fillWidth: true
                     visible: !editor.loading && profileModel.count === 0
                     text: i18n("Ainda não existem perfis. Captura as janelas ou adiciona um perfil.")
-                    color: Kirigami.Theme.disabledTextColor
+                    color: AppTheme.textSecondary
                     wrapMode: Text.WordWrap
                     Accessible.name: text
                 }
@@ -555,7 +556,7 @@ Kirigami.Page {
                     Layout.fillWidth: true
                     visible: !editor.loading && userRuleModel.count === 0
                     text: i18n("Ainda não existem regras de correspondência. Adiciona uma para associar uma janela pelo identificador da aplicação ou classe.")
-                    color: Kirigami.Theme.disabledTextColor
+                    color: AppTheme.textSecondary
                     wrapMode: Text.WordWrap
                     Accessible.name: text
                 }

@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
+import org.linuxcontext.app
 
 Kirigami.ScrollablePage {
     id: preferencesPage
@@ -88,7 +89,7 @@ Kirigami.ScrollablePage {
                     Layout.fillWidth: true
                     visible: !settingsModel.confirmBeforeActivate
                     text: i18n("Sem confirmação, o botão Activar e o atalho executam as acções sem pré-visualizar o comando resolvido (executável, argumentos e directório de trabalho). A validação do lançador continua activa.")
-                    color: Kirigami.Theme.negativeTextColor
+                    color: AppTheme.negative
                     wrapMode: Text.WordWrap
                     Accessible.name: text
                 }
@@ -116,7 +117,7 @@ Kirigami.ScrollablePage {
                 Controls.Label {
                     id: shortcutMessage
                     Layout.fillWidth: true
-                    color: Kirigami.Theme.negativeTextColor
+                    color: AppTheme.negative
                     wrapMode: Text.WordWrap
                     visible: text.length > 0
                 }
@@ -124,7 +125,7 @@ Kirigami.ScrollablePage {
                 Controls.Label {
                     Layout.fillWidth: true
                     text: i18n("O atalho local actua enquanto a janela da aplicação tiver foco.")
-                    color: Kirigami.Theme.disabledTextColor
+                    color: AppTheme.textSecondary
                     wrapMode: Text.WordWrap
                 }
             }
@@ -143,7 +144,7 @@ Kirigami.ScrollablePage {
                 Controls.Label {
                     Layout.fillWidth: true
                     text: i18n("Os atalhos globais funcionam sem foco na aplicação e seguem a confirmação definida acima.")
-                    color: Kirigami.Theme.disabledTextColor
+                    color: AppTheme.textSecondary
                     wrapMode: Text.WordWrap
                 }
 
@@ -194,7 +195,7 @@ Kirigami.ScrollablePage {
                     Layout.fillWidth: true
                     visible: settingsModel.globalShortcutError.length > 0
                     text: settingsModel.globalShortcutError
-                    color: Kirigami.Theme.negativeTextColor
+                    color: AppTheme.negative
                     wrapMode: Text.WordWrap
                     Accessible.name: text
                 }
