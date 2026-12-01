@@ -9,20 +9,25 @@ Kirigami.Page {
     title: i18n("Acções do contexto")
 
     property string workspaceId: ""
+    property int _modelRev: 0
 
     signal openContext(string contextId)
     signal navigateBackRequested()
 
+    Connections {
+        target: workspaceModel
+        function onDataChanged() { root._modelRev += 1 }
+        function onRowsRemoved() { root._modelRev += 1 }
+        function onRowsInserted() { root._modelRev += 1 }
+        function onModelReset() { root._modelRev += 1 }
+    }
+
     function workspaceName() {
+        const _rev = root._modelRev
         const id = root.workspaceId
         if (id.length === 0)
             return ""
-        for (let i = 0; i < workspaceModel.rowCount(); ++i) {
-            const idx = workspaceModel.index(i, 0)
-            if (String(workspaceModel.data(idx, Qt.UserRole + 1)) === id)
-                return String(workspaceModel.data(idx, Qt.UserRole + 2) || "")
-        }
-        return ""
+        return String(workspaceModel.workspaceInfo(id).name || "")
     }
 
     ColumnLayout {

@@ -12,6 +12,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QFileSystemWatcher>
+#include <QPointer>
 #include <QSignalSpy>
 #include <QStringList>
 #include <QTemporaryDir>
@@ -518,8 +519,8 @@ class AutomationTriggersTest final : public QObject {
 
         QSignalSpy finished(&fixture.engine, &AutomationEngine::runFinished);
         fixture.dispatcher.registerTriggers();
-        QTimer* initial = timerFor(fixture.dispatcher, automation.id);
-        QVERIFY(initial != nullptr);
+        QPointer<QTimer> initial = timerFor(fixture.dispatcher, automation.id);
+        QVERIFY(!initial.isNull());
         QCOMPARE(initial->interval(), kMinAutomationIntervalMs);
         initial->setInterval(100);
 
@@ -540,6 +541,7 @@ class AutomationTriggersTest final : public QObject {
         QVERIFY(updated);
         const int before = finished.count();
         fixture.dispatcher.registerTriggers(false);
+        QVERIFY(initial.isNull());
 
         int rebuilt = 0;
         QTimer* newest = nullptr;
@@ -552,14 +554,12 @@ class AutomationTriggersTest final : public QObject {
         }
         QCOMPARE(rebuilt, 1);
         QVERIFY(newest != nullptr);
+        QVERIFY(newest->isActive());
         newest->setInterval(200);
 
-        // Janela de 700 ms: tolera o agendamento do CI sem confundir um timer novo (200 ms)
-        // com a acumulação do antigo (100 ms).
-        QTRY_VERIFY_WITH_TIMEOUT(finished.count() > before, 700);
-        QTest::qWait(250);
-        QVERIFY2(finished.count() - before <= 2,
-                 qPrintable(QString::number(finished.count() - before)));
+        // A identidade e o estado activo verificam a reconstrução sem uma contagem de timeouts
+        // dependente da carga do runner. O disparo válido do temporizador é coberto noutro teste.
+        QCOMPARE(finished.count(), before);
     }
 
     void shutdownStopsWatchersAndTimers() {

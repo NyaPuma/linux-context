@@ -97,7 +97,8 @@ jobs:
             echo "qmllint not found (install qt6-declarative)" >&2
             exit 1
           fi
-          find src/qml -name '*.qml' -print0 | xargs -0 "$QMLINT"
+          # Resolve the generated org.linuxcontext.app module and registered QML types.
+          find src/qml -name '*.qml' -print0 | xargs -0 "$QMLINT" -I build/dev/bin
 
       - name: Validate example plugin manifests
         run: |

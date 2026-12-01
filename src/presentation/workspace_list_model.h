@@ -15,6 +15,9 @@
 class WorkspaceListModel final : public QAbstractListModel {
     Q_OBJECT
     Q_PROPERTY(int count READ count NOTIFY countChanged)
+    Q_PROPERTY(int totalCount READ totalCount NOTIFY totalCountChanged)
+    Q_PROPERTY(
+        QVariantList favoriteWorkspaces READ favoriteWorkspaces NOTIFY favoriteWorkspacesChanged)
     Q_PROPERTY(QString errorMessage READ errorMessage NOTIFY errorMessageChanged)
     Q_PROPERTY(QString statusMessage READ statusMessage NOTIFY statusMessageChanged)
     Q_PROPERTY(bool showArchived READ showArchived WRITE setShowArchived NOTIFY showArchivedChanged)
@@ -42,6 +45,8 @@ class WorkspaceListModel final : public QAbstractListModel {
     [[nodiscard]] QHash<int, QByteArray> roleNames() const override;
 
     [[nodiscard]] int count() const;
+    [[nodiscard]] int totalCount() const;
+    [[nodiscard]] QVariantList favoriteWorkspaces() const;
     [[nodiscard]] QString errorMessage() const;
     [[nodiscard]] QString statusMessage() const;
     [[nodiscard]] bool showArchived() const;
@@ -77,12 +82,16 @@ class WorkspaceListModel final : public QAbstractListModel {
     Q_INVOKABLE bool saveLayoutDraft(const QString& workspaceId, const QVariantList& profiles,
                                      const QVariantList& userRules);
     Q_INVOKABLE void setSearchFilter(const QString& text);
+    Q_INVOKABLE bool containsWorkspace(const QString& id) const;
+    Q_INVOKABLE QVariantMap workspaceInfo(const QString& id) const;
     Q_INVOKABLE bool exportWorkspaceToFile(const QString& id, const QUrl& fileUrl);
     Q_INVOKABLE bool importWorkspaceFromFile(const QUrl& fileUrl);
     Q_INVOKABLE void clearError();
 
   Q_SIGNALS:
     void countChanged();
+    void totalCountChanged();
+    void favoriteWorkspacesChanged();
     void errorMessageChanged();
     void statusMessageChanged();
     void showArchivedChanged();
@@ -95,6 +104,9 @@ class WorkspaceListModel final : public QAbstractListModel {
 
     WorkspaceRepository* m_repository = nullptr;
     QList<Workspace> m_workspaces;
+    QHash<QString, Workspace> m_allWorkspaces;
+    int m_totalCount = 0;
+    QVariantList m_favoriteWorkspaces;
     QString m_searchFilter;
     bool m_showArchived = false;
     QString m_errorMessage;

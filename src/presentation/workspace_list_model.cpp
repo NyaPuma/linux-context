@@ -295,6 +295,14 @@ int WorkspaceListModel::count() const {
     return static_cast<int>(m_workspaces.size());
 }
 
+int WorkspaceListModel::totalCount() const {
+    return m_totalCount;
+}
+
+QVariantList WorkspaceListModel::favoriteWorkspaces() const {
+    return m_favoriteWorkspaces;
+}
+
 QString WorkspaceListModel::errorMessage() const {
     return m_errorMessage;
 }
@@ -829,6 +837,25 @@ void WorkspaceListModel::setSearchFilter(const QString& text) {
     refresh();
 }
 
+bool WorkspaceListModel::containsWorkspace(const QString& id) const {
+    return m_allWorkspaces.contains(id);
+}
+
+QVariantMap WorkspaceListModel::workspaceInfo(const QString& id) const {
+    const auto it = m_allWorkspaces.constFind(id);
+    if (it == m_allWorkspaces.cend()) {
+        return {};
+    }
+
+    const Workspace& workspace = it.value();
+    return {{QStringLiteral("workspaceId"), workspace.id},
+            {QStringLiteral("name"), workspace.name},
+            {QStringLiteral("iconName"), workspace.iconName},
+            {QStringLiteral("accentColor"), workspace.accentColor},
+            {QStringLiteral("favorite"), workspace.favorite},
+            {QStringLiteral("archived"), workspace.archived}};
+}
+
 QString WorkspaceListModel::statusMessage() const {
     return m_statusMessage;
 }
@@ -922,17 +949,61 @@ qsizetype WorkspaceListModel::rowOf(const QString& id) const {
 }
 
 void WorkspaceListModel::refresh() {
-    QString error;
-    const QList<Workspace> workspaces =
-        m_searchFilter.isEmpty() ? m_repository->listAll(m_showArchived, &error)
-                                 : m_repository->search(m_searchFilter, m_showArchived, &error);
+    QString allWorkspacesError;
+    const QList<Workspace> allWorkspaces = m_repository->listAll(true, &allWorkspacesError);
+
+    QString visibleWorkspacesError;
+    QList<Workspace> workspaces;
+    if (allWorkspacesError.isEmpty()) {
+        if (m_searchFilter.isEmpty()) {
+            for (const Workspace& workspace : allWorkspaces) {
+                if (m_showArchived || !workspace.archived) {
+                    workspaces.append(workspace);
+                }
+            }
+        } else {
+            workspaces =
+                m_repository->search(m_searchFilter, m_showArchived, &visibleWorkspacesError);
+        }
+    }
+    const QString error =
+        allWorkspacesError.isEmpty() ? visibleWorkspacesError : allWorkspacesError;
+    const int totalCount = allWorkspacesError.isEmpty() ? allWorkspaces.size() : m_totalCount;
+    QVariantList favoriteWorkspaces;
+    QHash<QString, Workspace> allWorkspacesById;
+    if (allWorkspacesError.isEmpty()) {
+        for (const Workspace& workspace : allWorkspaces) {
+            allWorkspacesById.insert(workspace.id, workspace);
+            if (workspace.favorite && (m_showArchived || !workspace.archived)) {
+                favoriteWorkspaces.append(QVariantMap{
+                    {QStringLiteral("workspaceId"), workspace.id},
+                    {QStringLiteral("name"), workspace.name},
+                    {QStringLiteral("iconName"), workspace.iconName},
+                    {QStringLiteral("favorite"), workspace.favorite},
+                });
+            }
+        }
+    }
 
     const int previousCount = count();
+    const int previousTotalCount = m_totalCount;
+    const QVariantList previousFavoriteWorkspaces = m_favoriteWorkspaces;
+    if (allWorkspacesError.isEmpty()) {
+        m_allWorkspaces = std::move(allWorkspacesById);
+        m_totalCount = totalCount;
+        m_favoriteWorkspaces = favoriteWorkspaces;
+    }
     beginResetModel();
     m_workspaces = workspaces;
     endResetModel();
     if (count() != previousCount) {
         Q_EMIT countChanged();
+    }
+    if (allWorkspacesError.isEmpty() && totalCount != previousTotalCount) {
+        Q_EMIT totalCountChanged();
+    }
+    if (allWorkspacesError.isEmpty() && favoriteWorkspaces != previousFavoriteWorkspaces) {
+        Q_EMIT favoriteWorkspacesChanged();
     }
     setErrorMessage(error);
 }

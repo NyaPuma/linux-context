@@ -8,15 +8,6 @@ Kirigami.Page {
     id: editor
     title: i18n("Automatizações")
 
-    Kirigami.Theme.inherit: false
-    Kirigami.Theme.textColor: settingsModel.textColor
-    Kirigami.Theme.disabledTextColor: settingsModel.disabledTextColor
-    Kirigami.Theme.backgroundColor: settingsModel.backgroundColor
-    Kirigami.Theme.highlightColor: settingsModel.highlightColor
-    Kirigami.Theme.highlightedTextColor: settingsModel.highlightedTextColor
-    Kirigami.Theme.negativeTextColor: settingsModel.negativeTextColor
-    Kirigami.Theme.positiveTextColor: settingsModel.positiveTextColor
-
     property var actionTypes: [i18n("Atraso"), i18n("Lançar aplicação"), i18n("Abrir URL"),
                                i18n("Área de trabalho")]
     property var typeIds: ["delay", "launch", "openUrl", "setDesktop"]
@@ -28,6 +19,9 @@ Kirigami.Page {
     property var permissionNames: ["launch", "openUrl", "setDesktop"]
     // Quando definido pela página wrapper, pré-selecciona este contexto; vazio mantém o ComboBox.
     property string workspaceId: ""
+    readonly property bool hasUsableContext: editor.contextMode
+                                             ? workspaceModel.containsWorkspace(editor.workspaceId)
+                                             : workspaceModel.count > 0
 
     property string draftId: ""
     property string savedId: ""
@@ -59,12 +53,7 @@ Kirigami.Page {
         const id = editor.workspaceId
         if (id.length === 0)
             return ""
-        for (let i = 0; i < workspaceModel.rowCount(); ++i) {
-            const idx = workspaceModel.index(i, 0)
-            if (String(workspaceModel.data(idx, Qt.UserRole + 1)) === id)
-                return String(workspaceModel.data(idx, Qt.UserRole + 2) || "")
-        }
-        return ""
+        return String(workspaceModel.workspaceInfo(id).name || "")
     }
 
     function workspaceIcon() {
@@ -72,18 +61,14 @@ Kirigami.Page {
         const id = editor.workspaceId
         if (id.length === 0)
             return ""
-        for (let i = 0; i < workspaceModel.rowCount(); ++i) {
-            const idx = workspaceModel.index(i, 0)
-            if (String(workspaceModel.data(idx, Qt.UserRole + 1)) === id)
-                return String(workspaceModel.data(idx, Qt.UserRole + 5) || "")
-        }
-        return ""
+        return String(workspaceModel.workspaceInfo(id).iconName || "")
     }
 
     function selectedWorkspaceId() {
         if (editor.contextMode)
             return editor.workspaceId
-        return workspaceCombo.currentValue !== undefined ? String(workspaceCombo.currentValue) : ""
+        return editor.workspaceComboItem && editor.workspaceComboItem.currentValue !== undefined
+                ? String(editor.workspaceComboItem.currentValue) : ""
     }
 
     property var workspaceComboItem: null
@@ -95,7 +80,7 @@ Kirigami.Page {
             return
         const index = editor.workspaceComboItem.indexOfValue(editor.workspaceId)
         if (index >= 0)
-            editor.workspaceComboItem.setCurrentIndex(index)
+            editor.workspaceComboItem.currentIndex = index
     }
 
     function triggerValue() {

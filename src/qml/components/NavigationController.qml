@@ -8,19 +8,20 @@ QtObject {
     property string selectedWorkspaceId: ""
     property var model: null
 
+    // Contract with Main.qml: push adds a forward route, pop restores the route
+    // below it, and reset discards the stack before showing the new route.
+    readonly property string pushTransition: "push"
+    readonly property string popTransition: "pop"
+    readonly property string resetTransition: "reset"
+
     readonly property NavigationHistory navHistory: NavigationHistory {}
 
-    signal applied(string section, string contextSection, string workspaceId)
+    signal applied(string section, string contextSection, string workspaceId, string routeTransition)
 
     function workspaceExists(id) {
         if (!id || id.length === 0 || !root.model)
             return false
-        for (let i = 0; i < root.model.rowCount(); ++i) {
-            const idx = root.model.index(i, 0)
-            if (String(root.model.data(idx, Qt.UserRole + 1)) === String(id))
-                return true
-        }
-        return false
+        return root.model.containsWorkspace(String(id))
     }
 
     function currentDest() {
@@ -51,23 +52,28 @@ QtObject {
             return
         root.pushCurrent()
         root.activeSection = section
-        root.applied(root.activeSection, root.activeContextSection, root.selectedWorkspaceId)
+        root.applied(root.activeSection, root.activeContextSection, root.selectedWorkspaceId,
+                     root.pushTransition)
     }
 
     function openContextSection(section, workspaceId) {
-        if (workspaceId && workspaceId.length > 0)
-            root.selectedWorkspaceId = String(workspaceId)
-        if (root.selectedWorkspaceId.length === 0 || !root.workspaceExists(root.selectedWorkspaceId)) {
+        const nextWorkspaceId = workspaceId && workspaceId.length > 0
+                                ? String(workspaceId)
+                                : root.selectedWorkspaceId
+        if (nextWorkspaceId.length === 0 || !root.workspaceExists(nextWorkspaceId)) {
             root.clearSelectionToContexts(false)
             return
         }
-        const next = { section: "context", contextSection: section, workspaceId: root.selectedWorkspaceId }
+        const next = { section: "context", contextSection: section, workspaceId: nextWorkspaceId }
         if (root.isSameDest(root.currentDest(), next))
             return
+        // Preserve the current route's workspace before selecting the new one.
         root.pushCurrent()
+        root.selectedWorkspaceId = nextWorkspaceId
         root.activeSection = "context"
         root.activeContextSection = section
-        root.applied(root.activeSection, root.activeContextSection, root.selectedWorkspaceId)
+        root.applied(root.activeSection, root.activeContextSection, root.selectedWorkspaceId,
+                     root.pushTransition)
     }
 
     function clearSelectionToContexts(pushCurrent) {
@@ -86,7 +92,8 @@ QtObject {
         root.selectedWorkspaceId = ""
         root.activeSection = "contexts"
         root.activeContextSection = "context-overview"
-        root.applied(root.activeSection, root.activeContextSection, root.selectedWorkspaceId)
+        root.applied(root.activeSection, root.activeContextSection, root.selectedWorkspaceId,
+                     root.resetTransition)
     }
 
     function goBack() {
@@ -101,7 +108,7 @@ QtObject {
                 if (wid.length === 0 || !root.workspaceExists(wid))
                     continue
             }
-            root.applyDest(prev)
+            root.applyDest(prev, root.popTransition)
             return
         }
         if (root.activeSection !== "overview") {
@@ -109,11 +116,12 @@ QtObject {
                 root.selectedWorkspaceId = ""
             root.activeSection = "overview"
             root.activeContextSection = "context-overview"
-            root.applied(root.activeSection, root.activeContextSection, root.selectedWorkspaceId)
+            root.applied(root.activeSection, root.activeContextSection, root.selectedWorkspaceId,
+                         root.resetTransition)
         }
     }
 
-    function applyDest(dest) {
+    function applyDest(dest, routeTransition) {
         if (!dest)
             return
         const section = String(dest.section || "overview")
@@ -128,7 +136,8 @@ QtObject {
             root.selectedWorkspaceId = workspaceId
             root.activeSection = "context"
             root.activeContextSection = contextSection
-            root.applied(root.activeSection, root.activeContextSection, root.selectedWorkspaceId)
+            root.applied(root.activeSection, root.activeContextSection, root.selectedWorkspaceId,
+                         routeTransition)
             return
         }
 
@@ -138,6 +147,7 @@ QtObject {
             root.selectedWorkspaceId = workspaceId
         else if (root.selectedWorkspaceId.length > 0 && !root.workspaceExists(root.selectedWorkspaceId))
             root.selectedWorkspaceId = ""
-        root.applied(root.activeSection, root.activeContextSection, root.selectedWorkspaceId)
+        root.applied(root.activeSection, root.activeContextSection, root.selectedWorkspaceId,
+                     routeTransition)
     }
 }

@@ -8,15 +8,6 @@ Kirigami.ScrollablePage {
     id: preferencesPage
     title: i18n("Preferências")
 
-    Kirigami.Theme.inherit: false
-    Kirigami.Theme.textColor: settingsModel.textColor
-    Kirigami.Theme.disabledTextColor: settingsModel.disabledTextColor
-    Kirigami.Theme.backgroundColor: settingsModel.backgroundColor
-    Kirigami.Theme.highlightColor: settingsModel.highlightColor
-    Kirigami.Theme.highlightedTextColor: settingsModel.highlightedTextColor
-    Kirigami.Theme.negativeTextColor: settingsModel.negativeTextColor
-    Kirigami.Theme.positiveTextColor: settingsModel.positiveTextColor
-
     ColumnLayout {
         width: preferencesPage.width
         spacing: AppTheme.spacing
@@ -44,6 +35,7 @@ Kirigami.ScrollablePage {
                 }
 
                 Controls.ComboBox {
+                    objectName: "themePreference"
                     Layout.fillWidth: true
                     model: settingsModel.themes
                     currentIndex: Math.max(0, model.indexOf(settingsModel.theme))
@@ -58,6 +50,7 @@ Kirigami.ScrollablePage {
                 }
 
                 Controls.ComboBox {
+                    objectName: "densityPreference"
                     Layout.fillWidth: true
                     model: settingsModel.densities
                     currentIndex: Math.max(0, model.indexOf(settingsModel.density))
@@ -72,6 +65,7 @@ Kirigami.ScrollablePage {
                 }
 
                 Controls.ComboBox {
+                    objectName: "contextViewPreference"
                     Layout.fillWidth: true
                     model: settingsModel.viewModes
                     currentIndex: Math.max(0, model.indexOf(settingsModel.viewMode))

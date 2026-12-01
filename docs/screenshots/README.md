@@ -97,6 +97,14 @@ do worktree `phase13-ux-consolidation`. `grim` falha nesta sessão
 (`gi.repository.Atspi`, `QT_ACCESSIBILITY=1`) para acções de botões/menu; ydotool usado
 apenas para foco da janela.
 
+**Revisão de 2026-12-01:** estas capturas são evidência histórica do binário anterior às
+correcções complementares desta revisão; não demonstram o estado visual actual do código. Em
+particular, `phase13-contexts-populated-dark.png` e `phase13-context-automation-dark.png` mostram
+fundo de página claro com cartões/conteúdo escuro, apesar do tema `Dark`. A propagação do tema foi
+corrigida no código, mas não foi possível gerar novas capturas nem confirmar o resultado num Plasma
+Wayland nesta sessão Windows. As linhas da tabela abaixo mantêm o contexto de quando as imagens
+foram obtidas, não uma afirmação de validação pós-correcção.
+
 | Ficheiro | Estado verificado |
 |---|---|
 | `phase13-overview-dark.png` | Visão geral, tema `Dark`, densidade `Comfortable`, dados isolados vazios. |

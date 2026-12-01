@@ -8,6 +8,8 @@ ColumnLayout {
     id: root
     required property var editor
 
+    readonly property bool compactLayout: width < Kirigami.Units.gridUnit * 36
+
     spacing: AppTheme.spacing
 
     SectionHeader {
@@ -34,10 +36,14 @@ ColumnLayout {
                 anchors.fill: parent
                 spacing: AppTheme.tightSpacing
 
-                RowLayout {
+                GridLayout {
                     Layout.fillWidth: true
+                    columns: root.compactLayout ? 1 : 2
+                    rowSpacing: AppTheme.tightSpacing
+                    columnSpacing: AppTheme.tightSpacing
+
                     Controls.ComboBox {
-                        Layout.preferredWidth: Kirigami.Units.gridUnit * 11
+                        Layout.fillWidth: true
                         model: root.editor.actionTypes
                         currentIndex: Math.max(0, root.editor.indexOf(root.editor.typeIds, type))
                         onActivated: root.editor.actionModel.setProperty(actionIndex, "type", root.editor.typeIds[currentIndex])
@@ -66,6 +72,38 @@ ColumnLayout {
                         activeFocusOnTab: true
                         Accessible.name: i18n("Atraso em milissegundos")
                     }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: AppTheme.tightSpacing
+
+                    Controls.ToolButton {
+                        text: i18n("Mover acção para cima")
+                        icon.name: "go-up"
+                        display: Controls.AbstractButton.IconOnly
+                        enabled: index > 0
+                        onClicked: root.editor.actionModel.move(index, index - 1, 1)
+                        activeFocusOnTab: true
+                        Accessible.name: i18n("Mover acção %1 para cima", index + 1)
+                        Accessible.description: i18n("Move esta acção uma posição para cima na sequência.")
+                        Controls.ToolTip.visible: hovered
+                        Controls.ToolTip.text: text
+                    }
+
+                    Controls.ToolButton {
+                        text: i18n("Mover acção para baixo")
+                        icon.name: "go-down"
+                        display: Controls.AbstractButton.IconOnly
+                        enabled: index < root.editor.actionModel.count - 1
+                        onClicked: root.editor.actionModel.move(index, index + 1, 1)
+                        activeFocusOnTab: true
+                        Accessible.name: i18n("Mover acção %1 para baixo", index + 1)
+                        Accessible.description: i18n("Move esta acção uma posição para baixo na sequência.")
+                        Controls.ToolTip.visible: hovered
+                        Controls.ToolTip.text: text
+                    }
+
                     Controls.ToolButton {
                         text: i18n("Remover acção")
                         icon.name: "list-remove"
@@ -76,9 +114,15 @@ ColumnLayout {
                     }
                 }
 
-                RowLayout {
+                ColumnLayout {
                     Layout.fillWidth: true
-                    Controls.Label { text: i18n("Condições (IDs)") }
+                    spacing: AppTheme.tightSpacing
+
+                    Controls.Label {
+                        text: i18n("Condições (IDs)")
+                        Accessible.name: text
+                    }
+
                     Controls.TextField {
                         Layout.fillWidth: true
                         text: conditions
@@ -89,9 +133,17 @@ ColumnLayout {
                     }
                 }
 
-                RowLayout {
+                GridLayout {
                     Layout.fillWidth: true
-                    Controls.Label { text: i18n("Permissões exigidas") }
+                    columns: root.compactLayout ? 1 : 4
+                    rowSpacing: AppTheme.tightSpacing
+                    columnSpacing: AppTheme.tightSpacing
+
+                    Controls.Label {
+                        text: i18n("Permissões exigidas")
+                        Accessible.name: text
+                    }
+
                     Repeater {
                         model: root.editor.permissionNames
                         delegate: Controls.CheckBox {
@@ -136,14 +188,17 @@ ColumnLayout {
         Accessible.name: text
     }
 
-    RowLayout {
+    GridLayout {
         Layout.fillWidth: true
-        spacing: AppTheme.tightSpacing
+        rowSpacing: AppTheme.tightSpacing
+        columnSpacing: AppTheme.tightSpacing
+        columns: root.compactLayout ? 2 : 5
 
         Controls.Button {
+            Layout.fillWidth: root.compactLayout
             text: i18n("Adicionar acção")
             icon.name: "list-add"
-            enabled: workspaceModel.count > 0
+            enabled: root.editor.hasUsableContext
             onClicked: root.editor.actionModel.append({type: "delay", target: "", delayMs: 1000,
                                                        conditions: "", requiredPermissions: "",
                                                        confirmBeforeRun: false})
@@ -152,9 +207,11 @@ ColumnLayout {
         }
 
         Controls.Button {
+            Layout.fillWidth: root.compactLayout
             text: i18n("Guardar sequência")
             icon.name: "document-save"
-            enabled: workspaceModel.count > 0 && root.editor.automationName.trim().length > 0
+            enabled: root.editor.hasUsableContext
+                     && root.editor.automationName.trim().length > 0
                      && root.editor.actionModel.count > 0
             onClicked: root.editor.saveSequence()
             activeFocusOnTab: true
@@ -162,9 +219,10 @@ ColumnLayout {
         }
 
         Controls.Button {
+            Layout.fillWidth: root.compactLayout
             text: i18n("Pré-visualizar")
             icon.name: "view-list-details"
-            enabled: workspaceModel.count > 0
+            enabled: root.editor.hasUsableContext
             onClicked: {
                 root.editor.previewLines = automationEngine.previewDraft(root.editor.encodedActions(),
                                                                          root.editor.triggerValue(),
@@ -176,10 +234,11 @@ ColumnLayout {
         }
 
         Controls.Button {
+            Layout.fillWidth: root.compactLayout
             text: root.editor.savedId.length > 0 ? i18n("Executar guardada")
                                                  : i18n("Executar sequência")
             icon.name: "system-run"
-            enabled: workspaceModel.count > 0 && !automationEngine.running
+            enabled: root.editor.hasUsableContext && !automationEngine.running
             onClicked: {
                 if (!root.editor.validateDraft()) {
                     root.editor.statusMessage = ""
@@ -203,6 +262,7 @@ ColumnLayout {
         }
 
         Controls.Button {
+            Layout.fillWidth: root.compactLayout
             text: i18n("Cancelar")
             icon.name: "dialog-cancel"
             enabled: automationEngine.running && root.editor.lastRunId.length > 0

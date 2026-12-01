@@ -435,10 +435,46 @@ ambiente/agente. Versão `0.1.0` inalterada.
 - [x] Contextos: Lista/Grelha persistida por `settingsModel.setViewMode()`/`viewMode`; estados vazios distintos para sem contextos, pesquisa sem resultados e sem favoritos.
 - [x] Editores de contexto reorganizados em secções consistentes; `AutomationEditor` decomposto em componentes (`Automation*Section.qml`); modo contexto sem ComboBox de mudança de contexto quando `workspaceId` externo é fornecido.
 - [x] Responsividade/acessibilidade melhoradas em páginas/componentes (fluxo adaptável, `Accessible.name/description`, `activeFocusOnTab` onde aplicável). Cobertura a11y não exaustiva.
-- [x] Validação técnica: dev 24/24, release 24/24, `qmllint` recursivo 0 erros, `git diff --check` limpo (ver `docs/TESTING.md`).
+- [x] Validação técnica da implementação inicial: dev 24/24, release 24/24, `qmllint` recursivo 0 erros, `git diff --check` limpo (ver `docs/TESTING.md`).
 - [x] Correcção de bloqueio de arranque encontrada na validação: `ContextOverviewPage.qml` usava `EmptyState.description`/`icon.name` inexistentes; corrigido para `message`.
-- [~] Inspeção visual Wayland: capturas reais para Visão geral, Contextos, Plugins, Preferências, subpáginas de contexto (Resumo/Aplicações/Disposição/Automatizações), menu de acções rápidas e diálogos (Novo contexto, Remover, Activar), temas Light/Dark/System, Compact, 150% e estados vazios/filtro capturados. Permanecem `unverified` com motivo específico: matriz responsividade 1280x800/900x700/620x600/560x480 (sem resize Wayland determinístico), runtime theme switching na mesma execução, foco visível/ordem tabulação/teclado completo, auditoria AT-SPI exaustiva, erros forçados em editores, import/export/erro de importação, e combinações adicionais de estados vazios/filtros (ver `docs/TESTING.md` e `docs/screenshots/README.md`).
+- [~] Inspecção visual Wayland: existem capturas destas páginas/temas em Plasma Wayland de uma revisão anterior, mas são históricas e não demonstram o estado pós-correcção desta árvore. A inspecção da árvore actual e novas capturas permanecem `unverified`. Também não foram verificados visualmente: matriz responsividade 1280x800/900x700/620x600/560x480 (sem sessão Wayland disponível), runtime theme switching numa janela real, foco visível/ordem tabulação/teclado completo, auditoria AT-SPI exaustiva, erros forçados em editores, import/export/erro de importação e combinações adicionais de estados vazios/filtros (ver `docs/TESTING.md` e `docs/screenshots/README.md`).
 
-**Estado:** consolidação UX implementada no branch `phase13-ux-consolidation`, sem alterações de
-contratos C++/backend. Evidência visual expandida mas ainda parcial; itens não verificados estão
-classificados com motivo específico, sem falsa evidência. Versão `0.1.0` inalterada.
+### Revisão complementar (2026-12-01)
+
+- [x] O tema Kirigami é aplicado na janela e herdado pelos editores, removendo overrides locais que
+  divergiam dos tokens `AppTheme`.
+- [x] `WorkspaceListModel` expõe `totalCount` (inclui arquivados, sem filtros) e
+  `favoriteWorkspaces` (independente da pesquisa, respeita a visibilidade de arquivados), além de
+  `containsWorkspace`/`workspaceInfo` fora do filtro da lista. Pesquisa/arquivo não invalidam o
+  contexto aberto nem escondem o nome/ícone da navegação. Overview e Contextos distinguem base
+  vazia, favoritos vazios, apenas arquivados, nenhum resultado e erro.
+- [x] Limpar filtros também desactiva a inclusão de arquivados; cartões de grelha limitam a largura
+  ao espaço disponível. A sequência de automatização ganhou controlos acessíveis para mover acções
+  para cima/baixo e disposição compacta.
+- [x] Histórico e `StackView` foram ligados por `NavigationStackController`, mantendo páginas e
+  rascunhos ao voltar e reiniciando a pilha quando a selecção/contexto é invalidada.
+- [x] `LayoutEditor` separa cartões de perfil/regras de janela e de regras do utilizador em
+  componentes de apresentação; os modelos, drafts, validação, persistência e chamadas aos serviços
+  permanecem no editor. `LaunchEditor` já tem formulário, lista e pré-visualização em secções; não
+  foi fragmentado sem uma API de componente justificada.
+- [x] Acrescentados testes de modelo e QuickTests para filtros/estados de Overview e navegação real
+  com preservação do rascunho do editor. O teste temporizador foi tornado determinístico, validando
+  destruição do timer substituído e existência de exactamente um timer activo.
+- [x] Validação Dev desta revisão em container Arch Linux: build passou, CTest 24/24 (44,93 s),
+  `qmllint` exit 0/0 erros (1.069 avisos com o módulo importado), `clang-format` e
+  `git diff --check` passaram. A aplicação também arrancou 10 s em modo offscreen sem erros QML.
+  Análise `clang-tidy` focada terminou sem erros; ver detalhes em `docs/TESTING.md`.
+- [x] Cobertura QML ampliada para validar tokens `System`/`Light`/`Dark` e sincronização do controlo
+  de tema das Preferências; os casos correm offscreen e não são evidência visual do compositor.
+- [x] Preset Release desta revisão compilado; CTest passou **24/24** (`Total Test time = 43.67 sec`).
+- [ ] Capturas pós-correcção do tema e inspecção em Plasma Wayland: `unverified`; capturas existentes
+  são históricas e mostram o problema de tema misto. O container Arch não tem sessão Plasma/KWin;
+  ver `docs/screenshots/README.md`.
+- [ ] A run CI no commit base falhou no teste temporizador sob carga; não foi iniciada nova run para
+  a árvore de trabalho desta revisão.
+
+**Estado:** os presets Dev/Release e os fluxos automatizados estão validados em Arch Linux. A
+inspecção visual e as capturas pós-correcção em Plasma Wayland permanecem `unverified` por falta de
+compositor disponível nesta sessão. Não se alteraram esquema SQLite, formato de exportação, regras
+de negócio ou contratos existentes do backend; a API de apresentação de `WorkspaceListModel` foi
+ampliada. Versão `0.1.0` inalterada.

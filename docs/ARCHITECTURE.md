@@ -126,6 +126,21 @@ autoritativa; páginas recebem ids por propriedade e emitem sinais. Os editores 
 (`LaunchEditor`/`LayoutEditor`/`AutomationEditor`, via wrappers/páginas) operam em modo contexto
 quando recebem `workspaceId` externo, sem permitir troca silenciosa de contexto.
 
+`NavigationController.applied` identifica as transições `push`, `pop` e `reset`. O componente
+`NavigationStackController` aplica essas transições ao `StackView` e conserva as instâncias das
+páginas enquanto estão no histórico, preservando rascunhos e posição de scroll ao voltar; quando a
+selecção deixa de ser válida, a pilha é reiniciada. `Main.qml` resolve rotas por componentes, sem
+duplicar a política de histórico.
+
+`WorkspaceListModel.totalCount` conta todos os contextos persistidos, incluindo arquivados,
+independentemente da pesquisa e dos filtros da página. `containsWorkspace()` e `workspaceInfo()`
+resolvem a identidade/metadados de um contexto fora do modelo filtrado, para que pesquisa ou arquivo
+não invalidem a selecção nem ocultem o nome/ícone da navegação. `favoriteWorkspaces` fornece ao
+Overview os favoritos visíveis segundo `showArchived`, sem herdar o filtro de pesquisa da página
+Contextos. Estes dados de apresentação permitem estados vazios correctos para base vazia, apenas
+arquivados, filtros sem correspondências e erros de leitura, mantendo consultas e persistência em
+C++.
+
 O editor de layouts (`LayoutEditor.qml`) usa invokables de `WorkspaceListModel` para listar, validar (`validateLayoutDraft`) e gravar (`saveLayoutDraft`) perfis/regras; os ids recebidos são regenerados quando não pertencem ao workspace pedido e o `workspaceId` da chamada é sempre autoritativo. `saveLayoutDraft` valida antes de escrever e, desde a Fase 9, grava numa única transacção com rollback, sem apagar perfis/regras ausentes do rascunho (ADR-0012). O editor de automatizações (`AutomationEditor.qml`) usa invokables de `AutomationEngine` (`createId`, `buildDraft`, `validateAutomationDraft`, `saveAutomationDraft`, `consentValid`, `repeat`, `runDraft`) e a context property `automationTriggers`; o QML monta mapas/listas e mostra estados vazio/erro/sucesso, mas toda a validação de nomes, operadores, permissões, caminho, intervalo e referências de condição vive em C++. A UI de automatizações foi decomposta em secções/componentes (`Automation*Section.qml`) sem mover validação para QML. `consentValid()` faz uma leitura SQLite curta na thread da interface — medida em 0,115 ms/leitura e mantida de propósito para revogação imediata (ADR-0009 e ADR-0012).
 
 ## 3. Persistência
@@ -246,11 +261,17 @@ sua API e encapsulados por páginas wrapper. O estado `selectedWorkspaceId` é m
 passado por propriedades; nenhuma regra de negócio foi movida para QML.
 
 A Fase 13 consolidou a UX sobre essa estrutura: `AppTheme` passou a expor tokens transversais com
-fallback seguro para testes, `NavigationController`/`NavigationHistory`/`WorkspaceSelectionGuard`
-tornaram navegação e seleção previsíveis, Lista/Grelha passou a usar `settingsModel.viewMode` como
-fonte única, e os editores de contexto foram reorganizados em secções (incluindo decomposição do
-`AutomationEditor` em `Automation*Section.qml`), com melhorias de responsividade/acessibilidade.
-Contratos C++/backend e os quatro graus de evidência de ADR-0007 foram preservados.
+fallback seguro para testes e o `Kirigami.Theme` da janela passa a ser a fonte de tema herdada pelas
+páginas; `NavigationController`/`NavigationHistory`/`NavigationStackController`/
+`WorkspaceSelectionGuard` tornam navegação e selecção previsíveis mesmo durante pesquisa/arquivo,
+Lista/Grelha usa `settingsModel.viewMode` como fonte única, e `WorkspaceListModel` fornece contagem
+global, identidade e favoritos independentes da pesquisa. Os editores de contexto foram
+reorganizados em secções: `AutomationEditor` usa `Automation*Section.qml`; `LayoutEditor` mantém
+modelos/drafts/validação no page e delega cartões de perfil e regras do utilizador a
+`LayoutProfileCard.qml`/`LayoutUserRuleCard.qml`; a sequência permite reordenar acções. Há melhorias
+de responsividade/acessibilidade. A superfície do modelo de apresentação C++ foi ampliada; esquema
+SQLite, formato de exportação, regras de negócio e contratos existentes do backend não foram
+alterados. Os quatro graus de evidência de ADR-0007 foram preservados.
 
 O QML continua dedicado à apresentação: o estado do
 backend, o progresso do restauro e `raiseRequested` chegam por propriedades/sinais expostos por

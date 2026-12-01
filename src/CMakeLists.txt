@@ -97,6 +97,7 @@ ecm_target_qml_sources(linux-context
         qml/components/WorkspaceSelectionGuard.qml
         qml/components/NavigationHistory.qml
         qml/components/NavigationController.qml
+        qml/components/NavigationStackController.qml
         qml/components/AutomationIdentificationSection.qml
         qml/components/AutomationTriggersSection.qml
         qml/components/AutomationSequenceSection.qml
@@ -106,6 +107,8 @@ ecm_target_qml_sources(linux-context
         qml/components/AutomationPreviewSection.qml
         qml/components/AutomationSavedSection.qml
         qml/components/AutomationHistorySection.qml
+        qml/components/LayoutProfileCard.qml
+        qml/components/LayoutUserRuleCard.qml
         qml/dialogs/ContextEditorDialog.qml
         qml/dialogs/RemoveContextDialog.qml
         qml/dialogs/ActivationPreviewDialog.qml

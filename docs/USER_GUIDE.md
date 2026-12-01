@@ -11,7 +11,8 @@ A janela tem uma barra lateral persistente com **Visão geral**, **Contextos**, 
 **Aplicações**, **Disposição** e **Automatizações**. Em janelas estreitas a barra lateral
 colapsa para ícones ou gaveta; os atalhos `Ctrl+K` (Contextos), `Alt+Left` (voltar no histórico) e `Esc`
 (fechar gaveta ou voltar) apoiam a navegação por teclado. Se o contexto seleccionado for removido
-ou deixar de existir, a selecção é limpa e a aplicação volta a **Contextos**.
+ou deixar de existir, a selecção é limpa e a aplicação volta a **Contextos**. A pesquisa e a opção
+**Arquivados** mudam a lista sem alterar a identidade do contexto que já está aberto.
 
 ## 1. Contextos
 
@@ -25,9 +26,13 @@ para uma actividade, projecto ou rotina. A gestão faz-se na página **Contextos
 | Duplicar | **Duplicar** (cartão ou menu **Acções rápidas**) | Cria uma cópia do contexto. |
 | Arquivar / restaurar | **Arquivar** / **Restaurar** no cartão ou no menu; caixa **Arquivados** no topo | Arquivados ficam escondidos da lista principal; marque **Arquivados** para os ver. |
 | Favorito | **Favorito**, **Adicionar aos favoritos** ou **Remover dos favoritos** | O nome do contexto passa a começar por `★`. |
-| Pesquisar | Campo **Pesquisar contextos...** | Filtra por nome, descrição ou etiquetas. Estados vazios distintos: **Nenhum contexto corresponde à pesquisa.**, **Nenhum contexto corresponde à etiqueta.**, **Nenhum contexto corresponde aos filtros.** e, sem contextos, **Ainda não existem contextos. Cria o primeiro...**. Quando há filtros/pesquisa activos, a acção **Limpar filtros** repõe a vista. |
+| Pesquisar | Campo **Pesquisar contextos...** | Filtra por nome, descrição ou etiquetas. Estados vazios distintos: **Nenhum contexto corresponde à pesquisa.**, **Nenhum contexto corresponde à etiqueta.**, **Nenhum contexto corresponde aos filtros.**, **Só existem contextos arquivados.** e, sem contextos, **Ainda não existem contextos. Cria o primeiro...**. **Mostrar arquivados** inclui os contextos arquivados; **Limpar filtros** repõe pesquisa, favoritos, etiqueta e essa opção. |
 | Ordenar | **Subir** / **Descer** no cartão | Muda a ordem manual; os botões são desactivados durante uma pesquisa ou com **Arquivados** marcado. |
 | Remover | **Remover** no cartão ou menu | Diálogo **Remover contexto** com aviso de que remove todas as acções, disposições e automatizações; confirme com **Remover**. Não pode ser anulado. |
+
+Na **Visão geral**, a lista de favoritos não acompanha a pesquisa da página Contextos. Contextos
+arquivados só aparecem nos favoritos quando **Arquivados** está activo; se não vires um favorito,
+abre **Contextos** e verifica essa opção.
 
 Não há botão de desfazer remoção: exporte primeiro os contextos que quer conservar (secção 3).
 
@@ -159,7 +164,8 @@ Ver `docs/PLUGIN_DEVELOPMENT.md` e ADR-0010.
 A página **Automatizações** edita sequências por contexto:
 
 - **Nome da sequência**, com tipos de acção **Atraso**, **Lançar aplicação**,
-  **Abrir URL** e **Área de trabalho**.
+  **Abrir URL** e **Área de trabalho**. Os botões **Mover acção para cima** e **Mover acção
+  para baixo** alteram a ordem; os limites da sequência desactivam a direcção impossível.
 - **Gatilho e consentimento**: tipos **Manual**, **Início de sessão**,
   **Ficheiro criado** (com **Caminho do ficheiro**) e **Temporizador** (com
   **Intervalo (ms)**). Gatilhos automáticos exigem **Autorizar este gatilho**;

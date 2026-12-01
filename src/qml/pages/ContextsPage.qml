@@ -20,12 +20,21 @@ Kirigami.Page {
     property bool favoritesOnly: false
     property string tagFilter: ""
     property string searchText: searchField.text
+    property bool hasSearchFilter: root.searchText.trim().length > 0
     property int visibleCount: 0
     property bool hasLocalFilters: root.favoritesOnly || root.tagFilter.length > 0
-    property real cardWidth: root.gridView
-                             ? Math.max(Kirigami.Units.gridUnit * 18,
-                                        (cards.width - AppTheme.spacing) / 2)
-                             : cards.width
+    property bool onlyArchived: workspaceModel.totalCount > 0 && workspaceModel.count === 0
+                                && !workspaceModel.showArchived && !root.hasSearchFilter
+    property real gridCardMinimumWidth: Kirigami.Units.gridUnit * 18
+    property real cardWidth: {
+        if (!root.gridView)
+            return cards.width
+
+        const twoColumnMinimum = root.gridCardMinimumWidth * 2 + AppTheme.spacing
+        return cards.width >= twoColumnMinimum
+                ? (cards.width - AppTheme.spacing) / 2
+                : cards.width
+    }
 
     function matchesLocalFilters(favorite, tags) {
         if (root.favoritesOnly && !favorite)
@@ -48,11 +57,12 @@ Kirigami.Page {
         root.visibleCount = c
     }
 
-    function clearLocalFilters() {
+    function clearFilters() {
         root.favoritesOnly = false
         root.tagFilter = ""
         tagField.text = ""
         searchField.text = ""
+        workspaceModel.showArchived = false
         workspaceModel.setSearchFilter("")
     }
 
@@ -113,6 +123,7 @@ Kirigami.Page {
 
             SearchField {
                 id: searchField
+                objectName: "contextsSearchField"
                 width: Math.min(filterBar.width, Kirigami.Units.gridUnit * 24)
                 placeholderText: i18n("Pesquisar contextos...")
                 Accessible.name: i18n("Pesquisar contextos")
@@ -139,6 +150,7 @@ Kirigami.Page {
             }
 
             Controls.CheckBox {
+                objectName: "includeArchivedFilter"
                 text: i18n("Arquivados")
                 checked: workspaceModel.showArchived
                 onToggled: workspaceModel.showArchived = checked
@@ -213,6 +225,7 @@ Kirigami.Page {
                     model: workspaceModel
 
                     delegate: ContextCard {
+                        objectName: "contextCard"
                         required property string workspaceId
                         required property string name
                         required property string description
@@ -339,15 +352,25 @@ Kirigami.Page {
         }
 
         EmptyState {
+            objectName: "contextsEmptyState"
             Layout.fillWidth: true
-            visible: workspaceModel.count === 0
-                     || (workspaceModel.count > 0 && root.hasLocalFilters && root.visibleCount === 0)
+            visible: workspaceModel.errorMessage.length === 0
+                     && (workspaceModel.count === 0
+                         || (workspaceModel.count > 0 && root.hasLocalFilters
+                             && root.visibleCount === 0))
+            mode: "empty"
             title: {
                 if (workspaceModel.count === 0) {
-                    if (root.searchText.length > 0)
-                        return i18n("Nenhum contexto corresponde à pesquisa.")
+                    if (root.onlyArchived)
+                        return i18n("Só existem contextos arquivados.")
+                    if (root.hasSearchFilter)
+                        return root.hasLocalFilters
+                                ? i18n("Nenhum contexto corresponde aos filtros.")
+                                : i18n("Nenhum contexto corresponde à pesquisa.")
                     return i18n("Ainda não existem contextos")
                 }
+                if (root.hasSearchFilter)
+                    return i18n("Nenhum contexto corresponde aos filtros.")
                 if (root.favoritesOnly && root.tagFilter.length === 0)
                     return i18n("Não existem contextos favoritos.")
                 if (!root.favoritesOnly && root.tagFilter.length > 0)
@@ -355,22 +378,28 @@ Kirigami.Page {
                 return i18n("Nenhum contexto corresponde aos filtros.")
             }
             message: {
-                if (workspaceModel.count === 0 && root.searchText.length === 0)
+                if (root.onlyArchived)
+                    return i18n("Activa a opção Arquivados para incluir estes contextos na lista.")
+                if (workspaceModel.totalCount === 0 && !root.hasSearchFilter)
                     return i18n("Cria o primeiro contexto para começares a organizar o teu trabalho.")
-                if (workspaceModel.count === 0 && root.searchText.length > 0)
+                if (workspaceModel.count === 0 && root.hasSearchFilter)
                     return i18n("Tenta outra pesquisa ou limpa os filtros.")
                 return i18n("Ajusta ou limpa os filtros para ver os contextos existentes.")
             }
             actionText: {
-                if (workspaceModel.count === 0 && root.searchText.length === 0)
+                if (root.onlyArchived)
+                    return i18n("Mostrar arquivados")
+                if (workspaceModel.totalCount === 0 && !root.hasSearchFilter)
                     return i18n("Novo contexto")
                 return i18n("Limpar filtros")
             }
             onActionTriggered: {
-                if (workspaceModel.count === 0 && root.searchText.length === 0)
+                if (root.onlyArchived)
+                    workspaceModel.showArchived = true
+                else if (workspaceModel.totalCount === 0 && !root.hasSearchFilter)
                     createDialog.openForCreate()
                 else
-                    root.clearLocalFilters()
+                    root.clearFilters()
             }
         }
 

@@ -1698,3 +1698,66 @@ foco da janela. App lançado com `XDG_DATA_HOME`/`XDG_CONFIG_HOME` isolados.
 | Erros forçados em editores (layout/automatização/lançamento) | Requerem interacção específica em campos; não automatizados nesta ronda. |
 | Diálogos de import/export e erro de importação | Não exercitados (requerem diálogo de ficheiro e selecção). |
 | Estados vazios/filtros adicionais (favoritos, etiquetas, arquivados em todas as combinações) | Apenas pesquisa sem resultados capturada; outros estados não todos capturados individualmente. |
+
+## Revisão complementar da Fase 13 (2026-12-01)
+
+Esta revisão acrescenta ao worktree os estados de Contextos/Overview, navegação com páginas
+preservadas, tema herdado pelo shell, controlos de reordenação da sequência e testes. A execução
+abaixo distingue o CI do commit de base da árvore modificada nesta sessão.
+
+### Verificações locais desta revisão
+
+- O host é Windows; a validação Linux foi executada num container Docker `archlinux:base`, com
+  Qt 6.12.1 e KDE Frameworks 6.32.0. O container não fornece uma sessão Plasma/KWin.
+- `cmake --preset dev` e `cmake --build --preset dev --parallel 4` passaram. O CTest desta revisão
+  passou **24/24** (`Total Test time = 44.93 sec`), incluindo `qml-navigation` e `qml-contexts-page`.
+- `clang-format --dry-run --Werror` nos ficheiros C++ alterados e `git diff --check` passaram.
+- `clang-tidy` focado nos seis ficheiros C++ alterados terminou com exit 0, 0 erros e 378 ocorrências
+  de avisos; o `compile_commands.json` repete alguns ficheiros para diferentes alvos de teste. A
+  varredura global do CI foi interrompida por lentidão no bind mount Windows. `clazy` não está
+  instalado no container.
+- `qmllint` recursivo terminou com exit 0, 0 erros e 1.069 avisos usando o módulo gerado no caminho
+  de importação (`-I build/dev/bin`). O workflow CI foi actualizado para resolver esse módulo; os
+  avisos restantes incluem acessos não qualificados a context properties injectadas pela aplicação.
+- `linux-context` arrancou durante 10 s com `QT_QPA_PLATFORM=offscreen` e backend software; o timeout
+  foi o esperado e o log não conteve erros de carregamento QML, `TypeError` ou `ReferenceError`.
+  Esta sonda headless não substitui uma sessão gráfica.
+- AppStream, desktop-file (cópia temporária com CRLF normalizado), JSON/YAML, `msgfmt` e manifests
+  de plugins foram validados. `msgfmt` reportou quatro avisos de cabeçalho predefinido do `.pot`.
+- `cmake --preset release` e `cmake --build --preset release --parallel 4` passaram; CTest passou
+  **24/24** (`Total Test time = 43.67 sec`).
+- Plasma Wayland/KWin real, matriz visual completa, foco/teclado em runtime e capturas pós-correcção
+  continuam **`unverified`**: o container de build não tem compositor nem display KDE. As capturas
+  existentes são históricas e não demonstram o tema pós-correcção.
+
+### CI do commit de base
+
+Run [46533599275](https://github.com/NyaPuma/linux-context/actions/runs/46533599275), no HEAD antes
+das alterações desta revisão: configuração e build `dev` passaram; CTest teve **22/23** casos
+aprovados. Falhou `automation-triggers`, caso `timerRebuildReplacesOldTimers`, em
+`tests/tst_automation_triggers.cpp:561`: o limite de eventos esperava no máximo 2 e observou 3 sob
+carga. O resto da matriz (incluindo Release) foi ignorado pelo workflow após a falha. O teste foi
+alterado nesta revisão para verificar a destruição do timer substituído e um único timer activo,
+sem depender da janela temporal de emissão. **Não foi iniciada uma nova run CI para o worktree
+actual.**
+
+### Testes acrescentados nesta revisão
+
+- `tst_workspace_list_model`: contagem que inclui arquivados/ignora filtros e favoritos
+  independentes da pesquisa, respeitando a visibilidade de arquivados; identidade/metadados continuam
+  disponíveis mesmo quando pesquisa e arquivo removem uma linha da lista filtrada.
+- `qml-contexts-page`: contexto só arquivado, limpar filtros, favoritos no Overview sob pesquisa
+  sem resultados, estados vazios exclusivos, largura estreita e erro real do modelo.
+- `qml-navigation`: `NavigationStackController` partilhado com a aplicação; testa voltar ao mesmo
+  editor com rascunho não guardado, saltar rota de contexto removida, preservar a selecção durante
+  pesquisa/arquivo e reiniciar a pilha quando o contexto é removido; verifica os tokens de tema em
+  `System`, `Light` e `Dark` e a sincronização em runtime do controlo de tema das Preferências.
+  Estes casos QuickTest validam o modelo e as ligações QML em modo offscreen; não substituem a
+  inspecção visual em Plasma Wayland.
+- `qml-layout-editor`: caso novo para instanciar o cartão extraído de regra do utilizador, verificar
+  o nome acessível do controlo e remover a regra pela acção do componente.
+- `timerRebuildReplacesOldTimers`: troca a asserção de contagem temporizada por verificações
+  determinísticas de ciclo de vida do `QTimer`.
+
+Os resultados acima foram recolhidos depois de compilar e executar esta árvore modificada no container.
+Continuam sem evidência de sessão Plasma Wayland real, conforme a classificação `unverified` acima.
