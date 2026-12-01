@@ -1738,8 +1738,17 @@ aprovados. Falhou `automation-triggers`, caso `timerRebuildReplacesOldTimers`, e
 `tests/tst_automation_triggers.cpp:561`: o limite de eventos esperava no máximo 2 e observou 3 sob
 carga. O resto da matriz (incluindo Release) foi ignorado pelo workflow após a falha. O teste foi
 alterado nesta revisão para verificar a destruição do timer substituído e um único timer activo,
-sem depender da janela temporal de emissão. **Não foi iniciada uma nova run CI para o worktree
-actual.**
+sem depender da janela temporal de emissão.
+
+### CI da árvore final (2026-12-01)
+
+A revisão foi integrada em `a323c46` («feat: consolidate phase 13 UX»). A run
+[46671772337](https://github.com/NyaPuma/linux-context/actions/runs/46671772337) nesse commit
+terminou `success` com **19/19** passos: configure/build/test `dev` (**100% tests passed out of 24**,
+`Total Test time (real) = 23.47 sec`), configure/build/test `release` (**24/24**, `23.18 sec`),
+format check, clang-tidy, metadados de empacotamento, QML lint e manifests de plugins
+(2026-12-01T14:49Z → 15:19Z). A run `46533599275` descrita acima é a do merge `0badec1`, anterior
+às alterações desta revisão.
 
 ### Testes acrescentados nesta revisão
 
@@ -1761,3 +1770,11 @@ actual.**
 
 Os resultados acima foram recolhidos depois de compilar e executar esta árvore modificada no container.
 Continuam sem evidência de sessão Plasma Wayland real, conforme a classificação `unverified` acima.
+
+### Ajuste final de responsividade e diálogo (2026-12-01)
+
+A barra de pesquisa e o filtro de etiquetas da página **Contextos** passaram a usar larguras
+proporcionais ao conteúdo disponível quando há espaço suficiente e larguras integrais em janelas
+estreitas. O teste QuickTest `qml-navigation` passou após validar os itens injectados no menu de
+acções rápidas e abrir/remover o contexto por invocações reais do diálogo. O teste foi executado
+no container Arch com Qt 6.12.1: **1/1**, `100% tests passed`.

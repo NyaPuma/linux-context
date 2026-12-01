@@ -1,4 +1,4 @@
-import QtQuick
+﻿import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Dialogs as Dialogs
 import QtQuick.Layouts
@@ -124,7 +124,9 @@ Kirigami.Page {
             SearchField {
                 id: searchField
                 objectName: "contextsSearchField"
-                width: Math.min(filterBar.width, Kirigami.Units.gridUnit * 24)
+                width: filterBar.width >= Kirigami.Units.gridUnit * 30
+                       ? Math.min(filterBar.width * 0.42, Kirigami.Units.gridUnit * 24)
+                       : filterBar.width
                 placeholderText: i18n("Pesquisar contextos...")
                 Accessible.name: i18n("Pesquisar contextos")
                 onTextChanged: workspaceModel.setSearchFilter(text)
@@ -132,7 +134,9 @@ Kirigami.Page {
 
             Controls.TextField {
                 id: tagField
-                width: Kirigami.Units.gridUnit * 10
+                width: filterBar.width >= Kirigami.Units.gridUnit * 30
+                       ? Math.min(filterBar.width * 0.24, Kirigami.Units.gridUnit * 12)
+                       : filterBar.width
                 placeholderText: i18n("Filtrar por etiqueta")
                 onTextChanged: root.tagFilter = text
                 activeFocusOnTab: true

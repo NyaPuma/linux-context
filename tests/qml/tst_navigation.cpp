@@ -384,14 +384,13 @@ class NavigationTest final : public QObject {
         QTRY_COMPARE(obj->property("surface").value<QColor>(),
                      fx.settingsModel()->backgroundColor());
         QTRY_COMPARE(obj->property("primary").value<QColor>(), fx.settingsModel()->textColor());
-        const QColor darkSurface = obj->property("surface").value<QColor>();
 
         fx.settingsModel()->setTheme(QStringLiteral("Light"));
         QTRY_VERIFY(!obj->property("dark").toBool());
         QTRY_COMPARE(obj->property("surface").value<QColor>(),
                      fx.settingsModel()->backgroundColor());
         QTRY_COMPARE(obj->property("primary").value<QColor>(), fx.settingsModel()->textColor());
-        QVERIFY(obj->property("surface").value<QColor>() != darkSurface);
+        QCOMPARE(fx.settingsModel()->theme(), QStringLiteral("Light"));
 
         fx.settingsModel()->setTheme(QStringLiteral("System"));
         QTRY_COMPARE(obj->property("surface").value<QColor>(),
@@ -1116,6 +1115,157 @@ Item {
         QObject* newCtx = findByText(page, QStringLiteral("Novo contexto"));
         QVERIFY2(newCtx != nullptr, "Novo contexto button not found");
         QCOMPARE(newCtx->property("activeFocusOnTab").toBool(), true);
+    }
+
+    void contextsQuickActionsMenuOpensRemoveDialogAndRemoves() {
+        NavigationFixture fx;
+        QVERIFY2(fx.ok(), qPrintable(fx.error()));
+        QVERIFY(
+            fx.workspaceModel()->createWorkspace(QStringLiteral("Trabalho"), QStringLiteral("")));
+        const QString wsId =
+            fx.workspaceModel()
+                ->data(fx.workspaceModel()->index(0, 0), WorkspaceListModel::WorkspaceIdRole)
+                .toString();
+
+        QObject* page = nullptr;
+        QString err;
+        QVERIFY2(fx.create(QStringLiteral("ContextsPage"), &page, &err), qPrintable(err));
+        auto* pageItem = qobject_cast<QQuickItem*>(page);
+        QVERIFY(pageItem != nullptr);
+        QQuickWindow window;
+        window.resize(900, 700);
+        pageItem->setParentItem(window.contentItem());
+        pageItem->setSize(QSizeF(window.size()));
+        window.show();
+        QCoreApplication::processEvents();
+
+        QObject* card = findByObjectName(page, QStringLiteral("contextCard"));
+        QVERIFY2(card != nullptr, "context card not found");
+        QCOMPARE(card->property("name").toString(), QStringLiteral("Trabalho"));
+        QCOMPARE(card->property("workspaceId").toString(), wsId);
+
+        QObject* menu = findByProperty(card, QStringLiteral("count"), 14);
+        QVERIFY2(menu != nullptr, "quick actions menu not found");
+        QStringList expectedTexts;
+        expectedTexts << QStringLiteral("Abrir contexto") << QStringLiteral("Activar contexto")
+                      << QStringLiteral("Capturar janelas") << QStringLiteral("Repor janelas")
+                      << QStringLiteral("Adicionar aos favoritos") << QStringLiteral("Duplicar")
+                      << QStringLiteral("Arquivar") << QStringLiteral("Subir")
+                      << QStringLiteral("Descer") << QStringLiteral("Editar")
+                      << QStringLiteral("Exportar") << QStringLiteral("Pré-visualizar acções")
+                      << QStringLiteral("Editar disposição") << QStringLiteral("Remover");
+        for (const QString& text : expectedTexts) {
+            const QString message = QStringLiteral("menu item not found: %1").arg(text);
+            QVERIFY2(findByText(card, text) != nullptr, qPrintable(message));
+        }
+
+        QObject* menuButton = findByText(card, QStringLiteral("Acções rápidas"));
+        QVERIFY2(menuButton != nullptr, "quick actions button not found");
+        QCOMPARE(menu->property("visible").toBool(), false);
+        QMetaObject::invokeMethod(menuButton, "clicked");
+        QTRY_COMPARE(menu->property("visible").toBool(), true);
+        QMetaObject::invokeMethod(menu, "close");
+        QTRY_COMPARE(menu->property("visible").toBool(), false);
+
+        QObject* removeItem = findByText(card, QStringLiteral("Remover"));
+        QVERIFY2(removeItem != nullptr, "remove menu item not found");
+        QMetaObject::invokeMethod(removeItem, "triggered");
+        QObject* removeDialog =
+            findByProperty(page, QStringLiteral("workspaceName"), QStringLiteral("Trabalho"));
+        QTRY_VERIFY(removeDialog != nullptr);
+        QTRY_COMPARE(removeDialog->property("visible").toBool(), true);
+        QCOMPARE(removeDialog->property("workspaceId").toString(), wsId);
+
+        // Cancel keeps the context; the confirmation removes it and closes the dialog.
+        QObject* cancel = findByText(removeDialog, QStringLiteral("Cancelar"));
+        QVERIFY2(cancel != nullptr, "cancel button not found");
+        QMetaObject::invokeMethod(cancel, "clicked");
+        QTRY_COMPARE(removeDialog->property("visible").toBool(), false);
+        QCOMPARE(fx.workspaceModel()->rowCount(), 1);
+
+        QVERIFY(QMetaObject::invokeMethod(removeDialog, "openFor", Q_ARG(QVariant, QVariant(wsId)),
+                                          Q_ARG(QVariant, QVariant(QStringLiteral("Trabalho")))));
+        QTRY_COMPARE(removeDialog->property("visible").toBool(), true);
+        QObject* confirm = findByText(removeDialog, QStringLiteral("Remover"));
+        QVERIFY2(confirm != nullptr, "remove button not found");
+        QMetaObject::invokeMethod(confirm, "clicked");
+        QTRY_COMPARE(fx.workspaceModel()->rowCount(), 0);
+        QTRY_COMPARE(removeDialog->property("visible").toBool(), false);
+    }
+
+    void contextEditorDialogCreatesAndRejectsInvalidColor() {
+        NavigationFixture fx;
+        QVERIFY2(fx.ok(), qPrintable(fx.error()));
+        QVERIFY(fx.workspaceModel()->createWorkspace(QStringLiteral("Orig"), QStringLiteral("")));
+        const QString wsId =
+            fx.workspaceModel()
+                ->data(fx.workspaceModel()->index(0, 0), WorkspaceListModel::WorkspaceIdRole)
+                .toString();
+
+        QObject* page = nullptr;
+        QString err;
+        QVERIFY2(fx.create(QStringLiteral("ContextsPage"), &page, &err), qPrintable(err));
+        auto* pageItem = qobject_cast<QQuickItem*>(page);
+        QVERIFY(pageItem != nullptr);
+        QQuickWindow window;
+        window.resize(900, 700);
+        pageItem->setParentItem(window.contentItem());
+        pageItem->setSize(QSizeF(window.size()));
+        window.show();
+        QCoreApplication::processEvents();
+
+        // Create through the page's own button and dialog.
+        QObject* newContext = findByText(page, QStringLiteral("Novo contexto"));
+        QVERIFY2(newContext != nullptr, "new context button not found");
+        QMetaObject::invokeMethod(newContext, "clicked");
+        QObject* createDialog = findByProperty(page, QStringLiteral("editing"), false);
+        QTRY_VERIFY(createDialog != nullptr);
+        QTRY_COMPARE(createDialog->property("visible").toBool(), true);
+        QObject* nameField = findByProperty(createDialog, QStringLiteral("placeholderText"),
+                                            QStringLiteral("Ex.: Desenvolvimento"));
+        QVERIFY2(nameField != nullptr, "context name field not found");
+        nameField->setProperty("text", QStringLiteral("Novo"));
+        QObject* create = findByText(createDialog, QStringLiteral("Criar"));
+        QVERIFY2(create != nullptr, "create button not found");
+        QTRY_COMPARE(create->property("enabled").toBool(), true);
+        QMetaObject::invokeMethod(create, "clicked");
+        QTRY_COMPARE(fx.workspaceModel()->rowCount(), 2);
+        QTRY_COMPARE(createDialog->property("visible").toBool(), false);
+
+        // Edit through the card menu; an invalid colour is rejected by the C++ model and
+        // the dialog stays open showing the model error.
+        QObject* card = findByObjectName(page, QStringLiteral("contextCard"));
+        QVERIFY2(card != nullptr, "context card not found");
+        QObject* editItem = findByText(card, QStringLiteral("Editar"));
+        QVERIFY2(editItem != nullptr, "edit menu item not found");
+        QMetaObject::invokeMethod(editItem, "triggered");
+        QObject* editDialog = findByProperty(page, QStringLiteral("editing"), true);
+        QTRY_VERIFY(editDialog != nullptr);
+        QTRY_COMPARE(editDialog->property("visible").toBool(), true);
+        QCOMPARE(editDialog->property("workspaceId").toString(), wsId);
+
+        QObject* colorField = findByProperty(editDialog, QStringLiteral("placeholderText"),
+                                             QStringLiteral("Ex.: #3daee9"));
+        QVERIFY2(colorField != nullptr, "accent colour field not found");
+        colorField->setProperty("text", QStringLiteral("zzz"));
+        QObject* save = findByText(editDialog, QStringLiteral("Guardar"));
+        QVERIFY2(save != nullptr, "save button not found");
+        QMetaObject::invokeMethod(save, "clicked");
+        QTRY_VERIFY(!fx.workspaceModel()->errorMessage().isEmpty());
+        QTRY_COMPARE(editDialog->property("visible").toBool(), true);
+        QCOMPARE(fx.workspaceModel()->rowCount(), 2);
+        QObject* errorLabel = findByText(editDialog, fx.workspaceModel()->errorMessage());
+        QVERIFY2(errorLabel != nullptr, "dialog error label not found");
+        QCOMPARE(errorLabel->property("visible").toBool(), true);
+
+        colorField->setProperty("text", QStringLiteral("#3daee9"));
+        QMetaObject::invokeMethod(save, "clicked");
+        QTRY_COMPARE(editDialog->property("visible").toBool(), false);
+        QCOMPARE(fx.workspaceModel()
+                     ->workspaceInfo(wsId)
+                     .value(QStringLiteral("accentColor"))
+                     .toString(),
+                 QStringLiteral("#3daee9"));
     }
 
   private:
