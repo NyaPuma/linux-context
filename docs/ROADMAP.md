@@ -470,11 +470,34 @@ ambiente/agente. Versão `0.1.0` inalterada.
 - [ ] Capturas pós-correcção do tema e inspecção em Plasma Wayland: `unverified`; capturas existentes
   são históricas e mostram o problema de tema misto. O container Arch não tem sessão Plasma/KWin;
   ver `docs/screenshots/README.md`.
-- [ ] A run CI no commit base falhou no teste temporizador sob carga; não foi iniciada nova run para
-  a árvore de trabalho desta revisão.
+- [x] CI da árvore final: a run
+  [46671772337](https://github.com/NyaPuma/linux-context/actions/runs/46671772337) no commit
+  `a323c46` terminou `success` com **19/19** passos — configure/build/test em `dev` (**24/24**,
+  23,47 s) e `release` (**24/24**, 23,18 s), format check, clang-tidy, metadados de empacotamento,
+  `qmllint` e manifests de plugins. A run anterior no merge `0badec1` falhou em `automation-triggers`
+  (22/23) antes da correcção determinística do temporizador.
 
-**Estado:** os presets Dev/Release e os fluxos automatizados estão validados em Arch Linux. A
-inspecção visual e as capturas pós-correcção em Plasma Wayland permanecem `unverified` por falta de
-compositor disponível nesta sessão. Não se alteraram esquema SQLite, formato de exportação, regras
-de negócio ou contratos existentes do backend; a API de apresentação de `WorkspaceListModel` foi
-ampliada. Versão `0.1.0` inalterada.
+### Reverificação da Fase 13 (2026-12-01)
+
+- [x] Auditoria independente do HEAD `a323c46` contra os 15 critérios de conclusão, sem alterar código:
+  cores hex e tamanhos de fonte só em `AppTheme.qml`; `Kirigami.Theme` aplicado na janela e herdado
+  pelos editores; ComboBox de contexto ocultos em modo contexto (`visible: !contextMode`) em ambos
+  os editores; `NavigationController` valida o destino, limpa a selecção e purga o histórico ao
+  remover o contexto; `USER_GUIDE`, `ARCHITECTURE` e `screenshots/README` já reflectem a navegação e
+  as secções actuais.
+- [x] Testes QuickTest de diálogos e menu, que faltavam na lista da Fase 13: menu de acções rápidas
+  (14 itens injectados, abertura pelo botão, «Remover» abre o diálogo com o contexto certo, «Cancelar»
+  preserva, «Remover» apaga) e diálogo de edição (criar pelo botão **Novo contexto**, editar pelo menu
+  e cor inválida rejeitada pelo modelo com o diálogo aberto e o erro visível).
+- [x] Responsividade dos filtros de Contextos ajustada em janelas estreitas; o alvo
+  `qml-navigation` foi corrigido e passou no container Arch com Qt 6.12.1: 1/1.
+- [ ] Inspecção visual e capturas pós-correcção em Plasma Wayland: `unverified`. O host é Windows
+  sem sessão Plasma/KWin, o container de validação não tem compositor e as ferramentas `kwin-mcp`/
+  `qt-docs` não estavam disponíveis nesta sessão. A matriz de responsividade, a mudança de tema em
+  runtime, o foco visível e a auditoria AT-SPI continuam `unverified`.
+
+**Estado:** o HEAD `a323c46` tem CI verde (dev e release **24/24**, 19/19 passos) e a única pendência
+da Fase 13 é a inspecção visual em Plasma Wayland real, `unverified` por falta de compositor nesta
+sessão. Não se alteraram esquema SQLite, formato de exportação, regras de negócio ou contratos
+existentes do backend; a API de apresentação de `WorkspaceListModel` foi ampliada. Versão `0.1.0`
+inalterada.
