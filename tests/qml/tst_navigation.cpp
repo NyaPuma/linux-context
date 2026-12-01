@@ -6,9 +6,12 @@
 #include <KConfig>
 #include <QDir>
 #include <QFile>
+#include <QPointer>
 #include <QQmlComponent>
 #include <QQmlContext>
 #include <QQmlEngine>
+#include <QQuickItem>
+#include <QQuickWindow>
 #include <QScopedPointer>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -29,6 +32,8 @@ class TranslationStub final : public QObject {
 
 class ActivationServiceStub final : public QObject {
     Q_OBJECT
+    Q_PROPERTY(bool active READ active CONSTANT)
+    Q_PROPERTY(QStringList resultList READ resultList CONSTANT)
     Q_PROPERTY(QString layoutStatus READ layoutStatus CONSTANT)
     Q_PROPERTY(QString layoutProgress READ layoutProgress CONSTANT)
     Q_PROPERTY(QString backendStatus READ backendStatus CONSTANT)
@@ -36,6 +41,13 @@ class ActivationServiceStub final : public QObject {
     Q_PROPERTY(QString previewStatus READ previewStatus NOTIFY previewStatusChanged)
     Q_PROPERTY(QStringList previewList READ previewList NOTIFY previewListChanged)
   public:
+    bool active() const {
+        return false;
+    }
+    QStringList resultList() const {
+        return {};
+    }
+
     QString layoutStatus() const {
         return {};
     }
@@ -332,7 +344,7 @@ class NavigationTest final : public QObject {
         QCOMPARE(spy.count(), 1);
     }
 
-    void appThemeDensityTokens() {
+    void appThemeTokensFollowRuntimeSettings() {
         NavigationFixture fx;
         QVERIFY2(fx.ok(), qPrintable(fx.error()));
 
@@ -342,6 +354,9 @@ class NavigationTest final : public QObject {
                                     "QtObject {\n"
                                     "  readonly property real scale: AppTheme.densityScale\n"
                                     "  readonly property real spacing: AppTheme.spacing\n"
+                                    "  readonly property bool dark: AppTheme.dark\n"
+                                    "  readonly property color surface: AppTheme.surface\n"
+                                    "  readonly property color primary: AppTheme.textPrimary\n"
                                     "}\n"),
                   QUrl(QStringLiteral("inline:AppThemeDensityProbe.qml")));
         for (int i = 0; i < 500 && c.status() == QQmlComponent::Loading; ++i)
@@ -363,6 +378,44 @@ class NavigationTest final : public QObject {
         const double compactSpacing = obj->property("spacing").toDouble();
         QVERIFY(compactSpacing > 0.0);
         QVERIFY(compactSpacing < comfortableSpacing);
+
+        fx.settingsModel()->setTheme(QStringLiteral("Dark"));
+        QTRY_VERIFY(obj->property("dark").toBool());
+        QTRY_COMPARE(obj->property("surface").value<QColor>(),
+                     fx.settingsModel()->backgroundColor());
+        QTRY_COMPARE(obj->property("primary").value<QColor>(), fx.settingsModel()->textColor());
+        const QColor darkSurface = obj->property("surface").value<QColor>();
+
+        fx.settingsModel()->setTheme(QStringLiteral("Light"));
+        QTRY_VERIFY(!obj->property("dark").toBool());
+        QTRY_COMPARE(obj->property("surface").value<QColor>(),
+                     fx.settingsModel()->backgroundColor());
+        QTRY_COMPARE(obj->property("primary").value<QColor>(), fx.settingsModel()->textColor());
+        QVERIFY(obj->property("surface").value<QColor>() != darkSurface);
+
+        fx.settingsModel()->setTheme(QStringLiteral("System"));
+        QTRY_COMPARE(obj->property("surface").value<QColor>(),
+                     fx.settingsModel()->backgroundColor());
+        QTRY_COMPARE(obj->property("primary").value<QColor>(), fx.settingsModel()->textColor());
+    }
+
+    void preferencesThemeControlStaysSynchronized() {
+        NavigationFixture fx;
+        QVERIFY2(fx.ok(), qPrintable(fx.error()));
+
+        QObject* page = nullptr;
+        QString err;
+        QVERIFY2(fx.create(QStringLiteral("Preferences"), &page, &err), qPrintable(err));
+        QObject* themeControl = findByObjectName(page, QStringLiteral("themePreference"));
+        QVERIFY2(themeControl != nullptr, "theme preference control not found");
+        QCOMPARE(themeControl->property("currentIndex").toInt(), 0);
+
+        fx.settingsModel()->setTheme(QStringLiteral("Dark"));
+        QTRY_COMPARE(themeControl->property("currentIndex").toInt(), 2);
+
+        QVERIFY(QMetaObject::invokeMethod(themeControl, "activated", Q_ARG(int, 1)));
+        QTRY_COMPARE(fx.settingsModel()->theme(), QStringLiteral("Light"));
+        QTRY_COMPARE(themeControl->property("currentIndex").toInt(), 1);
     }
 
     void removingSelectedWorkspaceClearsSelection() {
@@ -528,6 +581,285 @@ QtObject {
         QVERIFY(nav->property("selectedWorkspaceId").toString().isEmpty());
     }
 
+    void selectedContextSurvivesFiltersAndClearsWhenRemoved() {
+        NavigationFixture fx;
+        QVERIFY2(fx.ok(), qPrintable(fx.error()));
+        QVERIFY(
+            fx.workspaceModel()->createWorkspace(QStringLiteral("Project"), QStringLiteral("")));
+        const QString workspaceId =
+            fx.workspaceModel()
+                ->data(fx.workspaceModel()->index(0, 0), WorkspaceListModel::WorkspaceIdRole)
+                .toString();
+        QVERIFY(!workspaceId.isEmpty());
+        QVERIFY(fx.workspaceModel()->updateWorkspace(workspaceId, QStringLiteral("Project"),
+                                                     QString(), {}, QStringLiteral("folder-code"),
+                                                     QStringLiteral("#4488AA")));
+
+        fx.workspaceModel()->setSearchFilter(QStringLiteral("sem resultados"));
+        QCOMPARE(fx.workspaceModel()->rowCount(), 0);
+
+        QObject* sidebar = nullptr;
+        QString sidebarError;
+        QVERIFY2(fx.create(QStringLiteral("AppSidebar"), &sidebar, &sidebarError),
+                 qPrintable(sidebarError));
+        sidebar->setProperty("selectedWorkspaceId", workspaceId);
+        QVariant selectedName;
+        QVERIFY(QMetaObject::invokeMethod(sidebar, "selectedWorkspaceName",
+                                          Q_RETURN_ARG(QVariant, selectedName)));
+        QCOMPARE(selectedName.toString(), QStringLiteral("Project"));
+        QVariant selectedIcon;
+        QVERIFY(QMetaObject::invokeMethod(sidebar, "selectedWorkspaceIcon",
+                                          Q_RETURN_ARG(QVariant, selectedIcon)));
+        QCOMPARE(selectedIcon.toString(), QStringLiteral("folder-code"));
+
+        QObject* host = nullptr;
+        QString err;
+        QVERIFY2(fx.createInline(QByteArrayLiteral(R"qml(
+import QtQuick
+import org.linuxcontext.app
+Item {
+    property NavigationController nav: NavigationController { model: workspaceModel }
+    WorkspaceSelectionGuard {
+        model: workspaceModel
+        selectedWorkspaceId: nav.selectedWorkspaceId
+        onSelectionInvalidated: nav.clearSelectionToContexts(false)
+    }
+}
+)qml"),
+                                 &host, &err),
+                 qPrintable(err));
+        QObject* nav = qvariant_cast<QObject*>(host->property("nav"));
+        QVERIFY(nav != nullptr);
+
+        QVERIFY(QMetaObject::invokeMethod(nav, "openContextSection",
+                                          Q_ARG(QVariant, QStringLiteral("launch")),
+                                          Q_ARG(QVariant, workspaceId)));
+        QCOMPARE(nav->property("selectedWorkspaceId").toString(), workspaceId);
+        QCOMPARE(nav->property("activeContextSection").toString(), QStringLiteral("launch"));
+
+        QVERIFY(fx.workspaceModel()->archiveWorkspace(workspaceId, true));
+        QCOMPARE(fx.workspaceModel()->rowCount(), 0);
+        QCOMPARE(nav->property("selectedWorkspaceId").toString(), workspaceId);
+
+        QVERIFY(fx.workspaceModel()->archiveWorkspace(workspaceId, false));
+        fx.workspaceModel()->setSearchFilter(QString());
+        QCOMPARE(fx.workspaceModel()->rowCount(), 1);
+        QCOMPARE(nav->property("selectedWorkspaceId").toString(), workspaceId);
+        QVERIFY(fx.workspaceModel()->removeWorkspace(workspaceId));
+        QTRY_COMPARE(nav->property("selectedWorkspaceId").toString(), QString());
+        QCOMPARE(nav->property("activeSection").toString(), QStringLiteral("contexts"));
+    }
+
+    void routeStackRestoresEditorInstanceAndResetsOnRemoval() {
+        NavigationFixture fx;
+        QVERIFY2(fx.ok(), qPrintable(fx.error()));
+        QVERIFY(fx.workspaceModel()->createWorkspace(QStringLiteral("A"), QStringLiteral("")));
+        QVERIFY(fx.workspaceModel()->createWorkspace(QStringLiteral("B"), QStringLiteral("")));
+        QVERIFY(fx.workspaceModel()->createWorkspace(QStringLiteral("C"), QStringLiteral("")));
+        const QString workspaceA =
+            fx.workspaceModel()
+                ->data(fx.workspaceModel()->index(0, 0), WorkspaceListModel::WorkspaceIdRole)
+                .toString();
+        const QString workspaceB =
+            fx.workspaceModel()
+                ->data(fx.workspaceModel()->index(1, 0), WorkspaceListModel::WorkspaceIdRole)
+                .toString();
+        const QString workspaceC =
+            fx.workspaceModel()
+                ->data(fx.workspaceModel()->index(2, 0), WorkspaceListModel::WorkspaceIdRole)
+                .toString();
+        QVERIFY(!workspaceA.isEmpty());
+        QVERIFY(!workspaceB.isEmpty());
+        QVERIFY(!workspaceC.isEmpty());
+
+        QObject* host = nullptr;
+        QString err;
+        QVERIFY2(fx.createInline(QByteArrayLiteral(R"qml(
+import QtQuick
+import org.linuxcontext.app
+Item {
+    id: root
+    width: 900
+    height: 700
+    property alias navigationController: nav
+    property alias navigationStack: stack
+    property alias routeDescriptors: stack.routeDescriptors
+
+    NavigationController {
+        id: nav
+        model: workspaceModel
+    }
+
+    WorkspaceSelectionGuard {
+        model: workspaceModel
+        selectedWorkspaceId: nav.selectedWorkspaceId
+        onSelectionInvalidated: nav.clearSelectionToContexts(false)
+    }
+
+    NavigationStackController {
+        id: stack
+        anchors.fill: parent
+        navigationController: nav
+        initialPage: overviewRoute
+        initialRoute: ({ section: "overview", contextSection: "context-overview", workspaceId: "" })
+        routeResolver: function(section, contextSection) {
+            if (section === "context" && contextSection === "launch")
+                return launchRoute
+            if (section === "preferences")
+                return preferencesRoute
+            if (section === "contexts")
+                return contextsRoute
+            return overviewRoute
+        }
+    }
+
+    Component {
+        id: overviewRoute
+        Item { objectName: "overview-route" }
+    }
+    Component {
+        id: launchRoute
+        LaunchActionsPage {
+            objectName: "launch-route"
+            workspaceId: nav.selectedWorkspaceId
+            onNavigateBackRequested: nav.goBack()
+        }
+    }
+    Component {
+        id: preferencesRoute
+        Item { objectName: "preferences-route" }
+    }
+    Component {
+        id: contextsRoute
+        Item { objectName: "contexts-route" }
+    }
+}
+)qml"),
+                                 &host, &err),
+                 qPrintable(err));
+
+        auto* hostItem = qobject_cast<QQuickItem*>(host);
+        QVERIFY(hostItem != nullptr);
+        QQuickWindow window;
+        window.resize(900, 700);
+        hostItem->setParentItem(window.contentItem());
+        hostItem->setSize(QSizeF(window.size()));
+        window.show();
+        QCoreApplication::processEvents();
+
+        QObject* nav = qvariant_cast<QObject*>(host->property("navigationController"));
+        QObject* router = qvariant_cast<QObject*>(host->property("navigationStack"));
+        QObject* stack =
+            findByProperty(router, QStringLiteral("objectName"), QStringLiteral("navigationStack"));
+        QVERIFY(nav != nullptr);
+        QVERIFY(router != nullptr);
+        QVERIFY(stack != nullptr);
+        QSignalSpy routeSpy(nav, SIGNAL(applied(QString, QString, QString, QString)));
+        QVERIFY(routeSpy.isValid());
+        auto currentItem = [stack]() {
+            return qvariant_cast<QObject*>(stack->property("currentItem"));
+        };
+
+        QVERIFY(QMetaObject::invokeMethod(nav, "openContextSection",
+                                          Q_ARG(QVariant, QStringLiteral("launch")),
+                                          Q_ARG(QVariant, workspaceA)));
+        QTRY_COMPARE(stack->property("depth").toInt(), 2);
+        QTRY_VERIFY(!stack->property("busy").toBool());
+        QObject* editorA = currentItem();
+        QVERIFY(editorA != nullptr);
+        QCOMPARE(editorA->property("workspaceId").toString(), workspaceA);
+        QObject* unsavedField =
+            findByProperty(editorA, QStringLiteral("placeholderText"),
+                           QStringLiteral("ID .desktop, ex.: org.kde.kate.desktop"));
+        QVERIFY2(unsavedField != nullptr, "launch editor application field not found");
+        unsavedField->setProperty("text", QStringLiteral("unsaved application value"));
+
+        QVERIFY(QMetaObject::invokeMethod(nav, "openContextSection",
+                                          Q_ARG(QVariant, QStringLiteral("launch")),
+                                          Q_ARG(QVariant, workspaceB)));
+        QTRY_COMPARE(stack->property("depth").toInt(), 3);
+        QTRY_VERIFY(!stack->property("busy").toBool());
+        QObject* editorB = currentItem();
+        QVERIFY(editorB != nullptr);
+        QVERIFY(editorB != editorA);
+        QCOMPARE(editorB->property("workspaceId").toString(), workspaceB);
+
+        QVERIFY(QMetaObject::invokeMethod(nav, "goBack"));
+        QTRY_VERIFY(currentItem() == editorA);
+        QTRY_VERIFY(!stack->property("busy").toBool());
+        QCOMPARE(nav->property("selectedWorkspaceId").toString(), workspaceA);
+        QCOMPARE(unsavedField->property("text").toString(),
+                 QStringLiteral("unsaved application value"));
+
+        QVERIFY(QMetaObject::invokeMethod(nav, "openContextSection",
+                                          Q_ARG(QVariant, QStringLiteral("launch")),
+                                          Q_ARG(QVariant, workspaceB)));
+        QTRY_COMPARE(stack->property("depth").toInt(), 3);
+        QTRY_VERIFY(!stack->property("busy").toBool());
+        QObject* secondEditorB = currentItem();
+        QVERIFY(secondEditorB != nullptr);
+        QCOMPARE(secondEditorB->property("workspaceId").toString(), workspaceB);
+        QVERIFY(QMetaObject::invokeMethod(nav, "openContextSection",
+                                          Q_ARG(QVariant, QStringLiteral("launch")),
+                                          Q_ARG(QVariant, workspaceC)));
+        QTRY_COMPARE(stack->property("depth").toInt(), 4);
+        QTRY_VERIFY(!stack->property("busy").toBool());
+        QObject* editorC = currentItem();
+        QVERIFY(editorC != nullptr);
+        QCOMPARE(editorC->property("workspaceId").toString(), workspaceC);
+
+        const QPointer<QObject> removedEditorB(secondEditorB);
+        const QPointer<QObject> removedEditorC(editorC);
+        QVERIFY(fx.workspaceModel()->removeWorkspace(workspaceB));
+        QCOMPARE(nav->property("selectedWorkspaceId").toString(), workspaceC);
+        QCOMPARE(stack->property("depth").toInt(), 4);
+        QVERIFY(QMetaObject::invokeMethod(nav, "goBack"));
+        QTRY_VERIFY(currentItem() == editorA);
+        QCOMPARE(nav->property("selectedWorkspaceId").toString(), workspaceA);
+        QCOMPARE(unsavedField->property("text").toString(),
+                 QStringLiteral("unsaved application value"));
+        QTRY_COMPARE(stack->property("depth").toInt(), 2);
+        QTRY_VERIFY(!stack->property("busy").toBool());
+        const QVariantList restoredRoutes = host->property("routeDescriptors").toList();
+        QCOMPARE(restoredRoutes.size(), 2);
+        QCOMPARE(restoredRoutes.at(1).toMap().value(QStringLiteral("workspaceId")).toString(),
+                 workspaceA);
+        QTRY_VERIFY(removedEditorB.isNull());
+        QTRY_VERIFY(removedEditorC.isNull());
+
+        QVERIFY(QMetaObject::invokeMethod(nav, "openSection",
+                                          Q_ARG(QVariant, QStringLiteral("preferences"))));
+        QTRY_COMPARE(stack->property("depth").toInt(), 3);
+        QCOMPARE(currentItem()->objectName(), QStringLiteral("preferences-route"));
+        QVERIFY(QMetaObject::invokeMethod(nav, "goBack"));
+        QTRY_VERIFY(currentItem() == editorA);
+        QCOMPARE(unsavedField->property("text").toString(),
+                 QStringLiteral("unsaved application value"));
+
+        const QPointer<QObject> oldEditor(editorA);
+        QVERIFY(fx.workspaceModel()->removeWorkspace(workspaceA));
+        QTRY_COMPARE(nav->property("activeSection").toString(), QStringLiteral("contexts"));
+        QTRY_COMPARE(nav->property("selectedWorkspaceId").toString(), QString());
+        QTRY_COMPARE(stack->property("depth").toInt(), 1);
+        QTRY_VERIFY(currentItem() != nullptr);
+        QCOMPARE(currentItem()->objectName(), QStringLiteral("contexts-route"));
+        QTRY_VERIFY(oldEditor.isNull());
+        QCOMPARE(host->property("routeDescriptors").toList().size(), 1);
+        QCOMPARE(host->property("routeDescriptors").toList().size(),
+                 stack->property("depth").toInt());
+
+        QCOMPARE(routeSpy.size(), 9);
+        QCOMPARE(routeSpy.at(0).at(3).toString(), QStringLiteral("push"));
+        QCOMPARE(routeSpy.at(1).at(3).toString(), QStringLiteral("push"));
+        QCOMPARE(routeSpy.at(2).at(3).toString(), QStringLiteral("pop"));
+        QCOMPARE(routeSpy.at(3).at(3).toString(), QStringLiteral("push"));
+        QCOMPARE(routeSpy.at(4).at(3).toString(), QStringLiteral("push"));
+        QCOMPARE(routeSpy.at(5).at(3).toString(), QStringLiteral("pop"));
+        QCOMPARE(routeSpy.at(6).at(3).toString(), QStringLiteral("push"));
+        QCOMPARE(routeSpy.at(7).at(3).toString(), QStringLiteral("pop"));
+        QCOMPARE(routeSpy.at(8).at(3).toString(), QStringLiteral("reset"));
+    }
+
     void backWithEmptyHistoryDoesNotPush() {
         NavigationFixture fx;
         QVERIFY2(fx.ok(), qPrintable(fx.error()));
@@ -661,7 +993,7 @@ QtObject {
         QString err;
         QVERIFY2(fx.create(QStringLiteral("OverviewPage"), &page, &err), qPrintable(err));
 
-        QTRY_VERIFY(findByText(page, QStringLiteral("Ainda não tens contextos favoritos")) !=
+        QTRY_VERIFY(findByText(page, QStringLiteral("Ainda não tens favoritos visíveis")) !=
                     nullptr);
         QObject* action = findByText(page, QStringLiteral("Ver contextos"));
         QVERIFY2(action != nullptr, "open contexts action not found");
@@ -676,6 +1008,8 @@ QtObject {
                 ->data(fx.workspaceModel()->index(0, 0), WorkspaceListModel::WorkspaceIdRole)
                 .toString();
         QVERIFY(!wsId.isEmpty());
+        fx.workspaceModel()->setSearchFilter(QStringLiteral("sem resultados"));
+        QCOMPARE(fx.workspaceModel()->rowCount(), 0);
 
         {
             QObject* editor = nullptr;
@@ -683,6 +1017,11 @@ QtObject {
             QVERIFY2(fx.create(QStringLiteral("LaunchEditor"), &editor, &err), qPrintable(err));
             editor->setProperty("workspaceId", wsId);
             QTRY_COMPARE(editor->property("contextMode").toBool(), true);
+            QCOMPARE(editor->property("hasUsableContext").toBool(), true);
+            QVariant workspaceName;
+            QVERIFY(QMetaObject::invokeMethod(editor, "workspaceName",
+                                              Q_RETURN_ARG(QVariant, workspaceName)));
+            QCOMPARE(workspaceName.toString(), QStringLiteral("Ctx"));
             QObject* combo =
                 findByProperty(editor, QStringLiteral("valueRole"), QStringLiteral("workspaceId"));
             QVERIFY2(combo != nullptr, "workspace ComboBox not found in LaunchEditor");
@@ -691,6 +1030,9 @@ QtObject {
             QVERIFY(QMetaObject::invokeMethod(editor, "selectedWorkspaceId",
                                               Q_RETURN_ARG(QVariant, selected)));
             QCOMPARE(selected.toString(), wsId);
+            QObject* addAction = findByText(editor, QStringLiteral("Adicionar acção"));
+            QVERIFY2(addAction != nullptr, "launch action button not found");
+            QCOMPARE(addAction->property("enabled").toBool(), true);
         }
         {
             QObject* editor = nullptr;
@@ -698,6 +1040,11 @@ QtObject {
             QVERIFY2(fx.create(QStringLiteral("AutomationEditor"), &editor, &err), qPrintable(err));
             editor->setProperty("workspaceId", wsId);
             QTRY_COMPARE(editor->property("contextMode").toBool(), true);
+            QCOMPARE(editor->property("hasUsableContext").toBool(), true);
+            QVariant workspaceName;
+            QVERIFY(QMetaObject::invokeMethod(editor, "workspaceName",
+                                              Q_RETURN_ARG(QVariant, workspaceName)));
+            QCOMPARE(workspaceName.toString(), QStringLiteral("Ctx"));
             QObject* combo =
                 findByProperty(editor, QStringLiteral("valueRole"), QStringLiteral("workspaceId"));
             QVERIFY2(combo != nullptr, "workspace ComboBox not found in AutomationEditor");
@@ -706,6 +1053,9 @@ QtObject {
             QVERIFY(QMetaObject::invokeMethod(editor, "selectedWorkspaceId",
                                               Q_RETURN_ARG(QVariant, selected)));
             QCOMPARE(selected.toString(), wsId);
+            QObject* addAction = findByText(editor, QStringLiteral("Adicionar acção"));
+            QVERIFY2(addAction != nullptr, "automation action button not found");
+            QCOMPARE(addAction->property("enabled").toBool(), true);
         }
     }
 
@@ -769,6 +1119,25 @@ Item {
     }
 
   private:
+    static QObject* findByObjectName(QObject* root, const QString& objectName) {
+        if (root == nullptr)
+            return nullptr;
+        if (root->objectName() == objectName)
+            return root;
+        if (auto* item = qobject_cast<QQuickItem*>(root)) {
+            for (QQuickItem* child : item->childItems()) {
+                if (QObject* found = findByObjectName(child, objectName))
+                    return found;
+            }
+        }
+        const auto children = root->children();
+        for (QObject* child : children) {
+            if (QObject* found = findByObjectName(child, objectName))
+                return found;
+        }
+        return nullptr;
+    }
+
     static QObject* findByText(QObject* root, const QString& text) {
         if (root == nullptr)
             return nullptr;
@@ -778,6 +1147,12 @@ Item {
         const QVariant actionText = root->property("actionText");
         if (actionText.isValid() && actionText.toString() == text)
             return root;
+        if (auto* item = qobject_cast<QQuickItem*>(root)) {
+            for (QQuickItem* child : item->childItems()) {
+                if (QObject* found = findByText(child, text))
+                    return found;
+            }
+        }
         const auto children = root->children();
         for (QObject* child : children) {
             if (QObject* found = findByText(child, text))
@@ -792,6 +1167,12 @@ Item {
         const QVariant v = root->property(name.toUtf8().constData());
         if (v.isValid() && v == value)
             return root;
+        if (auto* item = qobject_cast<QQuickItem*>(root)) {
+            for (QQuickItem* child : item->childItems()) {
+                if (QObject* found = findByProperty(child, name, value))
+                    return found;
+            }
+        }
         const auto children = root->children();
         for (QObject* child : children) {
             if (QObject* found = findByProperty(child, name, value))

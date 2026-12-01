@@ -225,6 +225,7 @@ class LayoutEditorTest final : public QObject {
 
     void editorLoadsEmptyState();
     void removeProfileButtonUsesAccessibleName();
+    void removeUserRuleCardUsesAccessibleName();
     void danglingUserRuleIdShowsError();
     void densityChangesAffectEditorSpacing();
 
@@ -302,6 +303,37 @@ void LayoutEditorTest::removeProfileButtonUsesAccessibleName() {
 
     QString repositoryError;
     QVERIFY(m_fixture->repository().profiles(workspace->id, &repositoryError).isEmpty());
+    QVERIFY2(repositoryError.isEmpty(), qPrintable(repositoryError));
+}
+
+void LayoutEditorTest::removeUserRuleCardUsesAccessibleName() {
+    const auto workspace =
+        m_fixture->repository().create(QStringLiteral("Ws"), QStringLiteral("Desc"));
+    QVERIFY(workspace.has_value());
+    const QVariantMap rule{
+        {QStringLiteral("desktopFileName"), QStringLiteral("org.example.Editor.desktop")},
+        {QStringLiteral("enabled"), true}};
+    QVERIFY(m_fixture->model().saveUserRule(workspace->id, rule));
+    loadWorkspace(workspace->id);
+
+    auto* root = qobject_cast<QQuickItem*>(m_fixture->editor());
+    QVERIFY(root != nullptr);
+    QQuickItem* button = findItem(root, [](QQuickItem* item) {
+        return QQmlProperty::read(item, QStringLiteral("text")).toString() ==
+               QStringLiteral("Remover regra do utilizador");
+    });
+    QVERIFY(button != nullptr);
+
+    QString error;
+    m_fixture->setAux(QStringLiteral("testButton"), button);
+    QCOMPARE(m_fixture->evaluateFor(button, QStringLiteral("testButton.Accessible.name"), &error)
+                 .toString(),
+             QStringLiteral("Remover regra do utilizador"));
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+
+    QVERIFY(QMetaObject::invokeMethod(button, "clicked"));
+    QString repositoryError;
+    QVERIFY(m_fixture->repository().userRules(workspace->id, &repositoryError).isEmpty());
     QVERIFY2(repositoryError.isEmpty(), qPrintable(repositoryError));
 }
 

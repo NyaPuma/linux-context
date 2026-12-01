@@ -23,18 +23,12 @@ Controls.Control {
             root._wsInfo = {name: "", iconName: "", accentColor: ""}
             return
         }
-        for (let i = 0; i < workspaceModel.rowCount(); ++i) {
-            const idx = workspaceModel.index(i, 0)
-            if (String(workspaceModel.data(idx, Qt.UserRole + 1)) === id) {
-                root._wsInfo = {
-                    name: String(workspaceModel.data(idx, Qt.UserRole + 2) || ""),
-                    iconName: String(workspaceModel.data(idx, Qt.UserRole + 5) || ""),
-                    accentColor: String(workspaceModel.data(idx, Qt.UserRole + 6) || "")
-                }
-                return
-            }
+        const info = workspaceModel.workspaceInfo(id)
+        root._wsInfo = {
+            name: String(info.name || ""),
+            iconName: String(info.iconName || ""),
+            accentColor: String(info.accentColor || "")
         }
-        root._wsInfo = {name: "", iconName: "", accentColor: ""}
     }
 
     Connections {

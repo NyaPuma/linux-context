@@ -19,6 +19,9 @@ class WorkspaceListModelTest final : public QObject {
     void emitsChangeSignalsForMutationsAndErrors();
     void duplicatesArchivesAndFavorites();
     void movesAndSearches();
+    void totalCountIncludesArchivedAndIgnoresFilters();
+    void favoriteWorkspacesIgnoreSearchAndRespectArchiveVisibility();
+    void workspaceIdentityIgnoresSearchAndArchiveFilters();
     void searchesDescriptionAndTags();
     void exportsAndImportsFiles();
     void exportsAndImportsProfilesAndRules();
@@ -192,6 +195,117 @@ void WorkspaceListModelTest::movesAndSearches() {
     model.setSearchFilter(QString());
     QCOMPARE(model.count(), 3);
     QVERIFY(model.errorMessage().isEmpty());
+}
+
+void WorkspaceListModelTest::totalCountIncludesArchivedAndIgnoresFilters() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+
+    WorkspaceRepository repository(temporaryDirectory.filePath(QStringLiteral("test.sqlite3")));
+    QString error;
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+
+    WorkspaceListModel model(&repository);
+    QSignalSpy totalCountSpy(&model, &WorkspaceListModel::totalCountChanged);
+    QVERIFY(totalCountSpy.isValid());
+    QCOMPARE(model.count(), 0);
+    QCOMPARE(model.totalCount(), 0);
+
+    QVERIFY(model.createWorkspace(QStringLiteral("Activo"), QString()));
+    QVERIFY(model.createWorkspace(QStringLiteral("Arquivado"), QString()));
+    QCOMPARE(model.count(), 2);
+    QCOMPARE(model.totalCount(), 2);
+
+    const QString archivedId =
+        model.data(model.index(1, 0), WorkspaceListModel::WorkspaceIdRole).toString();
+    QVERIFY(!archivedId.isEmpty());
+    QVERIFY(model.archiveWorkspace(archivedId, true));
+    QCOMPARE(model.count(), 1);
+    QCOMPARE(model.totalCount(), 2);
+
+    model.setSearchFilter(QStringLiteral("sem resultados"));
+    QCOMPARE(model.count(), 0);
+    QCOMPARE(model.totalCount(), 2);
+
+    model.setShowArchived(true);
+    QCOMPARE(model.count(), 0);
+    QCOMPARE(model.totalCount(), 2);
+    model.setSearchFilter(QString());
+    QCOMPARE(model.count(), 2);
+
+    QVERIFY(model.removeWorkspace(archivedId));
+    QCOMPARE(model.count(), 1);
+    QCOMPARE(model.totalCount(), 1);
+    QCOMPARE(totalCountSpy.count(), 3);
+}
+
+void WorkspaceListModelTest::favoriteWorkspacesIgnoreSearchAndRespectArchiveVisibility() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+
+    WorkspaceRepository repository(temporaryDirectory.filePath(QStringLiteral("test.sqlite3")));
+    QString error;
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+
+    WorkspaceListModel model(&repository);
+    QVERIFY(model.createWorkspace(QStringLiteral("Activo"), QString()));
+    QVERIFY(model.createWorkspace(QStringLiteral("Arquivado"), QString()));
+    const QString activeId =
+        model.data(model.index(0, 0), WorkspaceListModel::WorkspaceIdRole).toString();
+    const QString archivedId =
+        model.data(model.index(1, 0), WorkspaceListModel::WorkspaceIdRole).toString();
+    QVERIFY(model.toggleFavorite(activeId));
+    QVERIFY(model.toggleFavorite(archivedId));
+    QVERIFY(model.archiveWorkspace(archivedId, true));
+
+    QVariantList favorites = model.favoriteWorkspaces();
+    QCOMPARE(favorites.size(), 1);
+    QVariantMap active = favorites.constFirst().toMap();
+    QCOMPARE(active.value(QStringLiteral("workspaceId")).toString(), activeId);
+    QCOMPARE(active.value(QStringLiteral("name")).toString(), QStringLiteral("Activo"));
+    QCOMPARE(active.value(QStringLiteral("iconName")).toString(), QString());
+    QCOMPARE(active.value(QStringLiteral("favorite")).toBool(), true);
+
+    model.setSearchFilter(QStringLiteral("sem resultados"));
+    QCOMPARE(model.count(), 0);
+    QCOMPARE(model.favoriteWorkspaces().size(), 1);
+
+    model.setShowArchived(true);
+    QCOMPARE(model.count(), 0);
+    favorites = model.favoriteWorkspaces();
+    QCOMPARE(favorites.size(), 2);
+    QCOMPARE(favorites.at(1).toMap().value(QStringLiteral("workspaceId")).toString(), archivedId);
+}
+
+void WorkspaceListModelTest::workspaceIdentityIgnoresSearchAndArchiveFilters() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+
+    WorkspaceRepository repository(temporaryDirectory.filePath(QStringLiteral("test.sqlite3")));
+    QString error;
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+
+    WorkspaceListModel model(&repository);
+    QVERIFY(model.createWorkspace(QStringLiteral("Arquivado"), QString()));
+    const QString workspaceId =
+        model.data(model.index(0, 0), WorkspaceListModel::WorkspaceIdRole).toString();
+    QVERIFY(!workspaceId.isEmpty());
+    QVERIFY(model.archiveWorkspace(workspaceId, true));
+    QCOMPARE(model.count(), 0);
+
+    model.setSearchFilter(QStringLiteral("sem resultados"));
+    QCOMPARE(model.count(), 0);
+    QVERIFY(model.containsWorkspace(workspaceId));
+    const QVariantMap info = model.workspaceInfo(workspaceId);
+    QCOMPARE(info.value(QStringLiteral("workspaceId")).toString(), workspaceId);
+    QCOMPARE(info.value(QStringLiteral("name")).toString(), QStringLiteral("Arquivado"));
+    QVERIFY(info.value(QStringLiteral("archived")).toBool());
+
+    QVERIFY(model.archiveWorkspace(workspaceId, false));
+    model.setSearchFilter(QString());
+    QVERIFY(model.removeWorkspace(workspaceId));
+    QVERIFY(!model.containsWorkspace(workspaceId));
+    QVERIFY(model.workspaceInfo(workspaceId).isEmpty());
 }
 
 void WorkspaceListModelTest::editsAppearanceAndRejectsInvalidValues() {

@@ -8,15 +8,6 @@ Kirigami.ScrollablePage {
     id: pluginsPage
     title: i18n("Plugins")
 
-    Kirigami.Theme.inherit: false
-    Kirigami.Theme.textColor: settingsModel.textColor
-    Kirigami.Theme.disabledTextColor: settingsModel.disabledTextColor
-    Kirigami.Theme.backgroundColor: settingsModel.backgroundColor
-    Kirigami.Theme.highlightColor: settingsModel.highlightColor
-    Kirigami.Theme.highlightedTextColor: settingsModel.highlightedTextColor
-    Kirigami.Theme.negativeTextColor: settingsModel.negativeTextColor
-    Kirigami.Theme.positiveTextColor: settingsModel.positiveTextColor
-
     Controls.Dialog {
         id: trustDialog
         title: i18n("Confiar em %1", trustDialog.pluginName)

@@ -78,7 +78,7 @@ Controls.GroupBox {
         Controls.Button {
             text: i18n("Adicionar condição")
             icon.name: "list-add"
-            enabled: workspaceModel.count > 0
+            enabled: root.editor.hasUsableContext
             onClicked: root.editor.conditionModel.append({conditionId: automationEngine.createId(),
                                                           variableName: "", op: "Equals", value: ""})
             activeFocusOnTab: true

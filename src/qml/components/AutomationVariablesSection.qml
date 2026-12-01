@@ -70,7 +70,7 @@ Controls.GroupBox {
             text: i18n("Adicionar variável")
             icon.name: "list-add"
             onClicked: root.editor.variableModel.append({name: "", kind: "Text", value: ""})
-            enabled: workspaceModel.count > 0
+            enabled: root.editor.hasUsableContext
             activeFocusOnTab: true
             Accessible.name: text
         }

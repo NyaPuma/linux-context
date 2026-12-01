@@ -16,6 +16,9 @@ Kirigami.Page {
     property var typeNames: [i18n("Aplicação (.desktop)"), i18n("Ficheiro ou pasta"), i18n("URL")]
 
     readonly property bool contextMode: editor.workspaceId.length > 0
+    readonly property bool hasUsableContext: editor.contextMode
+                                             ? workspaceModel.containsWorkspace(editor.workspaceId)
+                                             : workspaceModel.count > 0
     property int _modelRev: 0
 
     Connections {
@@ -31,12 +34,7 @@ Kirigami.Page {
         const id = editor.workspaceId
         if (id.length === 0)
             return ""
-        for (let i = 0; i < workspaceModel.rowCount(); ++i) {
-            const idx = workspaceModel.index(i, 0)
-            if (String(workspaceModel.data(idx, Qt.UserRole + 1)) === id)
-                return String(workspaceModel.data(idx, Qt.UserRole + 2) || "")
-        }
-        return ""
+        return String(workspaceModel.workspaceInfo(id).name || "")
     }
 
     function workspaceIcon() {
@@ -44,12 +42,7 @@ Kirigami.Page {
         const id = editor.workspaceId
         if (id.length === 0)
             return ""
-        for (let i = 0; i < workspaceModel.rowCount(); ++i) {
-            const idx = workspaceModel.index(i, 0)
-            if (String(workspaceModel.data(idx, Qt.UserRole + 1)) === id)
-                return String(workspaceModel.data(idx, Qt.UserRole + 5) || "")
-        }
-        return ""
+        return String(workspaceModel.workspaceInfo(id).iconName || "")
     }
 
     function selectWorkspace() {
@@ -57,7 +50,7 @@ Kirigami.Page {
             return
         const index = workspaceCombo.indexOfValue(editor.workspaceId)
         if (index >= 0)
-            workspaceCombo.setCurrentIndex(index)
+            workspaceCombo.currentIndex = index
     }
 
     function selectedWorkspaceId() {
@@ -147,7 +140,7 @@ Kirigami.Page {
             model: workspaceModel
             textRole: "name"
             valueRole: "workspaceId"
-            enabled: workspaceModel.count > 0
+            enabled: editor.hasUsableContext
             onActivated: {
                 editor.clearForm()
                 editor.refresh()
@@ -157,8 +150,10 @@ Kirigami.Page {
 
         Controls.Label {
             Layout.fillWidth: true
-            visible: workspaceModel.count === 0
-            text: i18n("Cria primeiro um contexto para definir as suas acções.")
+            visible: !editor.hasUsableContext
+            text: workspaceModel.totalCount === 0
+                  ? i18n("Cria primeiro um contexto para definir as suas acções.")
+                  : i18n("Nenhum contexto está visível. Limpa a pesquisa ou mostra arquivados em Contextos.")
             color: AppTheme.textSecondary
             wrapMode: Text.WordWrap
         }
@@ -204,7 +199,7 @@ Kirigami.Page {
                                     id: typeCombo
                                     Layout.fillWidth: true
                                     model: editor.typeNames
-                                    enabled: workspaceModel.count > 0
+                                    enabled: editor.hasUsableContext
                                     Accessible.name: i18n("Tipo de acção")
                                 }
 
@@ -218,7 +213,7 @@ Kirigami.Page {
                                     Layout.fillWidth: true
                                     visible: editor.typeIds[typeCombo.currentIndex] === "application"
                                     placeholderText: i18n("ID .desktop, ex.: org.kde.kate.desktop")
-                                    enabled: workspaceModel.count > 0
+                                    enabled: editor.hasUsableContext
                                     Accessible.name: i18n("Identificador da aplicação")
                                 }
 
@@ -234,7 +229,7 @@ Kirigami.Page {
                                     placeholderText: editor.typeIds[typeCombo.currentIndex] === "url"
                                                      ? i18n("URL http, https, mailto ou file")
                                                      : i18n("Caminho local do ficheiro ou pasta")
-                                    enabled: workspaceModel.count > 0
+                                    enabled: editor.hasUsableContext
                                     Accessible.name: i18n("Caminho ou URL da acção")
                                 }
 
@@ -248,7 +243,7 @@ Kirigami.Page {
                                     Layout.fillWidth: true
                                     visible: editor.typeIds[typeCombo.currentIndex] === "application"
                                     placeholderText: i18n("Argumentos separados por vírgula")
-                                    enabled: workspaceModel.count > 0
+                                    enabled: editor.hasUsableContext
                                     Accessible.name: i18n("Argumentos da aplicação")
                                 }
 
@@ -262,7 +257,7 @@ Kirigami.Page {
                                     Layout.fillWidth: true
                                     visible: editor.typeIds[typeCombo.currentIndex] === "application"
                                     placeholderText: i18n("Pasta de trabalho (opcional)")
-                                    enabled: workspaceModel.count > 0
+                                    enabled: editor.hasUsableContext
                                     Accessible.name: i18n("Pasta de trabalho")
                                 }
 
@@ -275,7 +270,7 @@ Kirigami.Page {
                                     Layout.fillWidth: true
                                     from: 0
                                     to: 9999
-                                    enabled: workspaceModel.count > 0
+                                    enabled: editor.hasUsableContext
                                     Accessible.name: i18n("Ordem da acção")
                                 }
                             }
@@ -296,7 +291,7 @@ Kirigami.Page {
                                 Controls.Button {
                                     text: editor.editingId.length > 0 ? i18n("Guardar alterações") : i18n("Adicionar acção")
                                     icon.name: "document-save"
-                                    enabled: workspaceModel.count > 0
+                                    enabled: editor.hasUsableContext
                                     onClicked: editor.saveEntry()
                                     Accessible.name: text
                                 }
@@ -313,7 +308,7 @@ Kirigami.Page {
                                 Controls.Button {
                                     text: i18n("Pré-visualizar")
                                     icon.name: "view-list-details"
-                                    enabled: workspaceModel.count > 0
+                                    enabled: editor.hasUsableContext
                                     onClicked: activationService.showPreview(editor.selectedWorkspaceId())
                                     Accessible.name: text
                                 }

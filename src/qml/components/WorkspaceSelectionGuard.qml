@@ -11,12 +11,7 @@ QtObject {
     function workspaceExists(id) {
         if (!id || id.length === 0 || !root.model)
             return false
-        for (let i = 0; i < root.model.rowCount(); ++i) {
-            const idx = root.model.index(i, 0)
-            if (String(root.model.data(idx, Qt.UserRole + 1)) === id)
-                return true
-        }
-        return false
+        return root.model.containsWorkspace(String(id))
     }
 
     function ensureSelectionValid() {

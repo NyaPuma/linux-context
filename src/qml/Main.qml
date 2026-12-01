@@ -15,6 +15,21 @@ Kirigami.ApplicationWindow {
     minimumHeight: 480
     visible: true
     title: i18n("Linux Context")
+    color: AppTheme.surface
+
+    Kirigami.Theme.inherit: false
+    Kirigami.Theme.colorSet: Kirigami.Theme.Window
+    Kirigami.Theme.backgroundColor: AppTheme.surface
+    Kirigami.Theme.alternateBackgroundColor: AppTheme.surfaceAlt
+    Kirigami.Theme.textColor: AppTheme.textPrimary
+    Kirigami.Theme.disabledTextColor: AppTheme.textSecondary
+    Kirigami.Theme.highlightColor: AppTheme.highlight
+    Kirigami.Theme.highlightedTextColor: AppTheme.highlightedText
+    Kirigami.Theme.hoverColor: AppTheme.surfaceHover
+    Kirigami.Theme.focusColor: AppTheme.focusRing
+    Kirigami.Theme.positiveTextColor: AppTheme.success
+    Kirigami.Theme.neutralTextColor: AppTheme.warning
+    Kirigami.Theme.negativeTextColor: AppTheme.error
 
     property alias selectedWorkspaceId: nav.selectedWorkspaceId
     property alias activeSection: nav.activeSection
@@ -40,13 +55,7 @@ Kirigami.ApplicationWindow {
     NavigationController {
         id: nav
         model: workspaceModel
-        onApplied: function(section, contextSection, workspaceId) {
-            sidebarDrawer.close()
-            if (section === "context")
-                contentStack.replace(null, root.pageForContextSection(contextSection), { workspaceId: workspaceId })
-            else
-                contentStack.replace(null, root.pageForSection(section), { workspaceId: root.selectedWorkspaceId })
-        }
+        onApplied: sidebarDrawer.close()
     }
 
     function openSection(section) {
@@ -305,11 +314,18 @@ Kirigami.ApplicationWindow {
             onContextSectionRequested: function(section) { root.openContextSection(section, root.selectedWorkspaceId) }
         }
 
-        Controls.StackView {
+        NavigationStackController {
             id: contentStack
             Layout.fillWidth: true
             Layout.fillHeight: true
-            initialItem: overviewPageComponent
+            navigationController: nav
+            initialPage: overviewPageComponent
+            initialRoute: ({ section: "overview", contextSection: "context-overview", workspaceId: "" })
+            routeResolver: function(section, contextSection) {
+                return section === "context"
+                        ? root.pageForContextSection(contextSection)
+                        : root.pageForSection(section)
+            }
         }
     }
 

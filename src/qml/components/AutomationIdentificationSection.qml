@@ -50,7 +50,7 @@ ColumnLayout {
         model: workspaceModel
         textRole: "name"
         valueRole: "workspaceId"
-        enabled: workspaceModel.count > 0
+        enabled: root.editor.hasUsableContext
         onActivated: {
             root.editor.newSequence()
             root.editor.refreshSaved()
@@ -61,8 +61,10 @@ ColumnLayout {
 
     Controls.Label {
         Layout.fillWidth: true
-        visible: workspaceModel.count === 0
-        text: i18n("Cria primeiro um contexto para definir automatizações.")
+        visible: !root.editor.hasUsableContext
+        text: workspaceModel.totalCount === 0
+              ? i18n("Cria primeiro um contexto para definir automatizações.")
+              : i18n("Nenhum contexto está visível. Limpa a pesquisa ou mostra arquivados em Contextos.")
         color: AppTheme.textSecondary
         wrapMode: Text.WordWrap
         Accessible.name: text
@@ -75,7 +77,7 @@ ColumnLayout {
         Controls.TextField {
             Layout.fillWidth: true
             placeholderText: i18n("Nome da sequência")
-            enabled: workspaceModel.count > 0
+            enabled: root.editor.hasUsableContext
             focus: true
             activeFocusOnTab: true
             Accessible.name: i18n("Nome da sequência")
