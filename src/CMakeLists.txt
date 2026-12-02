@@ -48,6 +48,8 @@ target_sources(linux-context
         infrastructure/window_protocol.cpp
         infrastructure/kwin/kwin_window_backend.h
         infrastructure/kwin/kwin_window_backend.cpp
+        infrastructure/sway/sway_backend.h
+        infrastructure/sway/sway_backend.cpp
         infrastructure/database.h
         infrastructure/database.cpp
         infrastructure/process_launcher.h
@@ -128,6 +130,7 @@ target_link_libraries(linux-context
         Qt6::Core
         Qt6::DBus
         Qt6::Gui
+        Qt6::Network
         Qt6::Qml
         Qt6::Quick
         Qt6::QuickControls2
