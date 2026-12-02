@@ -929,3 +929,25 @@ std::optional<QByteArray> SwayCommandBuilder::moveContainerToWorkspace(const QSt
     const QString command = QStringLiteral("move container to workspace %1").arg(workspace);
     return buildConIdCommand(conId, command, error);
 }
+
+std::optional<QByteArray>
+SwayCommandBuilder::moveContainerToOutput(const QString& conId, const QString& output,
+                                          const QSet<QString>& knownOutputs, QString* error) {
+    if (!knownOutputs.contains(output)) {
+        setBuilderError(error,
+                        QStringLiteral("Sway IPC: output ausente do inventário de preflight"));
+        return std::nullopt;
+    }
+    return moveContainerToOutput(conId, output, error);
+}
+
+std::optional<QByteArray>
+SwayCommandBuilder::moveContainerToWorkspace(const QString& conId, const QString& workspace,
+                                             const QSet<QString>& knownWorkspaces, QString* error) {
+    if (!knownWorkspaces.contains(workspace)) {
+        setBuilderError(error,
+                        QStringLiteral("Sway IPC: workspace ausente do inventário de preflight"));
+        return std::nullopt;
+    }
+    return moveContainerToWorkspace(conId, workspace, error);
+}

@@ -15,14 +15,24 @@ class QLocalSocket;
 class QTimer;
 
 struct SwayCommandBuilder {
+    // Format/limits validation only. Does NOT prove output/workspace existence in compositor
+    // inventory. Restore paths must use the inventory-checked overloads after preflight.
     static std::optional<QByteArray> moveAbsolutePosition(const QString& conId, int x, int y,
                                                           QString* error = nullptr);
     static std::optional<QByteArray> resizeSetPx(const QString& conId, int width, int height,
                                                  QString* error = nullptr);
     static std::optional<QByteArray>
     moveContainerToOutput(const QString& conId, const QString& output, QString* error = nullptr);
+    static std::optional<QByteArray> moveContainerToOutput(const QString& conId,
+                                                           const QString& output,
+                                                           const QSet<QString>& knownOutputs,
+                                                           QString* error = nullptr);
     static std::optional<QByteArray> moveContainerToWorkspace(const QString& conId,
                                                               const QString& workspace,
+                                                              QString* error = nullptr);
+    static std::optional<QByteArray> moveContainerToWorkspace(const QString& conId,
+                                                              const QString& workspace,
+                                                              const QSet<QString>& knownWorkspaces,
                                                               QString* error = nullptr);
 };
 

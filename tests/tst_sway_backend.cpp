@@ -279,6 +279,7 @@ class SwayBackendTest final : public QObject {
     void runCommandRejectsInvalidNames();
     void runCommandRejectsInvalidGeometry();
     void runCommandBuilderProducesConfirmedSyntax();
+    void runCommandRejectsNamesAbsentFromInventory();
 
   private:
     CapabilityStatus initialize(SwayBackend& backend);
@@ -1253,6 +1254,34 @@ void SwayBackendTest::runCommandBuilderProducesConfirmedSyntax() {
                                                                    QStringLiteral("3"), &error);
     QVERIFY2(toWs.has_value(), qPrintable(error));
     QCOMPARE(*toWs, QByteArrayLiteral("[con_id=42] move container to workspace 3"));
+}
+
+void SwayBackendTest::runCommandRejectsNamesAbsentFromInventory() {
+    SwayBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+
+    const QSet<QString> knownOutputs{QStringLiteral("DP-1"), QStringLiteral("HDMI-A-1")};
+    const QSet<QString> knownWorkspaces{QStringLiteral("1"), QStringLiteral("2")};
+
+    QString outputError;
+    const auto outputCmd = SwayCommandBuilder::moveContainerToOutput(
+        QStringLiteral("1000"), QStringLiteral("HDMI-A-2"), knownOutputs, &outputError);
+    QVERIFY(!outputCmd.has_value());
+    QVERIFY(!outputError.isEmpty());
+
+    QString wsError;
+    const auto wsCmd = SwayCommandBuilder::moveContainerToWorkspace(
+        QStringLiteral("1000"), QStringLiteral("9"), knownWorkspaces, &wsError);
+    QVERIFY(!wsCmd.has_value());
+    QVERIFY(!wsError.isEmpty());
+
+    // Format-only builder does not prove existence; inventory-checked overload must fail closed.
+    QString formatError;
+    const auto formatOnly = SwayCommandBuilder::moveContainerToOutput(
+        QStringLiteral("1000"), QStringLiteral("HDMI-A-2"), &formatError);
+    QVERIFY2(formatOnly.has_value(), qPrintable(formatError));
+
+    QCOMPARE(m_server.requestCount(kRunCommand), 0);
 }
 
 QTEST_MAIN(SwayBackendTest)
