@@ -205,9 +205,10 @@ passam e 2 saltam — os `Totals: 10 passed` do Qt Test incluem `initTestCase`/`
 - [ ] Backend GNOME com casos de uso provados: existe apenas um adaptador de investigação que
       reporta `Unsupported` com explicação (Task 3); sem API documentada de janelas sem extensão
       do Shell, sem D-Bus e sem POC em sessão real.
-- [ ] Backends wlroots/Hyprland/Sway com suporte reivindicado: existem adaptadores de investigação
-      somente leitura (Tasks 1-2), sem `factory`, sem movimento de janelas e sem capacidades
-      globais anunciadas; a matriz global continua vazia para não-Plasma.
+- [ ] Backends wlroots/Hyprland/Sway com suporte reivindicado: Hyprland permanece investigação
+      somente leitura; Sway tem integração POC-gated A1/B1/C1 (Phase 14, unit-tested com IPC falso)
+      com selecção em `main.cpp`, mas **sem capacidades anunciadas em produção** e sem POC real;
+      a matriz global continua sem anunciar capacidades Sway.
 - [x] Detecção do compositor e matriz explícita de capacidades, sem anunciar suporte não validado (Task 11).
 - [x] Matriz de compatibilidade por compositor/versão/capacidade, com quatro graus de evidência e
       próximo passo de POC por linha (Tasks 3-4; `docs/capability-matrix.md`, ADR-0011).
@@ -501,3 +502,20 @@ da Fase 13 é a inspecção visual em Plasma Wayland real, `unverified` por falt
 sessão. Não se alteraram esquema SQLite, formato de exportação, regras de negócio ou contratos
 existentes do backend; a API de apresentação de `WorkspaceListModel` foi ampliada. Versão `0.1.0`
 inalterada.
+
+## Fase 14 — Sway backend (POC-gated, A1/B1/C1, 2026-12-02)
+
+- [x] Parsing Sway fail-closed (geometria/numéricos, outputs/workspaces), identidade B1,
+  `RUN_COMMAND` tipado sem shell, preflight C1 tudo-ou-nada, POC-gated por seam de teste.
+- [x] Policy A1: `CompositorBackends` mantém Sway sem capacidades anunciadas; `main.cpp`
+  selecciona `SwayBackend`; `ActivationService` intersecciona com policy (sem promoção por
+  detecção/init/IPC falso).
+- [x] Evidência `unit-tested` com IPC falso (`sway-backend`, `compositor-backends`,
+  `activation-service`, `window-protocol`). Sem sessão Sway real (`SWAYSOCK` ausente,
+  `sway`/`swaymsg` não instalados): compositor real `unverified`, produção não anunciada.
+- [x] Documentação: ADR-0014, `docs/evidence/phase14-sway-environment.md`,
+  `docs/evidence/phase14-sway-backend.md`, matriz/plataforma/arquitetura/testes/segurança
+  actualizados.
+
+**Saída:** integração Sway POC-gated testada localmente, mas **sem suporte Sway completo** e sem
+anúncio de capacidades até POC real em sessão Sway.
