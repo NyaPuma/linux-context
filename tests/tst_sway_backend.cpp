@@ -67,6 +67,10 @@ class FakeI3Server final : public QObject {
 
     void setResponse(quint32 type, const QByteArray& json) {
         m_responses.insert(type, json);
+        m_responseSequences.remove(type);
+    }
+    void setResponseSequence(quint32 type, const QList<QByteArray>& jsonSequence) {
+        m_responseSequences.insert(type, jsonSequence);
     }
     void setRawResponse(quint32 type, const QByteArray& raw) {
         m_rawResponses.insert(type, raw);
@@ -82,9 +86,11 @@ class FakeI3Server final : public QObject {
         QLocalServer::removeServer(path);
         m_responses.clear();
         m_rawResponses.clear();
+        m_responseSequences.clear();
         m_silent.clear();
         m_counts.clear();
         m_payloads.clear();
+        m_payloadHistory.clear();
     }
     [[nodiscard]] int requestCount(quint32 type) const {
         return m_counts.value(type, 0);
@@ -93,6 +99,7 @@ class FakeI3Server final : public QObject {
     void respond(FakeConnection* connection, quint32 type, const QByteArray& requestPayload) {
         m_counts.insert(type, requestCount(type) + 1);
         m_payloads.insert(type, requestPayload);
+        m_payloadHistory[type].append(requestPayload);
         if (m_silent.contains(type)) {
             return;
         }
@@ -100,13 +107,22 @@ class FakeI3Server final : public QObject {
             connection->send(m_rawResponses.value(type));
             return;
         }
-        const QByteArray payload = m_responses.value(
+        QByteArray payload = m_responses.value(
             type, QByteArrayLiteral("{\"success\":false,\"error\":\"resposta ausente\"}"));
+        if (m_responseSequences.contains(type)) {
+            QList<QByteArray>& seq = m_responseSequences[type];
+            if (!seq.isEmpty()) {
+                payload = seq.takeFirst();
+            }
+        }
         connection->send(frame(type, payload));
     }
 
     [[nodiscard]] QByteArray lastPayload(quint32 type) const {
         return m_payloads.value(type);
+    }
+    [[nodiscard]] QList<QByteArray> payloads(quint32 type) const {
+        return m_payloadHistory.value(type);
     }
 
   private:
@@ -120,9 +136,11 @@ class FakeI3Server final : public QObject {
     QLocalServer m_server;
     QHash<quint32, QByteArray> m_responses;
     QHash<quint32, QByteArray> m_rawResponses;
+    QHash<quint32, QList<QByteArray>> m_responseSequences;
     QSet<quint32> m_silent;
     QHash<quint32, int> m_counts;
     QHash<quint32, QByteArray> m_payloads;
+    QHash<quint32, QList<QByteArray>> m_payloadHistory;
     QList<FakeConnection*> m_connections;
 };
 
@@ -261,6 +279,12 @@ class SwayBackendTest final : public QObject {
     void reportsTimeout();
     void versionUnavailableDisablesEnumeration();
     void captureAndRestoreAreUnsupported();
+    void capturePocDisabledReturnsUnverifiedUnsupported();
+    void capturePocEnabledReturnsMappedWindows();
+    void restorePocEnabledSendsExpectedCommands();
+    void restorePreflightRejectsWithoutSendingCommands();
+    void restoreStopsOnPartialFailure();
+    void restoreMovesOnlyResolvedLayoutWindows();
     void rejectsOversizedPayload();
     void rejectsFractionalOrUnsafeGeometry();
     void mapsNativeWaylandIdentityB1();
@@ -286,6 +310,7 @@ class SwayBackendTest final : public QObject {
     BackendResult listWindows(SwayBackend& backend);
     BackendResult listDisplays(SwayBackend& backend);
     BackendResult capture(SwayBackend& backend);
+    BackendResult restore(SwayBackend& backend, const WindowLayout& layout);
     struct CommandResult {
         bool ok = false;
         QString error;
@@ -348,6 +373,17 @@ BackendResult SwayBackendTest::capture(SwayBackend& backend) {
     BackendResult result;
     bool done = false;
     backend.captureLayout([&result, &done](BackendResult value) {
+        result = std::move(value);
+        done = true;
+    });
+    waitFor(done);
+    return result;
+}
+
+BackendResult SwayBackendTest::restore(SwayBackend& backend, const WindowLayout& layout) {
+    BackendResult result;
+    bool done = false;
+    backend.restoreLayout(layout, [&result, &done](BackendResult value) {
         result = std::move(value);
         done = true;
     });
@@ -630,19 +666,221 @@ void SwayBackendTest::captureAndRestoreAreUnsupported() {
     const BackendResult captured = capture(backend);
     QCOMPARE(captured.status, CapabilityStatus::Unsupported);
     QCOMPARE(captured.windows.size(), 2);
-    QVERIFY2(!captured.message.isEmpty(),
-             "sem prova de captura/restauro, a mensagem explica o motivo");
+    QVERIFY2(captured.message.contains(QStringLiteral("unverified"), Qt::CaseInsensitive) ||
+                 captured.message.contains(QStringLiteral("sem POC real"), Qt::CaseInsensitive) ||
+                 captured.message.contains(QStringLiteral("sem prova de conceito real"),
+                                           Qt::CaseInsensitive),
+             qPrintable(captured.message));
 
-    BackendResult restored;
-    bool done = false;
-    backend.restoreLayout({}, [&restored, &done](BackendResult value) {
-        restored = std::move(value);
-        done = true;
-    });
-    waitFor(done);
+    const BackendResult restored = restore(backend, {});
     QCOMPARE(restored.status, CapabilityStatus::Unsupported);
-    QVERIFY(!restored.message.isEmpty());
+    QVERIFY2(restored.message.contains(QStringLiteral("unverified"), Qt::CaseInsensitive) ||
+                 restored.message.contains(QStringLiteral("sem POC real"), Qt::CaseInsensitive) ||
+                 restored.message.contains(QStringLiteral("sem prova de conceito real"),
+                                           Qt::CaseInsensitive),
+             qPrintable(restored.message));
     QCOMPARE(m_server.requestCount(kGetTree), 2);
+}
+
+void SwayBackendTest::capturePocDisabledReturnsUnverifiedUnsupported() {
+    SwayBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+
+    // A1: seam desativado por omissão - sem prova real de compositor.
+    const BackendResult captured = capture(backend);
+    QCOMPARE(captured.status, CapabilityStatus::Unsupported);
+    QVERIFY(captured.message.contains(QStringLiteral("unverified"), Qt::CaseInsensitive) ||
+            captured.message.contains(QStringLiteral("sem POC real"), Qt::CaseInsensitive) ||
+            captured.message.contains(QStringLiteral("sem prova de conceito real"),
+                                      Qt::CaseInsensitive));
+
+    WindowLayout layout;
+    WindowRule rule;
+    rule.windowId = QStringLiteral("1000");
+    rule.x = 10;
+    rule.y = 20;
+    rule.width = 800;
+    rule.height = 600;
+    layout.windows.append(rule);
+
+    const BackendResult restored = restore(backend, layout);
+    QCOMPARE(restored.status, CapabilityStatus::Unsupported);
+    QVERIFY(restored.message.contains(QStringLiteral("unverified"), Qt::CaseInsensitive) ||
+            restored.message.contains(QStringLiteral("sem POC real"), Qt::CaseInsensitive) ||
+            restored.message.contains(QStringLiteral("sem prova de conceito real"),
+                                      Qt::CaseInsensitive));
+    QCOMPARE(m_server.requestCount(kRunCommand), 0);
+}
+
+void SwayBackendTest::capturePocEnabledReturnsMappedWindows() {
+    SwayBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+    backend.setWritePocEnabledForTests(true); // TEST-ONLY: fake IPC, not real compositor proof.
+
+    const BackendResult captured = capture(backend);
+    QCOMPARE(captured.status, CapabilityStatus::Supported);
+    QCOMPARE(captured.windows.size(), 2);
+    QCOMPARE(captured.windows.at(0).id, QStringLiteral("1000"));
+    QCOMPARE(captured.windows.at(1).id, QStringLiteral("1001"));
+}
+
+void SwayBackendTest::restorePocEnabledSendsExpectedCommands() {
+    SwayBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+    backend.setWritePocEnabledForTests(true); // TEST-ONLY: fake IPC, not real compositor proof.
+    m_server.setResponse(kRunCommand, QByteArrayLiteral("[{\"success\":true}]"));
+
+    WindowLayout layout;
+    WindowRule rule;
+    rule.windowId = QStringLiteral("1000");
+    rule.x = 10;
+    rule.y = 20;
+    rule.width = 800;
+    rule.height = 600;
+    layout.windows.append(rule);
+
+    const BackendResult restored = restore(backend, layout);
+    QCOMPARE(restored.status, CapabilityStatus::Supported);
+    QVERIFY(restored.message.isEmpty());
+
+    const QList<QByteArray> payloads = m_server.payloads(kRunCommand);
+    QCOMPARE(payloads.size(), 2);
+    QVERIFY(
+        payloads.contains(QByteArrayLiteral("[con_id=1000] move absolute position 10 px 20 px")));
+    QVERIFY(payloads.contains(
+        QByteArrayLiteral("[con_id=1000] resize set width 800 px height 600 px")));
+}
+
+void SwayBackendTest::restorePreflightRejectsWithoutSendingCommands() {
+    SwayBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+    backend.setWritePocEnabledForTests(true); // TEST-ONLY
+    m_server.setResponse(kRunCommand, QByteArrayLiteral("[{\"success\":true}]"));
+
+    const auto runPreflightFailure = [&](const WindowLayout& layout) {
+        const int before = m_server.requestCount(kRunCommand);
+        const BackendResult result = restore(backend, layout);
+        QVERIFY2(result.status == CapabilityStatus::Failed ||
+                     result.status == CapabilityStatus::Unsupported,
+                 qPrintable(result.message));
+        QCOMPARE(m_server.requestCount(kRunCommand), before);
+    };
+
+    // Target sem janela resolvida
+    {
+        WindowLayout layout;
+        WindowRule rule;
+        rule.windowId = QStringLiteral("9999");
+        rule.x = 0;
+        rule.y = 0;
+        rule.width = 100;
+        rule.height = 100;
+        layout.windows.append(rule);
+        runPreflightFailure(layout);
+    }
+
+    // Output ausente do inventário
+    {
+        WindowLayout layout;
+        WindowRule rule;
+        rule.windowId = QStringLiteral("1000");
+        rule.x = 0;
+        rule.y = 0;
+        rule.width = 100;
+        rule.height = 100;
+        rule.selector.outputName = QStringLiteral("MISSING-1");
+        layout.windows.append(rule);
+        runPreflightFailure(layout);
+    }
+
+    // Workspace inválido/ausente do inventário
+    {
+        WindowLayout layout;
+        WindowRule rule;
+        rule.windowId = QStringLiteral("1000");
+        rule.x = 0;
+        rule.y = 0;
+        rule.width = 100;
+        rule.height = 100;
+        rule.desktop = 99;
+        layout.windows.append(rule);
+        runPreflightFailure(layout);
+    }
+
+    // Comando/geometria inválida
+    {
+        WindowLayout layout;
+        WindowRule rule;
+        rule.windowId = QStringLiteral("1000");
+        rule.x = 0;
+        rule.y = 0;
+        rule.width = 0;
+        rule.height = 100;
+        layout.windows.append(rule);
+        runPreflightFailure(layout);
+    }
+
+    QCOMPARE(m_server.requestCount(kRunCommand), 0);
+}
+
+void SwayBackendTest::restoreStopsOnPartialFailure() {
+    SwayBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+    backend.setWritePocEnabledForTests(true); // TEST-ONLY
+    m_server.setResponseSequence(kRunCommand,
+                                 {QByteArrayLiteral("[{\"success\":true}]"),
+                                  QByteArrayLiteral("[{\"success\":false,\"error\":\"rejected\"}]"),
+                                  QByteArrayLiteral("[{\"success\":true}]")});
+
+    WindowLayout layout;
+    WindowRule first;
+    first.windowId = QStringLiteral("1000");
+    first.x = 1;
+    first.y = 2;
+    first.width = 100;
+    first.height = 100;
+    layout.windows.append(first);
+    WindowRule second;
+    second.windowId = QStringLiteral("1001");
+    second.x = 3;
+    second.y = 4;
+    second.width = 200;
+    second.height = 200;
+    layout.windows.append(second);
+
+    const BackendResult restored = restore(backend, layout);
+    QCOMPARE(restored.status, CapabilityStatus::Failed);
+    QVERIFY2(restored.message.contains(QStringLiteral("parcial"), Qt::CaseInsensitive),
+             qPrintable(restored.message));
+    QVERIFY2(restored.message.contains(QStringLiteral("sem rollback"), Qt::CaseInsensitive),
+             qPrintable(restored.message));
+    // 2 commands for first rule + 1st of second fails => 3 total, 4th never sent
+    QVERIFY(m_server.requestCount(kRunCommand) < 4);
+    QVERIFY(m_server.requestCount(kRunCommand) >= 2);
+}
+
+void SwayBackendTest::restoreMovesOnlyResolvedLayoutWindows() {
+    SwayBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+    backend.setWritePocEnabledForTests(true); // TEST-ONLY
+    m_server.setResponse(kRunCommand, QByteArrayLiteral("[{\"success\":true}]"));
+
+    WindowLayout layout;
+    WindowRule rule;
+    rule.windowId = QStringLiteral("1000");
+    rule.x = 5;
+    rule.y = 6;
+    rule.width = 300;
+    rule.height = 300;
+    layout.windows.append(rule);
+
+    const BackendResult restored = restore(backend, layout);
+    QCOMPARE(restored.status, CapabilityStatus::Supported);
+    const QList<QByteArray> payloads = m_server.payloads(kRunCommand);
+    for (const QByteArray& payload : payloads) {
+        QVERIFY(payload.contains("con_id=1000"));
+        QVERIFY(!payload.contains("con_id=1001"));
+    }
 }
 
 void SwayBackendTest::rejectsOversizedPayload() {
