@@ -335,7 +335,6 @@ add_executable(tst_compositor_backends
     ../src/infrastructure/desktop_environment.h
     ../src/domain/ports/window_manager_backend.h
     ../src/domain/window_layout.h
-    ../src/domain/window_identity.h
 )
 
 target_include_directories(tst_compositor_backends

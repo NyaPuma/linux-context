@@ -169,7 +169,12 @@ bool isTransientValue(const QJsonValue& value) {
     if (value.isString()) {
         return !value.toString().isEmpty();
     }
-    if (value.isBool() || value.isObject() || value.isArray()) {
+    // protocol: bool false means not transient; bool true is transient when present.
+    if (value.isBool()) {
+        return value.toBool();
+    }
+    // non-scalar (object/array) presence is treated as transient (fail-closed/conservative).
+    if (value.isObject() || value.isArray()) {
         return true;
     }
     return false;
@@ -187,6 +192,8 @@ bool isTransientNode(const QJsonObject& node, const QJsonObject& properties) {
     if (!windowType.isString()) {
         return true;
     }
+    // Strict allowlist: only "normal" is proven safe to manage/restore.
+    // Unknown/future window_type values are excluded (fail-closed) until protocol-backed.
     const QString type = windowType.toString().toLower();
     return type != QStringLiteral("normal");
 }
@@ -209,7 +216,11 @@ void collectWindows(const QJsonObject& node, int desktop, int screen, const QStr
         nextOutput = node.value(QStringLiteral("name")).toString();
     } else if (type == QStringLiteral("workspace")) {
         const QJsonValue numValue = node.value(QStringLiteral("num"));
-        if (numValue.isDouble()) {
+        if (!numValue.isUndefined() && !numValue.isNull()) {
+            if (!numValue.isDouble()) {
+                invalidWorkspace = true;
+                return;
+            }
             const auto numNumber = readFiniteNumber(numValue);
             if (!numNumber.has_value() || *numNumber != std::floor(*numNumber) ||
                 *numNumber < -1.0 || *numNumber > 1000000.0) {
@@ -1126,6 +1137,24 @@ void SwayBackend::runCommand(const QByteArray& payload,
             callback(true, {});
         },
         payload);
+}
+
+std::optional<int> SwayCommandBuilder::geometryIntFromDouble(double value, int min, int max,
+                                                             QString* error) {
+    if (!std::isfinite(value)) {
+        setBuilderError(error, QStringLiteral("Sway IPC: geometria não-finita"));
+        return std::nullopt;
+    }
+    if (value < static_cast<double>(min) || value > static_cast<double>(max)) {
+        setBuilderError(error, QStringLiteral("Sway IPC: geometria fora do intervalo"));
+        return std::nullopt;
+    }
+    const int rounded = qRound(value);
+    if (rounded < min || rounded > max) {
+        setBuilderError(error, QStringLiteral("Sway IPC: geometria fora do intervalo"));
+        return std::nullopt;
+    }
+    return rounded;
 }
 
 std::optional<QByteArray> SwayCommandBuilder::moveAbsolutePosition(const QString& conId, int x,

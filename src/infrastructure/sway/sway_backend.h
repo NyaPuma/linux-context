@@ -17,6 +17,12 @@ class QTimer;
 struct SwayCommandBuilder {
     // Format/limits validation only. Does NOT prove output/workspace existence in compositor
     // inventory. Restore paths must use the inventory-checked overloads after preflight.
+    //
+    // Caller boundary: geometry inputs are int-typed. Callers with double values must convert via
+    // geometryIntFromDouble() (rejects NaN/Inf/out-of-range; qRounds finite fractions) before
+    // calling moveAbsolutePosition/resizeSetPx. Never static_cast<int> an arbitrary double.
+    [[nodiscard]] static std::optional<int> geometryIntFromDouble(double value, int min, int max,
+                                                                  QString* error = nullptr);
     static std::optional<QByteArray> moveAbsolutePosition(const QString& conId, int x, int y,
                                                           QString* error = nullptr);
     static std::optional<QByteArray> resizeSetPx(const QString& conId, int width, int height,

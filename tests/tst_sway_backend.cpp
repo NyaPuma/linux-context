@@ -283,6 +283,7 @@ class SwayBackendTest final : public QObject {
     void capturePocEnabledReturnsMappedWindows();
     void restorePocEnabledSendsExpectedCommands();
     void restorePreflightRejectsWithoutSendingCommands();
+    void restorePreflightEmitsOutputAndWorkspaceCommands();
     void restoreStopsOnPartialFailure();
     void restoreMovesOnlyResolvedLayoutWindows();
     void rejectsOversizedPayload();
@@ -598,7 +599,9 @@ void SwayBackendTest::rejectsInvalidWorkspaceNumInTree() {
     QCOMPARE(initialize(backend), CapabilityStatus::Supported);
 
     for (const QByteArray& num :
-         {QByteArrayLiteral("2000001"), QByteArrayLiteral("-2"), QByteArrayLiteral("1e309")}) {
+         {QByteArrayLiteral("2000001"), QByteArrayLiteral("-2"), QByteArrayLiteral("1e309"),
+          QByteArrayLiteral("\"1\""), QByteArrayLiteral("true"), QByteArrayLiteral("false"),
+          QByteArrayLiteral("{}"), QByteArrayLiteral("[]"), QByteArrayLiteral("\"foo\"")}) {
         m_server.setResponse(
             kGetTree,
             QByteArrayLiteral(
@@ -766,6 +769,19 @@ void SwayBackendTest::restorePreflightRejectsWithoutSendingCommands() {
         QCOMPARE(m_server.requestCount(kRunCommand), before);
     };
 
+    // windowId vazio (guard de preflight)
+    {
+        WindowLayout layout;
+        WindowRule rule;
+        rule.windowId = QString();
+        rule.x = 0;
+        rule.y = 0;
+        rule.width = 100;
+        rule.height = 100;
+        layout.windows.append(rule);
+        runPreflightFailure(layout);
+    }
+
     // Target sem janela resolvida
     {
         WindowLayout layout;
@@ -821,6 +837,38 @@ void SwayBackendTest::restorePreflightRejectsWithoutSendingCommands() {
     }
 
     QCOMPARE(m_server.requestCount(kRunCommand), 0);
+}
+
+void SwayBackendTest::restorePreflightEmitsOutputAndWorkspaceCommands() {
+    SwayBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+    backend.setWritePocEnabledForTests(true); // TEST-ONLY
+    m_server.setResponse(kRunCommand, QByteArrayLiteral("[{\"success\":true}]"));
+
+    WindowLayout layout;
+    WindowRule rule;
+    rule.windowId = QStringLiteral("1000");
+    rule.x = 10;
+    rule.y = 20;
+    rule.width = 800;
+    rule.height = 600;
+    rule.selector.outputName = QStringLiteral("HDMI-A-1");
+    rule.desktop = 2;
+    layout.windows.append(rule);
+
+    const BackendResult restored = restore(backend, layout);
+    QCOMPARE(restored.status, CapabilityStatus::Supported);
+    QVERIFY(restored.message.isEmpty());
+
+    const QList<QByteArray> payloads = m_server.payloads(kRunCommand);
+    QCOMPARE(payloads.size(), 4);
+    QVERIFY(
+        payloads.contains(QByteArrayLiteral("[con_id=1000] move absolute position 10 px 20 px")));
+    QVERIFY(payloads.contains(
+        QByteArrayLiteral("[con_id=1000] resize set width 800 px height 600 px")));
+    QVERIFY(
+        payloads.contains(QByteArrayLiteral("[con_id=1000] move container to output HDMI-A-1")));
+    QVERIFY(payloads.contains(QByteArrayLiteral("[con_id=1000] move container to workspace 2")));
 }
 
 void SwayBackendTest::restoreStopsOnPartialFailure() {
@@ -1049,14 +1097,20 @@ void SwayBackendTest::excludesTransientOrInsufficientSignals() {
             "{\"id\":4005,\"type\":\"con\",\"window\":44,"
             "\"rect\":{\"x\":0,\"y\":0,\"width\":50,\"height\":50},"
             "\"window_properties\":{\"class\":\"X\",\"instance\":\"x\",\"transient_for\":12345,"
-            "\"title\":\"XTransient\"}}"
+            "\"title\":\"XTransient\"}},"
+            "{\"id\":4006,\"type\":\"con\",\"app_id\":\"org.kde.boolfalse\",\"transient_for\":"
+            "false,"
+            "\"rect\":{\"x\":0,\"y\":0,\"width\":100,\"height\":100},\"name\":\"BoolFalse\"},"
+            "{\"id\":4007,\"type\":\"con\",\"app_id\":\"org.kde.booltrue\",\"transient_for\":true,"
+            "\"rect\":{\"x\":0,\"y\":0,\"width\":50,\"height\":50},\"name\":\"BoolTrue\"}"
             "]}]}]}"));
     SwayBackend backend;
     QCOMPARE(initialize(backend), CapabilityStatus::Supported);
     const BackendResult result = listWindows(backend);
     QCOMPARE(result.status, CapabilityStatus::Supported);
-    QCOMPARE(result.windows.size(), 1);
-    QCOMPARE(result.windows.first().id, QStringLiteral("4001"));
+    QCOMPARE(result.windows.size(), 2);
+    QCOMPARE(result.windows.at(0).id, QStringLiteral("4001"));
+    QCOMPARE(result.windows.at(1).id, QStringLiteral("4006"));
 }
 
 void SwayBackendTest::excludesNodesWithoutUsefulAppIdentity() {
@@ -1467,8 +1521,30 @@ void SwayBackendTest::runCommandRejectsInvalidGeometry() {
         QVERIFY(!error.isEmpty());
     }
 
-    // NaN/Inf cannot be represented in the int-typed builder interface; callers must
-    // reject non-finite/out-of-range doubles before conversion. Builder bounds-checks ints.
+    // Caller boundary: NaN/Inf/fractional/out-of-range doubles must be converted via
+    // geometryIntFromDouble before calling int-typed builder methods.
+    QString convError;
+    QVERIFY(!SwayCommandBuilder::geometryIntFromDouble(std::numeric_limits<double>::quiet_NaN(),
+                                                       -1000000, 1000000, &convError)
+                 .has_value());
+    QVERIFY(!convError.isEmpty());
+    QVERIFY(!SwayCommandBuilder::geometryIntFromDouble(std::numeric_limits<double>::infinity(), 1,
+                                                       1000000, &convError)
+                 .has_value());
+    QVERIFY(!SwayCommandBuilder::geometryIntFromDouble(-std::numeric_limits<double>::infinity(), 1,
+                                                       1000000, &convError)
+                 .has_value());
+    QVERIFY(!SwayCommandBuilder::geometryIntFromDouble(1000001.0, -1000000, 1000000, &convError)
+                 .has_value());
+    QVERIFY(!SwayCommandBuilder::geometryIntFromDouble(0.0, 1, 1000000, &convError).has_value());
+    const auto rounded =
+        SwayCommandBuilder::geometryIntFromDouble(10.6, -1000000, 1000000, &convError);
+    QVERIFY(rounded.has_value());
+    QCOMPARE(*rounded, 11);
+    const auto roundedNeg =
+        SwayCommandBuilder::geometryIntFromDouble(-1.2, -1000000, 1000000, &convError);
+    QVERIFY(roundedNeg.has_value());
+    QCOMPARE(*roundedNeg, -1);
     QCOMPARE(m_server.requestCount(kRunCommand), 0);
 }
 
