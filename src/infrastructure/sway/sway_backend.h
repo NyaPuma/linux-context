@@ -5,6 +5,7 @@
 #include <QByteArray>
 #include <QList>
 #include <QObject>
+#include <QRect>
 #include <QSet>
 #include <QString>
 #include <functional>
@@ -12,6 +13,18 @@
 
 class QLocalSocket;
 class QTimer;
+
+struct SwayCommandBuilder {
+    static std::optional<QByteArray> moveAbsolutePosition(const QString& conId, int x, int y,
+                                                          QString* error = nullptr);
+    static std::optional<QByteArray> resizeSetPx(const QString& conId, int width, int height,
+                                                 QString* error = nullptr);
+    static std::optional<QByteArray>
+    moveContainerToOutput(const QString& conId, const QString& output, QString* error = nullptr);
+    static std::optional<QByteArray> moveContainerToWorkspace(const QString& conId,
+                                                              const QString& workspace,
+                                                              QString* error = nullptr);
+};
 
 // Adaptador Sway/i3 IPC somente leitura: sem movimentos e sem registo na fábrica da aplicação.
 class SwayBackend final : public QObject, public WindowManagerBackend {
@@ -32,6 +45,7 @@ class SwayBackend final : public QObject, public WindowManagerBackend {
 
   private:
     enum class RequestType : quint32 {
+        RunCommand = 0,
         GetWorkspaces = 1,
         GetOutputs = 3,
         GetTree = 4,
@@ -41,10 +55,11 @@ class SwayBackend final : public QObject, public WindowManagerBackend {
     using ResponseCallback = std::function<void(bool, const QByteArray&)>;
     struct Request {
         RequestType type = RequestType::GetVersion;
+        QByteArray payload;
         ResponseCallback callback;
     };
 
-    void request(RequestType type, ResponseCallback callback);
+    void request(RequestType type, ResponseCallback callback, const QByteArray& payload = {});
     void pump();
     void openSocket();
     void writeRequest();
@@ -53,6 +68,9 @@ class SwayBackend final : public QObject, public WindowManagerBackend {
     void failAll(const QString& error);
     void closeSocket();
     void diagnostics(const QString& message, std::function<void(BackendResult)> callback);
+    void runCommand(const QByteArray& payload, std::function<void(bool, QString)> callback);
+
+    friend class SwayBackendTest;
 
     QLocalSocket* m_socket = nullptr;
     QTimer* m_timeout = nullptr;
