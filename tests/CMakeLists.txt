@@ -328,6 +328,29 @@ target_link_libraries(tst_desktop_environment
 add_test(NAME desktop-environment COMMAND tst_desktop_environment)
 set_tests_properties(desktop-environment PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+add_executable(tst_compositor_backends
+    tst_compositor_backends.cpp
+    ../src/infrastructure/compositor_backends.cpp
+    ../src/infrastructure/compositor_backends.h
+    ../src/infrastructure/desktop_environment.h
+    ../src/domain/ports/window_manager_backend.h
+    ../src/domain/window_layout.h
+)
+
+target_include_directories(tst_compositor_backends
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src
+)
+
+target_link_libraries(tst_compositor_backends
+    PRIVATE
+        Qt6::Core
+        Qt6::Test
+)
+
+add_test(NAME compositor-backends COMMAND tst_compositor_backends)
+set_tests_properties(compositor-backends PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 add_executable(tst_window_identity
     tst_window_identity.cpp
     ../src/domain/window_identity.h

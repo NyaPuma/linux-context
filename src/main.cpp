@@ -10,6 +10,7 @@
 #include "infrastructure/plugin_registry.h"
 #include "infrastructure/process_launcher.h"
 #include "infrastructure/settings.h"
+#include "infrastructure/sway/sway_backend.h"
 #include "infrastructure/workspace_repository.h"
 #include "presentation/settings_model.h"
 #include "presentation/workspace_list_model.h"
@@ -26,6 +27,7 @@
 #include <QQmlContext>
 #include <QQuickStyle>
 #include <QStandardPaths>
+#include <memory>
 
 int main(int argc, char* argv[]) {
     KIconTheme::initTheme();
@@ -78,11 +80,22 @@ int main(int argc, char* argv[]) {
     QObject::connect(&workspaceModel, &QAbstractItemModel::modelReset, &app, syncGlobalShortcuts);
 
     ProcessLauncher launcher;
-    KWinWindowBackend windowBackend;
-    QObject::connect(&app, &QCoreApplication::aboutToQuit, &windowBackend,
-                     [&windowBackend]() { windowBackend.shutdown(); });
-    ActivationService activationService(&repository, &launcher, &windowBackend);
-    activationService.setCompositor(DesktopEnvironment::detect());
+    const Compositor detectedCompositor = DesktopEnvironment::detect();
+    std::unique_ptr<WindowManagerBackend> windowBackend;
+    KWinWindowBackend* kwinBackend = nullptr;
+    if (detectedCompositor == Compositor::PlasmaWayland) {
+        auto kwin = std::make_unique<KWinWindowBackend>();
+        kwinBackend = kwin.get();
+        windowBackend = std::move(kwin);
+    } else if (detectedCompositor == Compositor::Sway) {
+        windowBackend = std::make_unique<SwayBackend>();
+    }
+    if (kwinBackend != nullptr) {
+        QObject::connect(&app, &QCoreApplication::aboutToQuit, kwinBackend,
+                         [kwinBackend]() { kwinBackend->shutdown(); });
+    }
+    ActivationService activationService(&repository, &launcher, windowBackend.get());
+    activationService.setCompositor(detectedCompositor);
     activationService.refreshBackendStatus();
 
     const KSharedConfigPtr preferencesConfig =
@@ -140,6 +153,8 @@ int main(int argc, char* argv[]) {
     const int exitCode = app.exec();
 
     triggerDispatcher.shutdown();
-    windowBackend.shutdown();
+    if (kwinBackend != nullptr) {
+        kwinBackend->shutdown();
+    }
     return exitCode;
 }

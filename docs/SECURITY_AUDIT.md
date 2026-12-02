@@ -64,7 +64,7 @@
 | Automatização (Fase 5 + RC) | Dados orientados a dados (sem expressões), revalidação após substituição, condições por id, consentimento por revisão, permissões v1 *fail-closed*, repetição só de `Completed` com novo UUID, migrações 6/7 e esquema 4 transaccionais; repetição após reinício usa a automatização e o consentimento actuais da BD | Ids órfãos em registos legados recusados ao regravar; aviso de consentimento impreciso para automatização nova; `consentValid()` lê SQLite na thread da interface (medido: 0,115 ms/leitura, mantido); rascunhos e histórico legado sem origem não repetíveis; `setDesktop` sem backend (`Weak`/`Probable` e rótulos de UI permanecem `unverified`) |
 | Atalhos globais (Fase 6) | Sem atalho por omissão; registo explícito em Preferências; duplicados internos e sequências ocupadas recusados sem roubo; leitura após registo; activação com `confirmBeforeActivate=true` pelo diálogo de confirmação existente | Persistência depende do `kglobalacceld`; conflito inter-processos, duplicado rejeitado, idempotência e limpeza observados em KWin `virtual` (Fase 10 Task 8), não em dois monitores físicos; com a preferência desligada o atalho activa directamente (contrato existente, sem mudança nesta fase); desde a Fase 11 os sinais do daemon são espelhados sem polling (ADR-0013), observado em `virtual` no helper; kcm dentro do processo GUI e `setShortcut` sem sinal permanecem `unverified` |
 | Acções rápidas (Fase 6) | Reutilizam invokables/diálogos existentes; remoção e activação mantêm confirmação; nomes acessíveis e foco por tab; nenhuma regra de negócio nova em QML | Tema escuro, escala 150 % e navegação por setas dentro do menu não exercitados; algumas observações AT-SPI sem artefacto cometido |
-| Adaptadores IPC (Fase 7) | Sway/Hyprland usam apenas sockets locais com caminho validado, payload ≤ 4 MiB, limites de nós/itens, timeout/cancelamento e JSON fail-closed; sem shell, `RUN_COMMAND` ou `dispatch`; IDs só de sessão | Sway `boundedInt()` trunca fracções e IDs inválidos abortam toda a listagem; workspaces/outputs Sway e Hyprland falham em vez de devolver inventário parcial; o chamador deve manter o adaptador vivo até os callbacks terminarem; servidor falso não é sessão real |
+| Adaptadores IPC (Fase 7 / Phase 14 Sway) | Sway/Hyprland usam sockets locais validados, payload ≤ 4 MiB, limites de nós/itens, timeout/cancelamento e JSON fail-closed. Sway Phase 14: `RUN_COMMAND` apenas por `SwayCommandBuilder` tipado (allowlist, limites, IDs `1..2^53-1`, inventário pré-validado), sem shell/payload arbitrário/API pública; POC-gated (seam de teste), A1 sem capacidades anunciadas em produção, C1 preflight tudo-ou-nada e sem rollback após envio. Hyprland sem `dispatch`. IDs só de sessão | Compositor Sway real `unverified` nesta máquina; fake IPC não prova compositor. Sway rejeita IDs/nomes/campos inválidos em bloco; workspaces/outputs falham fechados; chamador deve manter adaptador vivo até callbacks terminarem. Workspace names com espaços rejeitados pela allowlist até sintaxe segura confirmada. |
 | GNOME (Fase 7) | `Unsupported` síncrono em todas as operações, sem `QtDBus`, sem chamadas assíncronas | Nenhuma API de Shell ou D-Bus foi confirmada em sessão real; ausência de D-Bus provada por código/teste, não por spy |
 
 Não há código de plugin nativo, telemetria, sincronização remota, conta, `sudo` ou serviço root.
@@ -614,6 +614,33 @@ Nada disto acrescenta rede, root, plugins nativos, telemetria, novos compositore
 dois monitores físicos. Decisões em ADR-0012; classificação em `docs/RELEASE_CHECKLIST.md` e
 `docs/RELEASE_PROCESS.md`; comandos, saídas e capturas em `docs/TESTING.md`.
 
+## Phase 14 — Sway backend (A1/B1/C1, 2026-12-02)
+
+- **Superfície IPC:** Sway usa apenas socket local `$SWAYSOCK` com framing i3-ipc, payload ≤ 4 MiB,
+  fila de um pedido, timeout e validação fail-closed. Sem shell, sem `sh -c`, sem `QProcess`, sem
+  API pública de payload arbitrário.
+- **`RUN_COMMAND` tipado:** `SwayCommandBuilder` só produz as quatro formas confirmadas
+  (`move absolute position`, `resize set`, `move container to output`, `move container to workspace`)
+  a partir de inputs validados. `con_id` é decimal estrito em `1..2^53-1` (sem zero à esquerda,
+  sem injectáveis); nomes de output/workspace usam allowlist estrita `[A-Za-z0-9_\-.:]`, rejeitam
+  `; " ' \n \r \t`, backticks, control chars, `..`, `/` e formatos inválidos; coordenadas/dimensões
+  são limitadas. Os overloads de restauro exigem nome presente no inventário pré-validado.
+- **Validação de resposta:** resposta `RUN_COMMAND` deve ser array JSON não vazio; cada elemento
+  deve ser objecto com `success` booleano; `success:false` ou malformed falha fechada. Testes cobrem
+  não-JSON, não-array, `success` ausente, array vazio e falhas por comando.
+- **A1/B1/C1:** A1 mantém capacidades Sway não anunciadas em produção; detecção/init/fake IPC não
+  promovem. B1 mapeia identidade fail-closed (`app_id` primário; XWayland `class/instance`;
+  `con_id`/PID só sessão, nunca persistidos). C1 faz preflight tudo-ou-nada antes do primeiro
+  `RUN_COMMAND`; falha de preflight envia zero comandos; falha após envio reporta parcial com
+  detalhe e declara explicitamente **sem rollback**.
+- **Testes de injecção/segurança (IPC falso, `unit-tested`):** rejeição de con_id malformado/
+  injectado, nomes com metacaracteres/control chars/path traversal, geometria fora de limites,
+  respostas RUN_COMMAND malformadas, IDs/nomes ausentes do inventário. Nenhum teste é prova de
+  compositor Sway real.
+- **Limitações:** compositor Sway real `unverified` nesta máquina (`SWAYSOCK` ausente,
+  `sway`/`swaymsg` não instalados); nenhum suporte Sway completo reivindicado; POC seam é apenas de
+  teste. Workspaces com espaços permanecem rejeitados por allowlist até sintaxe segura confirmada.
+
 ## Conclusão
 
 Para o âmbito 0.1.0 (protótipo local, sem plugins nativos, sem rede), as barreiras principais
@@ -641,11 +668,13 @@ o kcm da sessão live e o estado interno da GUI permanecem `unverified`; o confl
 tem evidência `virtual` na Fase 10, Task 8. A gravação composta transaccional, `listDisplays` em
 KWin real (um ecrã) e a repetição após reinício do motor ficaram resolvidas na Fase 9 (ADR-0012),
 sem reivindicar por isso dois monitores
-físicos. A Fase 7 acrescentou apenas adaptadores de investigação com
-sockets locais validados, limites rígidos, falha explícita e IDs de sessão, sem movimento de janelas
-nem capacidades globais; os riscos próprios estão na secção da Fase 7 e em ADR-0011. A próxima fase
-recomendada é a Fase 8 (lançamento) **apenas após** provas de conceito reais por compositor — sem
-iniciar execução de plugins nativos sem uma nova decisão de segurança.
+físicos. A Fase 7 acrescentou adaptadores de investigação com sockets locais validados, limites rígidos,
+falha explícita e IDs de sessão. A Phase 14 endureceu o Sway com A1/B1/C1 e `RUN_COMMAND` tipado
+POC-gated (sem shell/payload arbitrário), mas mantém **nenhuma capacidade Sway anunciada em
+produção** e compositor real `unverified`; riscos próprios em ADR-0011/ADR-0014. Nenhum suporte
+Sway completo é reivindicado. A publicação continua dependente de POCs reais por compositor,
+identidade/domínio e decisões de release já registadas — sem iniciar execução de plugins nativos
+sem uma nova decisão de segurança.
 
 ## Fase 11 — sincronização de atalhos, testes e hardware (2026-11-30)
 
