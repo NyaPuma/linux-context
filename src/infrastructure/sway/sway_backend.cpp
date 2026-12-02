@@ -141,8 +141,9 @@ std::optional<QRect> rectOf(const QJsonObject& node) {
 
 void collectWindows(const QJsonObject& node, int desktop, int screen, const QString& outputName,
                     QList<WindowInfo>& windows, int depth, int& visited, bool& invalidId,
-                    bool& invalidGeometry) {
-    if (depth > kMaxDepth || visited > kMaxNodes || invalidId || invalidGeometry) {
+                    bool& invalidGeometry, bool& invalidWorkspace) {
+    if (depth > kMaxDepth || visited > kMaxNodes || invalidId || invalidGeometry ||
+        invalidWorkspace) {
         return;
     }
     ++visited;
@@ -158,7 +159,11 @@ void collectWindows(const QJsonObject& node, int desktop, int screen, const QStr
         const QJsonValue numValue = node.value(QStringLiteral("num"));
         if (numValue.isDouble()) {
             const auto number = readRoundedInt(numValue, -1, 1000000);
-            if (number.has_value() && *number >= 0) {
+            if (!number.has_value()) {
+                invalidWorkspace = true;
+                return;
+            }
+            if (*number >= 0) {
                 nextDesktop = *number;
             }
         }
@@ -204,7 +209,7 @@ void collectWindows(const QJsonObject& node, int desktop, int screen, const QStr
                 continue;
             }
             collectWindows(child.toObject(), nextDesktop, nextScreen, nextOutput, windows,
-                           depth + 1, visited, invalidId, invalidGeometry);
+                           depth + 1, visited, invalidId, invalidGeometry, invalidWorkspace);
         }
     };
     descend(node.value(QStringLiteral("nodes")).toArray());
@@ -224,13 +229,19 @@ QList<WindowInfo> parseWindows(const QByteArray& payload, QString* error) {
     int visited = 0;
     bool invalidId = false;
     bool invalidGeometry = false;
-    collectWindows(document.object(), -1, -1, {}, windows, 0, visited, invalidId, invalidGeometry);
+    bool invalidWorkspace = false;
+    collectWindows(document.object(), -1, -1, {}, windows, 0, visited, invalidId, invalidGeometry,
+                   invalidWorkspace);
     if (invalidId) {
         setError(error, QStringLiteral("ID de janela Sway inválido ou fora do intervalo seguro"));
         return {};
     }
     if (invalidGeometry) {
         setError(error, QStringLiteral("geometria Sway inválida ou fora do intervalo seguro"));
+        return {};
+    }
+    if (invalidWorkspace) {
+        setError(error, QStringLiteral("número de workspace Sway inválido"));
         return {};
     }
     return windows;

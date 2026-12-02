@@ -244,6 +244,7 @@ class SwayBackendTest final : public QObject {
     void rejectsInvalidTreeJson();
     void rejectsInvalidOutputsJson();
     void rejectsInvalidWorkspacesJson();
+    void rejectsInvalidWorkspaceNumInTree();
     void rejectsUnsafeWindowIds();
     void reportsTimeout();
     void versionUnavailableDisablesEnumeration();
@@ -441,6 +442,33 @@ void SwayBackendTest::rejectsInvalidOutputsJson() {
     result = listDisplays(backend);
     QCOMPARE(result.status, CapabilityStatus::Failed);
     QVERIFY(result.message.contains(QStringLiteral("nome")));
+
+    for (const QByteArray& invalid : {
+             QByteArrayLiteral(
+                 "[{\"name\":\"DP-1\",\"rect\":{\"x\":0,\"y\":0,\"width\":0,\"height\":1080}}]"),
+             QByteArrayLiteral(
+                 "[{\"name\":\"DP-1\",\"rect\":{\"x\":0,\"y\":0,\"width\":-1,\"height\":1080}}]"),
+             QByteArrayLiteral("[{\"name\":\"DP-1\",\"rect\":{\"x\":0,\"y\":0,\"width\":\"1920\","
+                               "\"height\":1080}}]"),
+             QByteArrayLiteral("[{\"name\":\"DP-1\",\"rect\":{\"x\":0,\"y\":0,\"width\":2000000,"
+                               "\"height\":1080}}]"),
+             QByteArrayLiteral("[{\"name\":\"DP-1\",\"rect\":{\"x\":0,\"y\":0,\"height\":1080}}]"),
+         }) {
+        m_server.setResponse(kGetOutputs, invalid);
+        result = listDisplays(backend);
+        QCOMPARE(result.status, CapabilityStatus::Failed);
+        QVERIFY(result.displays.isEmpty());
+        QVERIFY(result.message.contains(QStringLiteral("geometria")));
+    }
+
+    // Overflow-to-non-finite can be rejected by JSON parser or geometry guard; both fail-closed.
+    m_server.setResponse(
+        kGetOutputs,
+        QByteArrayLiteral(
+            "[{\"name\":\"DP-1\",\"rect\":{\"x\":0,\"y\":0,\"width\":1e309,\"height\":1080}}]"));
+    result = listDisplays(backend);
+    QCOMPARE(result.status, CapabilityStatus::Failed);
+    QVERIFY(result.displays.isEmpty());
 }
 
 void SwayBackendTest::rejectsInvalidWorkspacesJson() {
@@ -464,6 +492,29 @@ void SwayBackendTest::rejectsInvalidWorkspacesJson() {
         const BackendResult invalidResult = listDisplays(backend);
         QCOMPARE(invalidResult.status, CapabilityStatus::Failed);
         QVERIFY(invalidResult.message.contains(QStringLiteral("output")));
+    }
+}
+
+void SwayBackendTest::rejectsInvalidWorkspaceNumInTree() {
+    SwayBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+
+    for (const QByteArray& num :
+         {QByteArrayLiteral("2000001"), QByteArrayLiteral("-2"), QByteArrayLiteral("1e309")}) {
+        m_server.setResponse(
+            kGetTree,
+            QByteArrayLiteral(
+                "{\"id\":1,\"type\":\"root\",\"nodes\":[{\"id\":10,\"type\":\"output\","
+                "\"nodes\":[{\"id\":100,\"type\":\"workspace\",\"num\":") +
+                num +
+                QByteArrayLiteral(",\"output\":\"DP-1\",\"nodes\":[{\"id\":1000,\"type\":\"con\","
+                                  "\"window\":42,\"rect\":{\"x\":0,\"y\":0,\"width\":100,"
+                                  "\"height\":100},\"window_properties\":{\"class\":\"firefox\","
+                                  "\"instance\":\"Firefox\"}}]}]}]}"));
+        const BackendResult result = listWindows(backend);
+        QCOMPARE(result.status, CapabilityStatus::Failed);
+        QVERIFY(result.windows.isEmpty());
+        QVERIFY(!result.message.isEmpty());
     }
 }
 
@@ -593,7 +644,7 @@ void SwayBackendTest::rejectsFractionalOrUnsafeGeometry() {
     QCOMPARE(result.status, CapabilityStatus::Failed);
     QVERIFY(result.windows.isEmpty());
 
-    // NaN/Inf rejected (defensive: JSON parser may reject; raw non-finite numbers also rejected).
+    // Non-finite/overflow rejected (defensive: JSON parser may reject or parse as non-finite).
     m_server.setResponse(
         kGetTree,
         QByteArrayLiteral(
