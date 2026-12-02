@@ -12,7 +12,7 @@
 class WorkspaceRepositoryTest final : public QObject {
     Q_OBJECT
 
-private Q_SLOTS:
+  private Q_SLOTS:
     void createsAndListsWorkspace();
     void createsWorkspaceWithoutDescription();
     void rejectsBlankName();
@@ -34,8 +34,7 @@ private Q_SLOTS:
     void saveMethodsDoNotOverwriteAnotherWorkspace();
 };
 
-void WorkspaceRepositoryTest::createsAndListsWorkspace()
-{
+void WorkspaceRepositoryTest::createsAndListsWorkspace() {
     QTemporaryDir temporaryDirectory;
     QVERIFY(temporaryDirectory.isValid());
 
@@ -43,11 +42,9 @@ void WorkspaceRepositoryTest::createsAndListsWorkspace()
     QString error;
     QVERIFY2(repository.initialize(&error), qPrintable(error));
 
-    const auto created = repository.create(
-        QStringLiteral("Desenvolvimento"),
-        QStringLiteral("Código, terminal e documentação"),
-        &error
-    );
+    const auto created =
+        repository.create(QStringLiteral("Desenvolvimento"),
+                          QStringLiteral("Código, terminal e documentação"), &error);
     QVERIFY2(created.has_value(), qPrintable(error));
 
     const QList<Workspace> workspaces = repository.listAll(&error);
@@ -55,11 +52,11 @@ void WorkspaceRepositoryTest::createsAndListsWorkspace()
     QCOMPARE(workspaces.size(), 1);
     QCOMPARE(workspaces.constFirst().id, created->id);
     QCOMPARE(workspaces.constFirst().name, QStringLiteral("Desenvolvimento"));
-    QCOMPARE(workspaces.constFirst().description, QStringLiteral("Código, terminal e documentação"));
+    QCOMPARE(workspaces.constFirst().description,
+             QStringLiteral("Código, terminal e documentação"));
 }
 
-void WorkspaceRepositoryTest::createsWorkspaceWithoutDescription()
-{
+void WorkspaceRepositoryTest::createsWorkspaceWithoutDescription() {
     QTemporaryDir temporaryDirectory;
     QVERIFY(temporaryDirectory.isValid());
 
@@ -76,8 +73,7 @@ void WorkspaceRepositoryTest::createsWorkspaceWithoutDescription()
     QCOMPARE(workspaces.constFirst().description, QStringLiteral(""));
 }
 
-void WorkspaceRepositoryTest::rejectsBlankName()
-{
+void WorkspaceRepositoryTest::rejectsBlankName() {
     QTemporaryDir temporaryDirectory;
     QVERIFY(temporaryDirectory.isValid());
 
@@ -90,8 +86,7 @@ void WorkspaceRepositoryTest::rejectsBlankName()
     QVERIFY(!error.isEmpty());
 }
 
-void WorkspaceRepositoryTest::removesWorkspace()
-{
+void WorkspaceRepositoryTest::removesWorkspace() {
     QTemporaryDir temporaryDirectory;
     QVERIFY(temporaryDirectory.isValid());
 
