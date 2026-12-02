@@ -7,11 +7,14 @@ QSet<Capability> CompositorBackends::capabilities(Compositor compositor) {
         return {Capability::EnumerateWindows, Capability::MoveResizeWindows,
                 Capability::SwitchVirtualDesktop, Capability::MoveWindowBetweenDesktops,
                 Capability::IdentifyDisplays};
-    // Adaptadores de investigação (Sway/Hyprland somente leitura, GNOME Unsupported) não
-    // activam capacidades: sem prova de conceito, nenhuma capacidade de janela é anunciada.
+    case Compositor::Sway:
+        // A1 conservador: sem POC real validado neste ambiente, nenhuma capacidade é anunciada.
+        // A ativação futura exige alteração explícita desta policy com evidência real; deteção,
+        // init ou IPC falso nunca promovem capacidades.
+        return {};
+    // Adaptadores de investigação sem prova real validada: nada anunciado.
     case Compositor::PlasmaX11:
     case Compositor::GnomeWayland:
-    case Compositor::Sway:
     case Compositor::Hyprland:
     case Compositor::Unknown:
         return {};
