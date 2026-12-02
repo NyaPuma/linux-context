@@ -7,6 +7,7 @@
 #include <QObject>
 #include <QSet>
 #include <QString>
+#include <array>
 #include <functional>
 #include <optional>
 
@@ -59,6 +60,8 @@ class HyprlandBackend final : public QObject, public WindowManagerBackend {
     QTimer* m_timeout = nullptr;
     QString m_socketPath;
     QString m_version;
+    // major/minor/patch validados; -1 enquanto a versão não foi sondada (gate de dispatch).
+    std::array<int, 3> m_versionNumbers = {-1, -1, 0};
     QString m_lastError;
     QSet<Capability> m_capabilities;
     QByteArray m_buffer;
