@@ -8,7 +8,9 @@
 #include <QLatin1Char>
 #include <QLocalSocket>
 #include <QRect>
+#include <QSet>
 #include <QTimer>
+#include <array>
 #include <cmath>
 #include <unistd.h>
 #include <utility>
@@ -19,7 +21,8 @@ constexpr int kTimeoutMs = 1500;
 constexpr qsizetype kMaxPayloadBytes = 4 * 1024 * 1024;
 constexpr qsizetype kMaxTextBytes = 4096;
 constexpr qsizetype kMaxItems = 2000;
-constexpr double kMaxVersionPart = 1000.0;
+constexpr int kMaxCoordinate = 1000000;
+constexpr int kMaxVersionPart = 1000;
 
 QString socketPath() {
     const QString runtimeDir = qEnvironmentVariableIsSet("XDG_RUNTIME_DIR")
@@ -35,27 +38,19 @@ QString socketPath() {
     return path.size() > 4096 ? QString{} : path;
 }
 
-bool saneVersionPart(const QJsonValue& value) {
+bool readInt(const QJsonValue& value, int min, int max, int* out) {
     if (!value.isDouble()) {
         return false;
     }
     const double number = value.toDouble();
-    return std::isfinite(number) && number >= 0.0 && number <= kMaxVersionPart &&
-           number == std::floor(number);
+    if (!std::isfinite(number) || number < min || number > max || number != std::floor(number)) {
+        return false;
+    }
+    *out = static_cast<int>(number);
+    return true;
 }
 
-int boundedInt(const QJsonValue& value, int fallback) {
-    if (!value.isDouble()) {
-        return fallback;
-    }
-    const double number = value.toDouble();
-    if (number < -1000000.0 || number > 1000000.0 || number != std::floor(number)) {
-        return fallback;
-    }
-    return static_cast<int>(number);
-}
-
-bool textOf(const QJsonValue& value, QString& out) {
+bool readText(const QJsonValue& value, QString* out) {
     if (!value.isString()) {
         return false;
     }
@@ -63,7 +58,7 @@ bool textOf(const QJsonValue& value, QString& out) {
     if (text.isEmpty() || text.size() > kMaxTextBytes) {
         return false;
     }
-    out = text;
+    *out = text;
     return true;
 }
 
@@ -75,14 +70,45 @@ QString optionalText(const QJsonValue& value) {
     return text.size() > kMaxTextBytes ? QString{} : text;
 }
 
-QRect geometryOf(const QJsonObject& client) {
-    const QJsonArray at = client.value(QStringLiteral("at")).toArray();
-    const QJsonArray size = client.value(QStringLiteral("size")).toArray();
-    const int x = boundedInt(at.at(0), 0);
-    const int y = boundedInt(at.at(1), 0);
-    const int width = boundedInt(size.at(0), 0);
-    const int height = boundedInt(size.at(1), 0);
-    return QRect(x, y, qMax(width, 0), qMax(height, 0));
+// Endereço Hyprland: "0x" seguido de 1 a 16 dígitos hexadecimais.
+bool validAddress(const QString& address) {
+    if (!address.startsWith(QStringLiteral("0x")) || address.size() < 3 || address.size() > 18) {
+        return false;
+    }
+    for (int i = 2; i < address.size(); ++i) {
+        const ushort code = address.at(i).unicode();
+        const bool hex = (code >= '0' && code <= '9') || (code >= 'a' && code <= 'f') ||
+                         (code >= 'A' && code <= 'F');
+        if (!hex) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool readGeometry(const QJsonObject& client, QRect* out) {
+    const QJsonValue atValue = client.value(QStringLiteral("at"));
+    const QJsonValue sizeValue = client.value(QStringLiteral("size"));
+    if (!atValue.isArray() || !sizeValue.isArray()) {
+        return false;
+    }
+    const QJsonArray at = atValue.toArray();
+    const QJsonArray size = sizeValue.toArray();
+    if (at.size() != 2 || size.size() != 2) {
+        return false;
+    }
+    int x = 0;
+    int y = 0;
+    int width = 0;
+    int height = 0;
+    if (!readInt(at.at(0), -kMaxCoordinate, kMaxCoordinate, &x) ||
+        !readInt(at.at(1), -kMaxCoordinate, kMaxCoordinate, &y) ||
+        !readInt(size.at(0), 1, kMaxCoordinate, &width) ||
+        !readInt(size.at(1), 1, kMaxCoordinate, &height)) {
+        return false;
+    }
+    *out = QRect(x, y, width, height);
+    return true;
 }
 
 void setError(QString* error, const QString& message) {
@@ -103,6 +129,7 @@ QList<WindowInfo> parseWindows(const QByteArray& payload, QString* error) {
         setError(error, QStringLiteral("demasiados clientes Hyprland"));
         return {};
     }
+    QSet<QString> addresses;
     QList<WindowInfo> windows;
     for (const QJsonValue value : clients) {
         if (!value.isObject()) {
@@ -112,20 +139,62 @@ QList<WindowInfo> parseWindows(const QByteArray& payload, QString* error) {
         const QJsonObject client = value.toObject();
         WindowInfo info;
         // O endereço identifica a janela apenas nesta sessão; nunca é persistido como chave.
-        if (!textOf(client.value(QStringLiteral("address")), info.id)) {
+        if (!readText(client.value(QStringLiteral("address")), &info.id) ||
+            !validAddress(info.id)) {
             setError(error, QStringLiteral("endereço de janela Hyprland inválido"));
             return {};
         }
-        info.resourceClass = optionalText(client.value(QStringLiteral("class")));
-        // Hyprland expõe apenas "class" para a classe e o nome do recurso.
-        info.resourceName = info.resourceClass;
-        info.appId = info.resourceClass;
-        info.title = optionalText(client.value(QStringLiteral("title")));
-        info.outputName = optionalText(client.value(QStringLiteral("monitorName")));
-        info.geometry = geometryOf(client);
-        const QJsonObject workspace = client.value(QStringLiteral("workspace")).toObject();
-        info.desktop = boundedInt(workspace.value(QStringLiteral("id")), -1);
-        info.screen = boundedInt(client.value(QStringLiteral("monitor")), -1);
+        if (addresses.contains(info.id)) {
+            setError(error, QStringLiteral("endereço de janela Hyprland duplicado"));
+            return {};
+        }
+        addresses.insert(info.id);
+
+        QString className;
+        if (!readText(client.value(QStringLiteral("class")), &className) ||
+            !readText(client.value(QStringLiteral("title")), &info.title)) {
+            setError(error, QStringLiteral("identidade de janela Hyprland inválida"));
+            return {};
+        }
+        // Hyprland expõe apenas "class": não inventar instance nem desktopFileName.
+        info.resourceClass = className;
+        info.resourceName = className;
+        info.appId = className;
+
+        const QJsonValue workspace = client.value(QStringLiteral("workspace"));
+        if (!workspace.isObject() || !readInt(workspace.toObject().value(QStringLiteral("id")), 0,
+                                              kMaxCoordinate, &info.desktop)) {
+            setError(error, QStringLiteral("workspace de janela Hyprland inválida"));
+            return {};
+        }
+        if (!readText(client.value(QStringLiteral("monitorName")), &info.outputName)) {
+            setError(error, QStringLiteral("monitor de janela Hyprland inválido"));
+            return {};
+        }
+        const QJsonValue mapped = client.value(QStringLiteral("mapped"));
+        const QJsonValue hidden = client.value(QStringLiteral("hidden"));
+        if (!mapped.isBool() || !hidden.isBool()) {
+            setError(error, QStringLiteral("estado de janela Hyprland inválido"));
+            return {};
+        }
+        if (!readGeometry(client, &info.geometry)) {
+            setError(error, QStringLiteral("geometria de janela Hyprland inválida"));
+            return {};
+        }
+        const QJsonValue monitor = client.value(QStringLiteral("monitor"));
+        if (!monitor.isUndefined() && !monitor.isNull() &&
+            !readInt(monitor, 0, kMaxCoordinate, &info.screen)) {
+            setError(error, QStringLiteral("índice de monitor Hyprland inválido"));
+            return {};
+        }
+        const QJsonValue pid = client.value(QStringLiteral("pid"));
+        if (!pid.isUndefined() && !pid.isNull() && !readInt(pid, 0, 100000000, &info.pid)) {
+            setError(error, QStringLiteral("PID de janela Hyprland inválido"));
+            return {};
+        }
+        // Janelas não mapeadas/escondidas não são elegíveis para captura.
+        info.normalWindow = mapped.toBool() && !hidden.toBool();
+        info.transient = !info.normalWindow;
         windows.append(info);
     }
     return windows;
@@ -143,6 +212,7 @@ QList<DisplayInfo> parseDisplays(const QByteArray& payload, QString* error) {
         setError(error, QStringLiteral("demasiados monitores Hyprland"));
         return {};
     }
+    QSet<QString> names;
     QList<DisplayInfo> displays;
     for (const QJsonValue value : monitors) {
         if (!value.isObject()) {
@@ -151,18 +221,59 @@ QList<DisplayInfo> parseDisplays(const QByteArray& payload, QString* error) {
         }
         const QJsonObject monitor = value.toObject();
         DisplayInfo display;
-        if (!textOf(monitor.value(QStringLiteral("name")), display.name)) {
+        if (!readText(monitor.value(QStringLiteral("name")), &display.name)) {
             setError(error, QStringLiteral("nome de monitor Hyprland inválido"));
             return {};
         }
+        if (names.contains(display.name)) {
+            setError(error, QStringLiteral("nome de monitor Hyprland duplicado"));
+            return {};
+        }
+        names.insert(display.name);
         // Sem prova de identidade do monitor, serial fica vazio.
-        display.width = boundedInt(monitor.value(QStringLiteral("width")), 0);
-        display.height = boundedInt(monitor.value(QStringLiteral("height")), 0);
-        const double scale = monitor.value(QStringLiteral("scale")).toDouble();
-        display.scale = (scale > 0.0 && scale <= 100.0 && std::isfinite(scale)) ? scale : 1.0;
+        if (!readInt(monitor.value(QStringLiteral("width")), 1, kMaxCoordinate, &display.width) ||
+            !readInt(monitor.value(QStringLiteral("height")), 1, kMaxCoordinate, &display.height)) {
+            setError(error, QStringLiteral("dimensões de monitor Hyprland inválidas"));
+            return {};
+        }
+        const QJsonValue scale = monitor.value(QStringLiteral("scale"));
+        if (!scale.isDouble()) {
+            setError(error, QStringLiteral("escala de monitor Hyprland inválida"));
+            return {};
+        }
+        display.scale = scale.toDouble();
+        if (!std::isfinite(display.scale) || display.scale <= 0.0 || display.scale > 100.0) {
+            setError(error, QStringLiteral("escala de monitor Hyprland inválida"));
+            return {};
+        }
         displays.append(display);
     }
     return displays;
+}
+
+std::optional<std::array<int, 3>> parseVersion(const QByteArray& payload, QString* error) {
+    QJsonParseError parseError;
+    const QJsonDocument document = QJsonDocument::fromJson(payload, &parseError);
+    if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
+        setError(error, QStringLiteral("versão Hyprland ilegível"));
+        return std::nullopt;
+    }
+    const QJsonObject object = document.object();
+    int major = 0;
+    int minor = 0;
+    int patch = 0;
+    if (!readInt(object.value(QStringLiteral("major")), 0, kMaxVersionPart, &major) ||
+        !readInt(object.value(QStringLiteral("minor")), 0, kMaxVersionPart, &minor)) {
+        setError(error, QStringLiteral("versão Hyprland ilegível"));
+        return std::nullopt;
+    }
+    const QJsonValue patchValue = object.value(QStringLiteral("patch"));
+    if (!patchValue.isUndefined() && !patchValue.isNull() &&
+        !readInt(patchValue, 0, kMaxVersionPart, &patch)) {
+        setError(error, QStringLiteral("versão Hyprland ilegível"));
+        return std::nullopt;
+    }
+    return std::array<int, 3>{major, minor, patch};
 }
 
 bool countWorkspaces(const QByteArray& payload, QList<DisplayInfo>& displays, QString* error) {
@@ -177,19 +288,40 @@ bool countWorkspaces(const QByteArray& payload, QList<DisplayInfo>& displays, QS
         setError(error, QStringLiteral("demasiadas workspaces Hyprland"));
         return false;
     }
+    QSet<int> ids;
     for (const QJsonValue value : workspaces) {
         if (!value.isObject()) {
             setError(error, QStringLiteral("workspace Hyprland inválida"));
             return false;
         }
-        const QString output = value.toObject().value(QStringLiteral("monitor")).toString();
-        if (output.isEmpty()) {
-            continue;
+        const QJsonObject workspace = value.toObject();
+        int id = -1;
+        if (!readInt(workspace.value(QStringLiteral("id")), 0, kMaxCoordinate, &id)) {
+            setError(error, QStringLiteral("id de workspace Hyprland inválido"));
+            return false;
         }
+        if (ids.contains(id)) {
+            setError(error, QStringLiteral("id de workspace Hyprland duplicado"));
+            return false;
+        }
+        ids.insert(id);
+        QString name;
+        QString output;
+        if (!readText(workspace.value(QStringLiteral("name")), &name) ||
+            !readText(workspace.value(QStringLiteral("monitor")), &output)) {
+            setError(error, QStringLiteral("workspace Hyprland inválida"));
+            return false;
+        }
+        bool known = false;
         for (DisplayInfo& display : displays) {
             if (display.name == output) {
                 ++display.desktopCount;
+                known = true;
             }
+        }
+        if (!known) {
+            setError(error, QStringLiteral("workspace Hyprland sem monitor conhecido"));
+            return false;
         }
     }
     return true;
@@ -395,6 +527,7 @@ void HyprlandBackend::request(QByteArray command, ResponseCallback callback) {
 void HyprlandBackend::initialize(std::function<void(CapabilityStatus)> callback) {
     m_capabilities.clear();
     m_version.clear();
+    m_versionNumbers = {-1, -1, 0};
     m_lastError.clear();
     m_socketPath = socketPath();
     if (m_socketPath.isEmpty()) {
@@ -408,28 +541,20 @@ void HyprlandBackend::initialize(std::function<void(CapabilityStatus)> callback)
                     callback(CapabilityStatus::Unavailable);
                     return;
                 }
-                QJsonParseError parseError;
-                const QJsonDocument document = QJsonDocument::fromJson(payload, &parseError);
-                const QJsonObject object = document.object();
-                const QJsonValue major = object.value(QStringLiteral("major"));
-                const QJsonValue minor = object.value(QStringLiteral("minor"));
-                const QJsonValue patch = object.value(QStringLiteral("patch"));
-                const bool patchOk =
-                    patch.isUndefined() || patch.isNull() || saneVersionPart(patch);
-                if (parseError.error != QJsonParseError::NoError || !document.isObject() ||
-                    !saneVersionPart(major) || !saneVersionPart(minor) || !patchOk) {
-                    m_lastError = QStringLiteral("versão Hyprland ilegível");
+                QString error;
+                const std::optional<std::array<int, 3>> numbers = parseVersion(payload, &error);
+                if (!numbers.has_value()) {
+                    m_lastError = error;
                     callback(CapabilityStatus::Unavailable);
                     return;
                 }
+                m_versionNumbers = *numbers;
+                const QJsonObject object = QJsonDocument::fromJson(payload).object();
                 const QString tag = optionalText(object.value(QStringLiteral("tag")));
-                const int patchNumber = patchOk && !patch.isUndefined() && !patch.isNull()
-                                            ? static_cast<int>(patch.toDouble())
-                                            : 0;
                 m_version = tag.isEmpty() ? QStringLiteral("%1.%2.%3")
-                                                .arg(static_cast<int>(major.toDouble()))
-                                                .arg(static_cast<int>(minor.toDouble()))
-                                                .arg(patchNumber)
+                                                .arg((*numbers)[0])
+                                                .arg((*numbers)[1])
+                                                .arg((*numbers)[2])
                                           : tag;
                 m_capabilities = {Capability::EnumerateWindows, Capability::IdentifyDisplays};
                 callback(CapabilityStatus::Supported);
@@ -506,9 +631,15 @@ void HyprlandBackend::diagnostics(const QString& message,
                                   std::function<void(BackendResult)> callback) {
     request(QByteArrayLiteral("j/clients"),
             [message, callback = std::move(callback)](bool ok, const QByteArray& payload) {
-                const QList<WindowInfo> windows =
-                    ok ? parseWindows(payload, nullptr) : QList<WindowInfo>{};
-                callback({CapabilityStatus::Unsupported, message, windows});
+                QList<WindowInfo> eligible;
+                if (ok) {
+                    for (const WindowInfo& window : parseWindows(payload, nullptr)) {
+                        if (window.normalWindow && !window.transient) {
+                            eligible.append(window);
+                        }
+                    }
+                }
+                callback({CapabilityStatus::Unsupported, message, eligible});
             });
 }
 

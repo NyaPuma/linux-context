@@ -4,6 +4,10 @@
 #include <QDir>
 #include <QElapsedTimer>
 #include <QHash>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QJsonValue>
 #include <QLocalServer>
 #include <QLocalSocket>
 #include <QRect>
@@ -179,7 +183,7 @@ const QByteArray kClients = R"([
    "workspace":{"id":1,"name":"1"},"floating":false,"monitor":0,"monitorName":"eDP-1",
    "class":"firefox","title":"Firefox — Linux Context","pid":4242,"xwayland":false},
   {"address":"0x5678ef01","mapped":true,"hidden":false,"at":[900,30],"size":[400,300],
-   "workspace":{"id":2,"name":"2"},"floating":true,"monitor":1,
+   "workspace":{"id":2,"name":"2"},"floating":true,"monitor":1,"monitorName":"HDMI-A-1",
    "class":"Alacritty","title":"Terminal","pid":5252,"xwayland":true}
 ])";
 const QByteArray kMonitors = R"([
@@ -193,6 +197,62 @@ const QByteArray kWorkspaces = R"([
   {"id":2,"name":"2","monitor":"HDMI-A-1","windows":1},
   {"id":3,"name":"3","monitor":"eDP-1","windows":0}
 ])";
+
+QByteArray toJsonArray(const QJsonArray& items) {
+    return QJsonDocument(items).toJson(QJsonDocument::Compact);
+}
+
+QByteArray oneClientArray(const QJsonObject& client) {
+    return toJsonArray(QJsonArray{client});
+}
+
+QJsonObject withField(const QJsonObject& base, const QString& key, const QJsonValue& value) {
+    QJsonObject result = base;
+    result.insert(key, value);
+    return result;
+}
+
+QJsonObject withoutField(const QJsonObject& base, const QString& key) {
+    QJsonObject result = base;
+    result.remove(key);
+    return result;
+}
+
+QJsonObject clientObject() {
+    return {{QStringLiteral("address"), QJsonValue(QStringLiteral("0x1"))},
+            {QStringLiteral("mapped"), QJsonValue(true)},
+            {QStringLiteral("hidden"), QJsonValue(false)},
+            {QStringLiteral("at"), QJsonArray{1, 2}},
+            {QStringLiteral("size"), QJsonArray{100, 100}},
+            {QStringLiteral("workspace"),
+             QJsonObject{{QStringLiteral("id"), QJsonValue(1)},
+                         {QStringLiteral("name"), QJsonValue(QStringLiteral("1"))}}},
+            {QStringLiteral("monitorName"), QJsonValue(QStringLiteral("eDP-1"))},
+            {QStringLiteral("class"), QJsonValue(QStringLiteral("firefox"))},
+            {QStringLiteral("title"), QJsonValue(QStringLiteral("Title"))},
+            {QStringLiteral("pid"), QJsonValue(42)}};
+}
+
+QJsonObject monitorObject() {
+    return {{QStringLiteral("name"), QJsonValue(QStringLiteral("eDP-1"))},
+            {QStringLiteral("width"), QJsonValue(1920)},
+            {QStringLiteral("height"), QJsonValue(1080)},
+            {QStringLiteral("scale"), QJsonValue(1.5)}};
+}
+
+QJsonObject workspaceObject() {
+    return {{QStringLiteral("id"), QJsonValue(1)},
+            {QStringLiteral("name"), QJsonValue(QStringLiteral("1"))},
+            {QStringLiteral("monitor"), QJsonValue(QStringLiteral("eDP-1"))}};
+}
+
+// Tokens como NaN/Infinity não sobrevivem a QJsonDocument::toJson: vão em JSON cru.
+QByteArray rawGeometryClients(const QByteArray& at, const QByteArray& size) {
+    return QByteArrayLiteral("[{\"address\":\"0x1\",\"mapped\":true,\"hidden\":false,\"at\":") +
+           at + QByteArrayLiteral(",\"size\":") + size +
+           QByteArrayLiteral(",\"workspace\":{\"id\":1,\"name\":\"1\"},"
+                             "\"monitorName\":\"eDP-1\",\"class\":\"firefox\",\"title\":\"T\"}]");
+}
 
 } // namespace
 
@@ -220,6 +280,16 @@ class HyprlandBackendTest final : public QObject {
     void handlesQueuedRequestsWithoutDuplicateCallbacks();
     void cancelAllInvokesEachPendingCallbackOnce();
     void rejectsTruncatedResponse();
+    void rejectsMissingRequiredClientFields();
+    void rejectsInvalidGeometry();
+    void rejectsDuplicateAddresses();
+    void excludesUnmappedHiddenAndTransientWindows();
+    void rejectsInvalidDisplayFields();
+    void rejectsDuplicateMonitorNames();
+    void rejectsWorkspacesWithoutKnownMonitor();
+    void rejectsWorkspaceIdOutOfRange();
+    void rejectsDuplicateWorkspaceIds();
+    void rejectsUnusableVersion();
 
   private:
     QString socketPath() const;
@@ -349,7 +419,7 @@ void HyprlandBackendTest::mapsWindowsFromClients() {
     QCOMPARE(second.resourceName, QStringLiteral("Alacritty"));
     QCOMPARE(second.desktop, 2);
     QCOMPARE(second.screen, 1);
-    QVERIFY(second.outputName.isEmpty());
+    QCOMPARE(second.outputName, QStringLiteral("HDMI-A-1"));
     QCOMPARE(m_server.requestCount(kClientsCommand), 1);
 }
 
@@ -628,6 +698,271 @@ void HyprlandBackendTest::rejectsTruncatedResponse() {
     QCOMPARE(result.status, CapabilityStatus::Failed);
     QVERIFY(result.windows.isEmpty());
     QVERIFY(!result.message.isEmpty());
+}
+
+void HyprlandBackendTest::rejectsMissingRequiredClientFields() {
+    HyprlandBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+    const QList<QByteArray> invalid = {
+        toJsonArray({withoutField(clientObject(), QStringLiteral("address"))}),
+        toJsonArray({withField(clientObject(), QStringLiteral("address"), QJsonValue(1))}),
+        toJsonArray({withField(clientObject(), QStringLiteral("address"),
+                               QJsonValue(QStringLiteral("0x")))}),
+        toJsonArray({withField(clientObject(), QStringLiteral("address"),
+                               QJsonValue(QStringLiteral("0xZZ")))}),
+        toJsonArray({withField(clientObject(), QStringLiteral("address"),
+                               QJsonValue(QStringLiteral("0X12")))}),
+        toJsonArray({withField(clientObject(), QStringLiteral("address"),
+                               QJsonValue(QStringLiteral("0x1234567890abcdef0")))}),
+        toJsonArray({withoutField(clientObject(), QStringLiteral("class"))}),
+        toJsonArray(
+            {withField(clientObject(), QStringLiteral("class"), QJsonValue(QStringLiteral("")))}),
+        toJsonArray({withField(clientObject(), QStringLiteral("class"), QJsonValue(7))}),
+        toJsonArray({withoutField(clientObject(), QStringLiteral("title"))}),
+        toJsonArray({withField(clientObject(), QStringLiteral("title"), QJsonValue(7))}),
+        toJsonArray({withoutField(clientObject(), QStringLiteral("mapped"))}),
+        toJsonArray({withField(clientObject(), QStringLiteral("mapped"),
+                               QJsonValue(QStringLiteral("true")))}),
+        toJsonArray({withoutField(clientObject(), QStringLiteral("hidden"))}),
+        toJsonArray({withField(clientObject(), QStringLiteral("hidden"), QJsonValue(0))}),
+        toJsonArray({withoutField(clientObject(), QStringLiteral("monitorName"))}),
+        toJsonArray(
+            {withField(clientObject(), QStringLiteral("workspace"),
+                       QJsonObject{{QStringLiteral("name"), QJsonValue(QStringLiteral("1"))}})}),
+    };
+    for (const QByteArray& payload : invalid) {
+        m_server.setResponse(kClientsCommand, payload);
+        const BackendResult result = listWindows(backend);
+        QCOMPARE(result.status, CapabilityStatus::Failed);
+        QVERIFY(result.windows.isEmpty());
+        QVERIFY(!result.message.isEmpty());
+    }
+
+    // address só pode viver em id: nunca é promovido a identidade persistente.
+    m_server.setResponse(kClientsCommand, QByteArray(kClients));
+    const BackendResult valid = listWindows(backend);
+    QCOMPARE(valid.status, CapabilityStatus::Supported);
+    QVERIFY(!valid.windows.isEmpty());
+    for (const WindowInfo& info : valid.windows) {
+        QVERIFY(!info.appId.contains(QStringLiteral("0x")));
+        QVERIFY(!info.resourceClass.contains(QStringLiteral("0x")));
+        QVERIFY(!info.resourceName.contains(QStringLiteral("0x")));
+        QVERIFY(info.desktopFileName.isEmpty());
+        QVERIFY(info.outputSerial.isEmpty());
+        QVERIFY(info.windowRole.isEmpty());
+    }
+}
+
+void HyprlandBackendTest::rejectsInvalidGeometry() {
+    HyprlandBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+    const QList<QByteArray> invalid = {
+        oneClientArray(withField(clientObject(), QStringLiteral("at"), QJsonArray{QJsonValue(1)})),
+        oneClientArray(withField(clientObject(), QStringLiteral("at"),
+                                 QJsonArray{QJsonValue(1), QJsonValue(2), QJsonValue(3)})),
+        oneClientArray(withoutField(clientObject(), QStringLiteral("at"))),
+        oneClientArray(withField(clientObject(), QStringLiteral("size"),
+                                 QJsonArray{QJsonValue(0), QJsonValue(100)})),
+        oneClientArray(withField(clientObject(), QStringLiteral("size"),
+                                 QJsonArray{QJsonValue(-1), QJsonValue(100)})),
+        oneClientArray(withField(clientObject(), QStringLiteral("size"),
+                                 QJsonArray{QJsonValue(100), QJsonValue(0)})),
+        oneClientArray(withField(clientObject(), QStringLiteral("at"),
+                                 QJsonArray{QJsonValue(1000001), QJsonValue(1)})),
+        oneClientArray(withField(clientObject(), QStringLiteral("at"),
+                                 QJsonArray{QJsonValue(1), QJsonValue(-1000001)})),
+        oneClientArray(withField(clientObject(), QStringLiteral("size"),
+                                 QJsonArray{QJsonValue(1000001), QJsonValue(100)})),
+        oneClientArray(withField(clientObject(), QStringLiteral("at"),
+                                 QJsonArray{QJsonValue(1.5), QJsonValue(1)})),
+        oneClientArray(withField(clientObject(), QStringLiteral("size"),
+                                 QJsonArray{QJsonValue(100), QJsonValue(1.5)})),
+        oneClientArray(withField(clientObject(), QStringLiteral("at"),
+                                 QJsonArray{QJsonValue(QStringLiteral("1")), QJsonValue(1)})),
+        oneClientArray(withField(clientObject(), QStringLiteral("size"),
+                                 QJsonArray{QJsonValue(100), QJsonValue(QStringLiteral("x"))})),
+        rawGeometryClients("[NaN,1]", "[100,100]"),
+        rawGeometryClients("[Infinity,1]", "[100,100]"),
+        rawGeometryClients("[1e999,1]", "[100,100]"),
+        rawGeometryClients("[1,1]", "[100,1e999]"),
+    };
+    for (const QByteArray& payload : invalid) {
+        m_server.setResponse(kClientsCommand, payload);
+        const BackendResult result = listWindows(backend);
+        QCOMPARE(result.status, CapabilityStatus::Failed);
+        QVERIFY(result.windows.isEmpty());
+        QVERIFY(!result.message.isEmpty());
+    }
+
+    QJsonObject extreme = withField(clientObject(), QStringLiteral("at"),
+                                    QJsonArray{QJsonValue(-1000000), QJsonValue(1000000)});
+    extreme = withField(extreme, QStringLiteral("size"),
+                        QJsonArray{QJsonValue(1000000), QJsonValue(1000000)});
+    m_server.setResponse(kClientsCommand, oneClientArray(extreme));
+    const BackendResult valid = listWindows(backend);
+    QCOMPARE(valid.status, CapabilityStatus::Supported);
+    QCOMPARE(valid.windows.first().geometry, QRect(-1000000, 1000000, 1000000, 1000000));
+}
+
+void HyprlandBackendTest::rejectsDuplicateAddresses() {
+    HyprlandBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+    m_server.setResponse(kClientsCommand, toJsonArray({clientObject(), clientObject()}));
+    const BackendResult result = listWindows(backend);
+    QCOMPARE(result.status, CapabilityStatus::Failed);
+    QVERIFY(result.windows.isEmpty());
+    QVERIFY(result.message.contains(QStringLiteral("duplicad")));
+}
+
+void HyprlandBackendTest::excludesUnmappedHiddenAndTransientWindows() {
+    QJsonObject unmapped = withField(clientObject(), QStringLiteral("mapped"), QJsonValue(false));
+    unmapped = withField(unmapped, QStringLiteral("address"), QJsonValue(QStringLiteral("0x2")));
+    QJsonObject hidden = withField(clientObject(), QStringLiteral("hidden"), QJsonValue(true));
+    hidden = withField(hidden, QStringLiteral("address"), QJsonValue(QStringLiteral("0x3")));
+    m_server.setResponse(kClientsCommand, toJsonArray({clientObject(), unmapped, hidden}));
+
+    HyprlandBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+    const BackendResult windows = listWindows(backend);
+    QCOMPARE(windows.status, CapabilityStatus::Supported);
+    QCOMPARE(windows.windows.size(), 3);
+    QVERIFY(windows.windows.at(0).normalWindow);
+    QVERIFY(!windows.windows.at(0).transient);
+    QVERIFY(!windows.windows.at(1).normalWindow);
+    QVERIFY(windows.windows.at(1).transient);
+    QVERIFY(!windows.windows.at(2).normalWindow);
+    QVERIFY(windows.windows.at(2).transient);
+
+    const BackendResult captured = capture(backend);
+    QCOMPARE(captured.status, CapabilityStatus::Unsupported);
+    QCOMPARE(captured.windows.size(), 1);
+    QCOMPARE(captured.windows.first().id, QStringLiteral("0x1"));
+}
+
+void HyprlandBackendTest::rejectsInvalidDisplayFields() {
+    HyprlandBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+    const QList<QByteArray> invalid = {
+        toJsonArray({withoutField(monitorObject(), QStringLiteral("name"))}),
+        toJsonArray(
+            {withField(monitorObject(), QStringLiteral("name"), QJsonValue(QStringLiteral("")))}),
+        toJsonArray({withoutField(monitorObject(), QStringLiteral("width"))}),
+        toJsonArray({withField(monitorObject(), QStringLiteral("width"), QJsonValue(0))}),
+        toJsonArray({withField(monitorObject(), QStringLiteral("height"), QJsonValue(-1))}),
+        toJsonArray({withField(monitorObject(), QStringLiteral("width"), QJsonValue(1.5))}),
+        toJsonArray({withoutField(monitorObject(), QStringLiteral("scale"))}),
+        toJsonArray({withField(monitorObject(), QStringLiteral("scale"), QJsonValue(0))}),
+        toJsonArray({withField(monitorObject(), QStringLiteral("scale"), QJsonValue(-1))}),
+        toJsonArray({withField(monitorObject(), QStringLiteral("scale"),
+                               QJsonValue(QStringLiteral("1.5")))}),
+    };
+    for (const QByteArray& payload : invalid) {
+        m_server.setResponse(kMonitorsCommand, payload);
+        const BackendResult result = listDisplays(backend);
+        QCOMPARE(result.status, CapabilityStatus::Failed);
+        QVERIFY(result.displays.isEmpty());
+        QVERIFY(!result.message.isEmpty());
+    }
+
+    m_server.setRawResponse(
+        kMonitorsCommand,
+        QByteArrayLiteral("[{\"name\":\"eDP-1\",\"width\":1920,\"height\":1080,\"scale\":NaN}]"));
+    BackendResult result = listDisplays(backend);
+    QCOMPARE(result.status, CapabilityStatus::Failed);
+    QVERIFY(result.displays.isEmpty());
+
+    m_server.clearRawResponse(kMonitorsCommand);
+    m_server.setResponse(kMonitorsCommand, QByteArray(kMonitors));
+    result = listDisplays(backend);
+    QCOMPARE(result.status, CapabilityStatus::Supported);
+    QCOMPARE(result.displays.size(), 2);
+}
+
+void HyprlandBackendTest::rejectsDuplicateMonitorNames() {
+    HyprlandBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+    m_server.setResponse(kMonitorsCommand, toJsonArray({monitorObject(), monitorObject()}));
+    const BackendResult result = listDisplays(backend);
+    QCOMPARE(result.status, CapabilityStatus::Failed);
+    QVERIFY(result.displays.isEmpty());
+    QVERIFY(result.message.contains(QStringLiteral("duplicad")));
+}
+
+void HyprlandBackendTest::rejectsWorkspacesWithoutKnownMonitor() {
+    HyprlandBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+    m_server.setResponse(kWorkspacesCommand,
+                         toJsonArray({withField(workspaceObject(), QStringLiteral("monitor"),
+                                                QJsonValue(QStringLiteral("UNKNOWN")))}));
+    const BackendResult result = listDisplays(backend);
+    QCOMPARE(result.status, CapabilityStatus::Failed);
+    QVERIFY(result.displays.isEmpty());
+    QVERIFY(result.message.contains(QStringLiteral("monitor")));
+}
+
+void HyprlandBackendTest::rejectsWorkspaceIdOutOfRange() {
+    HyprlandBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+    const QList<QByteArray> invalid = {
+        toJsonArray({withField(workspaceObject(), QStringLiteral("id"), QJsonValue(-1))}),
+        toJsonArray({withField(workspaceObject(), QStringLiteral("id"), QJsonValue(1000001))}),
+        toJsonArray({withField(workspaceObject(), QStringLiteral("id"), QJsonValue(1.5))}),
+        toJsonArray(
+            {withField(workspaceObject(), QStringLiteral("id"), QJsonValue(QStringLiteral("1")))}),
+        toJsonArray({withoutField(workspaceObject(), QStringLiteral("id"))}),
+        toJsonArray({withoutField(workspaceObject(), QStringLiteral("name"))}),
+        toJsonArray({withoutField(workspaceObject(), QStringLiteral("monitor"))}),
+    };
+    for (const QByteArray& payload : invalid) {
+        m_server.setResponse(kWorkspacesCommand, payload);
+        const BackendResult result = listDisplays(backend);
+        QCOMPARE(result.status, CapabilityStatus::Failed);
+        QVERIFY(result.displays.isEmpty());
+        QVERIFY(!result.message.isEmpty());
+    }
+}
+
+void HyprlandBackendTest::rejectsDuplicateWorkspaceIds() {
+    HyprlandBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+    m_server.setResponse(
+        kWorkspacesCommand,
+        toJsonArray({workspaceObject(), withField(workspaceObject(), QStringLiteral("name"),
+                                                  QJsonValue(QStringLiteral("1b")))}));
+    const BackendResult result = listDisplays(backend);
+    QCOMPARE(result.status, CapabilityStatus::Failed);
+    QVERIFY(result.displays.isEmpty());
+    QVERIFY(result.message.contains(QStringLiteral("duplicad")));
+}
+
+void HyprlandBackendTest::rejectsUnusableVersion() {
+    const QList<QByteArray> invalid = {
+        QByteArrayLiteral("{\"major\":\"0\",\"minor\":47,\"patch\":2}"),
+        QByteArrayLiteral("{\"major\":0,\"minor\":\"47\"}"),
+        QByteArrayLiteral("{\"major\":0.5,\"minor\":47}"),
+        QByteArrayLiteral("{\"major\":0,\"minor\":47.5}"),
+        QByteArrayLiteral("{\"major\":-1,\"minor\":47}"),
+        QByteArrayLiteral("{\"major\":0,\"minor\":1001}"),
+        QByteArrayLiteral("{\"major\":0,\"minor\":47,\"patch\":1.5}"),
+        QByteArrayLiteral("{\"major\":0,\"minor\":47,\"patch\":-1}"),
+        QByteArrayLiteral("{\"major\":0,\"minor\":47,\"patch\":NaN}"),
+        QByteArrayLiteral("[0,47,2]"),
+        QByteArrayLiteral("{\"major\":true,\"minor\":47}"),
+    };
+    for (const QByteArray& payload : invalid) {
+        m_server.setResponse(kVersionCommand, payload);
+        HyprlandBackend backend;
+        QCOMPARE(initialize(backend), CapabilityStatus::Unavailable);
+        QVERIFY(backend.backendVersion().isEmpty());
+        QVERIFY(backend.capabilities().isEmpty());
+        QVERIFY(!backend.lastError().isEmpty());
+    }
+
+    // patch é opcional; os números ficam guardados para o gate de versão.
+    m_server.setResponse(kVersionCommand, QByteArrayLiteral("{\"major\":0,\"minor\":57}"));
+    HyprlandBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+    QCOMPARE(backend.backendVersion(), QStringLiteral("0.57.0"));
 }
 
 QTEST_MAIN(HyprlandBackendTest)
