@@ -5,7 +5,7 @@ Estado: protótipo técnico — versão `0.1.0`
 
 Linux Context permite preparar, guardar e recuperar contextos de trabalho locais: aplicações, projectos, ficheiros, disposições de janelas e automatizações associadas a cada actividade.
 
-> Esta é uma versão de protótipo, não uma aplicação final. Inclui gestão de contextos em SQLite, lançamento seguro com pré-visualização e confirmação, importação/exportação JSON versionada (esquema 4), editor visual de layouts com perfis por saída e regras explícitas, restauro de janelas por identidade persistente com protocolo KWin v2, instância única, personalização, motor de automatizações com variáveis/condições/gatilhos/permissões/repetição e uma API de plugins declarativa. A Fase 12 redesenhou a interface em QML modular com navegação lateral persistente, preservando contratos C++ e funcionalidades. O ciclo fechar→reabrir→restaurar foi exercitado em Plasma Wayland real com IDs/PIDs novos e geometria exacta; `listDisplays` e o restauro por perfil foram verificados em KWin real num único ecrã físico (`eDP-1`), e o protocolo foi sondado num KWin virtual com dois ecrãs. **Dois monitores físicos, escala mista e `outputSerial` não vazio não foram validados**. Os atalhos globais por contexto são gravados com `KF6::GlobalAccel` e activam sempre pelo diálogo de confirmação; cada contexto tem um menu de acções rápidas. Há uma CLI e exemplos para autores de manifestos de plugins, que continuam **declarativos** (nenhum código é executado). Não há suporte validado para outros compositores, carregamento de código nativo de plugins, sincronização remota nem telemetria. A Fase 7 acrescentou adaptadores **de investigação** para Sway/i3 e Hyprland (IPC documentado, testado contra servidor falso) e um adaptador GNOME que reporta `Unsupported`; nenhum está ligado em produção e nenhum tem prova de conceito em sessão real. Ver `docs/ROADMAP.md`, `docs/capability-matrix.md` e ADR-0006 a ADR-0012 (inclui `docs/decisions/ADR-0011-portability.md`).
+> Esta é uma versão de protótipo, não uma aplicação final. Inclui gestão de contextos em SQLite, lançamento seguro com pré-visualização e confirmação, importação/exportação JSON versionada (esquema 4), editor visual de layouts com perfis por saída e regras explícitas, restauro de janelas por identidade persistente com protocolo KWin v2, instância única, personalização, motor de automatizações com variáveis/condições/gatilhos/permissões/repetição e uma API de plugins declarativa. A Fase 12 redesenhou a interface em QML modular com navegação lateral persistente, preservando contratos C++ e funcionalidades. O ciclo fechar→reabrir→restaurar foi exercitado em Plasma Wayland real com IDs/PIDs novos e geometria exacta; `listDisplays` e o restauro por perfil foram verificados em KWin real num único ecrã físico (`eDP-1`), e o protocolo foi sondado num KWin virtual com dois ecrãs. **Dois monitores físicos, escala mista e `outputSerial` não vazio não foram validados**. Os atalhos globais por contexto são gravados com `KF6::GlobalAccel` e activam sempre pelo diálogo de confirmação; cada contexto tem um menu de acções rápidas. Há uma CLI e exemplos para autores de manifestos de plugins, que continuam **declarativos** (nenhum código é executado). Não há suporte validado para outros compositores, carregamento de código nativo de plugins, sincronização remota nem telemetria. A Fase 7 acrescentou adaptadores **de investigação** para Hyprland e GNOME (sem suporte reivindicado). A Phase 14 integrou o Sway com policy A1/B1/C1 e caminho POC-gated (unit-tested com IPC falso): `main.cpp` selecciona o backend Sway, mas **nenhuma capacidade Sway é anunciada em produção** sem POC real comprovado. Sem sessão Sway real nesta máquina, o comportamento de compositor permanece `unverified`. Ver `docs/ROADMAP.md`, `docs/capability-matrix.md` e ADR-0006 a ADR-0014 (inclui `docs/decisions/ADR-0011-portability.md` e `docs/decisions/ADR-0014-sway-backend.md`).
 
 ## Objectivos do produto
 
@@ -54,7 +54,8 @@ A escolha é explicada em `docs/TOOLING_AND_MCP.md` e nas decisões em `docs/dec
 - [x] Metadados AppStream, ícone, template de tradução, manifesto Flatpak (esqueleto) e CI.
 - [x] Editor visual de layouts (formulário, não canvas), perfis por saída/resolução guardados no workspace, regras do utilizador por igualdade exacta, mapeamento para áreas de trabalho virtuais e detecção de layouts incompatíveis com falha explícita (Fase 4; `unit-tested`, interface vista em Wayland real). A remoção de perfis/regras está disponível na interface e `saveLayoutDraft` grava o rascunho numa única transacção sem apagar registos ausentes do rascunho (Fase 9, Task 1). `listDisplays` e o restauro por perfil passaram a ter evidência em KWin real com um ecrã físico (Task 7). O sintoma histórico «campos escuros no tema `Light`» não se reproduziu nesta sessão; a paleta global ficou como protecção declarativa, sem mudança visual atribuível (Task 6). Ver ADR-0008 e ADR-0012.
 - [ ] Validação real com dois monitores físicos, escala mista, `outputSerial` não vazio e janelas GTK/XWayland/transitórias com perfis; restauro por perfil multi-ecrã (um ecrã verificado na Fase 9, Task 7).
-- [x] Adaptadores **de investigação** Sway/i3, Hyprland e GNOME (Fase 7): IPC documentado e testes com servidor falso; sem factory, sem movimento de janelas e sem capacidades globais anunciadas (ADR-0011).
+- [x] Sway backend integrado (Phase 14, A1/B1/C1): parsing fail-closed, identidade B1, `RUN_COMMAND` tipado sem shell/payload arbitrário, captura/restauro POC-gated com preflight C1; `unit-tested` com IPC falso. **Nenhuma capacidade Sway anunciada em produção** e compositor real `unverified` (ADR-0014).
+- [x] Adaptadores **de investigação** Hyprland e GNOME (Fase 7): IPC/contrato documentados e testados com servidor falso; sem capacidades globais anunciadas (ADR-0011).
 - [ ] Suporte validado a Sway, Hyprland e GNOME em sessão real — exige prova de conceito por compositor; nesta máquina só existe Plasma Wayland.
 - [ ] Carregamento/execução de plugins nativos (a API continua declarativa; exige nova decisão de segurança).
 - [ ] Validação de conflito real de atalho entre processos na sessão live e de alterações feitas no kcm do Plasma enquanto a app corre. Desde a Fase 11 a app espelha os sinais `yourShortcutGotChanged`/`yourShortcutsChanged` do KGlobalAccel sem polling nem escrita no daemon (ADR-0013); o espelho foi observado em KWin isolado com `setForeignShortcut` (`virtual`), mas dentro do processo GUI e no kcm da sessão live continua `unverified`.
@@ -205,19 +206,19 @@ de atalho entre processos nem de execução de plugins. Decisões e limitações
 `docs/decisions/ADR-0010-extensibility.md`.
 
 A Fase 7 fechou em 2026-11-28 com código e testes de investigação, **sem POC real**: Sway/i3 e
-Hyprland leem IPC documentado (`i3-ipc` e comandos `hyprctl -j` sobre socket local) e devolvem
-`Unsupported` para captura/restauro; o adaptador GNOME devolve `Unsupported` em todas as operações.
-`ctest --preset dev` e `ctest --preset release` passaram **21/21** (15,34 s e 15,15 s);
-`git clang-format --diff HEAD`, `clang-tidy`/`clazy-standalone` (26 ficheiros, compile DB filtrada,
-0 erros), `qmllint -E` e os validadores `appstreamcli`/`desktop-file-validate`/`msgfmt` correram
-sem erros. Comandos e saídas em `docs/TESTING.md` e `docs/evidence/phase7-final-qa.log`. Os quatro
-graus de evidência mantêm-se: os testes com servidor IPC falso são `unit-tested`, **não** prova de
-compositor; nenhuma sessão Sway/Hyprland/GNOME foi executada (`unverified`). Decisões, fontes IPC
-confirmadas e próximos passos de POC em `docs/decisions/ADR-0011-portability.md`. A Fase 8
-(lançamento) tem trabalho de preparação concluído neste ramo — auditoria de dependências, upgrade
-v1→v6, guia/notas/política e processo de release (`docs/RELEASE_PROCESS.md`) — mas a
-**publicação** continua bloqueada até existir POC real por compositor e confirmação de
-identidade/domínio. Nada disto reivindica suporte a GNOME/Sway/Hyprland.
+Hyprland liam IPC documentado e o adaptador GNOME devolvia `Unsupported`. `ctest --preset dev` e
+`ctest --preset release` passaram **21/21** (15,34 s e 15,15 s) naquela fase. Os testes com servidor
+IPC falso são `unit-tested`, **não** prova de compositor; nenhuma sessão Sway/Hyprland/GNOME foi
+executada (`unverified`). Decisões em `docs/decisions/ADR-0011-portability.md`.
+
+A Phase 14 (2026-12-02) evoluiu o Sway para integração POC-gated A1/B1/C1: parsing fail-closed,
+identidade B1, `SwayCommandBuilder` tipado sem shell/payload arbitrário, preflight C1
+tudo-ou-nada e selecção em `main.cpp`. A policy A1 mantém **nenhuma capacidade Sway anunciada em
+produção**; captura/restauro real em compositor Sway permanecem `unverified` nesta máquina
+(`SWAYSOCK` ausente, `sway`/`swaymsg` não instalados). Validação docs-only desta task:
+`ctest --preset dev -R "sway-backend|compositor-backends|activation-service|window-protocol" --output-on-failure`
+passou **4/4**. Decisão em `docs/decisions/ADR-0014-sway-backend.md`; evidência em
+`docs/evidence/phase14-sway-backend.md`. Nada disto reivindica suporte Sway completo.
 
 A Fase 8 fechou a preparação em 2026-11-28 com QA final real: `cmake --preset dev` + build +
 `ctest --preset dev --output-on-failure` (**21/21**, 16,87 s) e o equivalente `release`
