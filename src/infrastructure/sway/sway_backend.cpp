@@ -210,13 +210,15 @@ void collectWindows(const QJsonObject& node, int desktop, int screen, const QStr
     } else if (type == QStringLiteral("workspace")) {
         const QJsonValue numValue = node.value(QStringLiteral("num"));
         if (numValue.isDouble()) {
-            const auto number = readRoundedInt(numValue, -1, 1000000);
-            if (!number.has_value()) {
+            const auto numNumber = readFiniteNumber(numValue);
+            if (!numNumber.has_value() || *numNumber != std::floor(*numNumber) ||
+                *numNumber < -1.0 || *numNumber > 1000000.0) {
                 invalidWorkspace = true;
                 return;
             }
-            if (*number >= 0) {
-                nextDesktop = *number;
+            const int number = static_cast<int>(*numNumber);
+            if (number >= 0) {
+                nextDesktop = number;
             }
         }
         const QString workspaceOutput = node.value(QStringLiteral("output")).toString();
@@ -363,8 +365,41 @@ QList<DisplayInfo> parseDisplays(const QByteArray& payload, QString* error) {
             setError(error, QStringLiteral("nome de output Sway inválido"));
             return {};
         }
-        // Sem POC da identidade do monitor, serial fica vazio: outputName identifica a saída.
-        const QJsonObject rect = object.value(QStringLiteral("rect")).toObject();
+        // A1: serial nunca inventado; identity serial not protocol-proven for persistence.
+        display.serialNumber.clear();
+        const QJsonValue activeValue = object.value(QStringLiteral("active"));
+        if (!activeValue.isBool()) {
+            setError(error, QStringLiteral("campo active de output Sway inválido"));
+            return {};
+        }
+        const QJsonValue makeValue = object.value(QStringLiteral("make"));
+        if (!makeValue.isString() || makeValue.toString().size() > kMaxTextBytes) {
+            setError(error, QStringLiteral("campo make de output Sway inválido"));
+            return {};
+        }
+        const QJsonValue modelValue = object.value(QStringLiteral("model"));
+        if (!modelValue.isString() || modelValue.toString().size() > kMaxTextBytes) {
+            setError(error, QStringLiteral("campo model de output Sway inválido"));
+            return {};
+        }
+        const QJsonValue serialValue = object.value(QStringLiteral("serial"));
+        if (!serialValue.isUndefined() && !serialValue.isNull() &&
+            (!serialValue.isString() || serialValue.toString().size() > kMaxTextBytes)) {
+            setError(error, QStringLiteral("campo serial de output Sway inválido"));
+            return {};
+        }
+        const QJsonValue currentWs = object.value(QStringLiteral("current_workspace"));
+        if (!currentWs.isNull() &&
+            (!currentWs.isString() || currentWs.toString().size() > kMaxTextBytes)) {
+            setError(error, QStringLiteral("campo current_workspace de output Sway inválido"));
+            return {};
+        }
+        const QJsonValue rectValue = object.value(QStringLiteral("rect"));
+        if (!rectValue.isObject()) {
+            setError(error, QStringLiteral("geometria de output Sway inválida"));
+            return {};
+        }
+        const QJsonObject rect = rectValue.toObject();
         const auto width = readRoundedInt(rect.value(QStringLiteral("width")), 1, 1000000);
         const auto height = readRoundedInt(rect.value(QStringLiteral("height")), 1, 1000000);
         if (!width.has_value() || !height.has_value()) {
@@ -373,8 +408,12 @@ QList<DisplayInfo> parseDisplays(const QByteArray& payload, QString* error) {
         }
         display.width = *width;
         display.height = *height;
-        const double scale = object.value(QStringLiteral("scale")).toDouble();
-        display.scale = (scale > 0.0 && scale <= 100.0 && std::isfinite(scale)) ? scale : 1.0;
+        const auto scale = readFiniteNumber(object.value(QStringLiteral("scale")));
+        if (!scale.has_value() || *scale <= 0.0 || *scale > 100.0) {
+            setError(error, QStringLiteral("escala de output Sway inválida"));
+            return {};
+        }
+        display.scale = *scale;
         displays.append(display);
     }
     return displays;
@@ -397,9 +436,29 @@ bool countWorkspaces(const QByteArray& payload, QList<DisplayInfo>& displays, QS
             setError(error, QStringLiteral("workspace Sway inválida"));
             return false;
         }
+        const QJsonObject object = value.toObject();
+        const auto numNumber = readFiniteNumber(object.value(QStringLiteral("num")));
+        if (!numNumber.has_value() || *numNumber != std::floor(*numNumber) || *numNumber < -1.0 ||
+            *numNumber > 1000000.0) {
+            setError(error, QStringLiteral("número de workspace Sway inválido"));
+            return false;
+        }
+        QString name;
+        if (!textOf(object.value(QStringLiteral("name")), name)) {
+            setError(error, QStringLiteral("nome de workspace Sway inválido"));
+            return false;
+        }
         QString output;
-        if (!textOf(value.toObject().value(QStringLiteral("output")), output)) {
+        if (!textOf(object.value(QStringLiteral("output")), output)) {
             setError(error, QStringLiteral("output de workspace Sway inválido"));
+            return false;
+        }
+        if (!object.value(QStringLiteral("visible")).isBool()) {
+            setError(error, QStringLiteral("campo visible de workspace Sway inválido"));
+            return false;
+        }
+        if (!object.value(QStringLiteral("focused")).isBool()) {
+            setError(error, QStringLiteral("campo focused de workspace Sway inválido"));
             return false;
         }
         for (DisplayInfo& display : displays) {

@@ -172,13 +172,15 @@ const QByteArray kTree = R"({
   ]}
 )";
 const QByteArray kOutputs = R"([
-  {"name":"DP-1","serial":"ABC123","rect":{"x":0,"y":0,"width":1920,"height":1080},"scale":2.0},
-  {"name":"HDMI-A-1","serial":"DEF456","rect":{"x":1920,"y":0,"width":1280,"height":720},"scale":1.0}
+  {"name":"DP-1","active":true,"make":"Dell","model":"U2720Q","serial":"ABC123",
+   "rect":{"x":0,"y":0,"width":1920,"height":1080},"scale":2.0,"current_workspace":"1"},
+  {"name":"HDMI-A-1","active":false,"make":"Samsung","model":"S24","serial":"DEF456",
+   "rect":{"x":1920,"y":0,"width":1280,"height":720},"scale":1.0,"current_workspace":"2"}
 ])";
 const QByteArray kWorkspaces = R"([
-  {"id":100,"num":1,"name":"1","output":"DP-1"},
-  {"id":101,"num":2,"name":"2","output":"HDMI-A-1"},
-  {"id":102,"num":3,"name":"3","output":"DP-1"}
+  {"id":100,"num":1,"name":"1","output":"DP-1","visible":true,"focused":true},
+  {"id":101,"num":2,"name":"2","output":"HDMI-A-1","visible":false,"focused":false},
+  {"id":102,"num":3,"name":"3","output":"DP-1","visible":false,"focused":false}
 ])";
 
 QByteArray treeWithWindowId(const QByteArray& id) {
@@ -257,6 +259,11 @@ class SwayBackendTest final : public QObject {
     void excludesNodesWithoutUsefulAppIdentity();
     void mapsPidAndKeepsConIdSessionOnly();
     void excludesPartialXwaylandIdentityWithoutB1AppId();
+    void mapsOutputsWithProtocolFieldsAndNoInventedSerial();
+    void rejectsInvalidOutputFields();
+    void countsWorkspacesStrictlyPerOutput();
+    void rejectsInvalidWorkspaceFields();
+    void handlesUnexpectedOutputAndWorkspaceValuesWithoutCrash();
 
   private:
     CapabilityStatus initialize(SwayBackend& backend);
@@ -439,7 +446,12 @@ void SwayBackendTest::rejectsInvalidOutputsJson() {
     QVERIFY(result.displays.isEmpty());
     QVERIFY(!result.message.isEmpty());
 
-    m_server.setResponse(kGetOutputs, QByteArrayLiteral("[{\"name\":\"DP-1\"},7]"));
+    m_server.setResponse(
+        kGetOutputs,
+        QByteArrayLiteral(
+            "[{\"name\":\"DP-1\",\"active\":true,\"make\":\"D\",\"model\":\"M\",\"serial\":\"S\","
+            "\"rect\":{\"x\":0,\"y\":0,\"width\":1920,\"height\":1080},\"scale\":1.0,"
+            "\"current_workspace\":\"1\"},7]"));
     result = listDisplays(backend);
     QCOMPARE(result.status, CapabilityStatus::Failed);
     QVERIFY(result.message.contains(QStringLiteral("output")));
@@ -449,17 +461,22 @@ void SwayBackendTest::rejectsInvalidOutputsJson() {
     QCOMPARE(result.status, CapabilityStatus::Failed);
     QVERIFY(result.message.contains(QStringLiteral("nome")));
 
-    for (const QByteArray& invalid : {
-             QByteArrayLiteral(
-                 "[{\"name\":\"DP-1\",\"rect\":{\"x\":0,\"y\":0,\"width\":0,\"height\":1080}}]"),
-             QByteArrayLiteral(
-                 "[{\"name\":\"DP-1\",\"rect\":{\"x\":0,\"y\":0,\"width\":-1,\"height\":1080}}]"),
-             QByteArrayLiteral("[{\"name\":\"DP-1\",\"rect\":{\"x\":0,\"y\":0,\"width\":\"1920\","
-                               "\"height\":1080}}]"),
-             QByteArrayLiteral("[{\"name\":\"DP-1\",\"rect\":{\"x\":0,\"y\":0,\"width\":2000000,"
-                               "\"height\":1080}}]"),
-             QByteArrayLiteral("[{\"name\":\"DP-1\",\"rect\":{\"x\":0,\"y\":0,\"height\":1080}}]"),
-         }) {
+    const QByteArray base =
+        QByteArrayLiteral("\"name\":\"DP-1\",\"active\":true,\"make\":\"D\",\"model\":\"M\","
+                          "\"serial\":\"S\",\"scale\":1.0,\"current_workspace\":\"1\"");
+    const QList<QByteArray> invalidGeometry = {
+        QByteArrayLiteral("[{") + base +
+            QByteArrayLiteral(",\"rect\":{\"x\":0,\"y\":0,\"width\":0,\"height\":1080}}]"),
+        QByteArrayLiteral("[{") + base +
+            QByteArrayLiteral(",\"rect\":{\"x\":0,\"y\":0,\"width\":-1,\"height\":1080}}]"),
+        QByteArrayLiteral("[{") + base +
+            QByteArrayLiteral(",\"rect\":{\"x\":0,\"y\":0,\"width\":\"1920\",\"height\":1080}}]"),
+        QByteArrayLiteral("[{") + base +
+            QByteArrayLiteral(",\"rect\":{\"x\":0,\"y\":0,\"width\":2000000,\"height\":1080}}]"),
+        QByteArrayLiteral("[{") + base +
+            QByteArrayLiteral(",\"rect\":{\"x\":0,\"y\":0,\"height\":1080}}]"),
+    };
+    for (const QByteArray& invalid : invalidGeometry) {
         m_server.setResponse(kGetOutputs, invalid);
         result = listDisplays(backend);
         QCOMPARE(result.status, CapabilityStatus::Failed);
@@ -471,7 +488,9 @@ void SwayBackendTest::rejectsInvalidOutputsJson() {
     m_server.setResponse(
         kGetOutputs,
         QByteArrayLiteral(
-            "[{\"name\":\"DP-1\",\"rect\":{\"x\":0,\"y\":0,\"width\":1e309,\"height\":1080}}]"));
+            "[{\"name\":\"DP-1\",\"active\":true,\"make\":\"D\",\"model\":\"M\",\"serial\":\"S\","
+            "\"rect\":{\"x\":0,\"y\":0,\"width\":1e309,\"height\":1080},\"scale\":1.0,"
+            "\"current_workspace\":\"1\"}]"));
     result = listDisplays(backend);
     QCOMPARE(result.status, CapabilityStatus::Failed);
     QVERIFY(result.displays.isEmpty());
@@ -492,8 +511,11 @@ void SwayBackendTest::rejectsInvalidWorkspacesJson() {
     QVERIFY(result.message.contains(QStringLiteral("workspace")));
 
     for (const QByteArray& invalid :
-         {QByteArrayLiteral("[{\"num\":1}]"), QByteArrayLiteral("[{\"output\":\"\"}]"),
-          QByteArrayLiteral("[{\"output\":7}]")}) {
+         {QByteArrayLiteral("[{\"num\":1,\"name\":\"1\",\"visible\":true,\"focused\":false}]"),
+          QByteArrayLiteral("[{\"num\":1,\"name\":\"1\",\"output\":\"\",\"visible\":true,"
+                            "\"focused\":false}]"),
+          QByteArrayLiteral(
+              "[{\"num\":1,\"name\":\"1\",\"output\":7,\"visible\":true,\"focused\":false}]")}) {
         m_server.setResponse(kGetWorkspaces, invalid);
         const BackendResult invalidResult = listDisplays(backend);
         QCOMPARE(invalidResult.status, CapabilityStatus::Failed);
@@ -856,6 +878,186 @@ void SwayBackendTest::excludesPartialXwaylandIdentityWithoutB1AppId() {
     QCOMPARE(instanceWithAppId.resourceClass, QString());
     QCOMPARE(instanceWithAppId.resourceName, QStringLiteral("Navigator"));
     QCOMPARE(instanceWithAppId.appId, QStringLiteral("firefox-esr"));
+}
+
+void SwayBackendTest::mapsOutputsWithProtocolFieldsAndNoInventedSerial() {
+    m_server.setResponse(
+        kGetOutputs,
+        QByteArrayLiteral(
+            "[{\"name\":\"DP-1\",\"active\":true,\"make\":\"Dell\",\"model\":\"U2720Q\","
+            "\"serial\":\"ABC123\",\"rect\":{\"x\":0,\"y\":0,\"width\":2560,\"height\":1440},"
+            "\"scale\":1.5,\"current_workspace\":\"dev\"},"
+            "{\"name\":\"HDMI-A-1\",\"active\":false,\"make\":\"\",\"model\":\"\","
+            "\"serial\":null,\"rect\":{\"x\":2560,\"y\":0,\"width\":1920,\"height\":1080},"
+            "\"scale\":1.0,\"current_workspace\":null}]"));
+    m_server.setResponse(
+        kGetWorkspaces,
+        QByteArrayLiteral("[{\"num\":1,\"name\":\"dev\",\"output\":\"DP-1\",\"visible\":true,"
+                          "\"focused\":true}]"));
+    SwayBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+    const BackendResult result = listDisplays(backend);
+    QCOMPARE(result.status, CapabilityStatus::Supported);
+    QCOMPARE(result.displays.size(), 2);
+
+    const DisplayInfo& first = result.displays.first();
+    QCOMPARE(first.name, QStringLiteral("DP-1"));
+    QVERIFY(first.serialNumber.isEmpty()); // A1: never invented from Sway serial
+    QCOMPARE(first.width, 2560);
+    QCOMPARE(first.height, 1440);
+    QCOMPARE(first.scale, 1.5);
+    QCOMPARE(first.desktopCount, 1);
+
+    const DisplayInfo& second = result.displays.at(1);
+    QCOMPARE(second.name, QStringLiteral("HDMI-A-1"));
+    QVERIFY(second.serialNumber.isEmpty());
+}
+
+void SwayBackendTest::rejectsInvalidOutputFields() {
+    SwayBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+
+    const QList<QByteArray> invalidOutputs = {
+        // scale wrong type / missing / invalid
+        QByteArrayLiteral("[{\"name\":\"DP-1\",\"active\":true,\"make\":\"D\",\"model\":\"M\","
+                          "\"serial\":\"S\",\"rect\":{\"x\":0,\"y\":0,\"width\":1920,"
+                          "\"height\":1080},\"scale\":\"2.0\",\"current_workspace\":\"1\"}]"),
+        QByteArrayLiteral("[{\"name\":\"DP-1\",\"active\":true,\"make\":\"D\",\"model\":\"M\","
+                          "\"serial\":\"S\",\"rect\":{\"x\":0,\"y\":0,\"width\":1920,"
+                          "\"height\":1080},\"current_workspace\":\"1\"}]"),
+        QByteArrayLiteral("[{\"name\":\"DP-1\",\"active\":true,\"make\":\"D\",\"model\":\"M\","
+                          "\"serial\":\"S\",\"rect\":{\"x\":0,\"y\":0,\"width\":1920,"
+                          "\"height\":1080},\"scale\":0,\"current_workspace\":\"1\"}]"),
+        QByteArrayLiteral("[{\"name\":\"DP-1\",\"active\":true,\"make\":\"D\",\"model\":\"M\","
+                          "\"serial\":\"S\",\"rect\":{\"x\":0,\"y\":0,\"width\":1920,"
+                          "\"height\":1080},\"scale\":-1,\"current_workspace\":\"1\"}]"),
+        QByteArrayLiteral("[{\"name\":\"DP-1\",\"active\":true,\"make\":\"D\",\"model\":\"M\","
+                          "\"serial\":\"S\",\"rect\":{\"x\":0,\"y\":0,\"width\":1920,"
+                          "\"height\":1080},\"scale\":NaN,\"current_workspace\":\"1\"}]"),
+        // rect wrong type / missing
+        QByteArrayLiteral("[{\"name\":\"DP-1\",\"active\":true,\"make\":\"D\",\"model\":\"M\","
+                          "\"serial\":\"S\",\"rect\":\"bad\",\"scale\":1.0,"
+                          "\"current_workspace\":\"1\"}]"),
+        QByteArrayLiteral("[{\"name\":\"DP-1\",\"active\":true,\"make\":\"D\",\"model\":\"M\","
+                          "\"serial\":\"S\",\"scale\":1.0,\"current_workspace\":\"1\"}]"),
+        // active wrong type
+        QByteArrayLiteral("[{\"name\":\"DP-1\",\"active\":\"yes\",\"make\":\"D\",\"model\":\"M\","
+                          "\"serial\":\"S\",\"rect\":{\"x\":0,\"y\":0,\"width\":1920,"
+                          "\"height\":1080},\"scale\":1.0,\"current_workspace\":\"1\"}]"),
+        // make/model wrong type
+        QByteArrayLiteral("[{\"name\":\"DP-1\",\"active\":true,\"make\":1,\"model\":\"M\","
+                          "\"serial\":\"S\",\"rect\":{\"x\":0,\"y\":0,\"width\":1920,"
+                          "\"height\":1080},\"scale\":1.0,\"current_workspace\":\"1\"}]"),
+        QByteArrayLiteral("[{\"name\":\"DP-1\",\"active\":true,\"make\":\"D\",\"model\":false,"
+                          "\"serial\":\"S\",\"rect\":{\"x\":0,\"y\":0,\"width\":1920,"
+                          "\"height\":1080},\"scale\":1.0,\"current_workspace\":\"1\"}]"),
+        // current_workspace wrong type
+        QByteArrayLiteral("[{\"name\":\"DP-1\",\"active\":true,\"make\":\"D\",\"model\":\"M\","
+                          "\"serial\":\"S\",\"rect\":{\"x\":0,\"y\":0,\"width\":1920,"
+                          "\"height\":1080},\"scale\":1.0,\"current_workspace\":1}]"),
+    };
+
+    for (const QByteArray& invalid : invalidOutputs) {
+        m_server.setResponse(kGetOutputs, invalid);
+        const BackendResult result = listDisplays(backend);
+        QCOMPARE(result.status, CapabilityStatus::Failed);
+        QVERIFY(result.displays.isEmpty());
+        QVERIFY2(!result.message.isEmpty(), invalid.constData());
+    }
+}
+
+void SwayBackendTest::countsWorkspacesStrictlyPerOutput() {
+    m_server.setResponse(
+        kGetOutputs,
+        QByteArrayLiteral(
+            "[{\"name\":\"DP-1\",\"active\":true,\"make\":\"D\",\"model\":\"M\",\"serial\":\"S\","
+            "\"rect\":{\"x\":0,\"y\":0,\"width\":1920,\"height\":1080},\"scale\":1.0,"
+            "\"current_workspace\":\"1\"},"
+            "{\"name\":\"HDMI-A-1\",\"active\":true,\"make\":\"D\",\"model\":\"M\",\"serial\":"
+            "\"S\","
+            "\"rect\":{\"x\":1920,\"y\":0,\"width\":1280,\"height\":720},\"scale\":1.0,"
+            "\"current_workspace\":\"2\"}]"));
+    m_server.setResponse(
+        kGetWorkspaces,
+        QByteArrayLiteral(
+            "[{\"num\":1,\"name\":\"1\",\"output\":\"DP-1\",\"visible\":true,\"focused\":true},"
+            "{\"num\":2,\"name\":\"2\",\"output\":\"HDMI-A-1\",\"visible\":true,\"focused\":false},"
+            "{\"num\":3,\"name\":\"3\",\"output\":\"DP-1\",\"visible\":false,\"focused\":false},"
+            "{\"num\":-1,\"name\":\"__i3_scratch\",\"output\":\"DP-1\",\"visible\":false,"
+            "\"focused\":false}]"));
+    SwayBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+    const BackendResult result = listDisplays(backend);
+    QCOMPARE(result.status, CapabilityStatus::Supported);
+    QCOMPARE(result.displays.size(), 2);
+    QCOMPARE(result.displays.first().desktopCount, 3); // includes scratch on DP-1
+    QCOMPARE(result.displays.at(1).desktopCount, 1);
+}
+
+void SwayBackendTest::rejectsInvalidWorkspaceFields() {
+    SwayBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+
+    const QList<QByteArray> invalidWorkspaces = {
+        QByteArrayLiteral("[{\"num\":\"1\",\"name\":\"1\",\"output\":\"DP-1\",\"visible\":true,"
+                          "\"focused\":true}]"),
+        QByteArrayLiteral("[{\"name\":\"1\",\"output\":\"DP-1\",\"visible\":true,"
+                          "\"focused\":true}]"),
+        QByteArrayLiteral("[{\"num\":1,\"name\":1,\"output\":\"DP-1\",\"visible\":true,"
+                          "\"focused\":true}]"),
+        QByteArrayLiteral("[{\"num\":1,\"output\":\"DP-1\",\"visible\":true,\"focused\":true}]"),
+        QByteArrayLiteral("[{\"num\":1,\"name\":\"1\",\"output\":\"DP-1\",\"visible\":\"true\","
+                          "\"focused\":true}]"),
+        QByteArrayLiteral("[{\"num\":1,\"name\":\"1\",\"output\":\"DP-1\",\"visible\":true,"
+                          "\"focused\":1}]"),
+        QByteArrayLiteral("[{\"num\":1.5,\"name\":\"1\",\"output\":\"DP-1\",\"visible\":true,"
+                          "\"focused\":true}]"),
+    };
+
+    for (const QByteArray& invalid : invalidWorkspaces) {
+        m_server.setResponse(kGetWorkspaces, invalid);
+        const BackendResult result = listDisplays(backend);
+        QCOMPARE(result.status, CapabilityStatus::Failed);
+        QVERIFY(result.displays.isEmpty());
+        QVERIFY2(!result.message.isEmpty(), invalid.constData());
+    }
+}
+
+void SwayBackendTest::handlesUnexpectedOutputAndWorkspaceValuesWithoutCrash() {
+    SwayBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+
+    // Unexpected extra fields and unusual but valid values should not crash.
+    m_server.setResponse(
+        kGetOutputs,
+        QByteArrayLiteral(
+            "[{\"name\":\"DP-1\",\"active\":true,\"make\":\"D\",\"model\":\"M\",\"serial\":12345,"
+            "\"rect\":{\"x\":0,\"y\":0,\"width\":1920,\"height\":1080,\"extra\":\"ignored\"},"
+            "\"scale\":1.0,\"current_workspace\":\"1\",\"unknown_field\":[1,2,3],"
+            "\"modes\":null}]"));
+    m_server.setResponse(
+        kGetWorkspaces,
+        QByteArrayLiteral(
+            "[{\"num\":1,\"name\":\"1\",\"output\":\"DP-1\",\"visible\":true,\"focused\":false,"
+            "\"urgent\":false,\"representation\":\"H[]\",\"extra\":{}}]"));
+    BackendResult result = listDisplays(backend);
+    // Must not crash; either accept with strict validation of known required fields or fail-closed.
+    QVERIFY(result.status == CapabilityStatus::Supported ||
+            result.status == CapabilityStatus::Failed);
+    if (result.status == CapabilityStatus::Supported) {
+        QCOMPARE(result.displays.size(), 1);
+        QVERIFY(result.displays.first().serialNumber.isEmpty());
+    }
+
+    // Unexpected top-level/value shapes in items should fail cleanly, not crash.
+    m_server.setResponse(kGetOutputs, QByteArrayLiteral("[null]"));
+    result = listDisplays(backend);
+    QCOMPARE(result.status, CapabilityStatus::Failed);
+
+    m_server.setResponse(kGetWorkspaces, QByteArrayLiteral("[null]"));
+    m_server.setResponse(kGetOutputs, QByteArray(kOutputs));
+    result = listDisplays(backend);
+    QCOMPARE(result.status, CapabilityStatus::Failed);
 }
 
 QTEST_MAIN(SwayBackendTest)
