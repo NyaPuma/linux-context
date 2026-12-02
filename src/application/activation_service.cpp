@@ -867,12 +867,13 @@ void ActivationService::restoreProfileWorkspace(const QString& workspaceId,
 }
 
 void ActivationService::refreshBackendStatus() {
-    const QSet<Capability> validated = CompositorBackends::capabilities(m_compositor);
-    m_backendId = validated.isEmpty() ? compositorName(m_compositor)
+    // A1: apenas capacidades anunciáveis/validadas pela policy podem ser expostas.
+    const QSet<Capability> announced = CompositorBackends::capabilities(m_compositor);
+    m_backendId = announced.isEmpty() ? compositorName(m_compositor)
                                       : (m_backend == nullptr ? QStringLiteral("indisponível")
                                                               : m_backend->backendId());
     setBackendState(QStringLiteral("checking"), {}, {});
-    if (validated.isEmpty()) {
+    if (announced.isEmpty()) {
         // Sem backend validado não se inicia qualquer acção de janela.
         setBackendState(
             QStringLiteral("unsupported"),
@@ -888,13 +889,14 @@ void ActivationService::refreshBackendStatus() {
         return;
     }
     QPointer<ActivationService> guard(this);
-    m_backend->initialize([guard, this, validated](CapabilityStatus status) {
+    m_backend->initialize([guard, this, announced](CapabilityStatus status) {
         if (!guard) {
             return;
         }
         QVariantList entries;
+        // Intersecção explícita: backend->capabilities() nunca promove sozinho.
         const QSet<Capability> supported = status == CapabilityStatus::Supported
-                                               ? m_backend->capabilities() & validated
+                                               ? m_backend->capabilities() & announced
                                                : QSet<Capability>{};
         for (Capability capability : kKnownCapabilities) {
             entries.append(

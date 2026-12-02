@@ -384,6 +384,7 @@ class ActivationServiceTest final : public QObject {
     void previewShowsResolvedCommand();
     void previewStatusDistinguishesEmptyReadyAndError();
     void backendStatusReflectsRealProbe();
+    void swayBackendCapabilitiesNotAnnouncedWithoutA1Evidence();
     void missingApplicationAndInvalidExec();
     void fieldCodesPreservePathsAndArguments();
     void substitutedValuesCannotReintroduceShellOrTraversalAtLaunch();
@@ -604,6 +605,40 @@ void ActivationServiceTest::backendStatusReflectsRealProbe() {
     QVERIFY(unproven.backendCapabilities().isEmpty());
     QVERIFY(unproven.backendMessage().contains(QStringLiteral("por validar")));
     QCOMPARE(unvalidatedBackend.initializeCount, 0);
+}
+
+void ActivationServiceTest::swayBackendCapabilitiesNotAnnouncedWithoutA1Evidence() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+
+    WorkspaceRepository repository(temporaryDirectory.filePath(QStringLiteral("test.sqlite3")));
+    QString error;
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+
+    FakeLauncher fake;
+    FakeWindowBackend backend;
+    backend.m_capabilities = {Capability::EnumerateWindows, Capability::MoveResizeWindows,
+                              Capability::SwitchVirtualDesktop,
+                              Capability::MoveWindowBetweenDesktops, Capability::IdentifyDisplays};
+    ActivationService service(&repository, &fake, &backend);
+    service.setCompositor(Compositor::Sway);
+    service.refreshBackendStatus();
+
+    // A1: Sway sem POC real validado não anuncia capacidades, mesmo que o backend as reporte.
+    QCOMPARE(service.backendStatus(), QStringLiteral("unsupported"));
+    QVERIFY(service.backendCapabilities().isEmpty());
+    QVERIFY2(service.backendMessage().contains(QStringLiteral("por validar")),
+             qPrintable(service.backendMessage()));
+    QCOMPARE(backend.initializeCount, 0);
+
+    service.captureWorkspaceLayout(QStringLiteral("ws-1"));
+    QVERIFY2(service.layoutStatus().contains(QStringLiteral("Falha ao capturar")),
+             qPrintable(service.layoutStatus()));
+    QCOMPARE(backend.captureCount, 0);
+    service.restoreWorkspaceLayout(QStringLiteral("ws-1"));
+    QVERIFY2(service.layoutStatus().contains(QStringLiteral("Falha ao repor janelas")),
+             qPrintable(service.layoutStatus()));
+    QCOMPARE(backend.restoreCount, 0);
 }
 
 void ActivationServiceTest::missingApplicationAndInvalidExec() {

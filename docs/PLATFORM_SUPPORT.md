@@ -9,7 +9,7 @@ Linux é a única plataforma-alvo, mas não existe uma API universal de gestão 
 | KDE Plasma 6 / Wayland | 1 | KWin Script + protocolo `org.linuxcontext.kwin.v2` + D-Bus de sessão | Backend validado em sessão real; capacidades em `docs/capability-matrix.md` |
 | KDE Plasma / X11 | 2 | APIs KDE/X11 existentes, se justificadas | Detectável; sem backend validado (por validar) |
 | GNOME / Wayland | 3 | Extensão GNOME e APIs/portais suportados | Detectável; adaptador `Unsupported`; sem prova de conceito (por validar) |
-| Sway | 4 | IPC do Sway | Detectável; adaptador de investigação somente leitura; sem POC (por validar) |
+| Sway | 4 | IPC do Sway (i3-ipc) | Detectável; backend integrado com policy A1/POC-gated (unit-tested com IPC falso). **Sem capacidade anunciada em produção** e sem POC real (por validar). |
 | Hyprland | 4 | IPC/socket do Hyprland | Detectável; adaptador de investigação somente leitura; sem POC (por validar) |
 | Outros wlroots | 5 | Só quando existir interface suportável | Não detectados de forma fiável (`Unknown`) |
 
@@ -146,7 +146,6 @@ Cada adaptador deve passar por uma fase de investigação e prova de conceito. N
 
 | Ambiente | O que existe agora | O que **não** existe |
 |---|---|---|
-| Sway/i3 | Leitura de `$SWAYSOCK` com framing `i3-ipc` documentado: `GET_VERSION`, `GET_TREE`, `GET_OUTPUTS`, `GET_WORKSPACES`; capacidades de enumeração/identificação apenas no adaptador | Nenhum `RUN_COMMAND`, nenhum movimento, nenhuma sessão Sway real, nenhuma capacidade na matriz global |
 | Hyprland | Leitura do socket local sob `$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/` com `j/version`, `j/clients`, `j/monitors`, `j/workspaces`; parse fail-closed | Nenhum `dispatch`, nenhuma sessão Hyprland real, nenhuma capacidade global |
 | GNOME | Adaptador `gnome-unsupported`: todas as operações devolvem `Unsupported` com explicação; sem `QtDBus` e sem chamadas assíncronas | Nenhuma extensão do Shell, nenhum D-Bus espião observado, nenhuma sessão GNOME real |
 
@@ -156,10 +155,23 @@ Fontes primárias **confirmadas nesta sessão (2026-11-28)**: i3/IPC em
 <https://raw.githubusercontent.com/hyprwm/Hyprland/main/docs/hyprctl.1.rst>. A sintaxe de
 `dispatch` na versão actual usa expressões Lua, pelo que qualquer escrita futura exige POC.
 
-Os três adaptadores são independentes e não são seleccionados em produção; a aplicação continua a
-mostrar «sem backend validado — capacidades por validar» para GNOME, Sway, Hyprland e `Unknown`.
-Os testes usam servidores IPC falsos (`unit-tested`) e **não** substituem execução em sessão real
-(`unverified`). A matriz por compositor/versão/capacidade e o próximo passo de POC de cada linha
-estão em `docs/capability-matrix.md`; decisões, IDs apenas de sessão e limitações em
-`docs/decisions/ADR-0011-portability.md`. A Fase 8 só deve ser considerada após POC real por
-compositor.
+Hyprland e GNOME permanecem independentes e não são seleccionados em produção com capacidades
+anunciadas; a aplicação continua a mostrar «sem backend validado — capacidades por validar» quando
+não há policy validada.
+
+## Phase 14 — Sway backend (POC-gated, A1/B1/C1)
+
+O Sway passou de investigação read-only para integração POC-gated, **sem reivindicar suporte
+completo**. `main.cpp` selecciona `SwayBackend` quando o compositor detectado é `Sway`; a policy A1
+em `CompositorBackends` mantém **nenhuma capacidade anunciada em produção** até haver POC real com
+evidência. O backend inclui parsing fail-closed, identidade B1 (`app_id` primário; XWayland via
+`window_properties.class/instance`; `con_id`/PID nunca persistidos), `SwayCommandBuilder` tipado
+sem shell/payload arbitrário, e captura/restauro POC-gated com preflight C1 tudo-ou-nada antes do
+primeiro `RUN_COMMAND` (falha após envio reportada como parcial, sem rollback).
+
+Evidência: `unit-tested` com IPC falso (`tst_sway_backend`, `tst_compositor_backends`,
+`activation-service`/`window-protocol` relevantes). **Compositor Sway real: `unverified` nesta
+máquina** (`SWAYSOCK` ausente, `sway`/`swaymsg` não instalados; ver
+`docs/evidence/phase14-sway-environment.md` e `docs/evidence/phase14-sway-backend.md`). Decisão em
+`docs/decisions/ADR-0014-sway-backend.md`. A próxima fase só deve anunciar capacidades após POC real
+por compositor.

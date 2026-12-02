@@ -4,7 +4,7 @@
 #include <QString>
 
 class Database final {
-public:
+  public:
     explicit Database(const QString& databasePath);
     ~Database();
 
@@ -17,12 +17,12 @@ public:
     [[nodiscard]] QSqlDatabase database() const;
     [[nodiscard]] QString path() const;
 
-private:
-  [[nodiscard]] bool runMigration(int version, QString* error);
-  void restrictFilePermissions();
+  private:
+    [[nodiscard]] bool runMigration(int version, QString* error);
+    void restrictFilePermissions();
 
-  QString m_path;
-  QString m_connectionName;
-  QSqlDatabase m_database;
-  bool m_initialized = false;
+    QString m_path;
+    QString m_connectionName;
+    QSqlDatabase m_database;
+    bool m_initialized = false;
 };

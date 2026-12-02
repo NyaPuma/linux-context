@@ -1778,3 +1778,58 @@ proporcionais ao conteúdo disponível quando há espaço suficiente e larguras 
 estreitas. O teste QuickTest `qml-navigation` passou após validar os itens injectados no menu de
 acções rápidas e abrir/remover o contexto por invocações reais do diálogo. O teste foi executado
 no container Arch com Qt 6.12.1: **1/1**, `100% tests passed`.
+
+## Phase 14 — Sway backend (POC-gated, A1/B1/C1, 2026-12-02)
+
+Alterações de código C++/testes nas Tasks 1-6; Task 7 é documentação/evidência. Graus de evidência
+ADR-0007 mantidos: servidor IPC falso é `unit-tested`, **não** prova de compositor real.
+
+### Comandos executados (Task 7, docs-only)
+
+```bash
+git diff --check
+ctest --preset dev -R "sway-backend|compositor-backends|activation-service|window-protocol" --output-on-failure
+```
+
+Resultados reais nesta árvore:
+
+```text
+ctest --preset dev -R "sway-backend|compositor-backends|activation-service|window-protocol" --output-on-failure
+Test project /home/puma/.local/share/opencode/worktree/c6eb2c/phase14-sway-backend/build/dev
+    Start  6: activation-service
+1/4 Test  #6: activation-service ...............   Passed    0.79 sec
+    Start  7: window-protocol
+2/4 Test  #7: window-protocol ..................   Passed    0.73 sec
+    Start 13: compositor-backends
+3/4 Test #13: compositor-backends ..............   Passed    0.01 sec
+    Start 21: sway-backend
+4/4 Test #21: sway-backend .....................   Passed    9.34 sec
+
+100% tests passed out of 4
+Total Test time (real) =  10.87 sec
+```
+
+`git diff --check`: limpo após as edições de documentação (verificado antes do commit desta task).
+
+### Cobertura Phase 14 (unit-tested, IPC falso)
+
+- Parsing Sway fail-closed: geometria/numéricos finitos, `qRound`, limites, sem truncamento
+  silencioso; outputs/workspaces/workspace num validados.
+- Identidade B1: `app_id` primário; XWayland via `window_properties.class/instance`; transientes/
+  sinais insuficientes excluídos; `con_id`/PID apenas sessão.
+- `SwayCommandBuilder`: `RUN_COMMAND` tipado, allowlist de nomes, limites de geometria, sem shell/
+  payload arbitrário; overloads com inventário pré-validado.
+- C1 POC-gated: captura/restauro `Unsupported` sem POC; com seam de teste, preflight tudo-ou-nada
+  antes do primeiro `RUN_COMMAND`; falha após envio reportada como parcial, sem rollback.
+- A1 policy: `CompositorBackends` mantém Sway sem capacidades anunciadas; `ActivationService`
+  intersecciona com policy; `main.cpp` selecciona `SwayBackend` para `Compositor::Sway`.
+
+### Limitações / não verificado
+
+- **Sem sessão Sway real nesta máquina**: `SWAYSOCK` ausente, `sway`/`swaymsg` não instalados
+  (`docs/evidence/phase14-sway-environment.md`). Comportamento de compositor Sway real, versão
+  Sway, semântica real de `RUN_COMMAND`, XWayland/Wayland real, topologia dinâmica e escala mista
+  permanecem `unverified`.
+- **Produção não anunciada**: A1 mantém capacidades Sway vazias; nenhum suporte Sway completo é
+  reivindicado.
+- Fake IPC valida protocolo/contratos implementados; não substitui POC em sessão real.
