@@ -10,10 +10,12 @@
 #include <QTemporaryDir>
 #include <QTest>
 #include <cmath>
+#include <limits>
 #include <utility>
 
 namespace {
 
+constexpr quint32 kRunCommand = 0;
 constexpr quint32 kGetWorkspaces = 1;
 constexpr quint32 kGetOutputs = 3;
 constexpr quint32 kGetTree = 4;
@@ -82,13 +84,15 @@ class FakeI3Server final : public QObject {
         m_rawResponses.clear();
         m_silent.clear();
         m_counts.clear();
+        m_payloads.clear();
     }
     [[nodiscard]] int requestCount(quint32 type) const {
         return m_counts.value(type, 0);
     }
 
-    void respond(FakeConnection* connection, quint32 type) {
+    void respond(FakeConnection* connection, quint32 type, const QByteArray& requestPayload) {
         m_counts.insert(type, requestCount(type) + 1);
+        m_payloads.insert(type, requestPayload);
         if (m_silent.contains(type)) {
             return;
         }
@@ -99,6 +103,10 @@ class FakeI3Server final : public QObject {
         const QByteArray payload = m_responses.value(
             type, QByteArrayLiteral("{\"success\":false,\"error\":\"resposta ausente\"}"));
         connection->send(frame(type, payload));
+    }
+
+    [[nodiscard]] QByteArray lastPayload(quint32 type) const {
+        return m_payloads.value(type);
     }
 
   private:
@@ -114,6 +122,7 @@ class FakeI3Server final : public QObject {
     QHash<quint32, QByteArray> m_rawResponses;
     QSet<quint32> m_silent;
     QHash<quint32, int> m_counts;
+    QHash<quint32, QByteArray> m_payloads;
     QList<FakeConnection*> m_connections;
 };
 
@@ -147,8 +156,9 @@ void FakeConnection::onReadyRead() {
         if (m_buffer.size() < 14 + static_cast<qsizetype>(length)) {
             return;
         }
+        const QByteArray requestPayload = m_buffer.mid(14, static_cast<qsizetype>(length));
         m_buffer.remove(0, 14 + static_cast<qsizetype>(length));
-        m_server->respond(this, type);
+        m_server->respond(this, type, requestPayload);
     }
 }
 
@@ -264,12 +274,22 @@ class SwayBackendTest final : public QObject {
     void countsWorkspacesStrictlyPerOutput();
     void rejectsInvalidWorkspaceFields();
     void handlesUnexpectedOutputAndWorkspaceValuesWithoutCrash();
+    void runCommandFramingAndResponseValidation();
+    void runCommandRejectsInvalidConId();
+    void runCommandRejectsInvalidNames();
+    void runCommandRejectsInvalidGeometry();
+    void runCommandBuilderProducesConfirmedSyntax();
 
   private:
     CapabilityStatus initialize(SwayBackend& backend);
     BackendResult listWindows(SwayBackend& backend);
     BackendResult listDisplays(SwayBackend& backend);
     BackendResult capture(SwayBackend& backend);
+    struct CommandResult {
+        bool ok = false;
+        QString error;
+    };
+    CommandResult runCommand(SwayBackend& backend, const QByteArray& payload);
 
     QTemporaryDir m_dir;
     FakeI3Server m_server;
@@ -328,6 +348,19 @@ BackendResult SwayBackendTest::capture(SwayBackend& backend) {
     bool done = false;
     backend.captureLayout([&result, &done](BackendResult value) {
         result = std::move(value);
+        done = true;
+    });
+    waitFor(done);
+    return result;
+}
+
+SwayBackendTest::CommandResult SwayBackendTest::runCommand(SwayBackend& backend,
+                                                           const QByteArray& payload) {
+    CommandResult result;
+    bool done = false;
+    backend.runCommand(payload, [&result, &done](bool ok, QString error) {
+        result.ok = ok;
+        result.error = std::move(error);
         done = true;
     });
     waitFor(done);
@@ -1057,6 +1090,169 @@ void SwayBackendTest::handlesUnexpectedOutputAndWorkspaceValuesWithoutCrash() {
     m_server.setResponse(kGetOutputs, QByteArray(kOutputs));
     result = listDisplays(backend);
     QCOMPARE(result.status, CapabilityStatus::Failed);
+}
+
+void SwayBackendTest::runCommandFramingAndResponseValidation() {
+    SwayBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+
+    QString error;
+    const auto payload =
+        SwayCommandBuilder::moveAbsolutePosition(QStringLiteral("1000"), 10, 20, &error);
+    QVERIFY2(payload.has_value(), qPrintable(error));
+
+    m_server.setResponse(kRunCommand, QByteArrayLiteral("[{\"success\":true}]"));
+    const CommandResult ok = runCommand(backend, *payload);
+    QVERIFY2(ok.ok, qPrintable(ok.error));
+    QCOMPARE(m_server.requestCount(kRunCommand), 1);
+    QCOMPARE(m_server.lastPayload(kRunCommand), *payload);
+
+    m_server.setResponse(kRunCommand,
+                         QByteArrayLiteral("[{\"success\":false,\"error\":\"Invalid command\"}]"));
+    const CommandResult failed = runCommand(backend, *payload);
+    QVERIFY(!failed.ok);
+    QVERIFY(!failed.error.isEmpty());
+
+    m_server.setResponse(kRunCommand, QByteArrayLiteral("not json"));
+    const CommandResult malformed = runCommand(backend, *payload);
+    QVERIFY(!malformed.ok);
+
+    m_server.setResponse(kRunCommand, QByteArrayLiteral("{\"success\":true}"));
+    const CommandResult wrongShape = runCommand(backend, *payload);
+    QVERIFY(!wrongShape.ok);
+
+    m_server.setResponse(kRunCommand, QByteArrayLiteral("[{\"ok\":true}]"));
+    const CommandResult missingSuccess = runCommand(backend, *payload);
+    QVERIFY(!missingSuccess.ok);
+
+    m_server.setResponse(kRunCommand, QByteArrayLiteral("[]"));
+    const CommandResult emptyArray = runCommand(backend, *payload);
+    QVERIFY(!emptyArray.ok);
+}
+
+void SwayBackendTest::runCommandRejectsInvalidConId() {
+    SwayBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+
+    const QStringList invalidIds = {
+        QString(),
+        QStringLiteral(""),
+        QStringLiteral("abc"),
+        QStringLiteral("-1"),
+        QStringLiteral("0"),
+        QStringLiteral("1.5"),
+        QStringLiteral("1; exit"),
+        QStringLiteral("1000\"; nop"),
+        QStringLiteral("100000000000000000000"),
+    };
+
+    for (const QString& id : invalidIds) {
+        QString error;
+        const auto cmd = SwayCommandBuilder::moveAbsolutePosition(id, 0, 0, &error);
+        QVERIFY2(!cmd.has_value(),
+                 qPrintable(QStringLiteral("con_id should be rejected: %1").arg(id)));
+        QVERIFY(!error.isEmpty());
+    }
+    QCOMPARE(m_server.requestCount(kRunCommand), 0);
+}
+
+void SwayBackendTest::runCommandRejectsInvalidNames() {
+    SwayBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+
+    const QStringList invalidNames = {
+        QString(),
+        QStringLiteral("bad;name"),
+        QStringLiteral("bad\"name"),
+        QStringLiteral("bad'name"),
+        QStringLiteral("bad\nname"),
+        QStringLiteral("bad\rname"),
+        QStringLiteral("bad\tname"),
+        QStringLiteral("bad`name"),
+        QString::fromLatin1("bad\x01name"),
+        QStringLiteral(".."),
+        QStringLiteral("bad/name"),
+    };
+
+    for (const QString& name : invalidNames) {
+        QString outputError;
+        const auto outputCmd =
+            SwayCommandBuilder::moveContainerToOutput(QStringLiteral("1000"), name, &outputError);
+        QVERIFY2(!outputCmd.has_value(),
+                 qPrintable(QStringLiteral("output should be rejected: %1").arg(name)));
+        QVERIFY(!outputError.isEmpty());
+
+        QString wsError;
+        const auto wsCmd =
+            SwayCommandBuilder::moveContainerToWorkspace(QStringLiteral("1000"), name, &wsError);
+        QVERIFY2(!wsCmd.has_value(),
+                 qPrintable(QStringLiteral("workspace should be rejected: %1").arg(name)));
+        QVERIFY(!wsError.isEmpty());
+    }
+    QCOMPARE(m_server.requestCount(kRunCommand), 0);
+}
+
+void SwayBackendTest::runCommandRejectsInvalidGeometry() {
+    SwayBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+
+    struct MoveCase {
+        int x;
+        int y;
+    };
+    const QList<MoveCase> invalidMoves = {
+        {-1000001, 0},
+        {0, -1000001},
+        {1000001, 0},
+        {0, 1000001},
+    };
+    for (const MoveCase& c : invalidMoves) {
+        QString error;
+        const auto cmd =
+            SwayCommandBuilder::moveAbsolutePosition(QStringLiteral("1000"), c.x, c.y, &error);
+        QVERIFY2(!cmd.has_value(), "invalid move position should be rejected");
+        QVERIFY(!error.isEmpty());
+    }
+
+    struct ResizeCase {
+        int w;
+        int h;
+    };
+    const QList<ResizeCase> invalidResizes = {
+        {0, 100}, {100, 0}, {-1, 100}, {100, -1}, {1000001, 100}, {100, 1000001},
+    };
+    for (const ResizeCase& c : invalidResizes) {
+        QString error;
+        const auto cmd = SwayCommandBuilder::resizeSetPx(QStringLiteral("1000"), c.w, c.h, &error);
+        QVERIFY2(!cmd.has_value(), "invalid resize geometry should be rejected");
+        QVERIFY(!error.isEmpty());
+    }
+
+    // NaN/Inf cannot be represented in the int-typed builder interface; callers must
+    // reject non-finite/out-of-range doubles before conversion. Builder bounds-checks ints.
+    QCOMPARE(m_server.requestCount(kRunCommand), 0);
+}
+
+void SwayBackendTest::runCommandBuilderProducesConfirmedSyntax() {
+    QString error;
+    const auto move =
+        SwayCommandBuilder::moveAbsolutePosition(QStringLiteral("42"), -10, 20, &error);
+    QVERIFY2(move.has_value(), qPrintable(error));
+    QCOMPARE(*move, QByteArrayLiteral("[con_id=42] move absolute position -10 px 20 px"));
+
+    const auto resize = SwayCommandBuilder::resizeSetPx(QStringLiteral("42"), 800, 600, &error);
+    QVERIFY2(resize.has_value(), qPrintable(error));
+    QCOMPARE(*resize, QByteArrayLiteral("[con_id=42] resize set width 800 px height 600 px"));
+
+    const auto toOutput = SwayCommandBuilder::moveContainerToOutput(QStringLiteral("42"),
+                                                                    QStringLiteral("DP-1"), &error);
+    QVERIFY2(toOutput.has_value(), qPrintable(error));
+    QCOMPARE(*toOutput, QByteArrayLiteral("[con_id=42] move container to output DP-1"));
+
+    const auto toWs = SwayCommandBuilder::moveContainerToWorkspace(QStringLiteral("42"),
+                                                                   QStringLiteral("3"), &error);
+    QVERIFY2(toWs.has_value(), qPrintable(error));
+    QCOMPARE(*toWs, QByteArrayLiteral("[con_id=42] move container to workspace 3"));
 }
 
 QTEST_MAIN(SwayBackendTest)

@@ -581,7 +581,7 @@ void SwayBackend::writeRequest() {
         return;
     }
     QByteArray frame("i3-ipc", 6);
-    const QByteArray payload; // pedidos GET não têm corpo
+    const QByteArray& payload = m_current->payload;
     const auto appendU32 = [&frame](quint32 value) {
         for (int shift = 0; shift < 32; shift += 8) {
             frame.append(static_cast<char>((value >> shift) & 0xffU));
@@ -631,8 +631,8 @@ void SwayBackend::pump() {
     writeRequest();
 }
 
-void SwayBackend::request(RequestType type, ResponseCallback callback) {
-    m_queue.append({type, std::move(callback)});
+void SwayBackend::request(RequestType type, ResponseCallback callback, const QByteArray& payload) {
+    m_queue.append({type, payload, std::move(callback)});
     pump();
 }
 
@@ -764,4 +764,168 @@ void SwayBackend::restoreLayout(const WindowLayout& layout,
     Q_UNUSED(layout)
     diagnostics(QStringLiteral("Sway IPC: restauro exigiria RUN_COMMAND, não implementado"),
                 std::move(callback));
+}
+
+namespace {
+
+bool setBuilderError(QString* error, const QString& message) {
+    if (error != nullptr) {
+        *error = message;
+    }
+    return false;
+}
+
+bool isSafeConId(const QString& conId) {
+    if (conId.isEmpty() || conId.size() > 20) {
+        return false;
+    }
+    for (const QChar character : conId) {
+        if (!character.isDigit()) {
+            return false;
+        }
+    }
+    if (conId.size() > 1 && conId.startsWith(QLatin1Char('0'))) {
+        return false;
+    }
+    bool ok = false;
+    const qulonglong value = conId.toULongLong(&ok);
+    if (!ok || value == 0ULL) {
+        return false;
+    }
+    constexpr qulonglong kMaxConId = 9007199254740991ULL; // 2^53 - 1
+    return value <= kMaxConId;
+}
+
+bool isSafeCommandName(const QString& name) {
+    if (name.isEmpty() || name.size() > 255) {
+        return false;
+    }
+    if (name == QStringLiteral(".") || name == QStringLiteral("..")) {
+        return false;
+    }
+    for (const QChar character : name) {
+        const ushort code = character.unicode();
+        const bool allowed = (code >= 'A' && code <= 'Z') || (code >= 'a' && code <= 'z') ||
+                             (code >= '0' && code <= '9') || code == '_' || code == '-' ||
+                             code == '.' || code == ':';
+        if (!allowed) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool isSafeCoordinate(int value) {
+    return value >= -1000000 && value <= 1000000;
+}
+
+bool isSafeDimension(int value) {
+    return value >= 1 && value <= 1000000;
+}
+
+std::optional<QByteArray> buildConIdCommand(const QString& conId, const QString& command,
+                                            QString* error) {
+    if (!isSafeConId(conId)) {
+        setBuilderError(error, QStringLiteral("Sway IPC: con_id inválido"));
+        return std::nullopt;
+    }
+    if (command.isEmpty()) {
+        setBuilderError(error, QStringLiteral("Sway IPC: comando inválido"));
+        return std::nullopt;
+    }
+    return QByteArrayLiteral("[con_id=") + conId.toUtf8() + QByteArrayLiteral("] ") +
+           command.toUtf8();
+}
+
+} // namespace
+
+void SwayBackend::runCommand(const QByteArray& payload,
+                             std::function<void(bool, QString)> callback) {
+    if (payload.isEmpty()) {
+        callback(false, QStringLiteral("Sway IPC: comando RUN_COMMAND vazio"));
+        return;
+    }
+    request(
+        RequestType::RunCommand,
+        [callback = std::move(callback)](bool ok, const QByteArray& responsePayload) {
+            if (!ok) {
+                callback(false, QStringLiteral("Sway IPC: RUN_COMMAND falhou"));
+                return;
+            }
+            QJsonParseError parseError;
+            const QJsonDocument document = QJsonDocument::fromJson(responsePayload, &parseError);
+            if (parseError.error != QJsonParseError::NoError || !document.isArray()) {
+                callback(false, QStringLiteral("Sway IPC: resposta RUN_COMMAND inválida"));
+                return;
+            }
+            const QJsonArray results = document.array();
+            if (results.isEmpty()) {
+                callback(false, QStringLiteral("Sway IPC: resposta RUN_COMMAND vazia"));
+                return;
+            }
+            for (const QJsonValue value : results) {
+                if (!value.isObject()) {
+                    callback(false, QStringLiteral("Sway IPC: resposta RUN_COMMAND inválida"));
+                    return;
+                }
+                const QJsonObject object = value.toObject();
+                const QJsonValue successValue = object.value(QStringLiteral("success"));
+                if (!successValue.isBool()) {
+                    callback(false, QStringLiteral("Sway IPC: resposta RUN_COMMAND inválida"));
+                    return;
+                }
+                if (!successValue.toBool()) {
+                    const QString message = object.value(QStringLiteral("error")).toString();
+                    callback(false, message.isEmpty()
+                                        ? QStringLiteral("Sway IPC: RUN_COMMAND rejeitado")
+                                        : message);
+                    return;
+                }
+            }
+            callback(true, {});
+        },
+        payload);
+}
+
+std::optional<QByteArray> SwayCommandBuilder::moveAbsolutePosition(const QString& conId, int x,
+                                                                   int y, QString* error) {
+    if (!isSafeCoordinate(x) || !isSafeCoordinate(y)) {
+        setBuilderError(error, QStringLiteral("Sway IPC: geometria inválida"));
+        return std::nullopt;
+    }
+    const QString command = QStringLiteral("move absolute position %1 px %2 px").arg(x).arg(y);
+    return buildConIdCommand(conId, command, error);
+}
+
+std::optional<QByteArray> SwayCommandBuilder::resizeSetPx(const QString& conId, int width,
+                                                          int height, QString* error) {
+    if (!isSafeDimension(width) || !isSafeDimension(height)) {
+        setBuilderError(error, QStringLiteral("Sway IPC: geometria inválida"));
+        return std::nullopt;
+    }
+    const QString command =
+        QStringLiteral("resize set width %1 px height %2 px").arg(width).arg(height);
+    return buildConIdCommand(conId, command, error);
+}
+
+std::optional<QByteArray> SwayCommandBuilder::moveContainerToOutput(const QString& conId,
+                                                                    const QString& output,
+                                                                    QString* error) {
+    if (!isSafeCommandName(output)) {
+        setBuilderError(error, QStringLiteral("Sway IPC: output inválido"));
+        return std::nullopt;
+    }
+    const QString command = QStringLiteral("move container to output %1").arg(output);
+    return buildConIdCommand(conId, command, error);
+}
+
+std::optional<QByteArray> SwayCommandBuilder::moveContainerToWorkspace(const QString& conId,
+                                                                       const QString& workspace,
+                                                                       QString* error) {
+    if (!isSafeCommandName(workspace)) {
+        setBuilderError(error, QStringLiteral("Sway IPC: workspace inválida"));
+        return std::nullopt;
+    }
+    const QString command = QStringLiteral("move container to workspace %1").arg(workspace);
+    return buildConIdCommand(conId, command, error);
 }
