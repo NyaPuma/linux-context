@@ -79,6 +79,14 @@ class SwayBackend final : public QObject, public WindowManagerBackend {
     void closeSocket();
     void diagnostics(const QString& message, std::function<void(BackendResult)> callback);
     void runCommand(const QByteArray& payload, std::function<void(bool, QString)> callback);
+    // Caminho interno deliberado: restaura apenas comandos pré-validados por preflight C1.
+    // Não expõe execução arbitrária de payload.
+    void restoreLayoutValidated(const WindowLayout& layout,
+                                std::function<void(BackendResult)> callback);
+
+    // TEST-ONLY seam: fake IPC is never proof of real compositor capability (A1).
+    // Production capability remains unannounced until a real POC exists.
+    void setWritePocEnabledForTests(bool enabled);
 
     friend class SwayBackendTest;
 
@@ -92,4 +100,6 @@ class SwayBackend final : public QObject, public WindowManagerBackend {
     QList<Request> m_queue;
     std::optional<Request> m_current;
     std::optional<quint32> m_expectedLength;
+    // A1: POC desativado por omissão; habilitação apenas por seam de teste explícito.
+    bool m_writePocEnabledForTests = false;
 };
