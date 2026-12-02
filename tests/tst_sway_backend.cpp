@@ -951,10 +951,13 @@ void SwayBackendTest::rejectsInvalidOutputFields() {
         QByteArrayLiteral("[{\"name\":\"DP-1\",\"active\":true,\"make\":\"D\",\"model\":false,"
                           "\"serial\":\"S\",\"rect\":{\"x\":0,\"y\":0,\"width\":1920,"
                           "\"height\":1080},\"scale\":1.0,\"current_workspace\":\"1\"}]"),
-        // current_workspace wrong type
+        // current_workspace wrong type / missing
         QByteArrayLiteral("[{\"name\":\"DP-1\",\"active\":true,\"make\":\"D\",\"model\":\"M\","
                           "\"serial\":\"S\",\"rect\":{\"x\":0,\"y\":0,\"width\":1920,"
                           "\"height\":1080},\"scale\":1.0,\"current_workspace\":1}]"),
+        QByteArrayLiteral("[{\"name\":\"DP-1\",\"active\":true,\"make\":\"D\",\"model\":\"M\","
+                          "\"serial\":\"S\",\"rect\":{\"x\":0,\"y\":0,\"width\":1920,"
+                          "\"height\":1080},\"scale\":1.0}]"),
     };
 
     for (const QByteArray& invalid : invalidOutputs) {
@@ -1027,7 +1030,7 @@ void SwayBackendTest::handlesUnexpectedOutputAndWorkspaceValuesWithoutCrash() {
     SwayBackend backend;
     QCOMPARE(initialize(backend), CapabilityStatus::Supported);
 
-    // Unexpected extra fields and unusual but valid values should not crash.
+    // Malformed/unexpected types in required fields fail closed deterministically; no crash.
     m_server.setResponse(
         kGetOutputs,
         QByteArrayLiteral(
@@ -1041,13 +1044,9 @@ void SwayBackendTest::handlesUnexpectedOutputAndWorkspaceValuesWithoutCrash() {
             "[{\"num\":1,\"name\":\"1\",\"output\":\"DP-1\",\"visible\":true,\"focused\":false,"
             "\"urgent\":false,\"representation\":\"H[]\",\"extra\":{}}]"));
     BackendResult result = listDisplays(backend);
-    // Must not crash; either accept with strict validation of known required fields or fail-closed.
-    QVERIFY(result.status == CapabilityStatus::Supported ||
-            result.status == CapabilityStatus::Failed);
-    if (result.status == CapabilityStatus::Supported) {
-        QCOMPARE(result.displays.size(), 1);
-        QVERIFY(result.displays.first().serialNumber.isEmpty());
-    }
+    QCOMPARE(result.status, CapabilityStatus::Failed);
+    QVERIFY(result.displays.isEmpty());
+    QVERIFY(!result.message.isEmpty());
 
     // Unexpected top-level/value shapes in items should fail cleanly, not crash.
     m_server.setResponse(kGetOutputs, QByteArrayLiteral("[null]"));

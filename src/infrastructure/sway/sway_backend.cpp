@@ -389,8 +389,9 @@ QList<DisplayInfo> parseDisplays(const QByteArray& payload, QString* error) {
             return {};
         }
         const QJsonValue currentWs = object.value(QStringLiteral("current_workspace"));
-        if (!currentWs.isNull() &&
-            (!currentWs.isString() || currentWs.toString().size() > kMaxTextBytes)) {
+        if (currentWs.isUndefined() ||
+            (!currentWs.isNull() &&
+             (!currentWs.isString() || currentWs.toString().size() > kMaxTextBytes))) {
             setError(error, QStringLiteral("campo current_workspace de output Sway inválido"));
             return {};
         }
