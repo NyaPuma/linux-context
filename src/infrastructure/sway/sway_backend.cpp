@@ -256,31 +256,41 @@ void collectWindows(const QJsonObject& node, int desktop, int screen, const QStr
                 return;
             }
             const bool hasXwaylandIdentity = classValue.has_value() || instanceValue.has_value();
+            QString appId;
+            QString resourceClass;
+            QString resourceName;
             if (hasXwaylandIdentity) {
-                info.resourceClass = classValue.value_or(QString());
-                info.resourceName = instanceValue.value_or(QString());
-                info.appId = appIdValue.value_or(info.resourceClass);
+                resourceClass = classValue.value_or(QString());
+                resourceName = instanceValue.value_or(QString());
+                appId = appIdValue.value_or(resourceClass);
             } else {
                 // B1: Wayland nativo sem window_properties.class/instance usa app_id.
-                info.appId = appIdValue.value_or(QString());
-                info.resourceClass = info.appId;
-                info.resourceName = info.appId;
+                appId = appIdValue.value_or(QString());
+                resourceClass = appId;
+                resourceName = appId;
             }
-            if (const auto role = nonEmptyString(properties.value(QStringLiteral("window_role")))) {
-                info.windowRole = *role;
-            }
-            if (const auto title = nonEmptyString(properties.value(QStringLiteral("title")))) {
-                info.title = *title;
-            } else if (const auto name = nonEmptyString(node.value(QStringLiteral("name")))) {
-                info.title = *name;
-            }
-            info.geometry = *geometry;
-            info.desktop = nextDesktop;
-            info.screen = nextScreen;
-            info.outputName = nextOutput;
-            info.pid = readPid(node.value(QStringLiteral("pid")));
-            if (!info.id.isEmpty()) {
-                windows.append(info);
+            // B1 fail-closed: sem app_id/class utilizável, identidade é insuficiente.
+            if (!appId.isEmpty()) {
+                info.resourceClass = resourceClass;
+                info.resourceName = resourceName;
+                info.appId = appId;
+                if (const auto role =
+                        nonEmptyString(properties.value(QStringLiteral("window_role")))) {
+                    info.windowRole = *role;
+                }
+                if (const auto title = nonEmptyString(properties.value(QStringLiteral("title")))) {
+                    info.title = *title;
+                } else if (const auto name = nonEmptyString(node.value(QStringLiteral("name")))) {
+                    info.title = *name;
+                }
+                info.geometry = *geometry;
+                info.desktop = nextDesktop;
+                info.screen = nextScreen;
+                info.outputName = nextOutput;
+                info.pid = readPid(node.value(QStringLiteral("pid")));
+                if (!info.id.isEmpty()) {
+                    windows.append(info);
+                }
             }
         }
     }
