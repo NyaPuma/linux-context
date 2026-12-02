@@ -11,7 +11,9 @@
 #include <QRect>
 #include <QStringList>
 #include <QTimer>
+#include <QtNumeric>
 #include <cmath>
+#include <optional>
 #include <utility>
 
 namespace {
@@ -43,15 +45,31 @@ bool validSocketPath(const QString& path) {
     return !path.split(QLatin1Char('/'), Qt::SkipEmptyParts).contains(QStringLiteral(".."));
 }
 
-int boundedInt(const QJsonValue& value, int fallback) {
+std::optional<double> readFiniteNumber(const QJsonValue& value) {
     if (!value.isDouble()) {
-        return fallback;
+        return std::nullopt;
     }
     const double number = value.toDouble();
-    if (number < -1000000.0 || number > 1000000.0) {
-        return fallback;
+    if (!std::isfinite(number)) {
+        return std::nullopt;
     }
-    return static_cast<int>(number);
+    return number;
+}
+
+// Regra explícita: fração finita => qRound; nunca static_cast<int> silencioso em double arbitrário.
+std::optional<int> readRoundedInt(const QJsonValue& value, int min, int max) {
+    const auto number = readFiniteNumber(value);
+    if (!number.has_value()) {
+        return std::nullopt;
+    }
+    if (*number < static_cast<double>(min) || *number > static_cast<double>(max)) {
+        return std::nullopt;
+    }
+    const int rounded = qRound(*number);
+    if (rounded < min || rounded > max) {
+        return std::nullopt;
+    }
+    return rounded;
 }
 
 bool saneVersionPart(const QJsonValue& value) {
@@ -105,18 +123,26 @@ void setError(QString* error, const QString& message) {
     }
 }
 
-QRect rectOf(const QJsonObject& node) {
-    const QJsonObject rect = node.value(QStringLiteral("rect")).toObject();
-    const int x = boundedInt(rect.value(QStringLiteral("x")), 0);
-    const int y = boundedInt(rect.value(QStringLiteral("y")), 0);
-    const int width = boundedInt(rect.value(QStringLiteral("width")), 0);
-    const int height = boundedInt(rect.value(QStringLiteral("height")), 0);
-    return QRect(x, y, width < 0 ? 0 : width, height < 0 ? 0 : height);
+std::optional<QRect> rectOf(const QJsonObject& node) {
+    const QJsonValue rectValue = node.value(QStringLiteral("rect"));
+    if (!rectValue.isObject()) {
+        return std::nullopt;
+    }
+    const QJsonObject rect = rectValue.toObject();
+    const auto x = readRoundedInt(rect.value(QStringLiteral("x")), -1000000, 1000000);
+    const auto y = readRoundedInt(rect.value(QStringLiteral("y")), -1000000, 1000000);
+    const auto width = readRoundedInt(rect.value(QStringLiteral("width")), 1, 1000000);
+    const auto height = readRoundedInt(rect.value(QStringLiteral("height")), 1, 1000000);
+    if (!x.has_value() || !y.has_value() || !width.has_value() || !height.has_value()) {
+        return std::nullopt;
+    }
+    return QRect(*x, *y, *width, *height);
 }
 
 void collectWindows(const QJsonObject& node, int desktop, int screen, const QString& outputName,
-                    QList<WindowInfo>& windows, int depth, int& visited, bool& invalidId) {
-    if (depth > kMaxDepth || visited > kMaxNodes) {
+                    QList<WindowInfo>& windows, int depth, int& visited, bool& invalidId,
+                    bool& invalidGeometry) {
+    if (depth > kMaxDepth || visited > kMaxNodes || invalidId || invalidGeometry) {
         return;
     }
     ++visited;
@@ -129,9 +155,12 @@ void collectWindows(const QJsonObject& node, int desktop, int screen, const QStr
         nextScreen = screen + 1;
         nextOutput = node.value(QStringLiteral("name")).toString();
     } else if (type == QStringLiteral("workspace")) {
-        const int number = boundedInt(node.value(QStringLiteral("num")), -1);
-        if (number >= 0) {
-            nextDesktop = number;
+        const QJsonValue numValue = node.value(QStringLiteral("num"));
+        if (numValue.isDouble()) {
+            const auto number = readRoundedInt(numValue, -1, 1000000);
+            if (number.has_value() && *number >= 0) {
+                nextDesktop = *number;
+            }
         }
         const QString workspaceOutput = node.value(QStringLiteral("output")).toString();
         if (!workspaceOutput.isEmpty()) {
@@ -149,13 +178,18 @@ void collectWindows(const QJsonObject& node, int desktop, int screen, const QStr
             invalidId = true;
             return;
         }
+        const auto geometry = rectOf(node);
+        if (!geometry.has_value()) {
+            invalidGeometry = true;
+            return;
+        }
         info.resourceClass = properties.value(QStringLiteral("class")).toString();
         info.resourceName = properties.value(QStringLiteral("instance")).toString();
         info.appId = info.resourceClass.isEmpty() ? info.resourceName : info.resourceClass;
         info.windowRole = properties.value(QStringLiteral("window_role")).toString();
         const QString title = properties.value(QStringLiteral("title")).toString();
         info.title = title.isEmpty() ? node.value(QStringLiteral("name")).toString() : title;
-        info.geometry = rectOf(node);
+        info.geometry = *geometry;
         info.desktop = nextDesktop;
         info.screen = nextScreen;
         info.outputName = nextOutput;
@@ -170,7 +204,7 @@ void collectWindows(const QJsonObject& node, int desktop, int screen, const QStr
                 continue;
             }
             collectWindows(child.toObject(), nextDesktop, nextScreen, nextOutput, windows,
-                           depth + 1, visited, invalidId);
+                           depth + 1, visited, invalidId, invalidGeometry);
         }
     };
     descend(node.value(QStringLiteral("nodes")).toArray());
@@ -189,9 +223,14 @@ QList<WindowInfo> parseWindows(const QByteArray& payload, QString* error) {
     QList<WindowInfo> windows;
     int visited = 0;
     bool invalidId = false;
-    collectWindows(document.object(), -1, -1, {}, windows, 0, visited, invalidId);
+    bool invalidGeometry = false;
+    collectWindows(document.object(), -1, -1, {}, windows, 0, visited, invalidId, invalidGeometry);
     if (invalidId) {
         setError(error, QStringLiteral("ID de janela Sway inválido ou fora do intervalo seguro"));
+        return {};
+    }
+    if (invalidGeometry) {
+        setError(error, QStringLiteral("geometria Sway inválida ou fora do intervalo seguro"));
         return {};
     }
     return windows;
@@ -223,8 +262,14 @@ QList<DisplayInfo> parseDisplays(const QByteArray& payload, QString* error) {
         }
         // Sem POC da identidade do monitor, serial fica vazio: outputName identifica a saída.
         const QJsonObject rect = object.value(QStringLiteral("rect")).toObject();
-        display.width = boundedInt(rect.value(QStringLiteral("width")), 0);
-        display.height = boundedInt(rect.value(QStringLiteral("height")), 0);
+        const auto width = readRoundedInt(rect.value(QStringLiteral("width")), 1, 1000000);
+        const auto height = readRoundedInt(rect.value(QStringLiteral("height")), 1, 1000000);
+        if (!width.has_value() || !height.has_value()) {
+            setError(error, QStringLiteral("geometria de output Sway inválida"));
+            return {};
+        }
+        display.width = *width;
+        display.height = *height;
         const double scale = object.value(QStringLiteral("scale")).toDouble();
         display.scale = (scale > 0.0 && scale <= 100.0 && std::isfinite(scale)) ? scale : 1.0;
         displays.append(display);
