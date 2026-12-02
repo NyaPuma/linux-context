@@ -9,6 +9,7 @@
 #include <QString>
 #include <QTemporaryDir>
 #include <QTest>
+#include <cmath>
 #include <utility>
 
 namespace {
@@ -192,6 +193,40 @@ QByteArray treeWithWindowId(const QByteArray& id) {
                              "{\"class\":\"firefox\",\"instance\":\"Firefox\"}}]}]}]}");
 }
 
+QByteArray treeWithRect(qint64 x, qint64 y, qint64 w, qint64 h) {
+    const QByteArray field = QByteArrayLiteral("\"id\":1000,");
+    return QByteArrayLiteral("{\"id\":1,\"type\":\"root\",\"nodes\":[{\"id\":10,"
+                             "\"type\":\"output\",\"nodes\":[{\"id\":100,"
+                             "\"type\":\"workspace\",\"num\":1,\"output\":\"DP-1\",\"nodes\":[") +
+           QByteArrayLiteral("{") + field +
+           QByteArrayLiteral("\"type\":\"con\",\"window\":42,\"rect\":{\"x\":") +
+           QByteArray::number(x) + QByteArrayLiteral(",\"y\":") + QByteArray::number(y) +
+           QByteArrayLiteral(",\"width\":") + QByteArray::number(w) +
+           QByteArrayLiteral(",\"height\":") + QByteArray::number(h) + QByteArrayLiteral("},") +
+           QByteArrayLiteral(
+               "\"window_properties\":{\"class\":\"firefox\",\"instance\":\"Firefox\"}}]}]}]}");
+}
+
+QByteArray treeWithRectFrac(double x, double y, double w, double h) {
+    const QByteArray field = QByteArrayLiteral("\"id\":1000,");
+    auto toNum = [](double v) {
+        // format with decimal if not integer
+        if (std::floor(v) == v && std::fabs(v) < 1e12) {
+            return QByteArray::number(static_cast<qint64>(v));
+        }
+        return QByteArray::number(v, 'f', 1);
+    };
+    return QByteArrayLiteral("{\"id\":1,\"type\":\"root\",\"nodes\":[{\"id\":10,"
+                             "\"type\":\"output\",\"nodes\":[{\"id\":100,"
+                             "\"type\":\"workspace\",\"num\":1,\"output\":\"DP-1\",\"nodes\":[") +
+           QByteArrayLiteral("{") + field +
+           QByteArrayLiteral("\"type\":\"con\",\"window\":42,\"rect\":{\"x\":") + toNum(x) +
+           QByteArrayLiteral(",\"y\":") + toNum(y) + QByteArrayLiteral(",\"width\":") + toNum(w) +
+           QByteArrayLiteral(",\"height\":") + toNum(h) + QByteArrayLiteral("},") +
+           QByteArrayLiteral(
+               "\"window_properties\":{\"class\":\"firefox\",\"instance\":\"Firefox\"}}]}]}]}");
+}
+
 } // namespace
 
 class SwayBackendTest final : public QObject {
@@ -214,6 +249,7 @@ class SwayBackendTest final : public QObject {
     void versionUnavailableDisablesEnumeration();
     void captureAndRestoreAreUnsupported();
     void rejectsOversizedPayload();
+    void rejectsFractionalOrUnsafeGeometry();
 
   private:
     CapabilityStatus initialize(SwayBackend& backend);
@@ -506,6 +542,82 @@ void SwayBackendTest::rejectsOversizedPayload() {
     SwayBackend backend;
     QCOMPARE(initialize(backend), CapabilityStatus::Unavailable);
     QVERIFY(backend.backendVersion().isEmpty());
+}
+
+void SwayBackendTest::rejectsFractionalOrUnsafeGeometry() {
+    // Regra explícita: fração finita => qRound; dimensão inválida após conversão rejeita.
+    SwayBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+
+    // Fractional values: qRound normalizes, valid result accepted.
+    m_server.setResponse(kGetTree,
+                         treeWithRectFrac(10.5, -1.2, 800.6, 600.4)); // qRound: 11,-1,801,600
+    BackendResult result = listWindows(backend);
+    QCOMPARE(result.status, CapabilityStatus::Supported);
+    QCOMPARE(result.windows.size(), 1);
+    QCOMPARE(result.windows.first().geometry, QRect(11, -1, 801, 600));
+
+    // Dimension invalid after conversion (height -1.2 => qRound -1) rejects.
+    m_server.setResponse(kGetTree, treeWithRectFrac(10.5, -1.2, 10.5, -1.2));
+    result = listWindows(backend);
+    QCOMPARE(result.status, CapabilityStatus::Failed);
+    QVERIFY(result.windows.isEmpty());
+    QVERIFY(!result.message.isEmpty());
+
+    // Negative dimensions rejected.
+    m_server.setResponse(kGetTree, treeWithRect(-10, -5, -100, 50));
+    result = listWindows(backend);
+    QCOMPARE(result.status, CapabilityStatus::Failed);
+    QVERIFY(result.windows.isEmpty());
+
+    m_server.setResponse(kGetTree, treeWithRect(-10, -5, 100, -1));
+    result = listWindows(backend);
+    QCOMPARE(result.status, CapabilityStatus::Failed);
+    QVERIFY(result.windows.isEmpty());
+
+    // Legitimate negatives accepted when valid.
+    m_server.setResponse(kGetTree, treeWithRect(-10, -5, 100, 50));
+    result = listWindows(backend);
+    QCOMPARE(result.status, CapabilityStatus::Supported);
+    QCOMPARE(result.windows.size(), 1);
+    QCOMPARE(result.windows.first().geometry, QRect(-10, -5, 100, 50));
+
+    // Values outside limits rejected.
+    m_server.setResponse(kGetTree, treeWithRect(2000000, 0, 100, 100));
+    result = listWindows(backend);
+    QCOMPARE(result.status, CapabilityStatus::Failed);
+    QVERIFY(result.windows.isEmpty());
+
+    m_server.setResponse(kGetTree, treeWithRect(0, 0, 2000000, 100));
+    result = listWindows(backend);
+    QCOMPARE(result.status, CapabilityStatus::Failed);
+    QVERIFY(result.windows.isEmpty());
+
+    // NaN/Inf rejected (defensive: JSON parser may reject; raw non-finite numbers also rejected).
+    m_server.setResponse(
+        kGetTree,
+        QByteArrayLiteral(
+            "{\"id\":1,\"type\":\"root\",\"nodes\":[{\"id\":10,\"type\":\"output\","
+            "\"nodes\":[{\"id\":100,\"type\":\"workspace\",\"num\":1,\"output\":\"DP-1\","
+            "\"nodes\":[{\"id\":1000,\"type\":\"con\",\"window\":42,"
+            "\"rect\":{\"x\":1e309,\"y\":0,\"width\":100,\"height\":100},"
+            "\"window_properties\":{\"class\":\"firefox\",\"instance\":\"Firefox\"}}]}]}]}"));
+    result = listWindows(backend);
+    QCOMPARE(result.status, CapabilityStatus::Failed);
+    QVERIFY(result.windows.isEmpty());
+
+    // Non-number rect component rejected.
+    m_server.setResponse(
+        kGetTree,
+        QByteArrayLiteral(
+            "{\"id\":1,\"type\":\"root\",\"nodes\":[{\"id\":10,\"type\":\"output\","
+            "\"nodes\":[{\"id\":100,\"type\":\"workspace\",\"num\":1,\"output\":\"DP-1\","
+            "\"nodes\":[{\"id\":1000,\"type\":\"con\",\"window\":42,"
+            "\"rect\":{\"x\":\"10\",\"y\":0,\"width\":100,\"height\":100},"
+            "\"window_properties\":{\"class\":\"firefox\",\"instance\":\"Firefox\"}}]}]}]}"));
+    result = listWindows(backend);
+    QCOMPARE(result.status, CapabilityStatus::Failed);
+    QVERIFY(result.windows.isEmpty());
 }
 
 QTEST_MAIN(SwayBackendTest)
