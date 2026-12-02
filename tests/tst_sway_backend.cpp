@@ -256,6 +256,7 @@ class SwayBackendTest final : public QObject {
     void excludesTransientOrInsufficientSignals();
     void excludesNodesWithoutUsefulAppIdentity();
     void mapsPidAndKeepsConIdSessionOnly();
+    void excludesPartialXwaylandIdentityWithoutB1AppId();
 
   private:
     CapabilityStatus initialize(SwayBackend& backend);
@@ -819,6 +820,42 @@ void SwayBackendTest::mapsPidAndKeepsConIdSessionOnly() {
     QCOMPARE(result.windows.at(1).pid, -1); // 0 is not a valid user-process pid to trust
     QCOMPARE(result.windows.at(2).pid, -1);
     QCOMPARE(result.windows.at(3).pid, -1);
+}
+
+void SwayBackendTest::excludesPartialXwaylandIdentityWithoutB1AppId() {
+    m_server.setResponse(
+        kGetTree,
+        QByteArrayLiteral(
+            "{\"id\":1,\"type\":\"root\",\"nodes\":[{\"id\":10,\"type\":\"output\","
+            "\"nodes\":[{\"id\":100,\"type\":\"workspace\",\"num\":1,\"output\":\"DP-1\","
+            "\"nodes\":["
+            "{\"id\":7001,\"type\":\"con\",\"window\":71,"
+            "\"rect\":{\"x\":0,\"y\":0,\"width\":100,\"height\":100},"
+            "\"window_properties\":{\"instance\":\"Navigator\",\"title\":\"NoClass\"}},"
+            "{\"id\":7002,\"type\":\"con\",\"window\":72,"
+            "\"rect\":{\"x\":0,\"y\":0,\"width\":100,\"height\":100},"
+            "\"window_properties\":{\"class\":\"Firefox\",\"title\":\"ClassOnly\"}},"
+            "{\"id\":7003,\"type\":\"con\",\"window\":73,\"app_id\":\"firefox-esr\","
+            "\"rect\":{\"x\":0,\"y\":0,\"width\":100,\"height\":100},"
+            "\"window_properties\":{\"instance\":\"Navigator\",\"title\":\"InstanceWithAppId\"}}"
+            "]}]}]}"));
+    SwayBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+    const BackendResult result = listWindows(backend);
+    QCOMPARE(result.status, CapabilityStatus::Supported);
+    QCOMPARE(result.windows.size(), 2);
+
+    const WindowInfo& classOnly = result.windows.first();
+    QCOMPARE(classOnly.id, QStringLiteral("7002"));
+    QCOMPARE(classOnly.resourceClass, QStringLiteral("Firefox"));
+    QCOMPARE(classOnly.resourceName, QString());
+    QCOMPARE(classOnly.appId, QStringLiteral("Firefox"));
+
+    const WindowInfo& instanceWithAppId = result.windows.at(1);
+    QCOMPARE(instanceWithAppId.id, QStringLiteral("7003"));
+    QCOMPARE(instanceWithAppId.resourceClass, QString());
+    QCOMPARE(instanceWithAppId.resourceName, QStringLiteral("Navigator"));
+    QCOMPARE(instanceWithAppId.appId, QStringLiteral("firefox-esr"));
 }
 
 QTEST_MAIN(SwayBackendTest)
