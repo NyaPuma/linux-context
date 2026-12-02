@@ -251,6 +251,11 @@ class SwayBackendTest final : public QObject {
     void captureAndRestoreAreUnsupported();
     void rejectsOversizedPayload();
     void rejectsFractionalOrUnsafeGeometry();
+    void mapsNativeWaylandIdentityB1();
+    void mapsXwaylandIdentityB1();
+    void excludesTransientOrInsufficientSignals();
+    void excludesNodesWithoutUsefulAppIdentity();
+    void mapsPidAndKeepsConIdSessionOnly();
 
   private:
     CapabilityStatus initialize(SwayBackend& backend);
@@ -669,6 +674,151 @@ void SwayBackendTest::rejectsFractionalOrUnsafeGeometry() {
     result = listWindows(backend);
     QCOMPARE(result.status, CapabilityStatus::Failed);
     QVERIFY(result.windows.isEmpty());
+}
+
+void SwayBackendTest::mapsNativeWaylandIdentityB1() {
+    m_server.setResponse(
+        kGetTree, QByteArrayLiteral(
+                      "{\"id\":1,\"type\":\"root\",\"nodes\":[{\"id\":10,\"type\":\"output\","
+                      "\"name\":\"DP-1\",\"rect\":{\"x\":0,\"y\":0,\"width\":1920,\"height\":1080},"
+                      "\"nodes\":[{\"id\":100,\"type\":\"workspace\",\"num\":3,\"output\":\"DP-1\","
+                      "\"nodes\":[{\"id\":2001,\"type\":\"con\",\"name\":\"Dolphin\",\"pid\":1234,"
+                      "\"app_id\":\"org.kde.dolphin\","
+                      "\"rect\":{\"x\":10,\"y\":20,\"width\":800,\"height\":600},"
+                      "\"focused\":true,\"visible\":true}]}]}]}"));
+    SwayBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+    const BackendResult result = listWindows(backend);
+    QCOMPARE(result.status, CapabilityStatus::Supported);
+    QCOMPARE(result.windows.size(), 1);
+    const WindowInfo& w = result.windows.first();
+    QCOMPARE(w.id, QStringLiteral("2001"));
+    QCOMPARE(w.appId, QStringLiteral("org.kde.dolphin"));
+    QCOMPARE(w.resourceClass, QStringLiteral("org.kde.dolphin"));
+    QCOMPARE(w.resourceName, QStringLiteral("org.kde.dolphin"));
+    QCOMPARE(w.title, QStringLiteral("Dolphin"));
+    QCOMPARE(w.geometry, QRect(10, 20, 800, 600));
+    QCOMPARE(w.desktop, 3);
+    QCOMPARE(w.outputName, QStringLiteral("DP-1"));
+}
+
+void SwayBackendTest::mapsXwaylandIdentityB1() {
+    m_server.setResponse(
+        kGetTree, QByteArrayLiteral(
+                      "{\"id\":1,\"type\":\"root\",\"nodes\":[{\"id\":10,\"type\":\"output\","
+                      "\"nodes\":[{\"id\":100,\"type\":\"workspace\",\"num\":1,\"output\":\"DP-1\","
+                      "\"nodes\":["
+                      "{\"id\":3001,\"type\":\"con\",\"window\":42,\"app_id\":\"firefox-esr\","
+                      "\"rect\":{\"x\":0,\"y\":0,\"width\":100,\"height\":100},"
+                      "\"window_properties\":{\"class\":\"Firefox\",\"instance\":\"Navigator\","
+                      "\"title\":\"XWayland\",\"window_role\":\"browser\"}},"
+                      "{\"id\":3002,\"type\":\"con\",\"window\":43,"
+                      "\"rect\":{\"x\":0,\"y\":0,\"width\":100,\"height\":100},"
+                      "\"window_properties\":{\"class\":\"XTerm\",\"instance\":\"xterm\","
+                      "\"title\":\"Term\"}}"
+                      "]}]}]}"));
+    SwayBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+    const BackendResult result = listWindows(backend);
+    QCOMPARE(result.status, CapabilityStatus::Supported);
+    QCOMPARE(result.windows.size(), 2);
+
+    const WindowInfo& withAppId = result.windows.first();
+    QCOMPARE(withAppId.resourceClass, QStringLiteral("Firefox"));
+    QCOMPARE(withAppId.resourceName, QStringLiteral("Navigator"));
+    QCOMPARE(withAppId.appId, QStringLiteral("firefox-esr"));
+
+    const WindowInfo& noAppId = result.windows.at(1);
+    QCOMPARE(noAppId.resourceClass, QStringLiteral("XTerm"));
+    QCOMPARE(noAppId.resourceName, QStringLiteral("xterm"));
+    QCOMPARE(noAppId.appId, QStringLiteral("XTerm"));
+}
+
+void SwayBackendTest::excludesTransientOrInsufficientSignals() {
+    m_server.setResponse(
+        kGetTree,
+        QByteArrayLiteral(
+            "{\"id\":1,\"type\":\"root\",\"nodes\":[{\"id\":10,\"type\":\"output\","
+            "\"nodes\":[{\"id\":100,\"type\":\"workspace\",\"num\":1,\"output\":\"DP-1\","
+            "\"nodes\":["
+            "{\"id\":4001,\"type\":\"con\",\"app_id\":\"org.kde.ok\","
+            "\"rect\":{\"x\":0,\"y\":0,\"width\":100,\"height\":100},\"name\":\"OK\"},"
+            "{\"id\":4002,\"type\":\"con\",\"app_id\":\"org.kde.popup\",\"transient_for\":4001,"
+            "\"rect\":{\"x\":0,\"y\":0,\"width\":50,\"height\":50},\"name\":\"Popup\"},"
+            "{\"id\":4003,\"type\":\"con\",\"app_id\":\"org.kde.tooltip\",\"window_type\":"
+            "\"tooltip\","
+            "\"rect\":{\"x\":0,\"y\":0,\"width\":50,\"height\":50},\"name\":\"Tip\"},"
+            "{\"id\":4004,\"type\":\"con\",\"app_id\":\"org.kde.unknown\",\"window_type\":"
+            "\"weird\","
+            "\"rect\":{\"x\":0,\"y\":0,\"width\":50,\"height\":50},\"name\":\"Weird\"},"
+            "{\"id\":4005,\"type\":\"con\",\"window\":44,"
+            "\"rect\":{\"x\":0,\"y\":0,\"width\":50,\"height\":50},"
+            "\"window_properties\":{\"class\":\"X\",\"instance\":\"x\",\"transient_for\":12345,"
+            "\"title\":\"XTransient\"}}"
+            "]}]}]}"));
+    SwayBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+    const BackendResult result = listWindows(backend);
+    QCOMPARE(result.status, CapabilityStatus::Supported);
+    QCOMPARE(result.windows.size(), 1);
+    QCOMPARE(result.windows.first().id, QStringLiteral("4001"));
+}
+
+void SwayBackendTest::excludesNodesWithoutUsefulAppIdentity() {
+    m_server.setResponse(
+        kGetTree,
+        QByteArrayLiteral(
+            "{\"id\":1,\"type\":\"root\",\"nodes\":[{\"id\":10,\"type\":\"output\","
+            "\"nodes\":[{\"id\":100,\"type\":\"workspace\",\"num\":1,\"output\":\"DP-1\","
+            "\"nodes\":["
+            "{\"id\":5001,\"type\":\"con\",\"app_id\":\"org.kde.ok\","
+            "\"rect\":{\"x\":0,\"y\":0,\"width\":100,\"height\":100},\"name\":\"OK\"},"
+            "{\"id\":5002,\"type\":\"con\",\"app_id\":null,"
+            "\"rect\":{\"x\":0,\"y\":0,\"width\":100,\"height\":100},\"name\":\"NoId\"},"
+            "{\"id\":5003,\"type\":\"con\",\"app_id\":\"\","
+            "\"rect\":{\"x\":0,\"y\":0,\"width\":100,\"height\":100},\"name\":\"EmptyId\"},"
+            "{\"id\":5004,\"type\":\"con\",\"window\":55,"
+            "\"rect\":{\"x\":0,\"y\":0,\"width\":100,\"height\":100},"
+            "\"window_properties\":{\"title\":\"NoClass\"}}"
+            "]}]}]}"));
+    SwayBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+    const BackendResult result = listWindows(backend);
+    QCOMPARE(result.status, CapabilityStatus::Supported);
+    QCOMPARE(result.windows.size(), 1);
+    QCOMPARE(result.windows.first().appId, QStringLiteral("org.kde.ok"));
+}
+
+void SwayBackendTest::mapsPidAndKeepsConIdSessionOnly() {
+    m_server.setResponse(
+        kGetTree,
+        QByteArrayLiteral(
+            "{\"id\":1,\"type\":\"root\",\"nodes\":[{\"id\":10,\"type\":\"output\","
+            "\"nodes\":[{\"id\":100,\"type\":\"workspace\",\"num\":1,\"output\":\"DP-1\","
+            "\"nodes\":["
+            "{\"id\":6001,\"type\":\"con\",\"pid\":4242,\"app_id\":\"org.kde.pid\","
+            "\"rect\":{\"x\":0,\"y\":0,\"width\":100,\"height\":100},\"name\":\"Pid\"},"
+            "{\"id\":6002,\"type\":\"con\",\"pid\":0,\"app_id\":\"org.kde.pid0\","
+            "\"rect\":{\"x\":0,\"y\":0,\"width\":100,\"height\":100},\"name\":\"Pid0\"},"
+            "{\"id\":6003,\"type\":\"con\",\"pid\":-1,\"app_id\":\"org.kde.pidneg\","
+            "\"rect\":{\"x\":0,\"y\":0,\"width\":100,\"height\":100},\"name\":\"PidNeg\"},"
+            "{\"id\":6004,\"type\":\"con\",\"app_id\":\"org.kde.nopid\","
+            "\"rect\":{\"x\":0,\"y\":0,\"width\":100,\"height\":100},\"name\":\"NoPid\"}"
+            "]}]}]}"));
+    SwayBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+    const BackendResult result = listWindows(backend);
+    QCOMPARE(result.status, CapabilityStatus::Supported);
+    QCOMPARE(result.windows.size(), 4);
+
+    QCOMPARE(result.windows.at(0).id, QStringLiteral("6001"));
+    QCOMPARE(result.windows.at(0).pid, 4242);
+    // con_id stays session-only WindowInfo.id; pid is separate field, not identity.
+    QVERIFY(result.windows.at(0).appId != result.windows.at(0).id);
+
+    QCOMPARE(result.windows.at(1).pid, -1); // 0 is not a valid user-process pid to trust
+    QCOMPARE(result.windows.at(2).pid, -1);
+    QCOMPARE(result.windows.at(3).pid, -1);
 }
 
 QTEST_MAIN(SwayBackendTest)

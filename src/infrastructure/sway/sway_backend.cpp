@@ -139,6 +139,58 @@ std::optional<QRect> rectOf(const QJsonObject& node) {
     return QRect(*x, *y, *width, *height);
 }
 
+std::optional<QString> nonEmptyString(const QJsonValue& value) {
+    if (!value.isString()) {
+        return std::nullopt;
+    }
+    const QString text = value.toString();
+    if (text.isEmpty() || text.size() > kMaxTextBytes) {
+        return std::nullopt;
+    }
+    return text;
+}
+
+int readPid(const QJsonValue& value) {
+    const auto number = readFiniteNumber(value);
+    if (!number.has_value() || *number != std::floor(*number) || *number < 1.0 ||
+        *number > 2147483647.0) {
+        return -1;
+    }
+    return static_cast<int>(*number);
+}
+
+bool isTransientValue(const QJsonValue& value) {
+    if (value.isUndefined() || value.isNull()) {
+        return false;
+    }
+    if (value.isDouble()) {
+        return std::isfinite(value.toDouble());
+    }
+    if (value.isString()) {
+        return !value.toString().isEmpty();
+    }
+    if (value.isBool() || value.isObject() || value.isArray()) {
+        return true;
+    }
+    return false;
+}
+
+bool isTransientNode(const QJsonObject& node, const QJsonObject& properties) {
+    if (isTransientValue(node.value(QStringLiteral("transient_for"))) ||
+        isTransientValue(properties.value(QStringLiteral("transient_for")))) {
+        return true;
+    }
+    const QJsonValue windowType = node.value(QStringLiteral("window_type"));
+    if (windowType.isUndefined() || windowType.isNull()) {
+        return false;
+    }
+    if (!windowType.isString()) {
+        return true;
+    }
+    const QString type = windowType.toString().toLower();
+    return type != QStringLiteral("normal");
+}
+
 void collectWindows(const QJsonObject& node, int desktop, int screen, const QString& outputName,
                     QList<WindowInfo>& windows, int depth, int& visited, bool& invalidId,
                     bool& invalidGeometry, bool& invalidWorkspace) {
@@ -173,33 +225,63 @@ void collectWindows(const QJsonObject& node, int desktop, int screen, const QStr
         }
     }
 
-    if ((type == QStringLiteral("con") || type == QStringLiteral("floating_con")) &&
-        (node.contains(QStringLiteral("window")) ||
-         node.contains(QStringLiteral("window_properties")))) {
-        const QJsonObject properties = node.value(QStringLiteral("window_properties")).toObject();
-        WindowInfo info;
-        // ID do contentor Sway é válido apenas nesta sessão; nunca é usado como chave persistida.
-        if (!idToString(node.value(QStringLiteral("id")), info.id)) {
-            invalidId = true;
-            return;
-        }
-        const auto geometry = rectOf(node);
-        if (!geometry.has_value()) {
-            invalidGeometry = true;
-            return;
-        }
-        info.resourceClass = properties.value(QStringLiteral("class")).toString();
-        info.resourceName = properties.value(QStringLiteral("instance")).toString();
-        info.appId = info.resourceClass.isEmpty() ? info.resourceName : info.resourceClass;
-        info.windowRole = properties.value(QStringLiteral("window_role")).toString();
-        const QString title = properties.value(QStringLiteral("title")).toString();
-        info.title = title.isEmpty() ? node.value(QStringLiteral("name")).toString() : title;
-        info.geometry = *geometry;
-        info.desktop = nextDesktop;
-        info.screen = nextScreen;
-        info.outputName = nextOutput;
-        if (!info.id.isEmpty()) {
-            windows.append(info);
+    const bool isWindowNode =
+        type == QStringLiteral("con") || type == QStringLiteral("floating_con");
+    const QJsonValue windowValue = node.value(QStringLiteral("window"));
+    const bool hasWindowSignal =
+        (windowValue.isDouble() && std::isfinite(windowValue.toDouble())) ||
+        node.value(QStringLiteral("window_properties")).isObject() ||
+        node.value(QStringLiteral("app_id")).isString();
+    if (isWindowNode && hasWindowSignal) {
+        const QJsonObject properties =
+            node.value(QStringLiteral("window_properties")).isObject()
+                ? node.value(QStringLiteral("window_properties")).toObject()
+                : QJsonObject{};
+        const auto appIdValue = nonEmptyString(node.value(QStringLiteral("app_id")));
+        const auto classValue = nonEmptyString(properties.value(QStringLiteral("class")));
+        const auto instanceValue = nonEmptyString(properties.value(QStringLiteral("instance")));
+        const bool hasUsefulIdentity =
+            appIdValue.has_value() || classValue.has_value() || instanceValue.has_value();
+        if (hasUsefulIdentity && !isTransientNode(node, properties)) {
+            WindowInfo info;
+            // ID do contentor Sway é válido apenas nesta sessão; nunca é usado como chave
+            // persistida.
+            if (!idToString(node.value(QStringLiteral("id")), info.id)) {
+                invalidId = true;
+                return;
+            }
+            const auto geometry = rectOf(node);
+            if (!geometry.has_value()) {
+                invalidGeometry = true;
+                return;
+            }
+            const bool hasXwaylandIdentity = classValue.has_value() || instanceValue.has_value();
+            if (hasXwaylandIdentity) {
+                info.resourceClass = classValue.value_or(QString());
+                info.resourceName = instanceValue.value_or(QString());
+                info.appId = appIdValue.value_or(info.resourceClass);
+            } else {
+                // B1: Wayland nativo sem window_properties.class/instance usa app_id.
+                info.appId = appIdValue.value_or(QString());
+                info.resourceClass = info.appId;
+                info.resourceName = info.appId;
+            }
+            if (const auto role = nonEmptyString(properties.value(QStringLiteral("window_role")))) {
+                info.windowRole = *role;
+            }
+            if (const auto title = nonEmptyString(properties.value(QStringLiteral("title")))) {
+                info.title = *title;
+            } else if (const auto name = nonEmptyString(node.value(QStringLiteral("name")))) {
+                info.title = *name;
+            }
+            info.geometry = *geometry;
+            info.desktop = nextDesktop;
+            info.screen = nextScreen;
+            info.outputName = nextOutput;
+            info.pid = readPid(node.value(QStringLiteral("pid")));
+            if (!info.id.isEmpty()) {
+                windows.append(info);
+            }
         }
     }
 
