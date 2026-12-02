@@ -17,6 +17,7 @@ class QTimer;
 class HyprlandBackend final : public QObject, public WindowManagerBackend {
   public:
     explicit HyprlandBackend(QObject* parent = nullptr);
+    ~HyprlandBackend() override;
 
     [[nodiscard]] QString backendId() const override;
     [[nodiscard]] QSet<Capability> capabilities() const override;
@@ -46,8 +47,14 @@ class HyprlandBackend final : public QObject, public WindowManagerBackend {
     void complete();
     void failAll(const QString& error);
     void closeSocket();
+    void cancelAll(const QString& reason);
     void diagnostics(const QString& message, std::function<void(BackendResult)> callback);
 
+  public:
+    [[nodiscard]] static bool validInstanceSignature(const QString& signature);
+    [[nodiscard]] static bool validRuntimeDir(const QString& runtimeDir);
+
+  private:
     QLocalSocket* m_socket = nullptr;
     QTimer* m_timeout = nullptr;
     QString m_socketPath;

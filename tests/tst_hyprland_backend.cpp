@@ -2,6 +2,7 @@
 
 #include <QByteArray>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QHash>
 #include <QLocalServer>
 #include <QLocalSocket>
@@ -33,6 +34,7 @@ class FakeConnection final : public QObject {
 
   private:
     void onReadyRead();
+    void onDisconnected();
 
     QLocalSocket* m_socket = nullptr;
     FakeHyprServer* m_server = nullptr;
@@ -43,6 +45,10 @@ class FakeConnection final : public QObject {
 // Servidor IPC Hyprland falso: não é evidência de um compositor real.
 class FakeHyprServer final : public QObject {
   public:
+    FakeHyprServer() {
+        m_timer.start();
+    }
+
     bool listen(const QString& path) {
         connect(&m_server, &QLocalServer::newConnection, this, &FakeHyprServer::onNewConnection);
         return m_server.listen(path);
@@ -70,9 +76,21 @@ class FakeHyprServer final : public QObject {
         m_rawResponses.clear();
         m_silent.clear();
         m_counts.clear();
+        m_disconnectCount = 0;
+        m_lastResponseMs = -1;
+        m_lastDisconnectMs = -1;
     }
     [[nodiscard]] int requestCount(const QString& command) const {
         return m_counts.value(command, 0);
+    }
+    [[nodiscard]] int disconnectCount() const {
+        return m_disconnectCount;
+    }
+    [[nodiscard]] qint64 lastResponseMs() const {
+        return m_lastResponseMs;
+    }
+    [[nodiscard]] qint64 lastDisconnectMs() const {
+        return m_lastDisconnectMs;
     }
 
     void respond(FakeConnection* connection, const QString& command) {
@@ -80,11 +98,17 @@ class FakeHyprServer final : public QObject {
         if (m_silent.contains(command)) {
             return;
         }
+        m_lastResponseMs = m_timer.elapsed();
         if (m_rawResponses.contains(command)) {
             connection->send(m_rawResponses.value(command));
             return;
         }
         connection->send(m_responses.value(command, QByteArrayLiteral("error: resposta ausente")));
+    }
+
+    void noteDisconnect() {
+        ++m_disconnectCount;
+        m_lastDisconnectMs = m_timer.elapsed();
     }
 
   private:
@@ -101,13 +125,17 @@ class FakeHyprServer final : public QObject {
     QSet<QString> m_silent;
     QHash<QString, int> m_counts;
     QList<FakeConnection*> m_connections;
+    QElapsedTimer m_timer;
+    int m_disconnectCount = 0;
+    qint64 m_lastResponseMs = -1;
+    qint64 m_lastDisconnectMs = -1;
 };
 
 FakeConnection::FakeConnection(QLocalSocket* socket, FakeHyprServer* server, QObject* parent)
     : QObject(parent), m_socket(socket), m_server(server) {
     socket->setParent(this);
     connect(socket, &QLocalSocket::readyRead, this, &FakeConnection::onReadyRead);
-    connect(socket, &QLocalSocket::disconnected, this, &QObject::deleteLater);
+    connect(socket, &QLocalSocket::disconnected, this, &FakeConnection::onDisconnected);
 }
 
 void FakeConnection::onReadyRead() {
@@ -117,6 +145,11 @@ void FakeConnection::onReadyRead() {
     }
     m_answered = true;
     m_server->respond(this, QString::fromUtf8(m_buffer.trimmed()));
+}
+
+void FakeConnection::onDisconnected() {
+    m_server->noteDisconnect();
+    deleteLater();
 }
 
 const QString kVersionCommand = QStringLiteral("j/version");
@@ -168,6 +201,12 @@ class HyprlandBackendTest final : public QObject {
     void surfacesConnectionFailures();
     void versionUnavailableDisablesEnumeration();
     void captureAndRestoreAreUnsupported();
+    void rejectsInvalidInstanceSignature();
+    void rejectsInvalidRuntimeDir();
+    void closesConnectionAfterEachRequest();
+    void handlesQueuedRequestsWithoutDuplicateCallbacks();
+    void cancelAllInvokesEachPendingCallbackOnce();
+    void rejectsTruncatedResponse();
 
   private:
     QString socketPath() const;
@@ -454,6 +493,119 @@ void HyprlandBackendTest::captureAndRestoreAreUnsupported() {
     QCOMPARE(restored.status, CapabilityStatus::Unsupported);
     QVERIFY(!restored.message.isEmpty());
     QCOMPARE(m_server.requestCount(kClientsCommand), 2);
+}
+
+void HyprlandBackendTest::rejectsInvalidInstanceSignature() {
+    const QStringList badSignatures = {
+        QString(),
+        QStringLiteral(".."),
+        QStringLiteral("bad/signature"),
+        QStringLiteral("bad\\signature"),
+        QString::fromLatin1("bad\0sig", 7),
+        QString(129, QLatin1Char('a')),
+    };
+    for (const QString& signature : badSignatures) {
+        m_server.reset(socketPath());
+        QVERIFY(m_server.listen(socketPath()));
+        qputenv("HYPRLAND_INSTANCE_SIGNATURE", signature.toLocal8Bit());
+        HyprlandBackend backend;
+        QCOMPARE(initialize(backend), CapabilityStatus::Unavailable);
+        QVERIFY(backend.capabilities().isEmpty());
+        QVERIFY(!backend.lastError().isEmpty());
+        QCOMPARE(m_server.requestCount(kVersionCommand), 0);
+    }
+}
+
+void HyprlandBackendTest::rejectsInvalidRuntimeDir() {
+    const QString longDir = QStringLiteral("/") + QString(4096, QLatin1Char('a'));
+    const QStringList badDirs = {
+        QStringLiteral("relative/runtime"),
+        QStringLiteral("/tmp/../runtime"),
+        QString::fromLatin1("/tmp/bad\0dir", 12),
+        longDir,
+    };
+    for (const QString& dir : badDirs) {
+        m_server.reset(socketPath());
+        QVERIFY(m_server.listen(socketPath()));
+        qputenv("XDG_RUNTIME_DIR", dir.toLocal8Bit());
+        qputenv("HYPRLAND_INSTANCE_SIGNATURE", "test-instance");
+        HyprlandBackend backend;
+        QCOMPARE(initialize(backend), CapabilityStatus::Unavailable);
+        QVERIFY(backend.capabilities().isEmpty());
+        QVERIFY(!backend.lastError().isEmpty());
+        QCOMPARE(m_server.requestCount(kVersionCommand), 0);
+        qputenv("XDG_RUNTIME_DIR", m_dir.path().toUtf8());
+    }
+}
+
+void HyprlandBackendTest::closesConnectionAfterEachRequest() {
+    HyprlandBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+    QTRY_COMPARE_WITH_TIMEOUT(m_server.disconnectCount(), 1, 200);
+    QVERIFY(m_server.lastResponseMs() >= 0);
+    QVERIFY(m_server.lastDisconnectMs() >= m_server.lastResponseMs());
+    QVERIFY(m_server.lastDisconnectMs() - m_server.lastResponseMs() <= 100);
+
+    const BackendResult result = listWindows(backend);
+    QCOMPARE(result.status, CapabilityStatus::Supported);
+    QTRY_COMPARE_WITH_TIMEOUT(m_server.disconnectCount(), 2, 200);
+    QVERIFY(m_server.lastDisconnectMs() - m_server.lastResponseMs() <= 100);
+}
+
+void HyprlandBackendTest::handlesQueuedRequestsWithoutDuplicateCallbacks() {
+    HyprlandBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+
+    int firstCallbacks = 0;
+    int secondCallbacks = 0;
+    BackendResult first;
+    BackendResult second;
+    bool firstDone = false;
+    bool secondDone = false;
+    backend.listWindows([&](BackendResult value) {
+        ++firstCallbacks;
+        first = std::move(value);
+        firstDone = true;
+    });
+    backend.listWindows([&](BackendResult value) {
+        ++secondCallbacks;
+        second = std::move(value);
+        secondDone = true;
+    });
+
+    QTRY_VERIFY_WITH_TIMEOUT(firstDone && secondDone, 2000);
+    QCOMPARE(firstCallbacks, 1);
+    QCOMPARE(secondCallbacks, 1);
+    QCOMPARE(first.status, CapabilityStatus::Supported);
+    QCOMPARE(second.status, CapabilityStatus::Supported);
+    QCOMPARE(m_server.requestCount(kClientsCommand), 2);
+}
+
+void HyprlandBackendTest::cancelAllInvokesEachPendingCallbackOnce() {
+    m_server.setSilent(kVersionCommand);
+    int callbacks = 0;
+    CapabilityStatus status = CapabilityStatus::Supported;
+    {
+        HyprlandBackend backend;
+        backend.initialize([&](CapabilityStatus result) {
+            ++callbacks;
+            status = result;
+        });
+        QTest::qWait(50);
+        QCOMPARE(callbacks, 0);
+    }
+    QCOMPARE(callbacks, 1);
+    QCOMPARE(status, CapabilityStatus::Unavailable);
+}
+
+void HyprlandBackendTest::rejectsTruncatedResponse() {
+    m_server.setResponse(kClientsCommand, QByteArrayLiteral("[{\"address\":\"0x1\""));
+    HyprlandBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+    const BackendResult result = listWindows(backend);
+    QCOMPARE(result.status, CapabilityStatus::Failed);
+    QVERIFY(result.windows.isEmpty());
+    QVERIFY(!result.message.isEmpty());
 }
 
 QTEST_MAIN(HyprlandBackendTest)

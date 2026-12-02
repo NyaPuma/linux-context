@@ -21,27 +21,18 @@ constexpr qsizetype kMaxTextBytes = 4096;
 constexpr qsizetype kMaxItems = 2000;
 constexpr double kMaxVersionPart = 1000.0;
 
-// Caminho de socket é dados não fiáveis: apenas absoluto, curto e sem travessia de directório.
-bool validSocketPath(const QString& path) {
-    if (path.isEmpty() || path.size() > 4096 || !path.startsWith(QLatin1Char('/')) ||
-        path.contains(QChar(0))) {
-        return false;
-    }
-    return !path.split(QLatin1Char('/'), Qt::SkipEmptyParts).contains(QStringLiteral(".."));
-}
-
 QString socketPath() {
-    QByteArray runtime = qgetenv("XDG_RUNTIME_DIR");
-    if (runtime.isEmpty()) {
-        runtime = QByteArrayLiteral("/run/user/") + QByteArray::number(::getuid()) + "/hypr";
-    } else {
-        runtime.append("/hypr");
-    }
-    const QByteArray signature = qgetenv("HYPRLAND_INSTANCE_SIGNATURE");
-    if (signature.isEmpty()) {
+    const QString runtimeDir = qEnvironmentVariableIsSet("XDG_RUNTIME_DIR")
+                                   ? QString::fromLocal8Bit(qgetenv("XDG_RUNTIME_DIR"))
+                                   : QStringLiteral("/run/user/%1").arg(::getuid());
+    const QString signature = QString::fromLocal8Bit(qgetenv("HYPRLAND_INSTANCE_SIGNATURE"));
+    if (!HyprlandBackend::validRuntimeDir(runtimeDir) ||
+        !HyprlandBackend::validInstanceSignature(signature)) {
         return {};
     }
-    return QString::fromLocal8Bit(runtime + "/" + signature + "/.socket.sock");
+    const QString path =
+        runtimeDir + QStringLiteral("/hypr/") + signature + QStringLiteral("/.socket.sock");
+    return path.size() > 4096 ? QString{} : path;
 }
 
 bool saneVersionPart(const QJsonValue& value) {
@@ -206,11 +197,41 @@ bool countWorkspaces(const QByteArray& payload, QList<DisplayInfo>& displays, QS
 
 } // namespace
 
+bool HyprlandBackend::validInstanceSignature(const QString& signature) {
+    if (signature.isEmpty() || signature.size() > 128 || signature.contains(QChar(0)) ||
+        signature.contains(QStringLiteral(".."))) { // '.' é permitido, mas '..' traversa o caminho.
+        return false;
+    }
+    for (const QChar ch : signature) {
+        const ushort code = ch.unicode();
+        const bool allowed = (code >= 'A' && code <= 'Z') || (code >= 'a' && code <= 'z') ||
+                             (code >= '0' && code <= '9') || code == '_' || code == '.' ||
+                             code == '-';
+        if (!allowed) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool HyprlandBackend::validRuntimeDir(const QString& runtimeDir) {
+    if (runtimeDir.isEmpty() || runtimeDir.size() > 4096 ||
+        !runtimeDir.startsWith(QLatin1Char('/')) || runtimeDir.contains(QChar(0))) {
+        return false;
+    }
+    const QStringList parts = runtimeDir.split(QLatin1Char('/'), Qt::SkipEmptyParts);
+    return !parts.isEmpty() && !parts.contains(QStringLiteral(".."));
+}
+
 HyprlandBackend::HyprlandBackend(QObject* parent) : QObject(parent) {
     m_timeout = new QTimer(this);
     m_timeout->setSingleShot(true);
     connect(m_timeout, &QTimer::timeout, this,
             [this] { failAll(QStringLiteral("Hyprland IPC: tempo limite")); });
+}
+
+HyprlandBackend::~HyprlandBackend() {
+    cancelAll(QStringLiteral("Hyprland IPC: backend destruído"));
 }
 
 QString HyprlandBackend::backendId() const {
@@ -241,21 +262,27 @@ void HyprlandBackend::closeSocket() {
     socket->deleteLater();
 }
 
-void HyprlandBackend::failAll(const QString& error) {
+void HyprlandBackend::cancelAll(const QString& reason) {
     QList<Request> pending;
     if (m_current.has_value()) {
         pending.append(std::move(*m_current));
         m_current.reset();
     }
-    pending.append(m_queue);
-    m_queue.clear();
+    if (!m_queue.isEmpty()) {
+        pending.append(std::move(m_queue));
+        m_queue.clear();
+    }
     m_timeout->stop();
     m_buffer.clear();
     closeSocket();
-    m_lastError = error;
+    m_lastError = reason;
     for (Request& request : pending) {
         request.callback(false, {});
     }
+}
+
+void HyprlandBackend::failAll(const QString& error) {
+    cancelAll(error);
     pump();
 }
 
@@ -370,9 +397,8 @@ void HyprlandBackend::initialize(std::function<void(CapabilityStatus)> callback)
     m_version.clear();
     m_lastError.clear();
     m_socketPath = socketPath();
-    if (!validSocketPath(m_socketPath)) {
-        m_socketPath.clear();
-        failAll(QStringLiteral("HYPRLAND_INSTANCE_SIGNATURE ausente ou socket inválido"));
+    if (m_socketPath.isEmpty()) {
+        failAll(QStringLiteral("HYPRLAND_INSTANCE_SIGNATURE/XDG_RUNTIME_DIR ausente ou inválido"));
         callback(CapabilityStatus::Unavailable);
         return;
     }
