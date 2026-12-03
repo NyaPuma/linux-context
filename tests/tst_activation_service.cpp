@@ -467,6 +467,7 @@ class ActivationServiceTest final : public QObject {
     void captureTwoMonitorsCreatesOneProfileWithAllDisplays();
     void captureIncludesMonitorWithoutWindows();
     void captureFailsWhenWindowCannotBeAssociatedToInventoryMonitor();
+    void captureFailsWhenNoNormalWindowsAndPersistsNothing();
     void captureFailsWhenInventoryChangesAndPersistsNothing();
     void recaptureSameTopologyUpdatesMatchingProfileDifferentPreserves();
     void capturePersistenceFailureLeavesNoPartialSuccess();
@@ -2174,6 +2175,48 @@ void ActivationServiceTest::captureFailsWhenWindowCannotBeAssociatedToInventoryM
              qPrintable(fixture.service.layoutStatus()));
     QVERIFY(!fixture.repository.windowLayout(fixture.workspaceId, &error).has_value());
     QVERIFY2(error.isEmpty(), qPrintable(error));
+    QVERIFY(fixture.repository.profiles(fixture.workspaceId, &error).isEmpty());
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+}
+
+void ActivationServiceTest::captureFailsWhenNoNormalWindowsAndPersistsNothing() {
+    RestoreFixture fixture;
+    QString error;
+
+    WindowLayout existingLayout;
+    existingLayout.id = QStringLiteral("existing-layout");
+    existingLayout.workspaceId = fixture.workspaceId;
+    existingLayout.name = QStringLiteral("Existente");
+    existingLayout.windows = {
+        ruleFor(QStringLiteral("old"), identitySelector(kTestApp, {}, {}, {}))};
+    QVERIFY2(fixture.repository.saveWindowLayout(fixture.workspaceId, existingLayout, &error),
+             qPrintable(error));
+
+    fixture.service.captureWorkspaceLayout(fixture.workspaceId);
+    fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
+    WindowInfo transient;
+    transient.id = QStringLiteral("transient-1");
+    transient.desktopFileName = kTestApp;
+    transient.resourceClass = kTestApp;
+    transient.outputName = QStringLiteral("eDP-1");
+    transient.outputSerial = QStringLiteral("serial-1");
+    transient.geometry = QRect(10, 20, 200, 100);
+    transient.normalWindow = false;
+    transient.transient = true;
+    fixture.backend.completeCapture({CapabilityStatus::Supported, {}, {transient}});
+    fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
+
+    QVERIFY2(
+        fixture.service.layoutStatus().contains(QStringLiteral("nenhuma janela normal observada")),
+        qPrintable(fixture.service.layoutStatus()));
+    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("nada foi persistido")),
+             qPrintable(fixture.service.layoutStatus()));
+    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("Falha ao capturar janelas")),
+             qPrintable(fixture.service.layoutStatus()));
+
+    const auto storedLayout = fixture.repository.windowLayout(fixture.workspaceId, &error);
+    QVERIFY2(storedLayout.has_value(), qPrintable(error));
+    QCOMPARE(storedLayout->id, QStringLiteral("existing-layout"));
     QVERIFY(fixture.repository.profiles(fixture.workspaceId, &error).isEmpty());
     QVERIFY2(error.isEmpty(), qPrintable(error));
 }
