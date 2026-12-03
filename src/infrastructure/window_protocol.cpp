@@ -164,6 +164,9 @@ QJsonObject displayToJson(const DisplayInfo& display) {
     json.insert(QStringLiteral("height"), display.height);
     json.insert(QStringLiteral("scale"), display.scale);
     json.insert(QStringLiteral("desktopCount"), display.desktopCount);
+    json.insert(QStringLiteral("x"), display.logicalOriginX);
+    json.insert(QStringLiteral("y"), display.logicalOriginY);
+    json.insert(QStringLiteral("hasLogicalOrigin"), display.hasLogicalOrigin);
     return json;
 }
 
@@ -204,7 +207,35 @@ std::optional<DisplayInfo> displayFromJson(const QJsonObject& json, QString* err
         reject(error, QStringLiteral("display desktopCount out of range"));
         return std::nullopt;
     }
-    return DisplayInfo{name, serial, width, height, scale, desktopCount};
+    const auto originCoordinate = [&json, error](const QString& key, int* out) -> bool {
+        const QJsonValue value = json.value(key);
+        if (value.isUndefined() || value.isNull() || value.isBool() || !value.isDouble()) {
+            reject(error, QStringLiteral("display %1 must be a finite integer").arg(key));
+            return false;
+        }
+        const double number = value.toDouble();
+        if (!std::isfinite(number) || std::trunc(number) != number || number < -kMaxCoordinate ||
+            number > kMaxCoordinate) {
+            reject(error, QStringLiteral("display %1 out of range").arg(key));
+            return false;
+        }
+        *out = static_cast<int>(number);
+        return true;
+    };
+    int logicalOriginX = 0;
+    int logicalOriginY = 0;
+    if (!originCoordinate(QStringLiteral("x"), &logicalOriginX) ||
+        !originCoordinate(QStringLiteral("y"), &logicalOriginY)) {
+        return std::nullopt;
+    }
+    const QJsonValue hasOriginValue = json.value(QStringLiteral("hasLogicalOrigin"));
+    if (!hasOriginValue.isBool()) {
+        reject(error, QStringLiteral("display hasLogicalOrigin must be bool"));
+        return std::nullopt;
+    }
+    return DisplayInfo{name,           serial,         width,
+                       height,         scale,          desktopCount,
+                       logicalOriginX, logicalOriginY, hasOriginValue.toBool()};
 }
 
 bool validEnvelope(const QJsonObject& json, QString* error) {

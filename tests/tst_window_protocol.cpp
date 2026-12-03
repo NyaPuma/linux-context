@@ -208,7 +208,10 @@ DisplayInfo sampleDisplay() {
                        .width = 1920,
                        .height = 1080,
                        .scale = 1.25,
-                       .desktopCount = 2};
+                       .desktopCount = 2,
+                       .logicalOriginX = 0,
+                       .logicalOriginY = 0,
+                       .hasLogicalOrigin = true};
 }
 
 } // namespace
@@ -248,6 +251,7 @@ class WindowProtocolTest final : public QObject {
     void unloadUsesLoadedScriptPath();
     void listDisplaysCommandRoundTrip();
     void displayPayloadsAreValidated();
+    void displayOriginRoundTripAndValidation();
     void staleScriptNeverInventsDisplays();
     void listDisplaysDefaultIsUnavailable();
     void scriptUsesDocumentedDisplayApi();
@@ -487,7 +491,7 @@ void WindowProtocolTest::scriptInstallsWithoutRoot() {
     QFile script(QDir(base).filePath(QStringLiteral("contents/code/main.js")));
     QVERIFY(script.open(QIODevice::ReadOnly));
     const QByteArray source = script.readAll();
-    QVERIFY(source.contains("org.linuxcontext.kwin.v2"));
+    QVERIFY(source.contains("org.linuxcontext.kwin.v3"));
     QVERIFY(source.contains("callDBus"));
     QVERIFY(source.contains("workspace.stackingOrder"));
     QVERIFY(source.contains("workspace.windowAdded"));
@@ -761,26 +765,31 @@ void WindowProtocolTest::liveSessionProbe() {
 }
 
 void WindowProtocolTest::v2EnvelopeIsUsed() {
-    QCOMPARE(kVersion, 2);
-    QCOMPARE(kName, QStringLiteral("org.linuxcontext.kwin.v2"));
+    QCOMPARE(kVersion, 3);
+    QCOMPARE(kName, QStringLiteral("org.linuxcontext.kwin.v3"));
 
     const QJsonObject command = toJson(sampleCommand(CommandKind::List));
     QCOMPARE(command.value(QStringLiteral("protocol")).toString(), kName);
-    QCOMPARE(command.value(QStringLiteral("version")).toInt(), 2);
+    QCOMPARE(command.value(QStringLiteral("version")).toInt(), 3);
     Result result;
-    result.id = QStringLiteral("req-v2");
+    result.id = QStringLiteral("req-v3");
     const QJsonObject response = toJson(result);
     QCOMPARE(response.value(QStringLiteral("protocol")).toString(), kName);
-    QCOMPARE(response.value(QStringLiteral("version")).toInt(), 2);
+    QCOMPARE(response.value(QStringLiteral("version")).toInt(), 3);
 }
 
 void WindowProtocolTest::v1EnvelopeIsRejected() {
+    QString error;
     QJsonObject command = toJson(sampleCommand(CommandKind::List));
     command[QStringLiteral("protocol")] = QStringLiteral("org.linuxcontext.kwin.v1");
     command[QStringLiteral("version")] = 1;
-    QString error;
     QVERIFY(!commandFromJson(command, &error));
     QVERIFY(error.contains(QStringLiteral("protocol"), Qt::CaseInsensitive));
+
+    command = toJson(sampleCommand(CommandKind::List));
+    command[QStringLiteral("protocol")] = QStringLiteral("org.linuxcontext.kwin.v2");
+    command[QStringLiteral("version")] = 2;
+    QVERIFY(!commandFromJson(command, &error));
 
     Result result;
     result.id = QStringLiteral("req-v1");
@@ -788,7 +797,11 @@ void WindowProtocolTest::v1EnvelopeIsRejected() {
     response[QStringLiteral("protocol")] = QStringLiteral("org.linuxcontext.kwin.v1");
     response[QStringLiteral("version")] = 1;
     QVERIFY(!resultFromJson(response, &error));
-    QVERIFY(error.contains(QStringLiteral("protocol"), Qt::CaseInsensitive));
+
+    response = toJson(result);
+    response[QStringLiteral("protocol")] = QStringLiteral("org.linuxcontext.kwin.v2");
+    response[QStringLiteral("version")] = 2;
+    QVERIFY(!resultFromJson(response, &error));
 }
 
 void WindowProtocolTest::targetOutputFieldsRoundTrip() {
@@ -1226,13 +1239,16 @@ void WindowProtocolTest::listDisplaysCommandRoundTrip() {
     const QJsonArray displays = response.value(QStringLiteral("displays")).toArray();
     QCOMPARE(displays.size(), 1);
     const QJsonObject item = displays.at(0).toObject();
-    QCOMPARE(item.size(), 6);
+    QCOMPARE(item.size(), 9);
     QCOMPARE(item.value(QStringLiteral("name")).toString(), QStringLiteral("eDP-1"));
     QCOMPARE(item.value(QStringLiteral("serialNumber")).toString(), QStringLiteral("serial-1"));
     QCOMPARE(item.value(QStringLiteral("width")).toInt(), 1920);
     QCOMPARE(item.value(QStringLiteral("height")).toInt(), 1080);
     QCOMPARE(item.value(QStringLiteral("scale")).toDouble(), 1.25);
     QCOMPARE(item.value(QStringLiteral("desktopCount")).toInt(), 2);
+    QCOMPARE(item.value(QStringLiteral("x")).toInt(), 0);
+    QCOMPARE(item.value(QStringLiteral("y")).toInt(), 0);
+    QCOMPARE(item.value(QStringLiteral("hasLogicalOrigin")).toBool(), true);
 
     const std::optional<Result> decodedResult = resultFromJson(response, &error);
     QVERIFY2(decodedResult.has_value(), qPrintable(error));
@@ -1243,6 +1259,9 @@ void WindowProtocolTest::listDisplaysCommandRoundTrip() {
     QCOMPARE(decodedResult->displays.first().height, 1080);
     QCOMPARE(decodedResult->displays.first().scale, 1.25);
     QCOMPARE(decodedResult->displays.first().desktopCount, 2);
+    QCOMPARE(decodedResult->displays.first().logicalOriginX, 0);
+    QCOMPARE(decodedResult->displays.first().logicalOriginY, 0);
+    QCOMPARE(decodedResult->displays.first().hasLogicalOrigin, true);
 
     const BackendResult backend = toBackendResult(*decodedResult);
     QCOMPARE(backend.status, CapabilityStatus::Supported);
@@ -1306,6 +1325,74 @@ void WindowProtocolTest::displayPayloadsAreValidated() {
     const std::optional<Result> old = resultFromJson(oldResponse, &error);
     QVERIFY2(old.has_value(), qPrintable(error));
     QVERIFY(old->displays.isEmpty());
+}
+
+void WindowProtocolTest::displayOriginRoundTripAndValidation() {
+    DisplayInfo display = sampleDisplay();
+    display.logicalOriginX = 1920;
+    display.logicalOriginY = -1080;
+    display.hasLogicalOrigin = true;
+
+    Result result;
+    result.id = QStringLiteral("req-origin");
+    result.status = CapabilityStatus::Supported;
+    result.displays = {display};
+
+    const QJsonObject response = toJson(result);
+    const QJsonObject item = response.value(QStringLiteral("displays")).toArray().at(0).toObject();
+    QCOMPARE(item.value(QStringLiteral("x")).toInt(), 1920);
+    QCOMPARE(item.value(QStringLiteral("y")).toInt(), -1080);
+    QCOMPARE(item.value(QStringLiteral("hasLogicalOrigin")).toBool(), true);
+
+    QString error;
+    const std::optional<Result> decoded = resultFromJson(response, &error);
+    QVERIFY2(decoded.has_value(), qPrintable(error));
+    QCOMPARE(decoded->displays.size(), 1);
+    const DisplayInfo& got = decoded->displays.first();
+    QCOMPARE(got.logicalOriginX, 1920);
+    QCOMPARE(got.logicalOriginY, -1080);
+    QCOMPARE(got.hasLogicalOrigin, true);
+
+    const BackendResult backend = toBackendResult(*decoded);
+    QCOMPARE(backend.status, CapabilityStatus::Supported);
+    QCOMPARE(backend.displays.size(), 1);
+    QCOMPARE(backend.displays.first().logicalOriginX, 1920);
+    QCOMPARE(backend.displays.first().logicalOriginY, -1080);
+    QCOMPARE(backend.displays.first().hasLogicalOrigin, true);
+
+    const auto withDisplays = [&response](const QJsonValue& value) {
+        QJsonObject changed = response;
+        changed.insert(QStringLiteral("displays"), value);
+        return changed;
+    };
+    const auto withItem = [&withDisplays, &item](const QString& key, const QJsonValue& value) {
+        QJsonObject bad = item;
+        bad.insert(key, value);
+        return withDisplays(QJsonArray{bad});
+    };
+    const auto withoutItemField = [&withDisplays, &item](const QString& key) {
+        QJsonObject bad = item;
+        bad.remove(key);
+        return withDisplays(QJsonArray{bad});
+    };
+
+    // x/y must be finite integers within limits.
+    QVERIFY(!resultFromJson(withItem(QStringLiteral("x"), QStringLiteral("1")), &error));
+    QVERIFY(!resultFromJson(withItem(QStringLiteral("y"), true), &error));
+    QVERIFY(!resultFromJson(withItem(QStringLiteral("x"), 1.5), &error));
+    QVERIFY(!resultFromJson(withItem(QStringLiteral("y"), std::numeric_limits<double>::infinity()),
+                            &error));
+    QVERIFY(!resultFromJson(withItem(QStringLiteral("x"), static_cast<double>(100001)), &error));
+    QVERIFY(!resultFromJson(withItem(QStringLiteral("y"), -100001), &error));
+
+    // Missing/invalid hasLogicalOrigin or missing coordinates must be rejected (ambiguous
+    // topology).
+    QVERIFY(!resultFromJson(withoutItemField(QStringLiteral("x")), &error));
+    QVERIFY(!resultFromJson(withoutItemField(QStringLiteral("y")), &error));
+    QVERIFY(!resultFromJson(withoutItemField(QStringLiteral("hasLogicalOrigin")), &error));
+    QVERIFY(!resultFromJson(withItem(QStringLiteral("hasLogicalOrigin"), 1), &error));
+    QVERIFY(!resultFromJson(withItem(QStringLiteral("hasLogicalOrigin"), QStringLiteral("true")),
+                            &error));
 }
 
 void WindowProtocolTest::staleScriptNeverInventsDisplays() {

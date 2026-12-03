@@ -36,7 +36,9 @@ struct WindowInfo final {
     QString outputSerial;
 };
 
-// Inventário passivo de saídas: scale é o devicePixelRatio reportado pelo compositor.
+// Inventário passivo de saídas: scale é o devicePixelRatio reportado pelo compositor;
+// logicalOriginX/Y refletem a origem lógica reportada pelo compositor; hasLogicalOrigin
+// indica se a origem foi reportada explicitamente e validada.
 struct DisplayInfo final {
     QString name;
     QString serialNumber;
@@ -44,6 +46,9 @@ struct DisplayInfo final {
     int height = 0;
     double scale = 1.0;
     int desktopCount = 0;
+    int logicalOriginX = 0;
+    int logicalOriginY = 0;
+    bool hasLogicalOrigin = false;
 };
 
 struct BackendResult final {

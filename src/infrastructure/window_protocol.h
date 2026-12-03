@@ -15,8 +15,8 @@ class QTimer;
 
 namespace WindowProtocol {
 
-inline constexpr int kVersion = 2;
-inline constexpr QLatin1String kName{"org.linuxcontext.kwin.v2"};
+inline constexpr int kVersion = 3;
+inline constexpr QLatin1String kName{"org.linuxcontext.kwin.v3"};
 inline constexpr int kMaxRestoreRetries = 3;
 inline constexpr int kRestoreRetryDelayMs = 150;
 
