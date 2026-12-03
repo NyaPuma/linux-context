@@ -689,10 +689,55 @@ void HyprlandBackend::diagnostics(const QString& message,
             });
 }
 
+void HyprlandBackend::setWritePocEnabledForTests(bool enabled) {
+    // TEST-ONLY seam (A1): fake IPC is never proof of real compositor capability.
+    m_writePocEnabledForTests = enabled;
+}
+
 void HyprlandBackend::captureLayout(std::function<void(BackendResult)> callback) {
-    diagnostics(
-        QStringLiteral("Hyprland IPC: captura/restauro sem prova de conceito, apenas leitura"),
-        std::move(callback));
+    if (!m_writePocEnabledForTests) {
+        diagnostics(QStringLiteral("Hyprland IPC: captura unverified, sem POC real comprovado "
+                                   "neste compositor"),
+                    std::move(callback));
+        return;
+    }
+    // Mesmo com o seam de teste, a captura exige a versão documentada (>= 0.57).
+    if (!supportsDispatch()) {
+        callback({CapabilityStatus::Unsupported,
+                  QStringLiteral("Hyprland IPC: captura POC exige versão >= 0.57"),
+                  {}});
+        return;
+    }
+    captureValidated(std::move(callback));
+}
+
+void HyprlandBackend::captureValidated(std::function<void(BackendResult)> callback) {
+    listWindows([this, callback = std::move(callback)](BackendResult result) mutable {
+        if (result.status != CapabilityStatus::Supported) {
+            callback(std::move(result));
+            return;
+        }
+        QList<WindowInfo> eligible;
+        for (const WindowInfo& window : result.windows) {
+            if (!window.normalWindow || window.transient) {
+                continue;
+            }
+            WindowInfo mapped = window;
+            // PID e índice de monitor são dados de sessão: não são identidade persistível.
+            mapped.pid = -1;
+            mapped.screen = -1;
+            eligible.append(std::move(mapped));
+        }
+        result.windows = std::move(eligible);
+        listDisplays([result, callback = std::move(callback)](BackendResult displays) mutable {
+            if (displays.status != CapabilityStatus::Supported) {
+                callback(std::move(displays));
+                return;
+            }
+            result.displays = std::move(displays.displays);
+            callback(std::move(result));
+        });
+    });
 }
 
 void HyprlandBackend::restoreLayout(const WindowLayout& layout,
