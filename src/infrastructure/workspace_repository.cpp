@@ -76,24 +76,63 @@ std::optional<QList<DisplaySnapshot>> displaysFromJson(const QString& json) {
     if (parseError.error != QJsonParseError::NoError || !document.isArray()) {
         return std::nullopt;
     }
+
+    const auto readInt = [](const QJsonObject& object, const QString& key, int* out) -> bool {
+        const QJsonValue value = object.value(key);
+        if (!value.isDouble()) {
+            return false;
+        }
+        const double number = value.toDouble();
+        const qint64 integer = static_cast<qint64>(number);
+        if (static_cast<double>(integer) != number) {
+            return false;
+        }
+        if (integer < std::numeric_limits<int>::min() ||
+            integer > std::numeric_limits<int>::max()) {
+            return false;
+        }
+        *out = static_cast<int>(integer);
+        return true;
+    };
+
     QList<DisplaySnapshot> displays;
     for (const QJsonValue& value : document.array()) {
         if (!value.isObject()) {
             return std::nullopt;
         }
         const QJsonObject object = value.toObject();
+        static const QStringList requiredKeys = {
+            QStringLiteral("name"),           QStringLiteral("serialNumber"),
+            QStringLiteral("width"),          QStringLiteral("height"),
+            QStringLiteral("scalePercent"),   QStringLiteral("logicalOriginX"),
+            QStringLiteral("logicalOriginY"), QStringLiteral("hasLogicalOrigin"),
+        };
+        if (object.size() != requiredKeys.size()) {
+            return std::nullopt;
+        }
+        for (const QString& key : requiredKeys) {
+            if (!object.contains(key)) {
+                return std::nullopt;
+            }
+        }
+        const QJsonValue nameValue = object.value(QStringLiteral("name"));
+        const QJsonValue serialValue = object.value(QStringLiteral("serialNumber"));
+        const QJsonValue hasOriginValue = object.value(QStringLiteral("hasLogicalOrigin"));
+        if (!nameValue.isString() || !serialValue.isString() || !hasOriginValue.isBool()) {
+            return std::nullopt;
+        }
+
         DisplaySnapshot display;
-        display.name = object.value(QStringLiteral("name")).toString();
-        display.serialNumber = object.value(QStringLiteral("serialNumber")).toString();
-        display.width = static_cast<int>(object.value(QStringLiteral("width")).toInteger());
-        display.height = static_cast<int>(object.value(QStringLiteral("height")).toInteger());
-        display.scalePercent =
-            static_cast<int>(object.value(QStringLiteral("scalePercent")).toInteger(100));
-        display.logicalOriginX =
-            static_cast<int>(object.value(QStringLiteral("logicalOriginX")).toInteger());
-        display.logicalOriginY =
-            static_cast<int>(object.value(QStringLiteral("logicalOriginY")).toInteger());
-        display.hasLogicalOrigin = object.value(QStringLiteral("hasLogicalOrigin")).toBool(false);
+        display.name = nameValue.toString();
+        display.serialNumber = serialValue.toString();
+        if (!readInt(object, QStringLiteral("width"), &display.width) ||
+            !readInt(object, QStringLiteral("height"), &display.height) ||
+            !readInt(object, QStringLiteral("scalePercent"), &display.scalePercent) ||
+            !readInt(object, QStringLiteral("logicalOriginX"), &display.logicalOriginX) ||
+            !readInt(object, QStringLiteral("logicalOriginY"), &display.logicalOriginY)) {
+            return std::nullopt;
+        }
+        display.hasLogicalOrigin = hasOriginValue.toBool();
         displays.append(display);
     }
     return displays;

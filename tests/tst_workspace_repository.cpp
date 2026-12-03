@@ -835,7 +835,39 @@ void WorkspaceRepositoryTest::rejectsCorruptedProfileDisplaysPayload() {
     }
     QSqlDatabase::removeDatabase(connectionName);
 
-    const QList<LayoutProfile> stored = repository.profiles(created->id, &error);
+    QList<LayoutProfile> stored = repository.profiles(created->id, &error);
+    QVERIFY(stored.isEmpty());
+    QVERIFY2(error.contains(QStringLiteral("inválidos")), qPrintable(error));
+
+    // Wrong type / missing key must also fail closed.
+    error.clear();
+    const QString connectionName2 =
+        QStringLiteral("corrupt2-%1").arg(QUuid::createUuid().toString(QUuid::WithoutBraces));
+    {
+        QSqlDatabase database =
+            QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connectionName2);
+        database.setDatabaseName(path);
+        QVERIFY2(database.open(), qPrintable(database.lastError().text()));
+        QSqlQuery del(database);
+        del.prepare(QStringLiteral("DELETE FROM layout_profiles WHERE id = 'bad-profile' AND "
+                                   "workspace_id = :workspace_id"));
+        del.bindValue(QStringLiteral(":workspace_id"), created->id);
+        QVERIFY2(del.exec(), qPrintable(del.lastError().text()));
+        QSqlQuery query(database);
+        query.prepare(QStringLiteral(
+            "INSERT INTO layout_profiles (id, workspace_id, name, output_key, output_serial, "
+            "width, height, scale_percent, is_default, rules, displays) "
+            "VALUES ('bad-profile-2', :workspace_id, 'Bad', 'eDP-1', 'SER123', 1920, 1080, 100, "
+            "0, '[]', '[{\"name\":\"eDP-1\",\"serialNumber\":\"SER123\",\"width\":\"1920\","
+            "\"height\":1080,\"scalePercent\":100,\"logicalOriginX\":0,\"logicalOriginY\":0,"
+            "\"hasLogicalOrigin\":false}]')"));
+        query.bindValue(QStringLiteral(":workspace_id"), created->id);
+        QVERIFY2(query.exec(), qPrintable(query.lastError().text()));
+        database.close();
+    }
+    QSqlDatabase::removeDatabase(connectionName2);
+
+    stored = repository.profiles(created->id, &error);
     QVERIFY(stored.isEmpty());
     QVERIFY2(error.contains(QStringLiteral("inválidos")), qPrintable(error));
 }
