@@ -1,5 +1,8 @@
 #include "infrastructure/hyprland/hyprland_backend.h"
 
+#include "infrastructure/hyprland/hyprland_command_builder.h"
+
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -12,6 +15,7 @@
 #include <QTimer>
 #include <array>
 #include <cmath>
+#include <memory>
 #include <unistd.h>
 #include <utility>
 
@@ -278,7 +282,8 @@ std::optional<std::array<int, 3>> parseVersion(const QByteArray& payload, QStrin
     return std::array<int, 3>{major, minor, patch};
 }
 
-bool countWorkspaces(const QByteArray& payload, QList<DisplayInfo>& displays, QString* error) {
+bool countWorkspaces(const QByteArray& payload, QList<DisplayInfo>& displays, QString* error,
+                     QSet<QString>* workspaceNames = nullptr) {
     QJsonParseError parseError;
     const QJsonDocument document = QJsonDocument::fromJson(payload, &parseError);
     if (parseError.error != QJsonParseError::NoError || !document.isArray()) {
@@ -324,6 +329,10 @@ bool countWorkspaces(const QByteArray& payload, QList<DisplayInfo>& displays, QS
         if (!known) {
             setError(error, QStringLiteral("workspace Hyprland sem monitor conhecido"));
             return false;
+        }
+        if (workspaceNames != nullptr) {
+            workspaceNames->insert(name);
+            workspaceNames->insert(QString::number(id));
         }
     }
     return true;
@@ -742,7 +751,284 @@ void HyprlandBackend::captureValidated(std::function<void(BackendResult)> callba
 
 void HyprlandBackend::restoreLayout(const WindowLayout& layout,
                                     std::function<void(BackendResult)> callback) {
-    Q_UNUSED(layout)
-    diagnostics(QStringLiteral("Hyprland IPC: restauro exigiria dispatch, não implementado"),
-                std::move(callback));
+    if (!m_writePocEnabledForTests) {
+        diagnostics(QStringLiteral("Hyprland IPC: restauro unverified, sem POC real comprovado "
+                                   "neste compositor"),
+                    std::move(callback));
+        return;
+    }
+    if (!supportsDispatch()) {
+        callback({CapabilityStatus::Unsupported,
+                  QStringLiteral("Hyprland IPC: restauro POC exige versão >= 0.57"),
+                  {}});
+        return;
+    }
+    restoreValidated(layout, std::move(callback));
+}
+
+void HyprlandBackend::restoreValidated(const WindowLayout& layout,
+                                       std::function<void(BackendResult)> callback) {
+    if (!m_capabilities.contains(Capability::EnumerateWindows)) {
+        callback({CapabilityStatus::Unavailable,
+                  QStringLiteral("Hyprland IPC: backend não inicializado para restauro POC"),
+                  {}});
+        return;
+    }
+
+    // C1: preflight completo antes do primeiro envio - inventário atual.
+    request(QByteArrayLiteral("j/clients"), [this, layout, callback = std::move(callback)](
+                                                bool clientsOk,
+                                                const QByteArray& clientsPayload) mutable {
+        if (!clientsOk) {
+            callback({CapabilityStatus::Failed,
+                      QStringLiteral("Hyprland IPC: preflight de restauro falhou ao ler clientes"),
+                      {}});
+            return;
+        }
+        QString clientsError;
+        const QList<WindowInfo> currentWindows = parseWindows(clientsPayload, &clientsError);
+        if (!clientsError.isEmpty()) {
+            callback({CapabilityStatus::Failed,
+                      QStringLiteral("Hyprland IPC: preflight de restauro rejeitou clientes: %1")
+                          .arg(clientsError),
+                      {}});
+            return;
+        }
+
+        request(QByteArrayLiteral("j/monitors"), [this, layout, currentWindows,
+                                                  callback = std::move(callback)](
+                                                     bool monitorsOk,
+                                                     const QByteArray& monitorsPayload) mutable {
+            if (!monitorsOk) {
+                callback(
+                    {CapabilityStatus::Failed,
+                     QStringLiteral("Hyprland IPC: preflight de restauro falhou ao ler monitores"),
+                     {}});
+                return;
+            }
+            QString monitorsError;
+            const QList<DisplayInfo> displays = parseDisplays(monitorsPayload, &monitorsError);
+            if (!monitorsError.isEmpty()) {
+                callback(
+                    {CapabilityStatus::Failed,
+                     QStringLiteral("Hyprland IPC: preflight de restauro rejeitou monitores: %1")
+                         .arg(monitorsError),
+                     {}});
+                return;
+            }
+            QSet<QString> knownOutputs;
+            knownOutputs.reserve(displays.size());
+            for (const DisplayInfo& display : displays) {
+                knownOutputs.insert(display.name);
+            }
+
+            request(QByteArrayLiteral("j/workspaces"), [this, layout, currentWindows, knownOutputs,
+                                                        displays, callback = std::move(callback)](
+                                                           bool workspacesOk,
+                                                           const QByteArray&
+                                                               workspacesPayload) mutable {
+                if (!workspacesOk) {
+                    callback({CapabilityStatus::Failed,
+                              QStringLiteral("Hyprland IPC: preflight de restauro "
+                                             "falhou ao ler workspaces"),
+                              {}});
+                    return;
+                }
+                QSet<QString> knownWorkspaces;
+                QList<DisplayInfo> displayScratch = displays;
+                QString workspacesError;
+                if (!countWorkspaces(workspacesPayload, displayScratch, &workspacesError,
+                                     &knownWorkspaces)) {
+                    callback({CapabilityStatus::Failed,
+                              QStringLiteral("Hyprland IPC: preflight de restauro "
+                                             "rejeitou workspaces: %1")
+                                  .arg(workspacesError),
+                              {}});
+                    return;
+                }
+
+                QHash<QString, const WindowInfo*> windowsById;
+                windowsById.reserve(currentWindows.size());
+                for (const WindowInfo& window : currentWindows) {
+                    windowsById.insert(window.id, &window);
+                }
+
+                struct PlannedCommand {
+                    QByteArray payload;
+                    QString description;
+                };
+                QList<PlannedCommand> commands;
+                commands.reserve(layout.windows.size() * 4);
+                QSet<QString> targetedAddresses;
+
+                // C1: valida tudo e constrói todos os comandos antes do primeiro
+                // envio. Qualquer falha => zero dispatch.
+                for (int i = 0; i < layout.windows.size(); ++i) {
+                    const WindowRule& rule = layout.windows.at(i);
+                    if (rule.windowId.isEmpty()) {
+                        callback(
+                            {CapabilityStatus::Failed,
+                             QStringLiteral("Hyprland IPC: preflight de restauro rejeitou regra "
+                                            "%1: janela não resolvida no inventário")
+                                 .arg(i),
+                             {}});
+                        return;
+                    }
+                    const auto windowIt = windowsById.constFind(rule.windowId);
+                    if (windowIt == windowsById.constEnd()) {
+                        callback(
+                            {CapabilityStatus::Failed,
+                             QStringLiteral("Hyprland IPC: preflight de restauro rejeitou regra "
+                                            "%1: janela resolvida %2 ausente do inventário")
+                                 .arg(i)
+                                 .arg(rule.windowId),
+                             {}});
+                        return;
+                    }
+                    const QString address = (*windowIt)->id; // endereço do inventário atual
+                    if (targetedAddresses.contains(address)) {
+                        callback(
+                            {CapabilityStatus::Failed,
+                             QStringLiteral("Hyprland IPC: preflight de restauro rejeitou regra "
+                                            "%1: alvo duplicado %2")
+                                 .arg(i)
+                                 .arg(address),
+                             {}});
+                        return;
+                    }
+                    targetedAddresses.insert(address);
+
+                    if (!rule.selector.outputName.isEmpty() &&
+                        !knownOutputs.contains(rule.selector.outputName)) {
+                        callback(
+                            {CapabilityStatus::Failed,
+                             QStringLiteral("Hyprland IPC: preflight de restauro rejeitou regra "
+                                            "%1: monitor %2 ausente do inventário")
+                                 .arg(i)
+                                 .arg(rule.selector.outputName),
+                             {}});
+                        return;
+                    }
+
+                    if (rule.desktop >= 0) {
+                        const QString workspace = QString::number(rule.desktop);
+                        if (!knownWorkspaces.contains(workspace)) {
+                            callback({CapabilityStatus::Failed,
+                                      QStringLiteral("Hyprland IPC: preflight de restauro rejeitou "
+                                                     "regra %1: workspace %2 ausente do inventário")
+                                          .arg(i)
+                                          .arg(workspace),
+                                      {}});
+                            return;
+                        }
+                    }
+
+                    QString commandError;
+                    const auto moveCmd = HyprlandCommandBuilder::moveAbsolute(
+                        address, rule.x, rule.y, &commandError);
+                    if (!moveCmd.has_value()) {
+                        callback(
+                            {CapabilityStatus::Failed,
+                             QStringLiteral("Hyprland IPC: preflight de restauro rejeitou regra "
+                                            "%1: geometria/comando inválido (%2)")
+                                 .arg(i)
+                                 .arg(commandError),
+                             {}});
+                        return;
+                    }
+                    commands.append(
+                        {*moveCmd, QStringLiteral("regra %1 move %2").arg(i).arg(address)});
+
+                    const auto resizeCmd = HyprlandCommandBuilder::resizePx(
+                        address, rule.width, rule.height, &commandError);
+                    if (!resizeCmd.has_value()) {
+                        callback(
+                            {CapabilityStatus::Failed,
+                             QStringLiteral("Hyprland IPC: preflight de restauro rejeitou regra "
+                                            "%1: geometria/comando inválido (%2)")
+                                 .arg(i)
+                                 .arg(commandError),
+                             {}});
+                        return;
+                    }
+                    commands.append(
+                        {*resizeCmd, QStringLiteral("regra %1 resize %2").arg(i).arg(address)});
+
+                    if (!rule.selector.outputName.isEmpty()) {
+                        const auto monitorCmd = HyprlandCommandBuilder::moveToMonitor(
+                            address, rule.selector.outputName, &commandError);
+                        if (!monitorCmd.has_value()) {
+                            callback({CapabilityStatus::Failed,
+                                      QStringLiteral("Hyprland IPC: preflight de restauro rejeitou "
+                                                     "regra %1: monitor inválido (%2)")
+                                          .arg(i)
+                                          .arg(commandError),
+                                      {}});
+                            return;
+                        }
+                        commands.append({*monitorCmd, QStringLiteral("regra %1 monitor %2")
+                                                          .arg(i)
+                                                          .arg(rule.selector.outputName)});
+                    }
+
+                    if (rule.desktop >= 0) {
+                        const QString workspace = QString::number(rule.desktop);
+                        const auto workspaceCmd = HyprlandCommandBuilder::moveToWorkspace(
+                            address, workspace, &commandError);
+                        if (!workspaceCmd.has_value()) {
+                            callback({CapabilityStatus::Failed,
+                                      QStringLiteral("Hyprland IPC: preflight de restauro rejeitou "
+                                                     "regra %1: workspace inválida (%2)")
+                                          .arg(i)
+                                          .arg(commandError),
+                                      {}});
+                            return;
+                        }
+                        commands.append(
+                            {*workspaceCmd,
+                             QStringLiteral("regra %1 workspace %2").arg(i).arg(workspace)});
+                    }
+                }
+
+                if (commands.isEmpty()) {
+                    callback({CapabilityStatus::Supported, {}, {}});
+                    return;
+                }
+
+                // C1: execução sequencial após preflight completo. Falha após
+                // primeiro envio => parar, reportar parcial, sem rollback.
+                auto completed = std::make_shared<int>(0);
+                auto commandsPtr = std::make_shared<QList<PlannedCommand>>(std::move(commands));
+                auto sendNext = std::make_shared<std::function<void(int)>>();
+                *sendNext = [this, callback, completed, commandsPtr, sendNext](int index) {
+                    if (index >= commandsPtr->size()) {
+                        callback({CapabilityStatus::Supported, {}, {}});
+                        return;
+                    }
+                    const PlannedCommand planned = commandsPtr->at(index);
+                    dispatch(planned.payload, [callback, completed, commandsPtr, sendNext, index,
+                                               planned](CapabilityStatus status,
+                                                        const QString& error) {
+                        if (status != CapabilityStatus::Supported) {
+                            callback({CapabilityStatus::Failed,
+                                      QStringLiteral("Hyprland IPC: restauro POC falha parcial, "
+                                                     "sem rollback: %1 de %2 comandos concluídos; "
+                                                     "falhou %3 (%4): %5")
+                                          .arg(*completed)
+                                          .arg(commandsPtr->size())
+                                          .arg(index + 1)
+                                          .arg(planned.description)
+                                          .arg(error.isEmpty() ? QStringLiteral("erro desconhecido")
+                                                               : error),
+                                      {}});
+                            return;
+                        }
+                        ++(*completed);
+                        (*sendNext)(index + 1);
+                    });
+                };
+                (*sendNext)(0);
+            });
+        });
+    });
 }
