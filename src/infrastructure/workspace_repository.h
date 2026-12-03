@@ -52,6 +52,8 @@ class WorkspaceRepository final {
                                                            QString* error = nullptr) const;
     bool saveWindowLayout(const QString& workspaceId, const WindowLayout& layout,
                           QString* error = nullptr);
+    bool saveCapturedLayoutAndProfile(const QString& workspaceId, const WindowLayout& layout,
+                                      const LayoutProfile& profile, QString* error = nullptr);
     [[nodiscard]] QList<Automation> automations(const QString& workspaceId,
                                                 QString* error = nullptr) const;
     bool saveAutomation(const Automation& automation, QString* error = nullptr);

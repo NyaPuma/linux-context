@@ -52,6 +52,51 @@ QString objectArrayToJson(const QJsonArray& array) {
     return QString::fromUtf8(QJsonDocument(array).toJson(QJsonDocument::JsonFormat::Compact));
 }
 
+QString displaysToJson(const QList<DisplaySnapshot>& displays) {
+    QJsonArray array;
+    for (const DisplaySnapshot& display : displays) {
+        QJsonObject object;
+        object.insert(QStringLiteral("name"), display.name);
+        object.insert(QStringLiteral("serialNumber"), display.serialNumber);
+        object.insert(QStringLiteral("width"), display.width);
+        object.insert(QStringLiteral("height"), display.height);
+        object.insert(QStringLiteral("scalePercent"), display.scalePercent);
+        object.insert(QStringLiteral("logicalOriginX"), display.logicalOriginX);
+        object.insert(QStringLiteral("logicalOriginY"), display.logicalOriginY);
+        object.insert(QStringLiteral("hasLogicalOrigin"), display.hasLogicalOrigin);
+        array.append(object);
+    }
+    return objectArrayToJson(array);
+}
+
+QList<DisplaySnapshot> displaysFromJson(const QString& json) {
+    QList<DisplaySnapshot> displays;
+    const QJsonDocument document = QJsonDocument::fromJson(json.toUtf8());
+    if (!document.isArray()) {
+        return displays;
+    }
+    for (const QJsonValue& value : document.array()) {
+        if (!value.isObject()) {
+            continue;
+        }
+        const QJsonObject object = value.toObject();
+        DisplaySnapshot display;
+        display.name = object.value(QStringLiteral("name")).toString();
+        display.serialNumber = object.value(QStringLiteral("serialNumber")).toString();
+        display.width = static_cast<int>(object.value(QStringLiteral("width")).toInteger());
+        display.height = static_cast<int>(object.value(QStringLiteral("height")).toInteger());
+        display.scalePercent =
+            static_cast<int>(object.value(QStringLiteral("scalePercent")).toInteger(100));
+        display.logicalOriginX =
+            static_cast<int>(object.value(QStringLiteral("logicalOriginX")).toInteger());
+        display.logicalOriginY =
+            static_cast<int>(object.value(QStringLiteral("logicalOriginY")).toInteger());
+        display.hasLogicalOrigin = object.value(QStringLiteral("hasLogicalOrigin")).toBool(false);
+        displays.append(display);
+    }
+    return displays;
+}
+
 QString windowsToJson(const QList<WindowRule>& windows) {
     QJsonArray array;
     for (const WindowRule& rule : windows) {
@@ -643,9 +688,9 @@ bool WorkspaceRepository::insertProfile(const LayoutProfile& profile, const QStr
     QSqlQuery query(m_database->database());
     query.prepare(QStringLiteral(
         "INSERT INTO layout_profiles (id, workspace_id, name, output_key, output_serial, width, "
-        "height, scale_percent, is_default, rules) "
+        "height, scale_percent, is_default, rules, displays) "
         "VALUES (:id, :workspace_id, :name, :output_key, :output_serial, :width, :height, "
-        ":scale_percent, :is_default, :rules)"));
+        ":scale_percent, :is_default, :rules, :displays)"));
     query.bindValue(QStringLiteral(":id"), profile.id);
     query.bindValue(QStringLiteral(":workspace_id"), workspaceId);
     query.bindValue(QStringLiteral(":name"), nonNull(profile.name));
@@ -656,6 +701,7 @@ bool WorkspaceRepository::insertProfile(const LayoutProfile& profile, const QStr
     query.bindValue(QStringLiteral(":scale_percent"), profile.scalePercent);
     query.bindValue(QStringLiteral(":is_default"), profile.isDefault ? 1 : 0);
     query.bindValue(QStringLiteral(":rules"), windowsToJson(profile.rules));
+    query.bindValue(QStringLiteral(":displays"), displaysToJson(profile.displays));
 
     if (!query.exec()) {
         setError(error, query.lastError().text());
@@ -824,6 +870,63 @@ bool WorkspaceRepository::saveWindowLayout(const QString& workspaceId, const Win
         setError(error, failure);
         return false;
     }
+    if (!database.commit()) {
+        const QString message = database.lastError().text();
+        database.rollback();
+        setError(error, message);
+        return false;
+    }
+    return true;
+}
+
+bool WorkspaceRepository::saveCapturedLayoutAndProfile(const QString& workspaceId,
+                                                       const WindowLayout& layout,
+                                                       const LayoutProfile& profile,
+                                                       QString* error) {
+    if (!m_initialized) {
+        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        return false;
+    }
+    QSqlDatabase database = m_database->database();
+    if (!database.transaction()) {
+        setError(error, database.lastError().text());
+        return false;
+    }
+
+    QSqlQuery query(database);
+    query.prepare(QStringLiteral("DELETE FROM window_layouts WHERE workspace_id = :workspace_id"));
+    query.bindValue(QStringLiteral(":workspace_id"), workspaceId);
+    if (!query.exec()) {
+        const QString message = query.lastError().text();
+        database.rollback();
+        setError(error, message);
+        return false;
+    }
+
+    QString failure;
+    if (!insertWindowLayout(layout, workspaceId, &failure)) {
+        database.rollback();
+        setError(error, failure);
+        return false;
+    }
+
+    query.prepare(QStringLiteral(
+        "DELETE FROM layout_profiles WHERE id = :id AND workspace_id = :workspace_id"));
+    query.bindValue(QStringLiteral(":id"), profile.id);
+    query.bindValue(QStringLiteral(":workspace_id"), workspaceId);
+    if (!query.exec()) {
+        const QString message = query.lastError().text();
+        database.rollback();
+        setError(error, message);
+        return false;
+    }
+
+    if (!insertProfile(profile, workspaceId, &failure)) {
+        database.rollback();
+        setError(error, failure);
+        return false;
+    }
+
     if (!database.commit()) {
         const QString message = database.lastError().text();
         database.rollback();
@@ -1078,7 +1181,8 @@ QList<LayoutProfile> WorkspaceRepository::profiles(const QString& workspaceId,
     QSqlQuery query(m_database->database());
     query.prepare(QStringLiteral(
         "SELECT id, workspace_id, name, output_key, output_serial, width, height, scale_percent, "
-        "is_default, rules FROM layout_profiles WHERE workspace_id = :workspace_id ORDER BY id"));
+        "is_default, rules, displays FROM layout_profiles WHERE workspace_id = :workspace_id "
+        "ORDER BY id"));
     query.bindValue(QStringLiteral(":workspace_id"), workspaceId);
     if (!query.exec()) {
         setError(error, query.lastError().text());
@@ -1096,6 +1200,10 @@ QList<LayoutProfile> WorkspaceRepository::profiles(const QString& workspaceId,
         profile.scalePercent = query.value(7).toInt();
         profile.isDefault = query.value(8).toInt() != 0;
         profile.rules = windowsFromJson(query.value(9).toString());
+        profile.displays = displaysFromJson(query.value(10).toString());
+        if (profile.displays.isEmpty()) {
+            profile.displays.append(legacyDisplaySnapshot(profile));
+        }
         result.append(profile);
     }
     return result;
