@@ -1833,3 +1833,68 @@ Total Test time (real) =  10.87 sec
 - **Produção não anunciada**: A1 mantém capacidades Sway vazias; nenhum suporte Sway completo é
   reivindicado.
 - Fake IPC valida protocolo/contratos implementados; não substitui POC em sessão real.
+
+## Phase 15 — Hyprland backend (POC-gated, A1/B1/C1, 2026-12-03)
+
+Alterações de código C++/testes nas Tasks 1-7; Task 8 é documentação/evidência e follow-up
+explícito da persistência de identidade de sessão. Graus de evidência ADR-0007 mantidos: servidor
+IPC falso é `unit-tested`, **não** prova de compositor real.
+
+### Comandos executados (Task 8)
+
+```bash
+ctest --preset dev -R "activation-service|hyprland-backend|compositor-backends" --output-on-failure
+ctest --preset dev --output-on-failure
+git diff --check
+```
+
+Resultados reais nesta árvore:
+
+```text
+ctest --preset dev -R "activation-service|hyprland-backend|compositor-backends" --output-on-failure
+Test project /home/puma/.local/share/opencode/worktree/c6eb2c/phase15-hyprland-backend/build/dev
+    Start  6: activation-service
+1/3 Test  #6: activation-service ...............   Passed    0.68 sec
+    Start 13: compositor-backends
+2/3 Test #13: compositor-backends ..............   Passed    0.06 sec
+    Start 22: hyprland-backend
+3/3 Test #22: hyprland-backend .................   Passed   14.13 sec
+
+100% tests passed out of 3
+
+Total Test time (real) =  14.88 sec
+```
+
+```text
+ctest --preset dev --output-on-failure
+...
+100% tests passed out of 26
+
+Total Test time (real) =  48.90 sec
+```
+
+### Cobertura Phase 15 (unit-tested, IPC falso)
+
+- Transporte seguro: `.socket.sock` apenas (nunca `.socket2.sock`), um comando por ligação, timeout 1500 ms, payload 4 MiB, 2000 itens, texto 4096, path 4096, assinatura 1..128 `[A-Za-z0-9_.-]`.
+- Parsing fail-closed e identidade B1: validação de campos/numéricos/geométricos; `address`, PID, índice de monitor e outros ids temporários nunca persistidos como identidade estável.
+- `HyprlandCommandBuilder` tipado: apenas `dispatch hl.dsp.window.move/resize` com `address:0x...`, `relative=false`, e movimentos para monitor/workspace nomeado; allowlist de nomes `[A-Za-z0-9_.:-]`; sem shell/`exec_cmd`/`exec_raw`/`keyword`/Lua arbitrário.
+- Dispatch com resposta `ok`/erro validada; versão mínima documentada >= 0.57.0 para escrita, abaixo disso `Unsupported`.
+- Captura POC-gated com `setWritePocEnabledForTests(bool)`; produção `Unsupported`.
+- Restauro C1: preflight completo, zero comandos na falha, falha parcial honesta sem rollback.
+- A1 policy: `CompositorBackends::capabilities(Hyprland)` vazio; `main.cpp` selecciona `HyprlandBackend` sem promover capacidades; KWin/Sway intactos.
+
+### Follow-up Task 5 (persistência de identidade de sessão)
+
+- `ActivationService::captureWorkspaceLayout()` deixou de persistir `windowId`/`legacyWindowId` de sessão quando existem sinais estáveis, ou quando o id é volátil (`0x...`).
+- Regras legacy-only sem sinais estáveis e com id de sessão não volátil mantêm o comportamento anterior.
+- Dados legados já persistidos podem ainda conter ids de sessão; são tratados como pistas de sessão, não identidade estável. O backfill de leitura (`legacyWindowId` a partir de `windowId`) mantém-se por compatibilidade.
+- Teste ajustado: `tst_activation_service` (`restoreAfterOriginalWindowClosed`) verifica que ids de sessão não são persistidos quando há sinais estáveis.
+
+### Limitações / não verificado
+
+- **Sem sessão Hyprland real nesta máquina**: `HYPRLAND_INSTANCE_SIGNATURE` ausente, `hyprland`/`hyprctl` não instalados (`docs/evidence/phase15-hyprland-backend.md`). Comportamento de compositor Hyprland real, versão/protocolo real, `hl.dsp.*` real, outputs/workspaces reais, XWayland/Wayland real, topologia dinâmica e escala mista permanecem `unverified`.
+- **Produção não anunciada**: A1 mantém capacidades Hyprland vazias; nenhum suporte Hyprland completo é reivindicado.
+- Sem serial de monitor fiável; `serialNumber` vazio. Nomes de monitor/workspace com espaços rejeitados pela allowlist.
+- Fake IPC valida protocolo/contratos implementados; não substitui POC em sessão real.
+
+Backend Hyprland implementado e unit-tested; capacidades de produção desactivadas; validação em compositor real `unverified`.

@@ -6,6 +6,7 @@
 #include "infrastructure/automation_repository.h"
 #include "infrastructure/database.h"
 #include "infrastructure/desktop_environment.h"
+#include "infrastructure/hyprland/hyprland_backend.h"
 #include "infrastructure/kwin/kwin_window_backend.h"
 #include "infrastructure/plugin_registry.h"
 #include "infrastructure/process_launcher.h"
@@ -89,6 +90,10 @@ int main(int argc, char* argv[]) {
         windowBackend = std::move(kwin);
     } else if (detectedCompositor == Compositor::Sway) {
         windowBackend = std::make_unique<SwayBackend>();
+    } else if (detectedCompositor == Compositor::Hyprland) {
+        // A1: instanciação conservadora - deteção/init/fake IPC nunca promovem capacidades
+        // anunciadas; CompositorBackends mantém Hyprland vazio até evidência real.
+        windowBackend = std::make_unique<HyprlandBackend>();
     }
     if (kwinBackend != nullptr) {
         QObject::connect(&app, &QCoreApplication::aboutToQuit, kwinBackend,

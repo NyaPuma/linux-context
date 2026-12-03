@@ -7,6 +7,7 @@
 #include <QObject>
 #include <QSet>
 #include <QString>
+#include <array>
 #include <functional>
 #include <optional>
 
@@ -17,6 +18,7 @@ class QTimer;
 class HyprlandBackend final : public QObject, public WindowManagerBackend {
   public:
     explicit HyprlandBackend(QObject* parent = nullptr);
+    ~HyprlandBackend() override;
 
     [[nodiscard]] QString backendId() const override;
     [[nodiscard]] QSet<Capability> capabilities() const override;
@@ -38,6 +40,9 @@ class HyprlandBackend final : public QObject, public WindowManagerBackend {
     };
 
     void request(QByteArray command, ResponseCallback callback);
+    using DispatchCallback = std::function<void(CapabilityStatus, const QString&)>;
+    [[nodiscard]] bool supportsDispatch() const;
+    void dispatch(const QByteArray& payload, DispatchCallback callback);
     void pump();
     void openSocket();
     void writeRequest();
@@ -46,15 +51,33 @@ class HyprlandBackend final : public QObject, public WindowManagerBackend {
     void complete();
     void failAll(const QString& error);
     void closeSocket();
+    void cancelAll(const QString& reason);
     void diagnostics(const QString& message, std::function<void(BackendResult)> callback);
+    void captureValidated(std::function<void(BackendResult)> callback);
+    void restoreValidated(const WindowLayout& layout, std::function<void(BackendResult)> callback);
 
+    friend class HyprlandBackendTest; // TEST-ONLY: fake IPC não prova capacidade real.
+
+  public:
+    [[nodiscard]] static bool validInstanceSignature(const QString& signature);
+    [[nodiscard]] static bool validRuntimeDir(const QString& runtimeDir);
+
+    // TEST-ONLY seam (A1): fake IPC is never proof of real compositor capability.
+    // Production capture remains Unsupported until a real POC exists.
+    void setWritePocEnabledForTests(bool enabled);
+
+  private:
     QLocalSocket* m_socket = nullptr;
     QTimer* m_timeout = nullptr;
     QString m_socketPath;
     QString m_version;
+    // major/minor/patch validados; -1 enquanto a versão não foi sondada (gate de dispatch).
+    std::array<int, 3> m_versionNumbers = {-1, -1, 0};
     QString m_lastError;
     QSet<Capability> m_capabilities;
     QByteArray m_buffer;
     QList<Request> m_queue;
     std::optional<Request> m_current;
+    // A1: POC desativado por omissão; habilitação apenas por seam de teste explícito.
+    bool m_writePocEnabledForTests = false;
 };

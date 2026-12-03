@@ -64,32 +64,39 @@ observada em sessão real nesta máquina.
 | KWin 6.8.3, protocolo `org.linuxcontext.kwin.v2` (Plasma Wayland) | `EnumerateWindows`, `MoveResizeWindows`, `SwitchVirtualDesktop`, `MoveWindowBetweenDesktops`, `IdentifyDisplays` | `actual compositor verification` para 1 monitor físico; 2 ecrãs apenas em KWin virtual com rótulo **`virtual`**; `listDisplays` e restauro por perfil verificados em KWin real num ecrã físico (Task 7) e `listDisplays` com duas saídas virtuais (Task 5) | Validar em 2 monitores físicos e escala mista, incluindo perfil com `outputSerial` não vazio |
 | Sway/i3 IPC — versão lida por `GET_VERSION`, **nenhuma versão real observada** | Leitura (`EnumerateWindows`/`IdentifyDisplays` via `GET_TREE`, `GET_OUTPUTS`, `GET_WORKSPACES`), mapeamento B1, parsing fail-closed, `SwayCommandBuilder` tipado e preflight C1 de captura/restauro POC-gated | `unit-tested` contra IPC falso; compositor real `unverified`; **produção não anunciada (A1)** | Abrir sessão Sway real, validar semântica IPC/`RUN_COMMAND`, outputs/workspaces e identidade B1; só depois propor alteração explícita da policy A1 com evidência |
 | Sway/i3 IPC (idem) | Escrita/captura/restauro no compositor (`MoveResizeWindows`, `SwitchVirtualDesktop`, `MoveWindowBetweenDesktops`, `captureLayout`/`restoreLayout`) | `unverified` em compositor real; caminho POC-gated exercitado apenas por seam de teste com IPC falso; **não anunciado em produção** | POC controlada em sessão Sway real, com evidência reproduzível, antes de qualquer anúncio de capacidade |
-| Hyprland IPC — versão lida por `j/version`, **nenhuma versão real observada** | `EnumerateWindows` e `IdentifyDisplays` via `j/clients`, `j/monitors`, `j/workspaces`: apenas no backend | `unit-tested` contra IPC falso; compositor real `unverified` | Abrir sessão Hyprland real, confirmar o esquema actual de `clients`/`monitors` e comparar com os campos mapeados |
-| Hyprland IPC (idem) | `MoveResizeWindows`, `SwitchVirtualDesktop`, `MoveWindowBetweenDesktops`, `captureLayout`/`restoreLayout` | `unverified` — devolvem `Unsupported`; nenhum `dispatch` enviado | Verificar a sintaxe Lua de `dispatch` da versão real antes de propor escrita; sem POC não há activação |
+| Hyprland IPC — versão lida por `j/version`, **nenhuma versão real observada** | Leitura (`EnumerateWindows`/`IdentifyDisplays` via `j/clients`, `j/monitors`, `j/workspaces`), parsing fail-closed, `HyprlandCommandBuilder` tipado e preflight C1 de captura/restauro POC-gated | `unit-tested` contra IPC falso; compositor real `unverified`; **produção não anunciada (A1)** | Abrir sessão Hyprland real, validar semântica IPC/`dispatch hl.dsp.*`, outputs/workspaces e identidade B1; só depois propor alteração explícita da policy A1 com evidência |
+| Hyprland IPC (idem) | Escrita/captura/restauro no compositor (`MoveResizeWindows`, `SwitchVirtualDesktop`, `MoveWindowBetweenDesktops`, `captureLayout`/`restoreLayout`) | `unverified` em compositor real; caminho POC-gated exercitado apenas por seam de teste com IPC falso; **não anunciado em produção** | POC controlada em sessão Hyprland real, com evidência reproduzível, antes de qualquer anúncio de capacidade |
 | GNOME Shell (sem versão sondada; sem API documentada de janelas sem extensão) | Todas: `initialize` e todas as operações devolvem `Unsupported` com `backendId()` `gnome-unsupported` | `unverified`; nenhuma prova de conceito realizada e nenhum serviço D-Bus registado ou chamado | Decidir e validar uma extensão do Shell com API documentada e consentimento explícito; repetir POC em sessão GNOME real |
 
 Não há linha Fase 7 com `simulated backend`: o único simulador novo é o servidor IPC local dos
-testes (`unit-tested`). Os adaptadores Sway/Hyprland/GNOME não são registados nem seleccionados em
-produção; `CompositorBackends::capabilities()` continua a devolver conjunto vazio para todos os
-não-Plasma (teste `unprovenCompositorsHaveNoCapabilities`).
+testes (`unit-tested`). `CompositorBackends::capabilities()` continua a devolver conjunto vazio
+para Sway/Hyprland/GNOME e outros não-Plasma (A1). Sway e Hyprland podem ser seleccionados por
+detecção, mas sem capabilities anunciadas não há inicialização de acções de janela; GNOME mantém
+adaptador explícito `Unsupported`.
 
-**Leitura obrigatória das linhas Fase 7 / Phase 14:** `unit-tested` aqui significa apenas que o
-framing, parsing, mapeamento B1, builder `RUN_COMMAND` tipado e preflight C1 estão cobertos contra
-`QLocalServer`/IPC falso. **Não** é evidência de Sway, Hyprland ou GNOME reais: nenhuma sessão
-destes compositores correu nesta máquina, logo o compositor real continua `unverified` e nenhuma
-captura/restauro real é reivindicada. Na Phase 14 o Sway ganhou caminhos de escrita POC-gated e
-selecção em `main.cpp`, mas a policy A1 mantém **nenhuma capacidade anunciada em produção**; o seam
-de teste não promove capacidades. Os quatro graus (`unit-tested`, `simulated backend`,
+**Leitura obrigatória das linhas Fase 7 / Phase 14 / Phase 15:** `unit-tested` aqui significa
+apenas que o framing, parsing, mapeamento B1, builders tipados (`RUN_COMMAND` Sway,
+`dispatch hl.dsp.*` Hyprland) e preflight C1 estão cobertos contra `QLocalServer`/IPC falso.
+**Não** é evidência de Sway, Hyprland ou GNOME reais: nenhuma sessão destes compositores correu
+nesta máquina, logo o compositor real continua `unverified` e nenhuma captura/restauro real é
+reivindicada. Na Phase 14 (Sway) e Phase 15 (Hyprland) existem caminhos de escrita POC-gated e
+selecção em `main.cpp`, mas a policy A1 mantém **nenhuma capacidade anunciada em produção**; seams
+de teste não promovem capacidades. Os quatro graus (`unit-tested`, `simulated backend`,
 `actual compositor verification`, `unverified`) mantêm o significado de ADR-0007.
 
-Limitações conhecidas que acompanham a matriz (ADR-0011, actualizadas pela Phase 14 em ADR-0014): o
-Sway valida geometria/numéricos de forma explícita (finito, `qRound`, limites; sem truncamento
-silencioso) e rejeita em bloco IDs fora de `[0, 2^53-1]`; `RUN_COMMAND` é apenas tipado/validado
-(`SwayCommandBuilder`), sem shell nem payload arbitrário, com preflight C1 tudo-ou-nada e seam de
-teste POC-gated — **não** anunciado em produção (A1) e **não** verificado em compositor real. O
-Hyprland preenche `resourceName` com o mesmo valor de `resourceClass` (não há `instance` no IPC) e
-falha fechada no parse de workspaces; o GNOME não foi observado com barramento D-Bus espião — a
-ausência de D-Bus é garantida pelo código e pelo teste de callbacks síncronos. IDs de
+Limitações conhecidas que acompanham a matriz (ADR-0011, actualizadas pela Phase 14 em ADR-0014 e
+Phase 15 em ADR-0015): o Sway valida geometria/numéricos de forma explícita (finito, `qRound`,
+limites; sem truncamento silencioso) e rejeita em bloco IDs fora de `[0, 2^53-1]`; `RUN_COMMAND` é
+apenas tipado/validado (`SwayCommandBuilder`), sem shell nem payload arbitrário, com preflight C1
+tudo-ou-nada e seam de teste POC-gated — **não** anunciado em produção (A1) e **não** verificado em
+compositor real. O Hyprland usa transporte `.socket.sock` (nunca `.socket2.sock`), parsing
+fail-closed e `HyprlandCommandBuilder` tipado (`dispatch hl.dsp.*`), sem shell/`exec_cmd`/
+`exec_raw`/`keyword`/Lua arbitrário; escrita exige versão documentada >= 0.57.0, monitor serial não
+é inventado, nomes com espaços são rejeitados pela allowlist `[A-Za-z0-9_.:-]`, e
+captura/restauro são POC-gated com C1 tudo-ou-nada — **não** anunciado em produção (A1) e **não**
+verificado em compositor real. O Hyprland preenche `resourceName` com o mesmo valor de
+`resourceClass` (não há `instance` no IPC). O GNOME não foi observado com barramento D-Bus espião
+— a ausência de D-Bus é garantida pelo código e pelo teste de callbacks síncronos. IDs de
 Sway/Hyprland são apenas de sessão e nunca chaves persistidas.
 
 ## Protocolo
