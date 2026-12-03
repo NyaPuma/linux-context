@@ -31,6 +31,8 @@ class ActivationService final : public QObject {
     Q_PROPERTY(QString layoutProgress READ layoutProgress NOTIFY layoutProgressChanged)
     Q_PROPERTY(QVariantMap profileCompatibilities READ profileCompatibilities NOTIFY
                    profileCompatibilitiesChanged)
+    Q_PROPERTY(QString profileCompatibilityError READ profileCompatibilityError NOTIFY
+                   profileCompatibilitiesChanged)
 
   public:
     explicit ActivationService(WorkspaceRepository* repository, ApplicationLauncher* launcher,
@@ -51,6 +53,7 @@ class ActivationService final : public QObject {
     [[nodiscard]] QString layoutStatus() const;
     [[nodiscard]] QString layoutProgress() const;
     [[nodiscard]] QVariantMap profileCompatibilities() const;
+    [[nodiscard]] QString profileCompatibilityError() const;
 
     // Test seam deliberado: encurta a espera nos testes sem alterar o valor de produção (20 s).
     void setRestoreTimeoutMs(int timeoutMs);
@@ -114,6 +117,9 @@ class ActivationService final : public QObject {
     QString m_backendMessage;
     QVariantList m_backendCapabilities;
     QVariantMap m_profileCompatibilities;
+    QString m_profileCompatibilityError;
+    QString m_profileCompatibilityWorkspaceId;
+    quint64 m_profileCompatibilityRequest = 0;
     std::function<void(LaunchResult, int)> m_callback;
     int m_index = 0;
     int m_restoreTimeoutMs = 20000;

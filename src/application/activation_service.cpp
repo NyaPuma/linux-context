@@ -1008,26 +1008,32 @@ QVariantMap ActivationService::profileCompatibilities() const {
     return m_profileCompatibilities;
 }
 
+QString ActivationService::profileCompatibilityError() const {
+    return m_profileCompatibilityError;
+}
+
 void ActivationService::refreshProfileCompatibilities(const QString& workspaceId) {
+    m_profileCompatibilityWorkspaceId = workspaceId;
+    const quint64 requestId = ++m_profileCompatibilityRequest;
+
+    const auto setError = [this](const QString& message) {
+        m_profileCompatibilities.clear();
+        m_profileCompatibilityError = message;
+        Q_EMIT profileCompatibilitiesChanged();
+    };
+
     if (m_repository == nullptr) {
-        if (!m_profileCompatibilities.isEmpty()) {
-            m_profileCompatibilities.clear();
-            Q_EMIT profileCompatibilitiesChanged();
-        }
+        setError(QStringLiteral("serviço de dados indisponível"));
         return;
     }
 
     QString error;
     const QList<LayoutProfile> profiles = m_repository->profiles(workspaceId, &error);
     if (!error.isEmpty()) {
-        if (!m_profileCompatibilities.isEmpty()) {
-            m_profileCompatibilities.clear();
-            Q_EMIT profileCompatibilitiesChanged();
-        }
+        setError(QStringLiteral("Falha ao carregar perfis: %1").arg(error));
         return;
     }
 
-    QPointer<ActivationService> guard(this);
     if (m_backend == nullptr) {
         QVariantMap result;
         for (const LayoutProfile& profile : profiles) {
@@ -1038,15 +1044,36 @@ void ActivationService::refreshProfileCompatibilities(const QString& workspaceId
                              QStringList{QStringLiteral("backend de janelas indisponível")}},
                             {QStringLiteral("issues"), QVariantList{}}});
         }
+        m_profileCompatibilityError.clear();
         m_profileCompatibilities = result;
         Q_EMIT profileCompatibilitiesChanged();
         return;
     }
 
-    m_backend->listDisplays([guard, this, profiles](BackendResult backendResult) {
-        if (!guard) {
+    QPointer<ActivationService> guard(this);
+    m_backend->listDisplays([guard, this, workspaceId, requestId,
+                             profiles](BackendResult backendResult) {
+        if (!guard || requestId != m_profileCompatibilityRequest ||
+            workspaceId != m_profileCompatibilityWorkspaceId) {
             return;
         }
+        if (backendResult.status != CapabilityStatus::Supported) {
+            const QString detail = backendResult.message.isEmpty()
+                                       ? QStringLiteral("inventário de ecrãs indisponível")
+                                       : backendResult.message;
+            QVariantMap result;
+            for (const LayoutProfile& profile : profiles) {
+                result.insert(profile.id,
+                              QVariantMap{{QStringLiteral("compatible"), false},
+                                          {QStringLiteral("reasons"), QStringList{detail}},
+                                          {QStringLiteral("issues"), QVariantList{}}});
+            }
+            m_profileCompatibilityError = detail;
+            m_profileCompatibilities = result;
+            Q_EMIT profileCompatibilitiesChanged();
+            return;
+        }
+
         const int desktopCount =
             backendResult.displays.isEmpty() ? 0 : backendResult.displays.constFirst().desktopCount;
         QVariantMap result;
@@ -1067,6 +1094,7 @@ void ActivationService::refreshProfileCompatibilities(const QString& workspaceId
                                       {QStringLiteral("reasons"), reasons},
                                       {QStringLiteral("issues"), issues}});
         }
+        m_profileCompatibilityError.clear();
         m_profileCompatibilities = result;
         Q_EMIT profileCompatibilitiesChanged();
     });

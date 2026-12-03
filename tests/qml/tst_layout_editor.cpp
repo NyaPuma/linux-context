@@ -47,10 +47,15 @@ class ActivationServiceStub final : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantMap profileCompatibilities READ profileCompatibilities NOTIFY
                    profileCompatibilitiesChanged)
+    Q_PROPERTY(QString profileCompatibilityError READ profileCompatibilityError NOTIFY
+                   profileCompatibilitiesChanged)
 
   public:
     [[nodiscard]] QVariantMap profileCompatibilities() const {
         return m_profileCompatibilities;
+    }
+    [[nodiscard]] QString profileCompatibilityError() const {
+        return m_profileCompatibilityError;
     }
 
     Q_INVOKABLE void captureWorkspaceLayout(const QString&) {}
@@ -67,6 +72,13 @@ class ActivationServiceStub final : public QObject {
 
     void setProfileCompatibilities(const QVariantMap& value) {
         m_profileCompatibilities = value;
+        m_profileCompatibilityError.clear();
+        Q_EMIT profileCompatibilitiesChanged();
+    }
+
+    void setProfileCompatibilityError(const QString& value) {
+        m_profileCompatibilityError = value;
+        m_profileCompatibilities.clear();
         Q_EMIT profileCompatibilitiesChanged();
     }
 
@@ -86,6 +98,7 @@ class ActivationServiceStub final : public QObject {
 
   private:
     QVariantMap m_profileCompatibilities;
+    QString m_profileCompatibilityError;
     int m_refreshCompatibilityCalls = 0;
     QString m_lastCompatibilityWorkspaceId;
     QList<QPair<QString, QString>> m_restoreProfileCalls;
@@ -311,6 +324,7 @@ class LayoutEditorTest final : public QObject {
     void legacyProfileShowsBadge();
     void identityByNameOnlyShowsIndicator();
     void incompatibleProfileDisablesRestoreAndShowsReasons();
+    void unknownCompatibilityDisablesRestore();
 
   private:
     static QString qmlPath() {
@@ -584,6 +598,29 @@ void LayoutEditorTest::incompatibleProfileDisablesRestoreAndShowsReasons() {
                        QStringLiteral("O restauro está desativado enquanto o perfil for "
                                       "incompatível com o inventário actual.");
             }) != nullptr);
+}
+
+void LayoutEditorTest::unknownCompatibilityDisablesRestore() {
+    const auto workspace =
+        m_fixture->repository().create(QStringLiteral("Ws"), QStringLiteral("Desc"));
+    QVERIFY(workspace.has_value());
+    QVERIFY(m_fixture->model().saveProfile(workspace->id, multiDisplayProfileDraft()));
+    loadWorkspace(workspace->id);
+
+    auto* root = qobject_cast<QQuickItem*>(m_fixture->editor());
+    QVERIFY(root != nullptr);
+
+    QQuickItem* restoreButton = findItem(root, [](QQuickItem* item) {
+        return QQmlProperty::read(item, QStringLiteral("text")).toString() ==
+               QStringLiteral("Restaurar este perfil");
+    });
+    QVERIFY(restoreButton != nullptr);
+    QTRY_VERIFY(!QQmlProperty::read(restoreButton, QStringLiteral("enabled")).toBool());
+    QTRY_VERIFY(findItem(root, [](QQuickItem* item) {
+                    return QQmlProperty::read(item, QStringLiteral("text")).toString() ==
+                           QStringLiteral("Compatibilidade não verificada: o restauro fica "
+                                          "desativado até a compatibilidade ser revalidada.");
+                }) != nullptr);
 }
 
 QTEST_MAIN(LayoutEditorTest)

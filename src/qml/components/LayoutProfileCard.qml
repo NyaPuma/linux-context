@@ -318,12 +318,15 @@ Controls.Frame {
             Controls.Button {
                 text: i18n("Restaurar este perfil")
                 icon.name: "view-restore"
-                enabled: profileRow.workspaceAvailable && profileRow.form.id.length > 0 && !profileRow.incompatible
+                enabled: profileRow.workspaceAvailable && profileRow.form.id.length > 0
+                         && profileRow.compat !== null && profileRow.compat.compatible === true
                 onClicked: profileRow.restoreProfileRequested(profileRow.form.id)
                 Accessible.name: text
                 Accessible.description: profileRow.incompatible
                                         ? i18n("Perfil incompatível: restauro desativado.")
-                                        : text
+                                        : (profileRow.compat === null
+                                           ? i18n("Compatibilidade não verificada: restauro desativado.")
+                                           : text)
             }
             Controls.Button {
                 text: i18n("Remover perfil")
@@ -336,9 +339,12 @@ Controls.Frame {
 
         Controls.Label {
             Layout.fillWidth: true
-            visible: profileRow.incompatible
-            text: i18n("O restauro está desativado enquanto o perfil for incompatível com o inventário actual.")
-            color: AppTheme.negative
+            visible: profileRow.form.id.length > 0 && profileRow.workspaceAvailable
+                     && (profileRow.incompatible || profileRow.compat === null)
+            text: profileRow.incompatible
+                  ? i18n("O restauro está desativado enquanto o perfil for incompatível com o inventário actual.")
+                  : i18n("Compatibilidade não verificada: o restauro fica desativado até a compatibilidade ser revalidada.")
+            color: profileRow.incompatible ? AppTheme.negative : AppTheme.textSecondary
             wrapMode: Text.WordWrap
             Accessible.name: text
         }
