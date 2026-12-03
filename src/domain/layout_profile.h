@@ -1,5 +1,6 @@
 #pragma once
 
+#include "domain/display_snapshot.h"
 #include "domain/window_layout.h"
 
 #include <QList>
@@ -17,4 +18,17 @@ struct LayoutProfile final {
     int scalePercent = 100;
     bool isDefault = false;
     QList<WindowRule> rules;
+    QList<DisplaySnapshot> displays;
 };
+
+// Normalização mínima de perfil legado: 1 snapshot a partir dos escalares, sem inventar origem.
+[[nodiscard]] inline DisplaySnapshot legacyDisplaySnapshot(const LayoutProfile& profile) {
+    DisplaySnapshot snapshot;
+    snapshot.name = profile.outputKey;
+    snapshot.serialNumber = profile.outputSerial;
+    snapshot.width = profile.width;
+    snapshot.height = profile.height;
+    snapshot.scalePercent = profile.scalePercent;
+    snapshot.hasLogicalOrigin = false;
+    return snapshot;
+}

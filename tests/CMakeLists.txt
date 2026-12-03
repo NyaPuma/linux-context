@@ -195,6 +195,7 @@ add_executable(tst_layout_compatibility
     tst_layout_compatibility.cpp
     ../src/application/layout_compatibility.cpp
     ../src/application/layout_compatibility.h
+    ../src/domain/display_snapshot.h
     ../src/domain/layout_profile.h
     ../src/domain/ports/window_manager_backend.h
     ../src/domain/window_layout.h
