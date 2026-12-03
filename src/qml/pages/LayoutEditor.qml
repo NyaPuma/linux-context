@@ -341,6 +341,19 @@ Kirigami.Page {
                         Accessible.name: text
                     }
 
+                    Controls.Label {
+                        Layout.fillWidth: true
+                        visible: typeof activationService !== "undefined"
+                                 && activationService.profileCompatibilityError !== undefined
+                                 && activationService.profileCompatibilityError.length > 0
+                        text: typeof activationService !== "undefined"
+                              ? i18n("Erro de compatibilidade: %1", activationService.profileCompatibilityError)
+                              : ""
+                        color: AppTheme.negative
+                        wrapMode: Text.WordWrap
+                        Accessible.name: text
+                    }
+
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: AppTheme.tightSpacing
