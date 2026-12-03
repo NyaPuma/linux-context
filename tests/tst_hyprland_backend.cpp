@@ -1049,7 +1049,8 @@ void HyprlandBackendTest::buildsResizePxPayload() {
     const auto resize = HyprlandCommandBuilder::resizePx(kValidAddress, 800, 600, &error);
     QVERIFY2(resize.has_value(), qPrintable(error));
     QCOMPARE(*resize, QByteArrayLiteral("dispatch hl.dsp.window.resize({ window = "
-                                        "\"address:0x1234abcd\", w = 800, h = 600 })"));
+                                        "\"address:0x1234abcd\", x = 800, y = 600, "
+                                        "relative = false })"));
 
     for (const QString& address : kInvalidAddresses) {
         QString invalidError;
