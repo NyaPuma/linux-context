@@ -743,6 +743,14 @@ void ActivationService::captureWorkspaceLayout(const QString& workspaceId) {
                     layout.windows.append(rule);
                 }
 
+                if (layout.windows.isEmpty()) {
+                    setLayoutStatus(QStringLiteral("Falha ao capturar janelas [backend: %1]: "
+                                                   "nenhuma janela normal observada; nada foi "
+                                                   "persistido.")
+                                        .arg(status));
+                    return;
+                }
+
                 LayoutProfile profile;
                 profile.workspaceId = workspaceId;
                 profile.name = QStringLiteral("Disposição capturada");
