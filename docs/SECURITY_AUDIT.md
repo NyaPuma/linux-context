@@ -64,7 +64,7 @@
 | Automatização (Fase 5 + RC) | Dados orientados a dados (sem expressões), revalidação após substituição, condições por id, consentimento por revisão, permissões v1 *fail-closed*, repetição só de `Completed` com novo UUID, migrações 6/7 e esquema 4 transaccionais; repetição após reinício usa a automatização e o consentimento actuais da BD | Ids órfãos em registos legados recusados ao regravar; aviso de consentimento impreciso para automatização nova; `consentValid()` lê SQLite na thread da interface (medido: 0,115 ms/leitura, mantido); rascunhos e histórico legado sem origem não repetíveis; `setDesktop` sem backend (`Weak`/`Probable` e rótulos de UI permanecem `unverified`) |
 | Atalhos globais (Fase 6) | Sem atalho por omissão; registo explícito em Preferências; duplicados internos e sequências ocupadas recusados sem roubo; leitura após registo; activação com `confirmBeforeActivate=true` pelo diálogo de confirmação existente | Persistência depende do `kglobalacceld`; conflito inter-processos, duplicado rejeitado, idempotência e limpeza observados em KWin `virtual` (Fase 10 Task 8), não em dois monitores físicos; com a preferência desligada o atalho activa directamente (contrato existente, sem mudança nesta fase); desde a Fase 11 os sinais do daemon são espelhados sem polling (ADR-0013), observado em `virtual` no helper; kcm dentro do processo GUI e `setShortcut` sem sinal permanecem `unverified` |
 | Acções rápidas (Fase 6) | Reutilizam invokables/diálogos existentes; remoção e activação mantêm confirmação; nomes acessíveis e foco por tab; nenhuma regra de negócio nova em QML | Tema escuro, escala 150 % e navegação por setas dentro do menu não exercitados; algumas observações AT-SPI sem artefacto cometido |
-| Adaptadores IPC (Fase 7 / Phase 14 Sway) | Sway/Hyprland usam sockets locais validados, payload ≤ 4 MiB, limites de nós/itens, timeout/cancelamento e JSON fail-closed. Sway Phase 14: `RUN_COMMAND` apenas por `SwayCommandBuilder` tipado (allowlist, limites, IDs `1..2^53-1`, inventário pré-validado), sem shell/payload arbitrário/API pública; POC-gated (seam de teste), A1 sem capacidades anunciadas em produção, C1 preflight tudo-ou-nada e sem rollback após envio. Hyprland sem `dispatch`. IDs só de sessão | Compositor Sway real `unverified` nesta máquina; fake IPC não prova compositor. Sway rejeita IDs/nomes/campos inválidos em bloco; workspaces/outputs falham fechados; chamador deve manter adaptador vivo até callbacks terminarem. Workspace names com espaços rejeitados pela allowlist até sintaxe segura confirmada. |
+| Adaptadores IPC (Fase 7 / Phase 14-15) | Sway/Hyprland usam sockets locais validados, payload ≤ 4 MiB, limites de nós/itens, timeout/cancelamento e JSON fail-closed. Sway Phase 14: `RUN_COMMAND` apenas por `SwayCommandBuilder` tipado (allowlist, IDs `1..2^53-1`, inventário pré-validado), sem shell/payload arbitrário; POC-gated, A1 vazia, C1 tudo-ou-nada sem rollback. Hyprland Phase 15: `dispatch hl.dsp.*` apenas por `HyprlandCommandBuilder` tipado (allowlist `[A-Za-z0-9_.:-]`, `address:0x...`, versão >=0.57.0 para escrita), sem shell/`exec_cmd`/`exec_raw`/`keyword`/Lua arbitrário; POC-gated, A1 vazia, C1 tudo-ou-nada sem rollback; sem serial inventado. IDs só de sessão. | Compositores Sway/Hyprland reais `unverified` nesta máquina; fake IPC não prova compositor. Sway rejeita IDs/nomes/campos inválidos em bloco; Hyprland rejeita nomes com espaços e ids voláteis por validação/builder; workspaces/outputs falham fechados. Chamador deve manter adaptador vivo até callbacks terminarem. |
 | GNOME (Fase 7) | `Unsupported` síncrono em todas as operações, sem `QtDBus`, sem chamadas assíncronas | Nenhuma API de Shell ou D-Bus foi confirmada em sessão real; ausência de D-Bus provada por código/teste, não por spy |
 
 Não há código de plugin nativo, telemetria, sincronização remota, conta, `sudo` ou serviço root.
@@ -641,6 +641,34 @@ dois monitores físicos. Decisões em ADR-0012; classificação em `docs/RELEASE
   `sway`/`swaymsg` não instalados); nenhum suporte Sway completo reivindicado; POC seam é apenas de
   teste. Workspaces com espaços permanecem rejeitados por allowlist até sintaxe segura confirmada.
 
+## Phase 15 — Hyprland backend (A1/B1/C1, 2026-12-03)
+
+- **Superfície IPC:** Hyprland usa apenas socket local `.socket.sock` sob
+  `$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/` (nunca `.socket2.sock`), um comando por
+  ligação, timeout 1500 ms, payload ≤ 4 MiB, 2000 itens, texto 4096, path 4096 e assinatura
+  1..128 com allowlist `[A-Za-z0-9_.-]`. Sem shell, sem `sh -c`, sem `QProcess`, sem `exec_cmd`,
+  `exec_raw`, `keyword`, Lua arbitrário ou API pública de payload arbitrário.
+- **Dispatch tipado:** `HyprlandCommandBuilder` só produz as quatro formas confirmadas
+  (`dispatch hl.dsp.window.move/resize` com `address:0x...`, `relative=false`, e movimentos para
+  monitor/workspace nomeado). Endereços são hex estritos, geometria é limitada, nomes de
+  monitor/workspace usam allowlist `[A-Za-z0-9_.:-]`; nomes com espaços, metacaracteres e formatos
+  inválidos são rejeitados. Respostas `ok`/erro malformadas falham fechadas.
+- **A1/B1/C1:** A1 mantém capacidades Hyprland não anunciadas em produção; detecção/init/fake IPC
+  não promovem. B1 mantém ids temporários (`address`, PID, índice de monitor) fora da identidade
+  persistente. C1 faz preflight tudo-ou-nada antes do primeiro dispatch; falha de preflight envia
+  zero comandos; falha após envio reporta parcial com detalhe e declara explicitamente **sem
+  rollback**. Escrita exige versão documentada >= 0.57.0.
+- **Follow-up Task 5 (persistência de identidade):** `ActivationService::captureWorkspaceLayout()`
+  deixou de persistir `windowId`/`legacyWindowId` de sessão quando há sinais estáveis ou quando o
+  id é volátil (`0x...`), fechando o caminho de persistência de endereços Hyprland por captura.
+  Regras legacy-only sem sinais estáveis e com id não volátil mantêm comportamento legado. Dados
+  legados já persistidos podem ainda conter ids de sessão; leituras/backfill mantêm compatibilidade,
+  mas esses valores são tratados como pistas de sessão, não identidade estável.
+- **Limitações:** compositor Hyprland real `unverified` nesta máquina (`HYPRLAND_INSTANCE_SIGNATURE`
+  ausente, `hyprland`/`hyprctl` não instalados); nenhum suporte Hyprland completo reivindicado;
+  seam POC é apenas de teste. Sem serial de monitor fiável (`serialNumber` vazio). Nomes com
+  espaços permanecem rejeitados por allowlist até sintaxe segura confirmada.
+
 ## Conclusão
 
 Para o âmbito 0.1.0 (protótipo local, sem plugins nativos, sem rede), as barreiras principais
@@ -670,11 +698,12 @@ KWin real (um ecrã) e a repetição após reinício do motor ficaram resolvidas
 sem reivindicar por isso dois monitores
 físicos. A Fase 7 acrescentou adaptadores de investigação com sockets locais validados, limites rígidos,
 falha explícita e IDs de sessão. A Phase 14 endureceu o Sway com A1/B1/C1 e `RUN_COMMAND` tipado
-POC-gated (sem shell/payload arbitrário), mas mantém **nenhuma capacidade Sway anunciada em
-produção** e compositor real `unverified`; riscos próprios em ADR-0011/ADR-0014. Nenhum suporte
-Sway completo é reivindicado. A publicação continua dependente de POCs reais por compositor,
-identidade/domínio e decisões de release já registadas — sem iniciar execução de plugins nativos
-sem uma nova decisão de segurança.
+POC-gated (sem shell/payload arbitrário), e a Phase 15 endureceu o Hyprland com A1/B1/C1 e
+`dispatch hl.dsp.*` tipado POC-gated, mas ambas mantêm **nenhuma capacidade anunciada em produção**
+e compositor real `unverified`; riscos próprios em ADR-0011/ADR-0014/ADR-0015. Nenhum suporte
+Sway/Hyprland completo é reivindicado. A publicação continua dependente de POCs reais por
+compositor, identidade/domínio e decisões de release já registadas — sem iniciar execução de
+plugins nativos sem uma nova decisão de segurança.
 
 ## Fase 11 — sincronização de atalhos, testes e hardware (2026-11-30)
 

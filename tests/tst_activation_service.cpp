@@ -1106,7 +1106,9 @@ void ActivationServiceTest::restoreAfterOriginalWindowClosed() {
              titleKeyFor(normalizeTitle(QStringLiteral("Untitled — Kate"))));
     QCOMPARE(capturedSelector.outputName, QStringLiteral("eDP-1"));
     QCOMPARE(capturedSelector.outputSerial, QStringLiteral("serial-1"));
-    QCOMPARE(capturedSelector.legacyWindowId, QStringLiteral("old-id"));
+    // ID de sessão não é persistido como identidade estável quando existem sinais estáveis.
+    QVERIFY(capturedSelector.legacyWindowId.isEmpty());
+    QVERIFY(stored->windows.first().windowId.isEmpty());
     QCOMPARE(capturedSelector.ordinal, 0);
 
     fixture.service.restoreWorkspaceLayout(fixture.workspaceId);

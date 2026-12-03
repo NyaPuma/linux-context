@@ -493,7 +493,6 @@ void ActivationService::captureWorkspaceLayout(const QString& workspaceId) {
                 continue;
             }
             WindowRule rule;
-            rule.windowId = info.id;
             rule.selector.desktopFileName = info.desktopFileName;
             rule.selector.resourceClass = info.resourceClass;
             rule.selector.resourceName = info.resourceName;
@@ -502,7 +501,6 @@ void ActivationService::captureWorkspaceLayout(const QString& workspaceId) {
             rule.selector.titleKey = titleKeyFor(rule.selector.normalizedTitle);
             rule.selector.outputName = info.outputName;
             rule.selector.outputSerial = info.outputSerial;
-            rule.selector.legacyWindowId = info.id;
             rule.selector.normalWindow = info.normalWindow;
             rule.selector.transient = info.transient;
             rule.selector.ordinal = nextOrdinal.value(info.desktopFileName, 0);
@@ -513,6 +511,18 @@ void ActivationService::captureWorkspaceLayout(const QString& workspaceId) {
             rule.height = info.geometry.height();
             rule.desktop = info.desktop;
             rule.screen = info.screen;
+            // Identificadores de sessão (incluindo address Hyprland 0x...) nunca são persistidos
+            // como identidade estável; a resolução faz-se pelo selector no restauro.
+            const bool hasStableIdentity =
+                !rule.selector.desktopFileName.isEmpty() ||
+                !rule.selector.resourceClass.isEmpty() || !rule.selector.resourceName.isEmpty() ||
+                !rule.selector.windowRole.isEmpty() || !rule.selector.normalizedTitle.isEmpty() ||
+                !rule.selector.titleKey.isEmpty();
+            const bool volatileId = info.id.startsWith(QStringLiteral("0x"), Qt::CaseInsensitive);
+            if (!hasStableIdentity && !volatileId) {
+                rule.windowId = info.id;
+                rule.selector.legacyWindowId = info.id;
+            }
             layout.windows.append(rule);
         }
         if (layout.windows.isEmpty()) {

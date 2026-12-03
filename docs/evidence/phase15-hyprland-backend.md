@@ -61,3 +61,50 @@ Ficheiros auditados (leitura, sem modificação):
 - Sem sessão Hyprland real, sem `hyprctl`, sem VM e sem mocks de sessão real: não houve execução contra compositor.
 - Não foram feitas alterações de código nem instalações.
 - A auditoria baseia-se na leitura do código actual e nas fontes oficiais; factos de API Hyprland devem ser revalidados quando houver ambiente real.
+
+## Phase 15 — estado da integração (Tasks 1-8, 2026-12-03)
+
+**Estado honesto:** Backend Hyprland implementado e unit-tested; capacidades de produção desactivadas; validação em compositor real `unverified`.
+
+### O que foi implementado (unit-tested, IPC falso)
+
+- Transporte seguro: socket de pedidos `.socket.sock` (nunca `.socket2.sock`), um comando por ligação, timeout 1500 ms, payload 4 MiB, 2000 itens, texto 4096, path 4096, assinatura 1..128 com allowlist `[A-Za-z0-9_.-]`.
+- Parsing fail-closed e identidade B1: campos/numéricos/geométricos validados; ids temporários (`address`, PID, índice de monitor) não são promovidos a identidade persistente.
+- `HyprlandCommandBuilder` tipado: apenas as quatro formas de escrita confirmadas (`dispatch hl.dsp.window.move/resize` com selector `address:0x...`, relativo `false`, e movimentos para monitor/workspace nomeado). Sem shell, `sh -c`, `exec_cmd`, `exec_raw`, `keyword`, Lua arbitrário ou payload público.
+- Dispatch com resposta `ok`/erro validada; versão mínima documentada >= 0.57.0 para escrita, abaixo disso `Unsupported`.
+- Captura POC-gated com `setWritePocEnabledForTests(bool)`; produção `Unsupported`.
+- Restauro C1: inventário actual, matcher, preflight completo, zero comandos na falha, falha parcial honesta sem rollback.
+- Política A1: `CompositorBackends::capabilities(Hyprland)` vazio; `main.cpp` selecciona `HyprlandBackend` sem promover capacidades; KWin/Sway intactos.
+
+### Restrições confirmadas
+
+- Sem POC real de compositor: capacidades de produção desactivadas.
+- Versão < 0.57.0: dispatch/captura/restauro POC devolvem `Unsupported`.
+- Sem serial de monitor fiável: `serialNumber` fica vazio, nunca inventado.
+- Nomes de monitor/workspace com espaços: rejeitados pela allowlist fail-closed `[A-Za-z0-9_.:-]`.
+- Sem sessão Hyprland real neste ambiente: comportamento de compositor real `unverified`.
+
+### Follow-up obrigatório (Task 5 review): persistência de `windowId`/`legacyWindowId`
+
+`ActivationService::captureWorkspaceLayout()` copiava `info.id` (endereço Hyprland `0x...`) para
+`rule.windowId` e `rule.selector.legacyWindowId`. `workspace_repository.cpp`,
+`domain/window_selector_json.h` e `application/workspace_serializer.cpp` persistiam/exportavam
+esses campos, o que conflituia com a restrição global "nunca persistir address/PID/índice de
+monitor ou outro id temporário como identidade".
+
+**Tratamento aplicado (mínimo e explícito):** a captura deixa de persistir ids de sessão quando o
+selector tem sinais estáveis, ou quando o id é volátil (`0x...`). Para regras sem sinais estáveis e
+com id de sessão não volátil, mantém-se o comportamento legado para não quebrar dados antigos sem
+identidade alternativa. A resolução de restauro continua a usar selectores estáveis; `windowId` em
+layouts resolvidos em memória é sessão efémera, não identidade persistida nova por captura Hyprland.
+
+**Limitação residual documentada:** dados legados já persistidos podem conter ids de sessão em
+`windowId`/`legacyWindowId`; as leituras fazem backfill de `legacyWindowId` a partir de `windowId`
+quando vazio (compatibilidade de formato). Estes ids são tratados como pistas de sessão, não como
+identidade estável, e não devem ser usados para promover capacidade Hyprland.
+
+### Verificação
+
+- `ctest --preset dev --output-on-failure`: executado na Task 8 (ver report/log desta task).
+- `git diff --check`: limpo.
+- C++ alterado formatado com `clang-format`.
