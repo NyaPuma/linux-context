@@ -54,6 +54,7 @@ class HyprlandBackend final : public QObject, public WindowManagerBackend {
     void cancelAll(const QString& reason);
     void diagnostics(const QString& message, std::function<void(BackendResult)> callback);
     void captureValidated(std::function<void(BackendResult)> callback);
+    void restoreValidated(const WindowLayout& layout, std::function<void(BackendResult)> callback);
 
     friend class HyprlandBackendTest; // TEST-ONLY: fake IPC não prova capacidade real.
 

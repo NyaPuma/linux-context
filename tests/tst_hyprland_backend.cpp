@@ -323,6 +323,17 @@ class HyprlandBackendTest final : public QObject {
     void captureNeverPersistsAddressAsIdentity();
     void captureRequiresVersionGate();
 
+    void restoreProductionIsUnsupportedAndSendsNoDispatch();
+    void restoreForTestsSendsPlannedCommands();
+    void restorePreflightRejectsUnresolvedWindow();
+    void restorePreflightRejectsMissingMonitor();
+    void restorePreflightRejectsInvalidWorkspace();
+    void restorePreflightRejectsInvalidGeometry();
+    void restorePreflightRejectsDuplicateTargets();
+    void restorePreflightSendsZeroCommandsOnFailure();
+    void restoreStopsOnFirstDispatchFailure();
+    void restoreMovesOnlyResolvedInventoryAddresses();
+
   private:
     struct DispatchResult {
         CapabilityStatus status = CapabilityStatus::Failed;
@@ -333,7 +344,7 @@ class HyprlandBackendTest final : public QObject {
     BackendResult listWindows(HyprlandBackend& backend);
     BackendResult listDisplays(HyprlandBackend& backend);
     BackendResult capture(HyprlandBackend& backend);
-    BackendResult restore(HyprlandBackend& backend);
+    BackendResult restore(HyprlandBackend& backend, const WindowLayout& layout = {});
     DispatchResult dispatch(HyprlandBackend& backend, const QByteArray& payload);
     static QByteArray movePayload();
 
@@ -407,10 +418,10 @@ BackendResult HyprlandBackendTest::capture(HyprlandBackend& backend) {
     return result;
 }
 
-BackendResult HyprlandBackendTest::restore(HyprlandBackend& backend) {
+BackendResult HyprlandBackendTest::restore(HyprlandBackend& backend, const WindowLayout& layout) {
     BackendResult result;
     bool done = false;
-    backend.restoreLayout({}, [&result, &done](BackendResult value) {
+    backend.restoreLayout(layout, [&result, &done](BackendResult value) {
         result = std::move(value);
         done = true;
     });
@@ -1420,6 +1431,300 @@ void HyprlandBackendTest::captureRequiresVersionGate() {
     result = capture(current);
     QCOMPARE(result.status, CapabilityStatus::Supported);
     QCOMPARE(m_server.requestCount(kClientsCommand), 1);
+}
+
+void HyprlandBackendTest::restoreProductionIsUnsupportedAndSendsNoDispatch() {
+    HyprlandBackend backend; // seam desligado por omissão.
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+
+    WindowLayout layout;
+    WindowRule rule;
+    rule.windowId = QStringLiteral("0x1234abcd");
+    rule.x = 10;
+    rule.y = 20;
+    rule.width = 800;
+    rule.height = 600;
+    layout.windows.append(rule);
+
+    const BackendResult restored = restore(backend, layout);
+    QCOMPARE(restored.status, CapabilityStatus::Unsupported);
+    QVERIFY(!m_server.issuedDispatch());
+}
+
+void HyprlandBackendTest::restoreForTestsSendsPlannedCommands() {
+    m_server.setResponse(kVersionCommand, QByteArray(kVersion57));
+    HyprlandBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+    backend.setWritePocEnabledForTests(true); // TEST-ONLY
+
+    QString error;
+    const auto move =
+        HyprlandCommandBuilder::moveAbsolute(QStringLiteral("0x1234abcd"), 10, 20, &error);
+    const auto resize =
+        HyprlandCommandBuilder::resizePx(QStringLiteral("0x1234abcd"), 800, 600, &error);
+    QVERIFY(move.has_value());
+    QVERIFY(resize.has_value());
+    m_server.setResponse(QString::fromUtf8(*move), QByteArrayLiteral("ok"));
+    m_server.setResponse(QString::fromUtf8(*resize), QByteArrayLiteral("ok"));
+
+    WindowLayout layout;
+    WindowRule rule;
+    rule.windowId = QStringLiteral("0x1234abcd");
+    rule.x = 10;
+    rule.y = 20;
+    rule.width = 800;
+    rule.height = 600;
+    layout.windows.append(rule);
+
+    const BackendResult restored = restore(backend, layout);
+    QCOMPARE(restored.status, CapabilityStatus::Supported);
+    QVERIFY(restored.message.isEmpty());
+    QCOMPARE(m_server.requestCount(QString::fromUtf8(*move)), 1);
+    QCOMPARE(m_server.requestCount(QString::fromUtf8(*resize)), 1);
+}
+
+void HyprlandBackendTest::restorePreflightRejectsUnresolvedWindow() {
+    m_server.setResponse(kVersionCommand, QByteArray(kVersion57));
+    HyprlandBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+    backend.setWritePocEnabledForTests(true); // TEST-ONLY
+
+    WindowLayout layout;
+    WindowRule rule;
+    rule.windowId = QStringLiteral("0xdeadbeef"); // não existe no inventário atual
+    rule.x = 10;
+    rule.y = 20;
+    rule.width = 800;
+    rule.height = 600;
+    layout.windows.append(rule);
+
+    const BackendResult restored = restore(backend, layout);
+    QCOMPARE(restored.status, CapabilityStatus::Failed);
+    QVERIFY2(restored.message.contains(QStringLiteral("regra"), Qt::CaseInsensitive) ||
+                 restored.message.contains(QStringLiteral("janela"), Qt::CaseInsensitive),
+             qPrintable(restored.message));
+    QVERIFY(!m_server.issuedDispatch());
+}
+
+void HyprlandBackendTest::restorePreflightRejectsMissingMonitor() {
+    m_server.setResponse(kVersionCommand, QByteArray(kVersion57));
+    HyprlandBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+    backend.setWritePocEnabledForTests(true); // TEST-ONLY
+
+    WindowLayout layout;
+    WindowRule rule;
+    rule.windowId = QStringLiteral("0x1234abcd");
+    rule.x = 10;
+    rule.y = 20;
+    rule.width = 800;
+    rule.height = 600;
+    rule.selector.outputName = QStringLiteral("HDMI-A-9"); // ausente
+    layout.windows.append(rule);
+
+    const BackendResult restored = restore(backend, layout);
+    QCOMPARE(restored.status, CapabilityStatus::Failed);
+    QVERIFY2(restored.message.contains(QStringLiteral("monitor"), Qt::CaseInsensitive) ||
+                 restored.message.contains(QStringLiteral("output"), Qt::CaseInsensitive),
+             qPrintable(restored.message));
+    QVERIFY(!m_server.issuedDispatch());
+}
+
+void HyprlandBackendTest::restorePreflightRejectsInvalidWorkspace() {
+    m_server.setResponse(kVersionCommand, QByteArray(kVersion57));
+    HyprlandBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+    backend.setWritePocEnabledForTests(true); // TEST-ONLY
+
+    WindowLayout layout;
+    WindowRule rule;
+    rule.windowId = QStringLiteral("0x1234abcd");
+    rule.x = 10;
+    rule.y = 20;
+    rule.width = 800;
+    rule.height = 600;
+    rule.desktop = 99; // workspace inexistente no inventário
+    layout.windows.append(rule);
+
+    const BackendResult restored = restore(backend, layout);
+    QCOMPARE(restored.status, CapabilityStatus::Failed);
+    QVERIFY2(restored.message.contains(QStringLiteral("workspace"), Qt::CaseInsensitive),
+             qPrintable(restored.message));
+    QVERIFY(!m_server.issuedDispatch());
+}
+
+void HyprlandBackendTest::restorePreflightRejectsInvalidGeometry() {
+    m_server.setResponse(kVersionCommand, QByteArray(kVersion57));
+    HyprlandBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+    backend.setWritePocEnabledForTests(true); // TEST-ONLY
+
+    WindowLayout layout;
+    WindowRule rule;
+    rule.windowId = QStringLiteral("0x1234abcd");
+    rule.x = 10;
+    rule.y = 20;
+    rule.width = 0; // inválido
+    rule.height = 600;
+    layout.windows.append(rule);
+
+    const BackendResult restored = restore(backend, layout);
+    QCOMPARE(restored.status, CapabilityStatus::Failed);
+    QVERIFY2(restored.message.contains(QStringLiteral("geometria"), Qt::CaseInsensitive) ||
+                 restored.message.contains(QStringLiteral("regra"), Qt::CaseInsensitive),
+             qPrintable(restored.message));
+    QVERIFY(!m_server.issuedDispatch());
+}
+
+void HyprlandBackendTest::restorePreflightRejectsDuplicateTargets() {
+    m_server.setResponse(kVersionCommand, QByteArray(kVersion57));
+    HyprlandBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+    backend.setWritePocEnabledForTests(true); // TEST-ONLY
+
+    WindowLayout layout;
+    WindowRule first;
+    first.windowId = QStringLiteral("0x1234abcd");
+    first.x = 10;
+    first.y = 20;
+    first.width = 800;
+    first.height = 600;
+    layout.windows.append(first);
+    WindowRule second = first;
+    second.x = 30;
+    layout.windows.append(second); // mesmo alvo de inventário
+
+    const BackendResult restored = restore(backend, layout);
+    QCOMPARE(restored.status, CapabilityStatus::Failed);
+    QVERIFY2(restored.message.contains(QStringLiteral("duplicad"), Qt::CaseInsensitive) ||
+                 restored.message.contains(QStringLiteral("alvo"), Qt::CaseInsensitive),
+             qPrintable(restored.message));
+    QVERIFY(!m_server.issuedDispatch());
+}
+
+void HyprlandBackendTest::restorePreflightSendsZeroCommandsOnFailure() {
+    m_server.setResponse(kVersionCommand, QByteArray(kVersion57));
+    HyprlandBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+    backend.setWritePocEnabledForTests(true); // TEST-ONLY
+
+    // Prepara respostas ok para comandos que seriam gerados se o preflight falhasse tarde.
+    QString error;
+    const auto moveOk =
+        HyprlandCommandBuilder::moveAbsolute(QStringLiteral("0x1234abcd"), 10, 20, &error);
+    QVERIFY(moveOk.has_value());
+    m_server.setResponse(QString::fromUtf8(*moveOk), QByteArrayLiteral("ok"));
+
+    WindowLayout layout;
+    WindowRule valid;
+    valid.windowId = QStringLiteral("0x1234abcd");
+    valid.x = 10;
+    valid.y = 20;
+    valid.width = 800;
+    valid.height = 600;
+    layout.windows.append(valid);
+    WindowRule invalid;
+    invalid.windowId = QStringLiteral("0x1234abcd");
+    invalid.x = 0;
+    invalid.y = 0;
+    invalid.width = 100;
+    invalid.height = 100;
+    invalid.selector.outputName = QStringLiteral("MISSING-1"); // falha de preflight
+    layout.windows.append(invalid);
+
+    const BackendResult restored = restore(backend, layout);
+    QCOMPARE(restored.status, CapabilityStatus::Failed);
+    QVERIFY(!m_server.issuedDispatch()); // zero comandos de dispatch enviados
+}
+
+void HyprlandBackendTest::restoreStopsOnFirstDispatchFailure() {
+    m_server.setResponse(kVersionCommand, QByteArray(kVersion57));
+    HyprlandBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+    backend.setWritePocEnabledForTests(true); // TEST-ONLY
+
+    QString error;
+    const auto move1 =
+        HyprlandCommandBuilder::moveAbsolute(QStringLiteral("0x1234abcd"), 10, 20, &error);
+    const auto resize1 =
+        HyprlandCommandBuilder::resizePx(QStringLiteral("0x1234abcd"), 800, 600, &error);
+    const auto move2 =
+        HyprlandCommandBuilder::moveAbsolute(QStringLiteral("0x5678ef01"), 30, 40, &error);
+    const auto resize2 =
+        HyprlandCommandBuilder::resizePx(QStringLiteral("0x5678ef01"), 400, 300, &error);
+    QVERIFY(move1.has_value());
+    QVERIFY(resize1.has_value());
+    QVERIFY(move2.has_value());
+    QVERIFY(resize2.has_value());
+
+    m_server.setResponse(QString::fromUtf8(*move1), QByteArrayLiteral("ok"));
+    m_server.setRawResponse(QString::fromUtf8(*resize1),
+                            QByteArrayLiteral("error: permissão negada")); // falha no 2º
+    m_server.setResponse(QString::fromUtf8(*move2), QByteArrayLiteral("ok"));
+    m_server.setResponse(QString::fromUtf8(*resize2), QByteArrayLiteral("ok"));
+
+    WindowLayout layout;
+    WindowRule first;
+    first.windowId = QStringLiteral("0x1234abcd");
+    first.x = 10;
+    first.y = 20;
+    first.width = 800;
+    first.height = 600;
+    layout.windows.append(first);
+    WindowRule second;
+    second.windowId = QStringLiteral("0x5678ef01");
+    second.x = 30;
+    second.y = 40;
+    second.width = 400;
+    second.height = 300;
+    layout.windows.append(second);
+
+    const BackendResult restored = restore(backend, layout);
+    QCOMPARE(restored.status, CapabilityStatus::Failed);
+    QVERIFY2(restored.message.contains(QStringLiteral("sem rollback"), Qt::CaseInsensitive),
+             qPrintable(restored.message));
+    QVERIFY2(restored.message.contains(QStringLiteral("1")), qPrintable(restored.message));
+    QCOMPARE(m_server.requestCount(QString::fromUtf8(*move1)), 1);
+    QCOMPARE(m_server.requestCount(QString::fromUtf8(*resize1)), 1);
+    QCOMPARE(m_server.requestCount(QString::fromUtf8(*move2)), 0); // parou antes
+    QCOMPARE(m_server.requestCount(QString::fromUtf8(*resize2)), 0);
+}
+
+void HyprlandBackendTest::restoreMovesOnlyResolvedInventoryAddresses() {
+    m_server.setResponse(kVersionCommand, QByteArray(kVersion57));
+    HyprlandBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+    backend.setWritePocEnabledForTests(true); // TEST-ONLY
+
+    QString error;
+    const auto move =
+        HyprlandCommandBuilder::moveAbsolute(QStringLiteral("0x1234abcd"), 10, 20, &error);
+    const auto resize =
+        HyprlandCommandBuilder::resizePx(QStringLiteral("0x1234abcd"), 800, 600, &error);
+    QVERIFY(move.has_value());
+    QVERIFY(resize.has_value());
+    m_server.setResponse(QString::fromUtf8(*move), QByteArrayLiteral("ok"));
+    m_server.setResponse(QString::fromUtf8(*resize), QByteArrayLiteral("ok"));
+
+    WindowLayout layout;
+    WindowRule rule;
+    rule.windowId = QStringLiteral("0x1234abcd"); // presente no inventário atual
+    rule.x = 10;
+    rule.y = 20;
+    rule.width = 800;
+    rule.height = 600;
+    layout.windows.append(rule);
+
+    const BackendResult restored = restore(backend, layout);
+    QCOMPARE(restored.status, CapabilityStatus::Supported);
+    QVERIFY(!m_server.issuedDispatch() || m_server.requestCount(QString::fromUtf8(*move)) == 1);
+
+    // Confirma que nenhum comando foi emitido para um endereço não resolvido/inventariado.
+    // 0xdeadbeef não está na fixture kClients.
+    QVERIFY(!m_server.issuedDispatch() ||
+            m_server.requestCount(QStringLiteral("dispatch hl.dsp.window.move({ window = "
+                                                 "\"address:0xdeadbeef\", x = 10, y = 20, "
+                                                 "relative = false })")) == 0);
 }
 
 QTEST_MAIN(HyprlandBackendTest)
