@@ -715,7 +715,12 @@ bool validateProfile(const QJsonValue& value, int schemaVersion, QString* error)
         if (!isArray(profile, QStringLiteral("displays"), where, error)) {
             return false;
         }
-        for (const QJsonValue& display : profile.value(QStringLiteral("displays")).toArray()) {
+        const QJsonArray displays = profile.value(QStringLiteral("displays")).toArray();
+        if (displays.isEmpty()) {
+            return invalid(error,
+                           fieldError(where, QStringLiteral("'displays' não pode estar vazio")));
+        }
+        for (const QJsonValue& display : displays) {
             if (!validateDisplay(display, error)) {
                 return false;
             }
