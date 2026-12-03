@@ -94,6 +94,7 @@ class FakeHyprServer final : public QObject {
         m_clientCloseCount = 0;
         m_lastResponseMs = -1;
         m_lastClientCloseMs = -1;
+        m_issuedDispatch = false;
     }
     [[nodiscard]] int requestCount(const QString& command) const {
         return m_counts.value(command, 0);
@@ -110,8 +111,14 @@ class FakeHyprServer final : public QObject {
     [[nodiscard]] qint64 lastClientCloseMs() const {
         return m_lastClientCloseMs;
     }
+    [[nodiscard]] bool issuedDispatch() const {
+        return m_issuedDispatch;
+    }
 
     void respond(FakeConnection* connection, const QString& command) {
+        if (command.startsWith(QStringLiteral("dispatch "))) {
+            m_issuedDispatch = true;
+        }
         m_counts.insert(command, requestCount(command) + 1);
         if (m_silent.contains(command)) {
             return;
@@ -149,6 +156,7 @@ class FakeHyprServer final : public QObject {
     int m_clientCloseCount = 0;
     qint64 m_lastResponseMs = -1;
     qint64 m_lastClientCloseMs = -1;
+    bool m_issuedDispatch = false;
 };
 
 FakeConnection::FakeConnection(QLocalSocket* socket, FakeHyprServer* server, QObject* parent)
@@ -308,6 +316,12 @@ class HyprlandBackendTest final : public QObject {
     void dispatchRejectsMalformedResponse();
     void dispatchRequiresDocumentedVersion();
     void dispatchUsesSingleConnectionPerCommand();
+
+    void captureProductionIsUnsupportedAndSendsNoDispatch();
+    void captureForTestsUsesValidatedInventory();
+    void captureExcludesIneligibleWindows();
+    void captureNeverPersistsAddressAsIdentity();
+    void captureRequiresVersionGate();
 
   private:
     struct DispatchResult {
@@ -1299,6 +1313,113 @@ void HyprlandBackendTest::dispatchUsesSingleConnectionPerCommand() {
     QCOMPARE(m_server.requestCount(firstCommand), 1);
     QCOMPARE(m_server.requestCount(secondCommand), 1);
     QCOMPARE(m_server.connectionCount(), baseline + 2);
+}
+
+void HyprlandBackendTest::captureProductionIsUnsupportedAndSendsNoDispatch() {
+    HyprlandBackend backend; // seam desligado por omissão: produção nunca promove captura.
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+
+    const BackendResult captured = capture(backend);
+    QCOMPARE(captured.status, CapabilityStatus::Unsupported);
+    QVERIFY2(captured.message.contains(QStringLiteral("sem POC real comprovado")),
+             qPrintable(captured.message));
+    QVERIFY(!m_server.issuedDispatch());
+    QCOMPARE(m_server.requestCount(kClientsCommand), 1); // apenas leitura diagnosticável.
+}
+
+void HyprlandBackendTest::captureForTestsUsesValidatedInventory() {
+    m_server.setResponse(kVersionCommand, QByteArray(kVersion57));
+    HyprlandBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+    backend.setWritePocEnabledForTests(true); // TEST-ONLY: fake IPC não prova compositor real.
+
+    const BackendResult captured = capture(backend);
+    QCOMPARE(captured.status, CapabilityStatus::Supported);
+    QVERIFY(captured.message.isEmpty());
+    QCOMPARE(captured.windows.size(), 2);
+    const WindowInfo& first = captured.windows.first();
+    QCOMPARE(first.resourceClass, QStringLiteral("firefox"));
+    QCOMPARE(first.resourceName, QStringLiteral("firefox"));
+    QCOMPARE(first.appId, QStringLiteral("firefox"));
+    QCOMPARE(first.title, QStringLiteral("Firefox — Linux Context"));
+    QCOMPARE(first.outputName, QStringLiteral("eDP-1"));
+    QCOMPARE(first.geometry, QRect(10, 20, 800, 600));
+    QCOMPARE(first.desktop, 1);
+    QCOMPARE(captured.displays.size(), 2);
+    QCOMPARE(captured.displays.first().name, QStringLiteral("eDP-1"));
+    QCOMPARE(captured.displays.first().desktopCount, 2);
+    QVERIFY(!m_server.issuedDispatch());
+}
+
+void HyprlandBackendTest::captureExcludesIneligibleWindows() {
+    QJsonObject unmapped = withField(clientObject(), QStringLiteral("mapped"), QJsonValue(false));
+    unmapped = withField(unmapped, QStringLiteral("address"), QJsonValue(QStringLiteral("0x2")));
+    QJsonObject hidden = withField(clientObject(), QStringLiteral("hidden"), QJsonValue(true));
+    hidden = withField(hidden, QStringLiteral("address"), QJsonValue(QStringLiteral("0x3")));
+    m_server.setResponse(kClientsCommand, toJsonArray({clientObject(), unmapped, hidden}));
+    m_server.setResponse(kVersionCommand, QByteArray(kVersion57));
+
+    HyprlandBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+    backend.setWritePocEnabledForTests(true); // TEST-ONLY
+
+    const BackendResult captured = capture(backend);
+    QCOMPARE(captured.status, CapabilityStatus::Supported);
+    QCOMPARE(captured.windows.size(), 1);
+    QCOMPARE(captured.windows.first().id, QStringLiteral("0x1"));
+    QVERIFY(captured.windows.first().normalWindow);
+    QVERIFY(!captured.windows.first().transient);
+}
+
+void HyprlandBackendTest::captureNeverPersistsAddressAsIdentity() {
+    m_server.setResponse(kVersionCommand, QByteArray(kVersion57));
+    HyprlandBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+    backend.setWritePocEnabledForTests(true); // TEST-ONLY
+
+    const BackendResult captured = capture(backend);
+    QCOMPARE(captured.status, CapabilityStatus::Supported);
+    QCOMPARE(captured.windows.size(), 2);
+    for (const WindowInfo& window : captured.windows) {
+        const QString address = window.id; // identificador de sessão, nunca persistido.
+        QVERIFY(address.startsWith(QStringLiteral("0x")));
+        for (const QString& selector :
+             {window.resourceClass, window.resourceName, window.appId, window.title,
+              window.outputName, window.desktopFileName, window.outputSerial, window.windowRole}) {
+            QVERIFY2(!selector.contains(address), qPrintable(selector));
+            QVERIFY2(!selector.contains(QStringLiteral("0x")), qPrintable(selector));
+        }
+        // PID e índice de monitor são dados de sessão: não são identidade persistida.
+        QCOMPARE(window.pid, -1);
+        QCOMPARE(window.screen, -1);
+    }
+    for (const DisplayInfo& display : captured.displays) {
+        QVERIFY2(!display.name.contains(QStringLiteral("0x")), qPrintable(display.name));
+    }
+}
+
+void HyprlandBackendTest::captureRequiresVersionGate() {
+    HyprlandBackend uninitialized;
+    uninitialized.setWritePocEnabledForTests(true); // TEST-ONLY
+    BackendResult result = capture(uninitialized);
+    QCOMPARE(result.status, CapabilityStatus::Unsupported);
+    QCOMPARE(m_server.requestCount(kClientsCommand), 0);
+
+    HyprlandBackend older;
+    QCOMPARE(initialize(older), CapabilityStatus::Supported); // 0.47.2 da fixture.
+    older.setWritePocEnabledForTests(true);                   // TEST-ONLY
+    result = capture(older);
+    QCOMPARE(result.status, CapabilityStatus::Unsupported);
+    QVERIFY2(result.message.contains(QStringLiteral("0.57")), qPrintable(result.message));
+    QCOMPARE(m_server.requestCount(kClientsCommand), 0);
+
+    m_server.setResponse(kVersionCommand, QByteArray(kVersion57));
+    HyprlandBackend current;
+    QCOMPARE(initialize(current), CapabilityStatus::Supported);
+    current.setWritePocEnabledForTests(true); // TEST-ONLY
+    result = capture(current);
+    QCOMPARE(result.status, CapabilityStatus::Supported);
+    QCOMPARE(m_server.requestCount(kClientsCommand), 1);
 }
 
 QTEST_MAIN(HyprlandBackendTest)

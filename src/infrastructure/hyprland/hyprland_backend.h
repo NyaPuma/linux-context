@@ -53,12 +53,17 @@ class HyprlandBackend final : public QObject, public WindowManagerBackend {
     void closeSocket();
     void cancelAll(const QString& reason);
     void diagnostics(const QString& message, std::function<void(BackendResult)> callback);
+    void captureValidated(std::function<void(BackendResult)> callback);
 
     friend class HyprlandBackendTest; // TEST-ONLY: fake IPC não prova capacidade real.
 
   public:
     [[nodiscard]] static bool validInstanceSignature(const QString& signature);
     [[nodiscard]] static bool validRuntimeDir(const QString& runtimeDir);
+
+    // TEST-ONLY seam (A1): fake IPC is never proof of real compositor capability.
+    // Production capture remains Unsupported until a real POC exists.
+    void setWritePocEnabledForTests(bool enabled);
 
   private:
     QLocalSocket* m_socket = nullptr;
@@ -72,4 +77,6 @@ class HyprlandBackend final : public QObject, public WindowManagerBackend {
     QByteArray m_buffer;
     QList<Request> m_queue;
     std::optional<Request> m_current;
+    // A1: POC desativado por omissão; habilitação apenas por seam de teste explícito.
+    bool m_writePocEnabledForTests = false;
 };
