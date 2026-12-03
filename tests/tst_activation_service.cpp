@@ -480,6 +480,7 @@ class ActivationServiceTest final : public QObject {
     void autoSelectReportsReasonWhenNoneCompatible();
     void manualRestoreRevalidatesProfile();
     void restoreWithoutNewProfilesUsesLegacyWindowLayouts();
+    void restoreRemapsNameOnlyRuleAgainstSerialBearingDisplay();
 };
 
 void ActivationServiceTest::previewListsActionsInOrder() {
@@ -2774,6 +2775,57 @@ void ActivationServiceTest::restoreWithoutNewProfilesUsesLegacyWindowLayouts() {
                     QStringLiteral("One — Kate"), QStringLiteral("eDP-1"))});
     QCOMPARE(fixture.backend.restoreCount, 1);
     QCOMPARE(fixture.backend.restoredLayout.id, QStringLiteral("legacy-layout"));
+}
+
+void ActivationServiceTest::restoreRemapsNameOnlyRuleAgainstSerialBearingDisplay() {
+    RestoreFixture fixture;
+    QString error;
+
+    LayoutProfile profile;
+    profile.id = QStringLiteral("p-name-only-rule");
+    profile.workspaceId = fixture.workspaceId;
+    profile.name = QStringLiteral("Nome apenas");
+    profile.isDefault = true;
+
+    DisplaySnapshot display;
+    display.name = QStringLiteral("eDP-1");
+    display.serialNumber = QStringLiteral("serial-1");
+    display.width = 1920;
+    display.height = 1080;
+    display.scalePercent = 125;
+    display.logicalOriginX = 0;
+    display.logicalOriginY = 0;
+    display.hasLogicalOrigin = true;
+    profile.displays = {display};
+
+    WindowRule rule =
+        ruleFor(QStringLiteral("old-id"),
+                identitySelector(kTestApp, QStringLiteral("mainWindow"),
+                                 QStringLiteral("One — Kate"), QStringLiteral("old-id")));
+    rule.selector.outputSerial.clear(); // regra só por nome
+    rule.selector.outputName = QStringLiteral("eDP-1");
+    rule.x = 100;
+    rule.y = 120;
+    profile.rules = {rule};
+    QVERIFY2(fixture.repository.saveProfile(profile, &error), qPrintable(error));
+
+    DisplayInfo actual = laptopDisplay();
+    actual.logicalOriginX = 200;
+    actual.logicalOriginY = 50;
+
+    fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
+    fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {actual}});
+    fixture.backend.deliverList(
+        {liveWindow(QStringLiteral("new-id"), kTestApp, QStringLiteral("mainWindow"),
+                    QStringLiteral("One — Kate"), QStringLiteral("eDP-1"))});
+
+    QCOMPARE(fixture.backend.restoreCount, 1);
+    QCOMPARE(fixture.backend.restoredLayout.windows.size(), 1);
+    const WindowRule restored = fixture.backend.restoredLayout.windows.first();
+    QCOMPARE(restored.x, 300); // 100 + (200 - 0)
+    QCOMPARE(restored.y, 170); // 120 + (50 - 0)
+    QCOMPARE(restored.selector.outputSerial, QStringLiteral("serial-1"));
+    QCOMPARE(restored.selector.outputName, QStringLiteral("eDP-1"));
 }
 
 QTEST_MAIN(ActivationServiceTest)
