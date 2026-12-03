@@ -29,6 +29,8 @@ class ActivationService final : public QObject {
         QVariantList backendCapabilities READ backendCapabilities NOTIFY backendStatusChanged)
     Q_PROPERTY(QString layoutStatus READ layoutStatus NOTIFY layoutStatusChanged)
     Q_PROPERTY(QString layoutProgress READ layoutProgress NOTIFY layoutProgressChanged)
+    Q_PROPERTY(QVariantMap profileCompatibilities READ profileCompatibilities NOTIFY
+                   profileCompatibilitiesChanged)
 
   public:
     explicit ActivationService(WorkspaceRepository* repository, ApplicationLauncher* launcher,
@@ -48,6 +50,7 @@ class ActivationService final : public QObject {
     [[nodiscard]] QVariantList backendCapabilities() const;
     [[nodiscard]] QString layoutStatus() const;
     [[nodiscard]] QString layoutProgress() const;
+    [[nodiscard]] QVariantMap profileCompatibilities() const;
 
     // Test seam deliberado: encurta a espera nos testes sem alterar o valor de produção (20 s).
     void setRestoreTimeoutMs(int timeoutMs);
@@ -60,6 +63,7 @@ class ActivationService final : public QObject {
     Q_INVOKABLE void restoreWorkspaceLayout(const QString& workspaceId);
     Q_INVOKABLE void restoreWorkspaceLayoutForProfile(const QString& workspaceId,
                                                       const QString& profileId);
+    Q_INVOKABLE void refreshProfileCompatibilities(const QString& workspaceId);
     void setCompositor(Compositor compositor);
 
   Q_SIGNALS:
@@ -70,6 +74,7 @@ class ActivationService final : public QObject {
     void backendStatusChanged();
     void layoutStatusChanged();
     void layoutProgressChanged();
+    void profileCompatibilitiesChanged();
 
   private:
     [[nodiscard]] QStringList previewLines(const QString& workspaceId, bool* error) const;
@@ -108,6 +113,7 @@ class ActivationService final : public QObject {
     QString m_backendStatus = QStringLiteral("checking");
     QString m_backendMessage;
     QVariantList m_backendCapabilities;
+    QVariantMap m_profileCompatibilities;
     std::function<void(LaunchResult, int)> m_callback;
     int m_index = 0;
     int m_restoreTimeoutMs = 20000;
