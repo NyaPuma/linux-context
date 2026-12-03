@@ -9,11 +9,17 @@
 enum class CompatibilityReason {
     Unknown,
     MissingOutput,
+    ExtraOutput,
+    AmbiguousOutput,
+    DuplicateIdentity,
     ResolutionMismatch,
+    ScaleMismatch,
     DesktopOutOfRange,
     RulesWithoutApplication,
+    RuleWithoutOutput,
     MissingRuleOutput,
     NoRules,
+    InvalidTopology,
 };
 
 struct LayoutCompatibilityIssue final {
@@ -30,8 +36,8 @@ struct LayoutCompatibilityResult final {
 
 namespace LayoutCompatibility {
 
-// Pure: nada é movido e nenhum inventário é inferido. Identidade = serial -> nome -> índice
-// legado; `desktopCount` é o valor corrente reportado pelo compositor.
+// Puro: compara a topologia guardada em profile.displays (ou normalização legada escalar)
+// com o inventário actual. Não move nada, não infere inventário. Falha fechada.
 [[nodiscard]] LayoutCompatibilityResult check(const LayoutProfile& profile,
                                               const QList<DisplayInfo>& displays, int desktopCount);
 
