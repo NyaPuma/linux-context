@@ -60,7 +60,7 @@ As entradas `.desktop` são analisadas sem shell: `Exec` com metacharacteres, sh
 - [x] Sondagem de dois ecrãs num KWin **virtual** real: `output.name`, `unavailable` e reordenação espacial; sem afirmação de monitores físicos (Task 5).
 - [x] ADR-0007, disposição dos achados de segurança, QA final dev/release e relatório (Task 6).
 - [ ] Testar com aplicações Qt, GTK, XWayland e janelas transitórias.
-- [ ] Tratar alterações na topologia de monitores e no escalonamento (dois monitores físicos e escala mista continuam por validar).
+- [ ] Tratar alterações na topologia de monitores e no escalonamento (Fase 16: modelo de topologia completa, compatibilidade estrita, captura transaccional, remapeamento por delta de origem lógica e UI implementados e `unit-tested`; validação com dois monitores físicos/escala mista continua `unverified` neste host — só 1 saída física `eDP-1`).
 
 **Estado:** backend, protocolo v2, instalador, matriz de capacidades e prova em sessão real concluídos (KWin 6.8.3, `build/dev/bin/linux-context` com «Backend kwin-wayland pronto»); GTK/XWayland/transitórias e alterações de topologia/escala permanecem em aberto e estão documentados em `docs/capability-matrix.md`. A Fase 3.1 acrescentou o protocolo v2, selectores persistidos (migração 4, esquema 2) e o restauro tudo-ou-nada, com progresso em `activationService.layoutProgress`. A Fase 3.2 acrescentou a atribuição global, a instância única com `Raise()` (a segunda instância levanta a primeira e sai com código 0 — não mostra «Backend indisponível»), o descarrego do script pelo caminho carregado, os limites D-Bus/`0600`, o ciclo real em sessão live e a sondagem de dois ecrãs em KWin virtual. O limite real de foco do `Raise()` é documentado em ADR-0007: o KWin pode recusar a transferência de foco. Em 2026-11-27, QA final: dev **15/15** (2,92 s na execução original, 3,76 s numa execução posterior e 2,94 s na verificação da fix wave final), release **15/15** (4,79 s originalmente e 2,59 s na verificação final), `git clang-format --diff HEAD` limpo, clang-tidy 0 erros (174 diagnósticos em 20 ficheiros), clazy 0 erros, qmllint 0 erros de sintaxe (469 avisos), validadores de metainfo/.desktop sem erros; evidência em `docs/screenshots/` e `docs/evidence/`. Quatro graus de evidência (`unit-tested`, `simulated backend`, `actual compositor verification`, `unverified`) são mantidos em ADR-0007 e na matriz; nenhum resultado de backend falso é apresentado como prova de compositor.
 
@@ -521,3 +521,29 @@ inalterada.
 
 **Saída:** integração Sway POC-gated testada localmente, mas **sem suporte Sway completo** e sem
 anúncio de capacidades até POC real em sessão Sway.
+
+## Fase 16 — Topologia multi-monitor completa (2026-12-03)
+
+- [x] Contrato de topologia: `DisplaySnapshot`/`LayoutProfile.displays` como fonte de verdade,
+  origem lógica em `DisplayInfo`/protocolo KWin v3 (`org.linuxcontext.kwin.v3`, bump atómico v2→v3),
+  migração SQLite 8 e `schemaVersion` 5 (importa 1–5).
+- [x] Compatibilidade estrita e fail-closed: topologia exacta (saída extra incompatível), matching
+  por serial autoritário sem fallback por nome quando há serial, 1-para-1, resolução/escala por
+  monitor, razões accionáveis; zero movimentos em incompatibilidade/ambiguidade.
+- [x] Captura transaccional: inventário A/B consistente, todos os monitores activos incluídos,
+  falha sem persistência parcial, recaptura por chave de topologia determinística.
+- [x] Restauro: delta por origem lógica só quando origem conhecida em ambos os lados; perfis legados
+  sem origem mantêm coordenadas absolutas; selecção automática segura (1 compatível; múltiplos só
+  default único; ambíguo/nenhum não escolhe).
+- [x] UI: editor mostra todos os monitores, estado legado/incompatível/desconhecido, razões concretas,
+  restauro desactivado quando incompatível/desconhecido; sem lógica de negócio em QML.
+- [x] Regressão automatizada: `ctest --preset dev` **26/26** e `ctest --preset release` **26/26**;
+  `git diff --check` limpo; `clang-format --dry-run` limpo nos C++ alterados; `qmllint` sem erros
+  (avisos pré-existentes); `node --check` em `src/infrastructure/kwin/script/contents/code/main.js`.
+- [ ] Validação real com dois monitores físicos, escala mista, `outputSerial` não vazio e topologia
+  dinâmica: `unverified` neste host (apenas `eDP-1`, `1920x1080@60`, escala 1). KWin virtual não foi
+  usado como prova de hardware físico.
+
+**Evidência:** `unit-tested` para modelo/migração/schema/compatibilidade/captura/restauro/UI. KWin
+real single-monitor `eDP-1` observado neste host; multi-monitor físico/escala mista/topologia
+dinâmica `unverified`. Sway/Hyprland permanecem POC-gated sem capacidades anunciadas (A1).

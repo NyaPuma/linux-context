@@ -11,7 +11,7 @@ normal exige `sudo`, privilégios de root ou alterações globais ao sistema.
 
 | Ambiente | Estado | Base factual |
 |---|---|---|
-| Arch / CachyOS + KDE Plasma 6 **Wayland** + KWin 6.8.3 | **Validado** | Sessão real com 1 ecrã físico (`eDP-1`, 1920x1080, escala 1); script `org.linuxcontext.kwin.v2` instalado ao nível do utilizador; ciclo fechar→reabrir→restaurar com títulos estáveis. KWin isolado `--virtual --output-count 2` foi usado apenas para investigação multi-ecrã (`output.name`, `unavailable`, reordenação espacial) — **não** é evidência de dois monitores físicos. |
+| Arch / CachyOS + KDE Plasma 6 **Wayland** + KWin 6.8.3 | **Validado** | Sessão real com 1 ecrã físico (`eDP-1`, 1920x1080, escala 1); script `org.linuxcontext.kwin.v3` instalado ao nível do utilizador; ciclo fechar→reabrir→restaurar com títulos estáveis e topologia multi-monitor (`unit-tested`, Fase 16). KWin isolado `--virtual --output-count 2` foi usado apenas para investigação multi-ecrã — **não** é evidência de dois monitores físicos. |
 | Qt 6.12.1 / KF6 6.32.0 / GCC 16.2.1 / CMake 4.5.1 / Ninja 1.13.2 | **Validado** (versões de compilação/teste neste ambiente) | `cmake --preset dev`/`release`, `ctest --preset dev` 22/22, validadores e análise estática; evidência em `docs/TESTING.md` e `docs/DEPENDENCIES.md`. |
 | KDE Plasma / X11 | **por validar** | Detectável (`PlasmaX11`), matriz de capacidades vazia; nenhuma sessão X11 exercitada. XWayland serve apenas como comparação, nunca como base de conclusão. |
 | GNOME / Wayland | **por validar** | Adaptador `gnome-unsupported`: todas as operações devolvem `Unsupported`; sem extensão do Shell, sem D-Bus e sem sessão GNOME real. |

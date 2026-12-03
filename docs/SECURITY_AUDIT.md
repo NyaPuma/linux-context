@@ -56,7 +56,7 @@
 |---|---|---|
 | Execução de processos | Sem shell; argumentos separados; `flatpak run <id>` validado | Lista negra de wrappers (excepto o caso estreito do Flatpak); timeout cobre só o arranque |
 | Importação JSON | Validação estrita antes de gravar, incluindo ícone/cor e acções completas | Regras de argumento mais fracas na importação do que no lançamento |
-| D-Bus / KWin script | Apenas barramento de sessão; protocolo v2 validado; `PushState` separado de resultados; chamador verificado por UID e payload ≤ 64 KiB | Processos do mesmo UID continuam autorizados; script KWin legível por todos (0644) por necessidade do compositor |
+| D-Bus / KWin script | Apenas barramento de sessão; protocolo v3 validado (v1/v2 recusados); `PushState` separado de resultados; chamador verificado por UID e payload ≤ 64 KiB | Processos do mesmo UID continuam autorizados; script KWin legível por todos (0644) por necessidade do compositor |
 | Matching / restauro | Atribuição global um-para-um com só `High`/`Exact` a mover janelas; tudo-ou-nada; timeout e cancelamento | Ambiguidade residua em títulos dinâmicos sem papel de janela; dois monitores físicos por validar |
 | Plugins | Apenas metadados declarativos; confiança explícita; manifestos até 256 KiB | Confiança ligada ao ID, não ao conteúdo |
 | Dados locais | SQLite/KConfig do utilizador; sem rede; pasta da aplicação `0700` com symlink rejeitado; `0600` em SQLite, `-wal`, `-shm` e KConfig após `sync()`, sem alterar o `umask` global | `-wal`/`-shm` recriados depois da última reaplicação dependem do `umask`; directório partilhado com outros UIDs fora do controlo da aplicação; script KWin `0644` por necessidade do compositor |
@@ -160,7 +160,7 @@ declarações preparadas. Nenhum valor importado é executado como código.
 adaptador exige que o `id` do payload seja igual ao `requestId` recebido e rejeita JSON inválido
 (`kwin_window_backend.cpp:104-116`).
 
-O protocolo `org.linuxcontext.kwin.v2` valida envelope, nome/versão exactos (v1 é recusada),
+O protocolo `org.linuxcontext.kwin.v3` valida envelope, nome/versão exactos (versões anteriores recusadas),
 comandos permitidos, alvos, geometria (máx. 100000 por coordenada), até 256 itens, IDs até 256
 caracteres, títulos até 512 e mensagens até 1024 caracteres nos dois sentidos
 (`src/infrastructure/window_protocol.cpp`). Comandos inválidos não chegam ao script. Nenhum
@@ -673,7 +673,7 @@ dois monitores físicos. Decisões em ADR-0012; classificação em `docs/RELEASE
 
 Para o âmbito 0.1.0 (protótipo local, sem plugins nativos, sem rede), as barreiras principais
 estão implementadas e testadas: ausência de shell, validação de fronteira (incluindo selectores
-do esquema 2), transacções, protocolo v2 fechado com canais de estado/resultado separados,
+do esquema 2), transacções, protocolo KWin v3 fechado com canais de estado/resultado separados,
 atribuição global conservadora com falha explícita, verificação de UID e limite de bytes no agente,
 `0600` em dados locais, instância única e confiança explícita de plugins. A Fase 3.2 fechou os
 achados que podiam ser fechados e deu estado aos restantes na tabela acima; nenhum risco
