@@ -84,8 +84,6 @@ class ActivationService final : public QObject {
                                  bool appendResult);
     void applyLayoutRestore(const WindowLayout& layout, const QList<UserMatchRule>& userRules,
                             const std::function<void(const QString&)>& report);
-    void captureProfileForWorkspace(const QString& workspaceId, const QList<WindowRule>& rules,
-                                    const QString& outputSerial, const QString& outputName);
     void applyRestoredLayout(const WindowLayout& layout,
                              const std::function<void(const QString&)>& report);
     void handleResult(int index, LaunchResult result);

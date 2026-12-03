@@ -9,6 +9,7 @@
 #include <QDesktopServices>
 #include <QFileInfo>
 #include <QHash>
+#include <QSet>
 #include <QTimer>
 #include <QUrl>
 #include <QUuid>
@@ -237,6 +238,160 @@ selectCompatibleProfile(const QList<LayoutProfile>& profiles, const QList<Displa
                                 : QStringLiteral("%1 (%2)").arg(message, unresolved.join(u';'));
 }
 
+[[nodiscard]] QString canonicalMonitorIdentity(const QString& serial, const QString& name) {
+    return serial.isEmpty() ? name : serial;
+}
+
+[[nodiscard]] QString topologyKeyForDisplays(const QList<DisplayInfo>& displays) {
+    QStringList keys;
+    keys.reserve(displays.size());
+    for (const DisplayInfo& display : displays) {
+        keys.append(canonicalMonitorIdentity(display.serialNumber, display.name));
+    }
+    std::sort(keys.begin(), keys.end());
+    return keys.join(u'\n');
+}
+
+[[nodiscard]] QString topologyKeyForSnapshots(const QList<DisplaySnapshot>& displays) {
+    QStringList keys;
+    keys.reserve(displays.size());
+    for (const DisplaySnapshot& display : displays) {
+        keys.append(canonicalMonitorIdentity(display.serialNumber, display.name));
+    }
+    std::sort(keys.begin(), keys.end());
+    return keys.join(u'\n');
+}
+
+[[nodiscard]] bool isCompleteInventory(const QList<DisplayInfo>& displays, QString* reason) {
+    if (displays.isEmpty()) {
+        *reason = QStringLiteral("inventário de ecrãs vazio");
+        return false;
+    }
+    QSet<QString> identities;
+    for (const DisplayInfo& display : displays) {
+        const QString identity = canonicalMonitorIdentity(display.serialNumber, display.name);
+        if (identity.isEmpty()) {
+            *reason = QStringLiteral("monitor sem identidade no inventário");
+            return false;
+        }
+        if (identities.contains(identity)) {
+            *reason =
+                QStringLiteral("identidade de monitor duplicada no inventário: %1").arg(identity);
+            return false;
+        }
+        identities.insert(identity);
+        if (display.width <= 0 || display.height <= 0 || display.scale <= 0.0) {
+            *reason = QStringLiteral("geometria/escala inválida no monitor %1").arg(identity);
+            return false;
+        }
+        if (!display.hasLogicalOrigin) {
+            *reason = QStringLiteral("origem lógica ausente no monitor %1").arg(identity);
+            return false;
+        }
+    }
+    return true;
+}
+
+[[nodiscard]] bool sameDisplayInventory(const QList<DisplayInfo>& a, const QList<DisplayInfo>& b) {
+    if (a.size() != b.size()) {
+        return false;
+    }
+    QList<DisplayInfo> left = a;
+    QList<DisplayInfo> right = b;
+    const auto less = [](const DisplayInfo& lhs, const DisplayInfo& rhs) {
+        const QString lKey = canonicalMonitorIdentity(lhs.serialNumber, lhs.name);
+        const QString rKey = canonicalMonitorIdentity(rhs.serialNumber, rhs.name);
+        if (lKey != rKey) {
+            return lKey < rKey;
+        }
+        if (lhs.serialNumber != rhs.serialNumber) {
+            return lhs.serialNumber < rhs.serialNumber;
+        }
+        return lhs.name < rhs.name;
+    };
+    std::sort(left.begin(), left.end(), less);
+    std::sort(right.begin(), right.end(), less);
+    for (int i = 0; i < left.size(); ++i) {
+        const DisplayInfo& da = left.at(i);
+        const DisplayInfo& db = right.at(i);
+        if (canonicalMonitorIdentity(da.serialNumber, da.name) !=
+                canonicalMonitorIdentity(db.serialNumber, db.name) ||
+            da.serialNumber != db.serialNumber || da.name != db.name || da.width != db.width ||
+            da.height != db.height || da.scale != db.scale || da.desktopCount != db.desktopCount ||
+            da.logicalOriginX != db.logicalOriginX || da.logicalOriginY != db.logicalOriginY ||
+            da.hasLogicalOrigin != db.hasLogicalOrigin) {
+            return false;
+        }
+    }
+    return true;
+}
+
+[[nodiscard]] DisplaySnapshot snapshotFromDisplayInfo(const DisplayInfo& display) {
+    DisplaySnapshot snapshot;
+    snapshot.name = display.name;
+    snapshot.serialNumber = display.serialNumber;
+    snapshot.width = display.width;
+    snapshot.height = display.height;
+    snapshot.scalePercent = static_cast<int>(std::lround(display.scale * 100.0));
+    snapshot.logicalOriginX = display.logicalOriginX;
+    snapshot.logicalOriginY = display.logicalOriginY;
+    snapshot.hasLogicalOrigin = display.hasLogicalOrigin;
+    return snapshot;
+}
+
+[[nodiscard]] const DisplayInfo* findInventoryDisplay(const QList<DisplayInfo>& displays,
+                                                      const QString& outputSerial,
+                                                      const QString& outputName, QString* reason) {
+    if (!outputSerial.isEmpty()) {
+        const DisplayInfo* match = nullptr;
+        int matches = 0;
+        for (const DisplayInfo& display : displays) {
+            if (display.serialNumber == outputSerial) {
+                match = &display;
+                ++matches;
+            }
+        }
+        if (matches == 1) {
+            return match;
+        }
+        if (matches == 0) {
+            *reason =
+                QStringLiteral("monitor com serial '%1' ausente do inventário").arg(outputSerial);
+            return nullptr;
+        }
+        *reason = QStringLiteral("serial '%1' ambíguo no inventário").arg(outputSerial);
+        return nullptr;
+    }
+    if (!outputName.isEmpty()) {
+        const DisplayInfo* match = nullptr;
+        int matches = 0;
+        for (const DisplayInfo& display : displays) {
+            if (display.name == outputName) {
+                match = &display;
+                ++matches;
+            }
+        }
+        if (matches == 1) {
+            if (!match->serialNumber.isEmpty()) {
+                *reason = QStringLiteral(
+                              "janela refere saída '%1' por nome, mas o inventário reporta serial; "
+                              "identidade ambígua")
+                              .arg(outputName);
+                return nullptr;
+            }
+            return match;
+        }
+        if (matches == 0) {
+            *reason = QStringLiteral("monitor '%1' ausente do inventário").arg(outputName);
+            return nullptr;
+        }
+        *reason = QStringLiteral("nome '%1' ambíguo no inventário").arg(outputName);
+        return nullptr;
+    }
+    *reason = QStringLiteral("janela sem monitor identificável");
+    return nullptr;
+}
+
 } // namespace
 
 ActivationService::ActivationService(WorkspaceRepository* repository, ApplicationLauncher* launcher,
@@ -452,9 +607,14 @@ QString ActivationService::layoutBackendError(Capability capability) const {
 }
 
 void ActivationService::captureWorkspaceLayout(const QString& workspaceId) {
-    const QString unavailable = layoutBackendError(Capability::EnumerateWindows);
-    if (!unavailable.isEmpty()) {
-        setLayoutStatus(QStringLiteral("Falha ao capturar janelas: %1").arg(unavailable));
+    const QString enumerateUnavailable = layoutBackendError(Capability::EnumerateWindows);
+    if (!enumerateUnavailable.isEmpty()) {
+        setLayoutStatus(QStringLiteral("Falha ao capturar janelas: %1").arg(enumerateUnavailable));
+        return;
+    }
+    const QString displaysUnavailable = layoutBackendError(Capability::IdentifyDisplays);
+    if (!displaysUnavailable.isEmpty()) {
+        setLayoutStatus(QStringLiteral("Falha ao capturar janelas: %1").arg(displaysUnavailable));
         return;
     }
     if (m_repository == nullptr) {
@@ -464,175 +624,203 @@ void ActivationService::captureWorkspaceLayout(const QString& workspaceId) {
     }
 
     QPointer<ActivationService> guard(this);
-    m_backend->captureLayout([guard, this, workspaceId](BackendResult result) {
+    m_backend->listDisplays([guard, this, workspaceId](BackendResult inventoryA) {
         if (!guard) {
             return;
         }
-        const QString status = backendStatusName(result.status);
-        if (result.status != CapabilityStatus::Supported) {
-            setLayoutStatus(QStringLiteral("Falha ao capturar janelas [backend: %1]: %2")
-                                .arg(status, result.message.isEmpty()
-                                                 ? QStringLiteral("sem detalhe do backend")
-                                                 : result.message));
-            return;
-        }
-        if (result.windows.isEmpty()) {
-            setLayoutStatus(QStringLiteral("Falha ao capturar janelas [backend: %1]: "
-                                           "nenhuma janela observada")
-                                .arg(status));
-            return;
-        }
-
-        WindowLayout layout;
-        layout.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
-        layout.workspaceId = workspaceId;
-        layout.name = QStringLiteral("Disposição capturada");
-        QHash<QString, int> nextOrdinal;
-        for (const WindowInfo& info : result.windows) {
-            if (!info.normalWindow || info.transient || info.id.isEmpty()) {
-                continue;
-            }
-            WindowRule rule;
-            rule.selector.desktopFileName = info.desktopFileName;
-            rule.selector.resourceClass = info.resourceClass;
-            rule.selector.resourceName = info.resourceName;
-            rule.selector.windowRole = info.windowRole;
-            rule.selector.normalizedTitle = normalizeTitle(info.title);
-            rule.selector.titleKey = titleKeyFor(rule.selector.normalizedTitle);
-            rule.selector.outputName = info.outputName;
-            rule.selector.outputSerial = info.outputSerial;
-            rule.selector.normalWindow = info.normalWindow;
-            rule.selector.transient = info.transient;
-            rule.selector.ordinal = nextOrdinal.value(info.desktopFileName, 0);
-            nextOrdinal.insert(info.desktopFileName, rule.selector.ordinal + 1);
-            rule.x = info.geometry.x();
-            rule.y = info.geometry.y();
-            rule.width = info.geometry.width();
-            rule.height = info.geometry.height();
-            rule.desktop = info.desktop;
-            rule.screen = info.screen;
-            // Identificadores de sessão (incluindo address Hyprland 0x...) nunca são persistidos
-            // como identidade estável; a resolução faz-se pelo selector no restauro.
-            const bool hasStableIdentity =
-                !rule.selector.desktopFileName.isEmpty() ||
-                !rule.selector.resourceClass.isEmpty() || !rule.selector.resourceName.isEmpty() ||
-                !rule.selector.windowRole.isEmpty() || !rule.selector.normalizedTitle.isEmpty() ||
-                !rule.selector.titleKey.isEmpty();
-            const bool volatileId = info.id.startsWith(QStringLiteral("0x"), Qt::CaseInsensitive);
-            if (!hasStableIdentity && !volatileId) {
-                rule.windowId = info.id;
-                rule.selector.legacyWindowId = info.id;
-            }
-            layout.windows.append(rule);
-        }
-        if (layout.windows.isEmpty()) {
-            setLayoutStatus(QStringLiteral("Falha ao capturar janelas [backend: %1]: "
-                                           "nenhuma janela normal observada")
-                                .arg(status));
-            return;
-        }
-
-        QString error;
-        if (!m_repository->saveWindowLayout(workspaceId, layout, &error)) {
+        const QString statusA = backendStatusName(inventoryA.status);
+        if (inventoryA.status != CapabilityStatus::Supported) {
             setLayoutStatus(
-                QStringLiteral("Falha ao guardar a disposição [backend: %1]: %2")
-                    .arg(status, error.isEmpty() ? QStringLiteral("erro desconhecido") : error));
+                QStringLiteral("Falha ao capturar janelas [backend: %1]: inventário de ecrãs "
+                               "indisponível: %2")
+                    .arg(statusA, inventoryA.message.isEmpty()
+                                      ? QStringLiteral("sem detalhe do backend")
+                                      : inventoryA.message));
             return;
         }
-        setLayoutStatus(QStringLiteral("Disposição guardada: %1 janela(s) [backend: %2]")
-                            .arg(layout.windows.size())
-                            .arg(status));
-
-        QString outputSerial;
-        QString outputName;
-        for (const WindowRule& rule : layout.windows) {
-            if (outputSerial.isEmpty() && !rule.selector.outputSerial.isEmpty()) {
-                outputSerial = rule.selector.outputSerial;
-            }
-            if (outputName.isEmpty() && !rule.selector.outputName.isEmpty()) {
-                outputName = rule.selector.outputName;
-            }
-        }
-        captureProfileForWorkspace(workspaceId, layout.windows, outputSerial, outputName);
-    });
-}
-
-void ActivationService::captureProfileForWorkspace(const QString& workspaceId,
-                                                   const QList<WindowRule>& rules,
-                                                   const QString& outputSerial,
-                                                   const QString& outputName) {
-    if (m_backend == nullptr || (outputSerial.isEmpty() && outputName.isEmpty())) {
-        return;
-    }
-    QPointer<ActivationService> guard(this);
-    m_backend->listDisplays([guard, this, workspaceId, rules, outputSerial,
-                             outputName](BackendResult result) {
-        if (!guard) {
-            return;
-        }
-        if (result.status != CapabilityStatus::Supported || result.displays.isEmpty()) {
-            appendLayoutStatus(
-                QStringLiteral("Perfil não criado: inventário de ecrãs indisponível."));
-            return;
-        }
-        const DisplayInfo* target = nullptr;
-        for (const DisplayInfo& display : result.displays) {
-            if (!outputSerial.isEmpty() && display.serialNumber == outputSerial) {
-                target = &display;
-                break;
-            }
-            if (outputSerial.isEmpty() && display.name == outputName) {
-                target = &display;
-                break;
-            }
-        }
-        if (target == nullptr || m_repository == nullptr) {
-            appendLayoutStatus(QStringLiteral("Perfil não criado: saída corrente ausente."));
+        QString inventoryReason;
+        if (!isCompleteInventory(inventoryA.displays, &inventoryReason)) {
+            setLayoutStatus(QStringLiteral("Falha ao capturar janelas: %1").arg(inventoryReason));
             return;
         }
 
-        QString error;
-        QList<LayoutProfile> profiles = m_repository->profiles(workspaceId, &error);
-        if (!error.isEmpty()) {
-            appendLayoutStatus(QStringLiteral("Perfil não guardado: %1").arg(error));
-            return;
-        }
-        LayoutProfile profile;
-        for (LayoutProfile& existing : profiles) {
-            const bool sameOutput = outputSerial.isEmpty() ? existing.outputKey == outputName
-                                                           : existing.outputSerial == outputSerial;
-            if (sameOutput) {
-                profile = existing;
-                break;
+        m_backend->captureLayout([guard, this, workspaceId,
+                                  initialDisplays = inventoryA.displays](BackendResult captured) {
+            if (!guard) {
+                return;
             }
-        }
-        const bool replacingRules = !profile.id.isEmpty() && !profile.rules.isEmpty();
-        if (profile.id.isEmpty()) {
-            profile.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
-            profile.name = target->name;
-            profile.isDefault =
-                std::none_of(profiles.cbegin(), profiles.cend(),
-                             [](const LayoutProfile& item) { return item.isDefault; });
-        }
-        profile.workspaceId = workspaceId;
-        profile.outputKey = target->name;
-        profile.outputSerial = target->serialNumber;
-        profile.width = target->width;
-        profile.height = target->height;
-        profile.scalePercent = static_cast<int>(std::lround(target->scale * 100.0));
-        if (replacingRules) {
-            appendLayoutStatus(
-                QStringLiteral("Perfil '%1': regras existentes substituídas pela recaptura.")
-                    .arg(profile.name));
-        }
-        profile.rules = rules;
-        if (!m_repository->saveProfile(profile, &error)) {
-            appendLayoutStatus(
-                QStringLiteral("Perfil não guardado: %1")
-                    .arg(error.isEmpty() ? QStringLiteral("erro desconhecido") : error));
-            return;
-        }
-        appendLayoutStatus(QStringLiteral("Perfil guardado: %1.").arg(profile.name));
+            const QString status = backendStatusName(captured.status);
+            if (captured.status != CapabilityStatus::Supported) {
+                setLayoutStatus(QStringLiteral("Falha ao capturar janelas [backend: %1]: %2")
+                                    .arg(status, captured.message.isEmpty()
+                                                     ? QStringLiteral("sem detalhe do backend")
+                                                     : captured.message));
+                return;
+            }
+
+            m_backend->listDisplays([guard, this, workspaceId, initialDisplays, captured,
+                                     status](BackendResult inventoryB) {
+                if (!guard) {
+                    return;
+                }
+                const QString statusB = backendStatusName(inventoryB.status);
+                if (inventoryB.status != CapabilityStatus::Supported) {
+                    setLayoutStatus(
+                        QStringLiteral(
+                            "Falha ao capturar janelas [backend: %1]: inventário de ecrãs "
+                            "indisponível: %2")
+                            .arg(statusB, inventoryB.message.isEmpty()
+                                              ? QStringLiteral("sem detalhe do backend")
+                                              : inventoryB.message));
+                    return;
+                }
+                QString inventoryReasonB;
+                if (!isCompleteInventory(inventoryB.displays, &inventoryReasonB)) {
+                    setLayoutStatus(
+                        QStringLiteral("Falha ao capturar janelas: %1").arg(inventoryReasonB));
+                    return;
+                }
+                if (!sameDisplayInventory(initialDisplays, inventoryB.displays)) {
+                    setLayoutStatus(QStringLiteral("Falha ao capturar janelas: inventário de ecrãs "
+                                                   "alterado durante a captura; "
+                                                   "nada foi persistido."));
+                    return;
+                }
+
+                WindowLayout layout;
+                layout.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+                layout.workspaceId = workspaceId;
+                layout.name = QStringLiteral("Disposição capturada");
+                QHash<QString, int> nextOrdinal;
+                for (const WindowInfo& info : captured.windows) {
+                    if (!info.normalWindow || info.transient || info.id.isEmpty()) {
+                        continue;
+                    }
+                    QString associationReason;
+                    const DisplayInfo* display = findInventoryDisplay(
+                        initialDisplays, info.outputSerial, info.outputName, &associationReason);
+                    if (display == nullptr) {
+                        setLayoutStatus(
+                            QStringLiteral(
+                                "Falha ao capturar janelas: janela '%1' sem monitor identificável: "
+                                "%2; nada foi persistido.")
+                                .arg(info.title.isEmpty() ? info.id : info.title,
+                                     associationReason));
+                        return;
+                    }
+
+                    WindowRule rule;
+                    rule.selector.desktopFileName = info.desktopFileName;
+                    rule.selector.resourceClass = info.resourceClass;
+                    rule.selector.resourceName = info.resourceName;
+                    rule.selector.windowRole = info.windowRole;
+                    rule.selector.normalizedTitle = normalizeTitle(info.title);
+                    rule.selector.titleKey = titleKeyFor(rule.selector.normalizedTitle);
+                    rule.selector.outputName = display->name;
+                    rule.selector.outputSerial = display->serialNumber;
+                    rule.selector.normalWindow = info.normalWindow;
+                    rule.selector.transient = info.transient;
+                    rule.selector.ordinal = nextOrdinal.value(info.desktopFileName, 0);
+                    nextOrdinal.insert(info.desktopFileName, rule.selector.ordinal + 1);
+                    rule.x = info.geometry.x();
+                    rule.y = info.geometry.y();
+                    rule.width = info.geometry.width();
+                    rule.height = info.geometry.height();
+                    rule.desktop = info.desktop;
+                    rule.screen = info.screen;
+                    const bool hasStableIdentity = !rule.selector.desktopFileName.isEmpty() ||
+                                                   !rule.selector.resourceClass.isEmpty() ||
+                                                   !rule.selector.resourceName.isEmpty() ||
+                                                   !rule.selector.windowRole.isEmpty() ||
+                                                   !rule.selector.normalizedTitle.isEmpty() ||
+                                                   !rule.selector.titleKey.isEmpty();
+                    const bool volatileId =
+                        info.id.startsWith(QStringLiteral("0x"), Qt::CaseInsensitive);
+                    if (!hasStableIdentity && !volatileId) {
+                        rule.windowId = info.id;
+                        rule.selector.legacyWindowId = info.id;
+                    }
+                    layout.windows.append(rule);
+                }
+
+                LayoutProfile profile;
+                profile.workspaceId = workspaceId;
+                profile.name = QStringLiteral("Disposição capturada");
+                for (const DisplayInfo& display : initialDisplays) {
+                    profile.displays.append(snapshotFromDisplayInfo(display));
+                }
+                if (!profile.displays.isEmpty()) {
+                    const DisplaySnapshot& primary = profile.displays.constFirst();
+                    profile.outputKey = primary.name;
+                    profile.outputSerial = primary.serialNumber;
+                    profile.width = primary.width;
+                    profile.height = primary.height;
+                    profile.scalePercent = primary.scalePercent;
+                }
+                profile.rules = layout.windows;
+
+                QString error;
+                const QList<LayoutProfile> existingProfiles =
+                    m_repository->profiles(workspaceId, &error);
+                if (!error.isEmpty()) {
+                    setLayoutStatus(QStringLiteral("Falha ao capturar janelas: %1").arg(error));
+                    return;
+                }
+                const QString captureKey = topologyKeyForDisplays(initialDisplays);
+                QList<LayoutProfile> matching;
+                for (const LayoutProfile& existing : existingProfiles) {
+                    if (topologyKeyForSnapshots(existing.displays) == captureKey) {
+                        matching.append(existing);
+                    }
+                }
+                if (matching.size() > 1) {
+                    setLayoutStatus(QStringLiteral("Falha ao capturar janelas: topologia ambígua "
+                                                   "entre perfis existentes; nada "
+                                                   "foi persistido."));
+                    return;
+                }
+                const bool replacingRules =
+                    !matching.isEmpty() && !matching.first().rules.isEmpty();
+                if (matching.isEmpty()) {
+                    profile.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+                    profile.isDefault =
+                        std::none_of(existingProfiles.cbegin(), existingProfiles.cend(),
+                                     [](const LayoutProfile& item) { return item.isDefault; });
+                } else {
+                    profile.id = matching.first().id;
+                    profile.name = matching.first().name;
+                    profile.isDefault = matching.first().isDefault;
+                }
+
+                QString saveError;
+                if (!m_repository->saveCapturedLayoutAndProfile(workspaceId, layout, profile,
+                                                                &saveError)) {
+                    setLayoutStatus(
+                        QStringLiteral("Falha ao guardar a disposição [backend: %1]: %2")
+                            .arg(status, saveError.isEmpty() ? QStringLiteral("erro desconhecido")
+                                                             : saveError));
+                    return;
+                }
+
+                QString statusMessage =
+                    QStringLiteral("Disposição guardada: %1 janela(s), %2 monitor(es) "
+                                   "[backend: %3]")
+                        .arg(layout.windows.size())
+                        .arg(profile.displays.size())
+                        .arg(status);
+                if (replacingRules) {
+                    statusMessage +=
+                        QStringLiteral(
+                            " Perfil '%1': regras existentes substituídas pela recaptura.")
+                            .arg(profile.name);
+                } else if (!matching.isEmpty()) {
+                    statusMessage += QStringLiteral(" Perfil '%1' actualizado.").arg(profile.name);
+                } else {
+                    statusMessage += QStringLiteral(" Perfil guardado: %1.").arg(profile.name);
+                }
+                setLayoutStatus(statusMessage);
+            });
+        });
     });
 }
 
