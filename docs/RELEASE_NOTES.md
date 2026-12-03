@@ -13,7 +13,7 @@ arquivar, remover com confirmação); entradas de lançamento para aplicações 
 ficheiros e URLs com pré-visualização; importação/exportação JSON versionada
 (`org.linuxcontext.workspace`, esquema 4, aceita 1–4); editor visual de disposições com
 perfis por saída e regras de correspondência; captura/restauro de janelas em Plasma
-Wayland via script `org.linuxcontext.kwin.v2`; personalização (tema, densidade, vista,
+Wayland via script `org.linuxcontext.kwin.v3`; personalização (tema, densidade, vista,
 confirmação, atalho local); atalhos globais por contexto com `KF6::GlobalAccel`;
 automatizações com variáveis, condições, gatilhos com consentimento, permissões e
 histórico; API de plugins declarativa e CLI `plugin_tool`; instância única, limites D-Bus

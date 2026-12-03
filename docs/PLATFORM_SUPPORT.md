@@ -6,7 +6,7 @@ Linux é a única plataforma-alvo, mas não existe uma API universal de gestão 
 
 | Ambiente | Prioridade | Abordagem | Estado |
 |---|---:|---|---|
-| KDE Plasma 6 / Wayland | 1 | KWin Script + protocolo `org.linuxcontext.kwin.v2` + D-Bus de sessão | Backend validado em sessão real; capacidades em `docs/capability-matrix.md` |
+| KDE Plasma 6 / Wayland | 1 | KWin Script + protocolo `org.linuxcontext.kwin.v3` + D-Bus de sessão | Backend validado em sessão real; topologia multi-monitor modelada em código (`unit-tested`); validação física multi-monitor `unverified` neste host; capacidades em `docs/capability-matrix.md` |
 | KDE Plasma / X11 | 2 | APIs KDE/X11 existentes, se justificadas | Detectável; sem backend validado (por validar) |
 | GNOME / Wayland | 3 | Extensão GNOME e APIs/portais suportados | Detectável; adaptador `Unsupported`; sem prova de conceito (por validar) |
 | Sway | 4 | IPC do Sway (i3-ipc) | Detectável; backend integrado com policy A1/POC-gated (unit-tested com IPC falso). **Sem capacidade anunciada em produção** e sem POC real (por validar). |
@@ -70,7 +70,7 @@ Não assumir que a aplicação consegue enumerar ou posicionar janelas de outras
 
 ## KDE Plasma
 
-O KWin dispõe de scripting API para manipulação de janelas. O backend usa um script pequeno, versionado (`org.linuxcontext.kwin.v2`), instalado ao nível do utilizador em `$XDG_DATA_HOME/kwin/scripts/linux-context/` e carregado por `org.kde.kwin.Scripting`. O script valida `protocol`, `version`, `id` e payloads, usa apenas `callDBus` e a API documentada, e não executa comandos externos. A aplicação expõe o agente D-Bus apenas no barramento de sessão.
+O KWin dispõe de scripting API para manipulação de janelas. O backend usa um script pequeno, versionado (`org.linuxcontext.kwin.v3`), instalado ao nível do utilizador em `$XDG_DATA_HOME/kwin/scripts/linux-context/` e carregado por `org.kde.kwin.Scripting`. O script valida `protocol`, `version`, `id` e payloads, usa apenas `callDBus` e a API documentada, e não executa comandos externos. A aplicação expõe o agente D-Bus apenas no barramento de sessão.
 
 A v2 publica atributos de identidade por janela e eventos `windowAdded`/`windowRemoved` num canal
 de estado separado dos resultados. O restauro usa selectores persistentes e uma atribuição global
@@ -78,16 +78,17 @@ um-para-um, e recusa-se a mover janelas com correspondência fraca ou ambígua. 
 UID do chamador e limita payloads a 64 KiB; ver `docs/decisions/ADR-0006-window-identity.md`,
 `docs/decisions/ADR-0007-instance-and-hardening.md` e `docs/capability-matrix.md`.
 
-**Fase 4 (perfis e regras):** o protocolo v2 acrescenta `listDisplays` com
-`{name, serialNumber, width, height, scale, desktopCount}`, em que `desktopCount` vem de
+**Fase 4 (perfis e regras) / Fase 16 (topologia):** o protocolo inclui `listDisplays` (v3:
+`{name, serialNumber, width, height, scale, desktopCount, x, y, hasLogicalOrigin}`), em que `desktopCount` vem de
 `workspace.desktops.length`. Perfis pertencem ao workspace (`layout_profiles`) e as regras do
 utilizador são de igualdade exacta; a compatibilidade falha fechada e a activação auto-selecciona
-um perfil compatível sem diálogo. O editor de formulário e a validação em C++ foram exercitados em
-Plasma Wayland real. Em 2026-11-29 (Fase 9, Task 7), `listDisplays` e o restauro por perfil passaram
+um perfil compatível sem diálogo. A Fase 16 acrescenta topologia multi-monitor completa, migração 8,
+schema 5, captura transaccional, remapeamento por delta de origem lógica e UI com todos os monitores
+(`unit-tested`). Em 2026-11-29 (Fase 9, Task 7), `listDisplays` e o restauro por perfil passaram
 a ter evidência em KWin real, **mas apenas num ecrã físico** (`eDP-1`, serial vazio, escala 1, 5
-regras); o inventário e a compatibilidade continuam também `unit-tested`. Dois monitores físicos,
-escala mista, `outputSerial` não vazio, GTK/XWayland/transitórias com perfis e troca real entre
-desktops permanecem `unverified`. Decisões e limitações em ADR-0008 e ADR-0012.
+regras). Dois monitores físicos, escala mista, `outputSerial` não vazio, GTK/XWayland/transitórias
+com perfis e troca real entre desktops/topologia dinâmica permanecem `unverified`. Decisões e
+limitações em ADR-0008, ADR-0012 e ADR-0016.
 
 **Fase 5 (automatização):** variáveis/condições, gatilhos, permissões e repetição usam apenas Qt
 local (`QFileSystemWatcher`, `QTimer`, SQLite), sem nova capacidade de compositor. `SessionStart`

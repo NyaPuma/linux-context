@@ -180,12 +180,12 @@ O editor de layouts (`LayoutEditor.qml`) usa invokables de `WorkspaceListModel` 
 A integração deve ser feita por adaptadores. A aplicação identifica sessão, compositor, versão e capacidades disponíveis. Para o MVP, implementar primeiro KDE Plasma 6/Wayland.
 
 O controlo de janelas deve ser mediado pelo KWin, através do KWin Script versionado
-`org.linuxcontext.kwin.v2` e de uma interface D-Bus controlada. O processo principal não deve
-tentar contornar as restrições de Wayland. O protocolo v2 acrescenta atributos de identidade e
-`output.name`/`serialNumber` a cada janela, e separa dois canais: `PushResult` conclui pedidos;
-`PushState` (`windowAdded`/`windowRemoved`) alimenta apenas o acompanhamento de estado, nunca a
-conclusão de um comando. Versão diferente é recusada nos dois lados. O comando `listDisplays`
-devolve o inventário real de saídas e `desktopCount`; um script desactualizado devolve
+`org.linuxcontext.kwin.v3` e de uma interface D-Bus controlada. O processo principal não deve
+tentar contornar as restrições de Wayland. O protocolo v3 inclui atributos de identidade e
+`output.name`/`serialNumber` nas janelas, `x/y/hasLogicalOrigin` em `listDisplays`, e separa dois canais:
+`PushResult` conclui pedidos; `PushState` (`windowAdded`/`windowRemoved`) alimenta apenas o
+acompanhamento de estado, nunca a conclusão de um comando. Versão diferente é recusada nos dois lados.
+`listDisplays` devolve inventário real de saídas e `desktopCount`; script desactualizado devolve
 `unsupported` e a compatibilidade falha fechada, sem inventar ecrãs.
 
 Cada backend declara capacidades como:

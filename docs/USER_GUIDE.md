@@ -84,8 +84,8 @@ correspondência** e os respectivos botões de remoção.
 ### Limitações reais (não são meras advertências)
 
 - O controlo de janelas está validado **apenas em KDE Plasma 6 / Wayland com KWin 6.8.3** e
-  o script `org.linuxcontext.kwin.v2` instalado ao nível do utilizador. A versão 1 do
-  protocolo é recusada dos dois lados; não há degrade silencioso.
+  o script `org.linuxcontext.kwin.v3` instalado ao nível do utilizador. Versões anteriores do
+  protocolo são recusadas dos dois lados; não há degrade silencioso.
 - Noutros ambientes a interface mostra **sem backend validado — capacidades por validar** e
   nenhuma operação de janela é iniciada. O botão **Capacidades do compositor** mostra o
   estado real da sondagem (**A verificar capacidades...**, **Backend %1 pronto**,

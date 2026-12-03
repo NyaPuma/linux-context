@@ -1898,3 +1898,36 @@ Total Test time (real) =  48.90 sec
 - Fake IPC valida protocolo/contratos implementados; não substitui POC em sessão real.
 
 Backend Hyprland implementado e unit-tested; capacidades de produção desactivadas; validação em compositor real `unverified`.
+
+## Fase 16 — Topologia multi-monitor completa (2026-12-03)
+
+### Ambiente observado
+
+- Host: CachyOS, KDE Plasma Wayland, `XDG_SESSION_TYPE=wayland`.
+- Inventário de ecrãs observado por `kscreen-doctor -o`: 1 saída física `eDP-1` (f48497ae-eb34-487f-90cf-8dfc89b38f43), `1920x1080@60.05`, escala 1, prioridade 1. **Sem segundo monitor físico** neste host.
+
+### Verificação automatizada (unit-tested)
+
+- `cmake --build --preset dev && ctest --preset dev --output-on-failure` → **26/26 PASS**.
+- `cmake --preset release && cmake --build --preset release && ctest --preset release --output-on-failure` → **26/26 PASS**.
+- `clang-format --dry-run --Werror` nos C++ alterados na branch → limpo.
+- `git diff --check` → limpo.
+- `node --check src/infrastructure/kwin/script/contents/code/main.js` → OK.
+- `qmllint` (`/usr/lib/qt6/bin/qmllint -I build/dev/bin src/qml/components/LayoutProfileCard.qml src/qml/pages/LayoutEditor.qml`) → sem erros; avisos pré-existentes de acesso não qualificado/sugestão `i18n`.
+
+### Cobertura Phase 16 (unit-tested)
+
+- Protocolo KWin v3 atómico (`org.linuxcontext.kwin.v3`), `DisplayInfo` com origem lógica, rejeição de versões anteriores.
+- `DisplaySnapshot`/`LayoutProfile.displays`, normalização legada sem origem inventada.
+- Migração SQLite 8 (`layout_profiles.displays`), conversão transaccional de linhas legadas, round-trip repo, persistência transaccional de captura.
+- Schema JSON 5 (import 1–5, rejeita 6+), exact keys, fail-closed, normalização legado sem `displays`.
+- `LayoutCompatibility`: topologia exacta, serial autoritário sem fallback por nome quando há serial, 1-para-1, ambiguidade/duplicados, resolução/escala por monitor, razões accionáveis, zero-movimentos por contrato dos chamadores.
+- Captura: inventário A/B consistente, todos os monitores activos, monitor sem janelas incluído, falha sem persistência parcial, recaptura por chave de topologia determinística.
+- Restauro: delta de origem lógica só com origem conhecida em ambos os lados; legado sem delta; extra/missing/resolução/escala/ambíguo => zero movimentos; selecção automática segura; revalidação manual; fallback legado `window_layouts`.
+- UI: todos os monitores, legado, identity-by-name-only, compatibilidade com razões, restauro desactivado quando incompatível/desconhecido, refresh assíncrono com guarda de stale request.
+
+### Limitações / não verificado
+
+- **Multi-monitor físico `unverified`**: só 1 saída física (`eDP-1`) neste host. Cenários de 2+ monitores físicos, escala mista, `outputSerial` não vazio em hardware real e topologia dinâmica/desconexão real não foram exercitados.
+- **KWin virtual** não usado como prova de hardware físico.
+- Sway/Hyprland permanecem POC-gated sem capacidades anunciadas (A1) — nenhuma promoção.

@@ -291,6 +291,14 @@ final: dev **23/23** (18,06 s) e release **23/23** (17,55 s), `qmllint` 0 erros/
 **precedem esta fase**; o CI deste branch ainda não correu. Nenhuma versão, identidade, tag,
 assinatura ou publicação foi alterada.
 
+A Fase 16 (2026-12-03) tornou os perfis de disposição multi-monitor topologia-completa: protocolo
+KWin v3 com origem lógica, `DisplaySnapshot`/`LayoutProfile.displays`, migração SQLite 8, schema 5,
+compatibilidade estrita/fail-closed, captura transaccional A/B, remap por delta de origem lógica
+(legado sem origem mantém coordenadas absolutas) e UI com todos os monitores/razões. Evidência
+`unit-tested` (dev/release 26/26). Multi-monitor físico, escala mista, `outputSerial` não vazio em
+hardware real e topologia dinâmica continuam `unverified` neste host (1 saída `eDP-1`); Sway/Hyprland
+permanecem POC-gated sem capacidades anunciadas.
+
 A revisão 0.1.0 corrigiu a utilização de `signals`/`slots`/`emit` incompatível com `QT_NO_KEYWORDS`
 (usar `Q_SIGNALS`, `Q_SLOTS` e `Q_EMIT`) e a inclusão explícita de `QQmlContext`. Ver `docs/BUILD_FIXES.md`.
 

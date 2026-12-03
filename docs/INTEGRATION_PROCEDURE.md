@@ -214,7 +214,7 @@ completa em `docs/evidence/p10-two-output-kwin-virtual.md`.
    `/tmp/opencode/p10-runtime/p10-kwin`. O nome `p10-kwin` sozinho é procurado em
    `/run/user/1000/` e falha. Usar `enable_accessibility=true` se for preciso AT-SPI.
 
-3. **Invocar `listDisplays()` pelo protocolo v2 real** no mesmo barramento:
+3. **Invocar `listDisplays()` pelo protocolo v3 real** no mesmo barramento:
 
    ```bash
    env DBUS_SESSION_BUS_ADDRESS="$(cat /tmp/opencode/p10-dbus)" \
