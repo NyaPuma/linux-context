@@ -35,6 +35,8 @@ class WorkspaceRepositoryTest final : public QObject {
     void savesProfileWithDisplaysRoundTrip();
     void loadsLegacyProfileAsNormalizedDisplaySnapshot();
     void saveCapturedLayoutAndProfileIsAtomic();
+    void rejectsCorruptedProfileDisplaysPayload();
+    void saveCapturedLayoutAndProfileRejectsWorkspaceMismatch();
 };
 
 void WorkspaceRepositoryTest::createsAndListsWorkspace() {
@@ -800,6 +802,74 @@ void WorkspaceRepositoryTest::saveCapturedLayoutAndProfileIsAtomic() {
     injector.close();
     injector = QSqlDatabase();
     QSqlDatabase::removeDatabase(connectionName);
+}
+
+void WorkspaceRepositoryTest::rejectsCorruptedProfileDisplaysPayload() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+    const QString path = temporaryDirectory.filePath(QStringLiteral("test.sqlite3"));
+
+    WorkspaceRepository repository(path);
+    QString error;
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+    const auto created = repository.create(QStringLiteral("Corrompido"), QString(), &error);
+    QVERIFY2(created.has_value(), qPrintable(error));
+
+    const QString connectionName =
+        QStringLiteral("corrupt-%1").arg(QUuid::createUuid().toString(QUuid::WithoutBraces));
+    {
+        QSqlDatabase database =
+            QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connectionName);
+        database.setDatabaseName(path);
+        QVERIFY2(database.open(), qPrintable(database.lastError().text()));
+        QSqlQuery query(database);
+        query.prepare(QStringLiteral(
+            "INSERT INTO layout_profiles (id, workspace_id, name, output_key, output_serial, "
+            "width, "
+            "height, scale_percent, is_default, rules, displays) "
+            "VALUES ('bad-profile', :workspace_id, 'Bad', 'eDP-1', 'SER123', 1920, 1080, 100, 0, "
+            "'[]', '{invalid')"));
+        query.bindValue(QStringLiteral(":workspace_id"), created->id);
+        QVERIFY2(query.exec(), qPrintable(query.lastError().text()));
+        database.close();
+    }
+    QSqlDatabase::removeDatabase(connectionName);
+
+    const QList<LayoutProfile> stored = repository.profiles(created->id, &error);
+    QVERIFY(stored.isEmpty());
+    QVERIFY2(error.contains(QStringLiteral("inválidos")), qPrintable(error));
+}
+
+void WorkspaceRepositoryTest::saveCapturedLayoutAndProfileRejectsWorkspaceMismatch() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+
+    WorkspaceRepository repository(temporaryDirectory.filePath(QStringLiteral("test.sqlite3")));
+    QString error;
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+    const auto first = repository.create(QStringLiteral("Primeiro"), QString(), &error);
+    const auto second = repository.create(QStringLiteral("Segundo"), QString(), &error);
+    QVERIFY2(first.has_value() && second.has_value(), qPrintable(error));
+
+    WindowLayout layout;
+    layout.id = QStringLiteral("layout-1");
+    layout.name = QStringLiteral("Layout");
+
+    LayoutProfile profile;
+    profile.id = QStringLiteral("profile-1");
+    profile.workspaceId = second->id;
+    profile.name = QStringLiteral("Perfil");
+    profile.displays.append(DisplaySnapshot{});
+
+    QVERIFY(!repository.saveCapturedLayoutAndProfile(first->id, layout, profile, &error));
+    QVERIFY2(error.contains(QStringLiteral("não pertence")), qPrintable(error));
+
+    error.clear();
+    const auto storedLayout = repository.windowLayout(first->id, &error);
+    QVERIFY2(!storedLayout.has_value(), qPrintable(error));
+    const QList<LayoutProfile> storedProfiles = repository.profiles(first->id, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QVERIFY(storedProfiles.isEmpty());
 }
 
 QTEST_GUILESS_MAIN(WorkspaceRepositoryTest)

@@ -10,6 +10,7 @@
 #include <QSqlError>
 #include <QSqlQuery>
 #include <QUuid>
+#include <optional>
 
 namespace {
 
@@ -69,15 +70,16 @@ QString displaysToJson(const QList<DisplaySnapshot>& displays) {
     return objectArrayToJson(array);
 }
 
-QList<DisplaySnapshot> displaysFromJson(const QString& json) {
-    QList<DisplaySnapshot> displays;
-    const QJsonDocument document = QJsonDocument::fromJson(json.toUtf8());
-    if (!document.isArray()) {
-        return displays;
+std::optional<QList<DisplaySnapshot>> displaysFromJson(const QString& json) {
+    QJsonParseError parseError;
+    const QJsonDocument document = QJsonDocument::fromJson(json.toUtf8(), &parseError);
+    if (parseError.error != QJsonParseError::NoError || !document.isArray()) {
+        return std::nullopt;
     }
+    QList<DisplaySnapshot> displays;
     for (const QJsonValue& value : document.array()) {
         if (!value.isObject()) {
-            continue;
+            return std::nullopt;
         }
         const QJsonObject object = value.toObject();
         DisplaySnapshot display;
@@ -887,6 +889,10 @@ bool WorkspaceRepository::saveCapturedLayoutAndProfile(const QString& workspaceI
         setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
         return false;
     }
+    if (profile.workspaceId != workspaceId) {
+        setError(error, QStringLiteral("O perfil não pertence ao contexto indicado."));
+        return false;
+    }
     QSqlDatabase database = m_database->database();
     if (!database.transaction()) {
         setError(error, database.lastError().text());
@@ -1200,9 +1206,21 @@ QList<LayoutProfile> WorkspaceRepository::profiles(const QString& workspaceId,
         profile.scalePercent = query.value(7).toInt();
         profile.isDefault = query.value(8).toInt() != 0;
         profile.rules = windowsFromJson(query.value(9).toString());
-        profile.displays = displaysFromJson(query.value(10).toString());
+        const QString displaysJson = query.value(10).toString();
+        const std::optional<QList<DisplaySnapshot>> parsedDisplays = displaysFromJson(displaysJson);
+        if (!parsedDisplays.has_value()) {
+            setError(error,
+                     QStringLiteral("Perfil com dados de ecrãs inválidos: %1").arg(profile.id));
+            return {};
+        }
+        profile.displays = *parsedDisplays;
         if (profile.displays.isEmpty()) {
-            profile.displays.append(legacyDisplaySnapshot(profile));
+            const bool hasLegacyScalars = !profile.outputKey.isEmpty() ||
+                                          !profile.outputSerial.isEmpty() || profile.width > 0 ||
+                                          profile.height > 0;
+            if (hasLegacyScalars) {
+                profile.displays.append(legacyDisplaySnapshot(profile));
+            }
         }
         result.append(profile);
     }
