@@ -271,6 +271,23 @@ DisplayInfo laptopDisplay(int desktopCount = 2) {
     display.height = 1080;
     display.scale = 1.25;
     display.desktopCount = desktopCount;
+    display.logicalOriginX = 0;
+    display.logicalOriginY = 0;
+    display.hasLogicalOrigin = true;
+    return display;
+}
+
+DisplayInfo hdmiDisplay(int desktopCount = 2) {
+    DisplayInfo display;
+    display.name = QStringLiteral("HDMI-A-1");
+    display.serialNumber = QStringLiteral("serial-2");
+    display.width = 2560;
+    display.height = 1440;
+    display.scale = 1.0;
+    display.desktopCount = desktopCount;
+    display.logicalOriginX = 1920;
+    display.logicalOriginY = 0;
+    display.hasLogicalOrigin = true;
     return display;
 }
 
@@ -445,6 +462,14 @@ class ActivationServiceTest final : public QObject {
     void userRulesArePassedToMatcher();
     void savedUserRuleIdIsConsumedByMatcher();
     void automaticActivationUsesOnlyAutoSelection();
+
+    // Fase 16 — captura transaccional e recaptura de topologia.
+    void captureTwoMonitorsCreatesOneProfileWithAllDisplays();
+    void captureIncludesMonitorWithoutWindows();
+    void captureFailsWhenWindowCannotBeAssociatedToInventoryMonitor();
+    void captureFailsWhenInventoryChangesAndPersistsNothing();
+    void recaptureSameTopologyUpdatesMatchingProfileDifferentPreserves();
+    void capturePersistenceFailureLeavesNoPartialSuccess();
 };
 
 void ActivationServiceTest::previewListsActionsInOrder() {
@@ -933,7 +958,8 @@ void ActivationServiceTest::capturesAndRestoresLayoutThroughValidatedBackend() {
 
     FakeLauncher fake;
     FakeWindowBackend backend;
-    backend.m_capabilities = {Capability::EnumerateWindows, Capability::MoveResizeWindows};
+    backend.m_capabilities = {Capability::EnumerateWindows, Capability::MoveResizeWindows,
+                              Capability::IdentifyDisplays};
     ActivationService service(&repository, &fake, &backend);
     service.setCompositor(Compositor::PlasmaWayland);
     service.refreshBackendStatus();
@@ -942,14 +968,26 @@ void ActivationServiceTest::capturesAndRestoresLayoutThroughValidatedBackend() {
 
     QSignalSpy layoutSpy(&service, &ActivationService::layoutStatusChanged);
     service.captureWorkspaceLayout(created->id);
-    QCOMPARE(backend.captureCount, 1);
+    QCOMPARE(backend.displayListCount, 1);
+    backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
 
+    QCOMPARE(backend.captureCount, 1);
     WindowInfo info;
     info.id = QStringLiteral("janela-1");
+    info.desktopFileName = kTestApp;
+    info.resourceClass = kTestApp;
+    info.resourceName = kTestApp;
+    info.windowRole = QStringLiteral("mainWindow");
+    info.title = QStringLiteral("Untitled — Kate");
     info.geometry = QRect(10, 20, 800, 600);
     info.desktop = 1;
     info.screen = 0;
+    info.outputName = QStringLiteral("eDP-1");
+    info.outputSerial = QStringLiteral("serial-1");
     backend.completeCapture({CapabilityStatus::Supported, {}, {info}});
+    QCOMPARE(backend.displayListCount, 2);
+    backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
+
     QVERIFY2(service.layoutStatus().startsWith(QStringLiteral("Disposição guardada")),
              qPrintable(service.layoutStatus()));
     QVERIFY(service.layoutStatus().contains(QStringLiteral("backend: supported")));
@@ -962,8 +1000,14 @@ void ActivationServiceTest::capturesAndRestoresLayoutThroughValidatedBackend() {
     QCOMPARE(stored->windows.first().desktop, 1);
 
     service.restoreWorkspaceLayout(created->id);
+    QCOMPARE(backend.displayListCount, 3);
+    backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
+    QCOMPARE(backend.listCount, 1);
+    backend.deliverList(
+        {liveWindow(QStringLiteral("janela-nova"), kTestApp, QStringLiteral("mainWindow"),
+                    QStringLiteral("Untitled — Kate"), QStringLiteral("eDP-1"))});
     QCOMPARE(backend.restoreCount, 1);
-    QCOMPARE(backend.restoredLayout.id, stored->id);
+    QCOMPARE(backend.restoredLayout.windows.first().windowId, QStringLiteral("janela-nova"));
     backend.completeRestore({CapabilityStatus::Supported, {}, {}});
     QVERIFY2(service.layoutStatus().startsWith(QStringLiteral("Disposição reposta")),
              qPrintable(service.layoutStatus()));
@@ -1099,11 +1143,16 @@ void ActivationServiceTest::restoreAfterOriginalWindowClosed() {
     QString error;
 
     fixture.service.captureWorkspaceLayout(fixture.workspaceId);
+    QCOMPARE(fixture.backend.displayListCount, 1);
+    fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
     WindowInfo captured =
         liveWindow(QStringLiteral("old-id"), kTestApp, QStringLiteral("mainWindow"),
                    QStringLiteral("Untitled — Kate"), QStringLiteral("eDP-1"));
     captured.outputSerial = QStringLiteral("serial-1");
+    QCOMPARE(fixture.backend.captureCount, 1);
     fixture.backend.completeCapture({CapabilityStatus::Supported, {}, {captured}});
+    QCOMPARE(fixture.backend.displayListCount, 2);
+    fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
     const auto stored = fixture.repository.windowLayout(fixture.workspaceId, &error);
     QVERIFY2(stored.has_value(), qPrintable(error));
     const WindowSelector& capturedSelector = stored->windows.first().selector;
@@ -1121,6 +1170,8 @@ void ActivationServiceTest::restoreAfterOriginalWindowClosed() {
     QCOMPARE(capturedSelector.ordinal, 0);
 
     fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
+    QCOMPARE(fixture.backend.displayListCount, 3);
+    fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
     QCOMPARE(fixture.backend.listCount, 1);
     fixture.backend.deliverList(
         {liveWindow(QStringLiteral("new-id"), kTestApp, QStringLiteral("mainWindow"),
@@ -1666,17 +1717,20 @@ void ActivationServiceTest::captureUpdatesCurrentProfileWithoutDeletingOthers() 
     QVERIFY2(fixture.repository.saveProfile(other, &error), qPrintable(error));
 
     fixture.service.captureWorkspaceLayout(fixture.workspaceId);
+    QCOMPARE(fixture.backend.displayListCount, 1);
+    fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
     WindowInfo captured =
         liveWindow(QStringLiteral("old-id"), kTestApp, QStringLiteral("mainWindow"),
                    QStringLiteral("One — Kate"), QStringLiteral("eDP-1"));
     captured.outputSerial = QStringLiteral("serial-1");
     captured.geometry = QRect(30, 40, 900, 700);
     captured.desktop = 2;
+    QCOMPARE(fixture.backend.captureCount, 1);
     fixture.backend.completeCapture({CapabilityStatus::Supported, {}, {captured}});
+    QCOMPARE(fixture.backend.displayListCount, 2);
+    fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
     QVERIFY2(fixture.service.layoutStatus().startsWith(QStringLiteral("Disposição guardada")),
              qPrintable(fixture.service.layoutStatus()));
-    QCOMPARE(fixture.backend.displayListCount, 1);
-    fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
 
     QList<LayoutProfile> profiles = fixture.repository.profiles(fixture.workspaceId, &error);
     QCOMPARE(profiles.size(), 2);
@@ -1700,8 +1754,9 @@ void ActivationServiceTest::captureUpdatesCurrentProfileWithoutDeletingOthers() 
     QCOMPARE(updated.rules.first().x, 30);
     QCOMPARE(updated.rules.first().desktop, 2);
 
-    // Uma recaptura da mesma saída actualiza o perfil existente, sem criar outro.
+    // Uma recaptura da mesma topologia actualiza o perfil existente, sem criar outro.
     fixture.service.captureWorkspaceLayout(fixture.workspaceId);
+    fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
     captured.geometry = QRect(50, 60, 1000, 720);
     fixture.backend.completeCapture({CapabilityStatus::Supported, {}, {captured}});
     fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
@@ -1997,6 +2052,314 @@ void ActivationServiceTest::automaticActivationUsesOnlyAutoSelection() {
     QTRY_VERIFY2(
         fixture.service.resultList().join(u'\n').contains(QStringLiteral("Disposição reposta")),
         qPrintable(fixture.service.resultList().join(u'\n')));
+}
+
+void ActivationServiceTest::captureTwoMonitorsCreatesOneProfileWithAllDisplays() {
+    RestoreFixture fixture;
+    QString error;
+
+    fixture.service.captureWorkspaceLayout(fixture.workspaceId);
+    QCOMPARE(fixture.backend.displayListCount, 1);
+    QList<DisplayInfo> displays{laptopDisplay(), hdmiDisplay()};
+    fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, displays});
+
+    WindowInfo first = liveWindow(QStringLiteral("w-1"), kTestApp, QStringLiteral("mainWindow"),
+                                  QStringLiteral("One — Kate"), QStringLiteral("eDP-1"));
+    first.outputSerial = QStringLiteral("serial-1");
+    WindowInfo second = liveWindow(QStringLiteral("w-2"), kOtherApp, QStringLiteral("mainWindow"),
+                                   QStringLiteral("Two — Konqueror"), QStringLiteral("HDMI-A-1"));
+    second.outputSerial = QStringLiteral("serial-2");
+    second.geometry = QRect(1930, 10, 1200, 800);
+    second.desktop = 2;
+    QCOMPARE(fixture.backend.captureCount, 1);
+    fixture.backend.completeCapture({CapabilityStatus::Supported, {}, {first, second}});
+    QCOMPARE(fixture.backend.displayListCount, 2);
+    fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, displays});
+
+    QVERIFY2(fixture.service.layoutStatus().startsWith(QStringLiteral("Disposição guardada")),
+             qPrintable(fixture.service.layoutStatus()));
+    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("2 monitor(es)")),
+             qPrintable(fixture.service.layoutStatus()));
+
+    const auto storedLayout = fixture.repository.windowLayout(fixture.workspaceId, &error);
+    QVERIFY2(storedLayout.has_value(), qPrintable(error));
+    QCOMPARE(storedLayout->windows.size(), 2);
+
+    const QList<LayoutProfile> profiles = fixture.repository.profiles(fixture.workspaceId, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(profiles.size(), 1);
+    const LayoutProfile profile = profiles.constFirst();
+    QCOMPARE(profile.displays.size(), 2);
+    QCOMPARE(profile.rules.size(), 2);
+
+    bool sawLaptop = false;
+    bool sawHdmi = false;
+    for (const DisplaySnapshot& display : profile.displays) {
+        if (display.serialNumber == QStringLiteral("serial-1")) {
+            sawLaptop = true;
+            QCOMPARE(display.name, QStringLiteral("eDP-1"));
+            QCOMPARE(display.width, 1920);
+            QCOMPARE(display.height, 1080);
+            QCOMPARE(display.scalePercent, 125);
+            QCOMPARE(display.logicalOriginX, 0);
+            QCOMPARE(display.logicalOriginY, 0);
+            QVERIFY(display.hasLogicalOrigin);
+        } else if (display.serialNumber == QStringLiteral("serial-2")) {
+            sawHdmi = true;
+            QCOMPARE(display.name, QStringLiteral("HDMI-A-1"));
+            QCOMPARE(display.width, 2560);
+            QCOMPARE(display.height, 1440);
+            QCOMPARE(display.scalePercent, 100);
+            QCOMPARE(display.logicalOriginX, 1920);
+            QCOMPARE(display.logicalOriginY, 0);
+            QVERIFY(display.hasLogicalOrigin);
+        }
+    }
+    QVERIFY(sawLaptop);
+    QVERIFY(sawHdmi);
+
+    bool ruleOnLaptop = false;
+    bool ruleOnHdmi = false;
+    for (const WindowRule& rule : profile.rules) {
+        if (rule.selector.outputSerial == QStringLiteral("serial-1")) {
+            ruleOnLaptop = true;
+        }
+        if (rule.selector.outputSerial == QStringLiteral("serial-2")) {
+            ruleOnHdmi = true;
+        }
+    }
+    QVERIFY(ruleOnLaptop);
+    QVERIFY(ruleOnHdmi);
+}
+
+void ActivationServiceTest::captureIncludesMonitorWithoutWindows() {
+    RestoreFixture fixture;
+    QString error;
+
+    fixture.service.captureWorkspaceLayout(fixture.workspaceId);
+    const QList<DisplayInfo> displays{laptopDisplay(), hdmiDisplay()};
+    fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, displays});
+    WindowInfo onlyLaptop =
+        liveWindow(QStringLiteral("w-1"), kTestApp, QStringLiteral("mainWindow"),
+                   QStringLiteral("One — Kate"), QStringLiteral("eDP-1"));
+    onlyLaptop.outputSerial = QStringLiteral("serial-1");
+    fixture.backend.completeCapture({CapabilityStatus::Supported, {}, {onlyLaptop}});
+    fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, displays});
+
+    QVERIFY2(fixture.service.layoutStatus().startsWith(QStringLiteral("Disposição guardada")),
+             qPrintable(fixture.service.layoutStatus()));
+    const QList<LayoutProfile> profiles = fixture.repository.profiles(fixture.workspaceId, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(profiles.size(), 1);
+    QCOMPARE(profiles.constFirst().displays.size(), 2);
+    QCOMPARE(profiles.constFirst().rules.size(), 1);
+}
+
+void ActivationServiceTest::captureFailsWhenWindowCannotBeAssociatedToInventoryMonitor() {
+    RestoreFixture fixture;
+    QString error;
+
+    fixture.service.captureWorkspaceLayout(fixture.workspaceId);
+    fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
+    WindowInfo unknownOutput =
+        liveWindow(QStringLiteral("w-1"), kTestApp, QStringLiteral("mainWindow"),
+                   QStringLiteral("One — Kate"), QStringLiteral("DP-9"));
+    unknownOutput.outputSerial = QStringLiteral("serial-missing");
+    fixture.backend.completeCapture({CapabilityStatus::Supported, {}, {unknownOutput}});
+    fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
+
+    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("Falha ao capturar janelas")),
+             qPrintable(fixture.service.layoutStatus()));
+    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("nada foi persistido")),
+             qPrintable(fixture.service.layoutStatus()));
+    QVERIFY(!fixture.repository.windowLayout(fixture.workspaceId, &error).has_value());
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QVERIFY(fixture.repository.profiles(fixture.workspaceId, &error).isEmpty());
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+}
+
+void ActivationServiceTest::captureFailsWhenInventoryChangesAndPersistsNothing() {
+    RestoreFixture fixture;
+    QString error;
+
+    // Semeia estado anterior para garantir que a falha não o substitui.
+    WindowLayout existingLayout;
+    existingLayout.id = QStringLiteral("existing-layout");
+    existingLayout.workspaceId = fixture.workspaceId;
+    existingLayout.name = QStringLiteral("Existente");
+    existingLayout.windows = {
+        ruleFor(QStringLiteral("old"), identitySelector(kTestApp, {}, {}, {}))};
+    QVERIFY2(fixture.repository.saveWindowLayout(fixture.workspaceId, existingLayout, &error),
+             qPrintable(error));
+    LayoutProfile existingProfile =
+        profileFor(QStringLiteral("existing-profile"), QStringLiteral("serial-1"),
+                   ruleFor(QStringLiteral("old"), identitySelector(kTestApp, {}, {}, {})), true);
+    DisplaySnapshot existingDisplay;
+    existingDisplay.name = QStringLiteral("eDP-1");
+    existingDisplay.serialNumber = QStringLiteral("serial-1");
+    existingDisplay.width = 1920;
+    existingDisplay.height = 1080;
+    existingDisplay.scalePercent = 125;
+    existingDisplay.logicalOriginX = 0;
+    existingDisplay.logicalOriginY = 0;
+    existingDisplay.hasLogicalOrigin = true;
+    existingProfile.displays = {existingDisplay};
+    QVERIFY2(fixture.repository.saveProfile(existingProfile, &error), qPrintable(error));
+
+    fixture.service.captureWorkspaceLayout(fixture.workspaceId);
+    fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
+    WindowInfo captured = liveWindow(QStringLiteral("w-1"), kTestApp, QStringLiteral("mainWindow"),
+                                     QStringLiteral("One — Kate"), QStringLiteral("eDP-1"));
+    captured.outputSerial = QStringLiteral("serial-1");
+    fixture.backend.completeCapture({CapabilityStatus::Supported, {}, {captured}});
+    fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {hdmiDisplay()}});
+
+    QVERIFY2(
+        fixture.service.layoutStatus().contains(QStringLiteral("inventário de ecrãs alterado")),
+        qPrintable(fixture.service.layoutStatus()));
+    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("nada foi persistido")),
+             qPrintable(fixture.service.layoutStatus()));
+
+    const auto storedLayout = fixture.repository.windowLayout(fixture.workspaceId, &error);
+    QVERIFY2(storedLayout.has_value(), qPrintable(error));
+    QCOMPARE(storedLayout->id, QStringLiteral("existing-layout"));
+    const QList<LayoutProfile> profiles = fixture.repository.profiles(fixture.workspaceId, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(profiles.size(), 1);
+    QCOMPARE(profiles.constFirst().id, QStringLiteral("existing-profile"));
+}
+
+void ActivationServiceTest::recaptureSameTopologyUpdatesMatchingProfileDifferentPreserves() {
+    RestoreFixture fixture;
+    QString error;
+    const QList<DisplayInfo> topoAB{laptopDisplay(), hdmiDisplay()};
+    const QList<DisplayInfo> topoBA{hdmiDisplay(), laptopDisplay()};
+
+    // Captura inicial com topologia A+B.
+    fixture.service.captureWorkspaceLayout(fixture.workspaceId);
+    fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, topoAB});
+    WindowInfo onLaptop = liveWindow(QStringLiteral("w-1"), kTestApp, QStringLiteral("mainWindow"),
+                                     QStringLiteral("One — Kate"), QStringLiteral("eDP-1"));
+    onLaptop.outputSerial = QStringLiteral("serial-1");
+    fixture.backend.completeCapture({CapabilityStatus::Supported, {}, {onLaptop}});
+    fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, topoAB});
+    QVERIFY2(fixture.service.layoutStatus().startsWith(QStringLiteral("Disposição guardada")),
+             qPrintable(fixture.service.layoutStatus()));
+
+    QList<LayoutProfile> profiles = fixture.repository.profiles(fixture.workspaceId, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(profiles.size(), 1);
+    const QString profileABId = profiles.constFirst().id;
+    QCOMPARE(profiles.constFirst().displays.size(), 2);
+
+    // Recaptura com mesma topologia em ordem diferente: actualiza o mesmo perfil.
+    fixture.service.captureWorkspaceLayout(fixture.workspaceId);
+    fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, topoBA});
+    onLaptop.geometry = QRect(55, 66, 901, 701);
+    fixture.backend.completeCapture({CapabilityStatus::Supported, {}, {onLaptop}});
+    fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, topoBA});
+    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("substituídas pela recaptura")),
+             qPrintable(fixture.service.layoutStatus()));
+
+    profiles = fixture.repository.profiles(fixture.workspaceId, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(profiles.size(), 1);
+    QCOMPARE(profiles.constFirst().id, profileABId);
+    QCOMPARE(profiles.constFirst().rules.size(), 1);
+    QCOMPARE(profiles.constFirst().rules.constFirst().x, 55);
+
+    // Topologia diferente: preserva o perfil anterior e cria/actualiza o da nova topologia.
+    fixture.service.captureWorkspaceLayout(fixture.workspaceId);
+    fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
+    fixture.backend.completeCapture({CapabilityStatus::Supported, {}, {onLaptop}});
+    fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
+    QVERIFY2(fixture.service.layoutStatus().startsWith(QStringLiteral("Disposição guardada")),
+             qPrintable(fixture.service.layoutStatus()));
+
+    profiles = fixture.repository.profiles(fixture.workspaceId, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(profiles.size(), 2);
+    bool keptAB = false;
+    bool gotSingle = false;
+    for (const LayoutProfile& profile : profiles) {
+        if (profile.id == profileABId) {
+            keptAB = true;
+            QCOMPARE(profile.displays.size(), 2);
+        } else {
+            gotSingle = true;
+            QCOMPARE(profile.displays.size(), 1);
+        }
+    }
+    QVERIFY(keptAB);
+    QVERIFY(gotSingle);
+}
+
+void ActivationServiceTest::capturePersistenceFailureLeavesNoPartialSuccess() {
+    RestoreFixture fixture;
+    QString error;
+
+    WindowLayout existingLayout;
+    existingLayout.id = QStringLiteral("existing-layout");
+    existingLayout.workspaceId = fixture.workspaceId;
+    existingLayout.name = QStringLiteral("Existente");
+    existingLayout.windows = {
+        ruleFor(QStringLiteral("old"), identitySelector(kTestApp, {}, {}, {}))};
+    QVERIFY2(fixture.repository.saveWindowLayout(fixture.workspaceId, existingLayout, &error),
+             qPrintable(error));
+    LayoutProfile existingProfile =
+        profileFor(QStringLiteral("existing-profile"), QStringLiteral("serial-1"),
+                   ruleFor(QStringLiteral("old"), identitySelector(kTestApp, {}, {}, {})), true);
+    DisplaySnapshot manualSnap;
+    manualSnap.name = QStringLiteral("eDP-1");
+    manualSnap.serialNumber = QStringLiteral("serial-1");
+    manualSnap.width = 1920;
+    manualSnap.height = 1080;
+    manualSnap.scalePercent = 125;
+    manualSnap.logicalOriginX = 0;
+    manualSnap.logicalOriginY = 0;
+    manualSnap.hasLogicalOrigin = true;
+    existingProfile.displays = {manualSnap};
+    QVERIFY2(fixture.repository.saveProfile(existingProfile, &error), qPrintable(error));
+
+    const QString connectionName =
+        QStringLiteral("inject-%1").arg(QUuid::createUuid().toString(QUuid::WithoutBraces));
+    QSqlDatabase injector = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connectionName);
+    injector.setDatabaseName(fixture.dir.filePath(QStringLiteral("restore.sqlite3")));
+    QVERIFY2(injector.open(), qPrintable(injector.lastError().text()));
+    QSqlQuery injectorQuery(injector);
+    QVERIFY2(injectorQuery.exec(QStringLiteral(
+                 "CREATE TRIGGER fail_profile_insert BEFORE INSERT ON layout_profiles "
+                 "BEGIN SELECT RAISE(ABORT, 'inject'); END")),
+             qPrintable(injectorQuery.lastError().text()));
+
+    fixture.service.captureWorkspaceLayout(fixture.workspaceId);
+    const QList<DisplayInfo> displays{laptopDisplay(), hdmiDisplay()};
+    fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, displays});
+    WindowInfo captured = liveWindow(QStringLiteral("w-1"), kTestApp, QStringLiteral("mainWindow"),
+                                     QStringLiteral("One — Kate"), QStringLiteral("eDP-1"));
+    captured.outputSerial = QStringLiteral("serial-1");
+    fixture.backend.completeCapture({CapabilityStatus::Supported, {}, {captured}});
+    fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, displays});
+
+    QVERIFY2(
+        fixture.service.layoutStatus().contains(QStringLiteral("Falha ao guardar a disposição")),
+        qPrintable(fixture.service.layoutStatus()));
+
+    error.clear();
+    const auto storedLayout = fixture.repository.windowLayout(fixture.workspaceId, &error);
+    QVERIFY2(storedLayout.has_value(), qPrintable(error));
+    QCOMPARE(storedLayout->id, QStringLiteral("existing-layout"));
+    const QList<LayoutProfile> profiles = fixture.repository.profiles(fixture.workspaceId, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(profiles.size(), 1);
+    QCOMPARE(profiles.constFirst().id, QStringLiteral("existing-profile"));
+
+    QVERIFY2(injectorQuery.exec(QStringLiteral("DROP TRIGGER fail_profile_insert")),
+             qPrintable(injectorQuery.lastError().text()));
+    injectorQuery.clear();
+    injector.close();
+    injector = QSqlDatabase();
+    QSqlDatabase::removeDatabase(connectionName);
 }
 
 QTEST_MAIN(ActivationServiceTest)
