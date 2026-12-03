@@ -12,10 +12,13 @@ QSet<Capability> CompositorBackends::capabilities(Compositor compositor) {
         // A ativação futura exige alteração explícita desta policy com evidência real; deteção,
         // init ou IPC falso nunca promovem capacidades.
         return {};
+    case Compositor::Hyprland:
+        // A1 conservador: sem POC real validado, Hyprland não anuncia capacidades em produção.
+        // Deteção, inicialização ou IPC falso nunca promovem capacidades.
+        return {};
     // Adaptadores de investigação sem prova real validada: nada anunciado.
     case Compositor::PlasmaX11:
     case Compositor::GnomeWayland:
-    case Compositor::Hyprland:
     case Compositor::Unknown:
         return {};
     }

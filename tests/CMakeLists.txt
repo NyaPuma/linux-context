@@ -332,6 +332,9 @@ add_executable(tst_compositor_backends
     tst_compositor_backends.cpp
     ../src/infrastructure/compositor_backends.cpp
     ../src/infrastructure/compositor_backends.h
+    ../src/infrastructure/hyprland/hyprland_backend.cpp
+    ../src/infrastructure/hyprland/hyprland_backend.h
+    ../src/infrastructure/hyprland/hyprland_command_builder.h
     ../src/infrastructure/desktop_environment.h
     ../src/domain/ports/window_manager_backend.h
     ../src/domain/window_layout.h
@@ -345,6 +348,7 @@ target_include_directories(tst_compositor_backends
 target_link_libraries(tst_compositor_backends
     PRIVATE
         Qt6::Core
+        Qt6::Network
         Qt6::Test
 )
 
