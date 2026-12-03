@@ -1657,11 +1657,11 @@ void HyprlandBackendTest::restoreStopsOnFirstDispatchFailure() {
     QVERIFY(move2.has_value());
     QVERIFY(resize2.has_value());
 
-    m_server.setResponse(QString::fromUtf8(*move1), QByteArrayLiteral("ok"));
-    m_server.setRawResponse(QString::fromUtf8(*resize1),
+    m_server.setResponse(QString::fromUtf8(move1.value()), QByteArrayLiteral("ok"));
+    m_server.setRawResponse(QString::fromUtf8(resize1.value()),
                             QByteArrayLiteral("error: permissão negada")); // falha no 2º
-    m_server.setResponse(QString::fromUtf8(*move2), QByteArrayLiteral("ok"));
-    m_server.setResponse(QString::fromUtf8(*resize2), QByteArrayLiteral("ok"));
+    m_server.setResponse(QString::fromUtf8(move2.value()), QByteArrayLiteral("ok"));
+    m_server.setResponse(QString::fromUtf8(resize2.value()), QByteArrayLiteral("ok"));
 
     WindowLayout layout;
     WindowRule first;
@@ -1684,10 +1684,10 @@ void HyprlandBackendTest::restoreStopsOnFirstDispatchFailure() {
     QVERIFY2(restored.message.contains(QStringLiteral("sem rollback"), Qt::CaseInsensitive),
              qPrintable(restored.message));
     QVERIFY2(restored.message.contains(QStringLiteral("1")), qPrintable(restored.message));
-    QCOMPARE(m_server.requestCount(QString::fromUtf8(*move1)), 1);
-    QCOMPARE(m_server.requestCount(QString::fromUtf8(*resize1)), 1);
-    QCOMPARE(m_server.requestCount(QString::fromUtf8(*move2)), 0); // parou antes
-    QCOMPARE(m_server.requestCount(QString::fromUtf8(*resize2)), 0);
+    QCOMPARE(m_server.requestCount(QString::fromUtf8(move1.value())), 1);
+    QCOMPARE(m_server.requestCount(QString::fromUtf8(resize1.value())), 1);
+    QCOMPARE(m_server.requestCount(QString::fromUtf8(move2.value())), 0); // parou antes
+    QCOMPARE(m_server.requestCount(QString::fromUtf8(resize2.value())), 0);
 }
 
 void HyprlandBackendTest::restoreMovesOnlyResolvedInventoryAddresses() {
@@ -1703,8 +1703,8 @@ void HyprlandBackendTest::restoreMovesOnlyResolvedInventoryAddresses() {
         HyprlandCommandBuilder::resizePx(QStringLiteral("0x1234abcd"), 800, 600, &error);
     QVERIFY(move.has_value());
     QVERIFY(resize.has_value());
-    m_server.setResponse(QString::fromUtf8(*move), QByteArrayLiteral("ok"));
-    m_server.setResponse(QString::fromUtf8(*resize), QByteArrayLiteral("ok"));
+    m_server.setResponse(QString::fromUtf8(move.value()), QByteArrayLiteral("ok"));
+    m_server.setResponse(QString::fromUtf8(resize.value()), QByteArrayLiteral("ok"));
 
     WindowLayout layout;
     WindowRule rule;
@@ -1717,7 +1717,8 @@ void HyprlandBackendTest::restoreMovesOnlyResolvedInventoryAddresses() {
 
     const BackendResult restored = restore(backend, layout);
     QCOMPARE(restored.status, CapabilityStatus::Supported);
-    QVERIFY(!m_server.issuedDispatch() || m_server.requestCount(QString::fromUtf8(*move)) == 1);
+    QVERIFY(!m_server.issuedDispatch() ||
+            m_server.requestCount(QString::fromUtf8(move.value())) == 1);
 
     // Confirma que nenhum comando foi emitido para um endereço não resolvido/inventariado.
     // 0xdeadbeef não está na fixture kClients.
