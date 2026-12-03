@@ -133,6 +133,14 @@ QList<LayoutProfile> sampleProfiles() {
     rule.selector.desktopFileName = QStringLiteral("org.kde.kate");
     rule.selector.outputName = QStringLiteral("eDP-1");
 
+    DisplaySnapshot display;
+    display.name = QStringLiteral("eDP-1");
+    display.serialNumber = QStringLiteral("serial-1");
+    display.width = 1920;
+    display.height = 1080;
+    display.scalePercent = 125;
+    display.hasLogicalOrigin = false;
+
     LayoutProfile profile;
     profile.id = QStringLiteral("perfil-1");
     profile.workspaceId = sampleWorkspace().id;
@@ -144,6 +152,7 @@ QList<LayoutProfile> sampleProfiles() {
     profile.scalePercent = 125;
     profile.isDefault = true;
     profile.rules = {rule};
+    profile.displays = {display};
     return {profile};
 }
 
@@ -1856,6 +1865,18 @@ void WorkspaceSerializerTest::rejectsInvalidDisplaysFailClosed() {
         displayNotObject.insert(QStringLiteral("workspace"), workspace);
     }
     allInvalid.append(displayNotObject);
+
+    QJsonObject emptyDisplays = base;
+    {
+        QJsonObject workspace = emptyDisplays.value(QStringLiteral("workspace")).toObject();
+        QJsonArray profiles = workspace.value(QStringLiteral("profiles")).toArray();
+        QJsonObject p = profiles.at(0).toObject();
+        p.insert(QStringLiteral("displays"), QJsonArray{});
+        profiles.replace(0, p);
+        workspace.insert(QStringLiteral("profiles"), profiles);
+        emptyDisplays.insert(QStringLiteral("workspace"), workspace);
+    }
+    allInvalid.append(emptyDisplays);
 
     for (const QJsonObject& object : allInvalid) {
         QString error;
