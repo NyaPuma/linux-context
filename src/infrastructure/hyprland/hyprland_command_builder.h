@@ -94,7 +94,7 @@ struct HyprlandCommandBuilder {
             return std::nullopt;
         }
         return QStringLiteral("dispatch hl.dsp.window.resize({ window = \"address:%1\", "
-                              "w = %2, h = %3 })")
+                              "x = %2, y = %3, relative = false })")
             .arg(address)
             .arg(width)
             .arg(height)
