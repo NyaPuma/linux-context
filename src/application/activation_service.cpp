@@ -232,6 +232,7 @@ struct RemapResult final {
     };
     QHash<QString, Mapping> bySerial;
     QHash<QString, Mapping> byName;
+    QSet<QString> ambiguousNames;
     for (const DisplaySnapshot& saved : savedDisplays) {
         const int actualIndex = findActualDisplayIndex(displays, saved);
         if (actualIndex < 0 || actualIndex >= displays.size()) {
@@ -251,8 +252,14 @@ struct RemapResult final {
         }
         if (!saved.serialNumber.isEmpty()) {
             bySerial.insert(saved.serialNumber, mapping);
-        } else if (!saved.name.isEmpty()) {
-            byName.insert(saved.name, mapping);
+        }
+        if (!saved.name.isEmpty()) {
+            if (ambiguousNames.contains(saved.name) || byName.contains(saved.name)) {
+                byName.remove(saved.name);
+                ambiguousNames.insert(saved.name);
+            } else {
+                byName.insert(saved.name, mapping);
+            }
         }
     }
 
@@ -269,6 +276,11 @@ struct RemapResult final {
                 mapping = &it.value();
             }
         } else if (!name.isEmpty()) {
+            if (ambiguousNames.contains(name)) {
+                return {false,
+                        QStringLiteral("regra %1 referencia saída ambígua: %2").arg(i).arg(name),
+                        {}};
+            }
             const auto it = byName.constFind(name);
             if (it != byName.constEnd()) {
                 mapping = &it.value();
