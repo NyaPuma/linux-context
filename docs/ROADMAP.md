@@ -107,7 +107,7 @@ Uma recaptura substitui as regras do perfil corrente e agora reporta isso em `la
 
 **Saída:** layouts reutilizáveis e configuráveis, com persistência versionada e falha explícita;
 próxima fase recomendada: validação real multi-monitor/escala mista e endurecimento da edição,
-sem iniciar backends GNOME/Sway/Hyprland nem execução de plugins.
+sem promover capacidades de produção GNOME/Sway/Hyprland nem execução de plugins.
 
 ## Fase 5 — automatização
 
@@ -205,35 +205,37 @@ passam e 2 saltam — os `Totals: 10 passed` do Qt Test incluem `initTestCase`/`
 - [ ] Backend GNOME com casos de uso provados: existe apenas um adaptador de investigação que
       reporta `Unsupported` com explicação (Task 3); sem API documentada de janelas sem extensão
       do Shell, sem D-Bus e sem POC em sessão real.
-- [ ] Backends wlroots/Hyprland/Sway com suporte reivindicado: Hyprland permanece investigação
-      somente leitura; Sway tem integração POC-gated A1/B1/C1 (Phase 14, unit-tested com IPC falso)
-      com selecção em `main.cpp`, mas **sem capacidades anunciadas em produção** e sem POC real;
-      a matriz global continua sem anunciar capacidades Sway.
+- [ ] Backends wlroots/Hyprland/Sway com suporte reivindicado: Sway tem integração POC-gated
+      A1/B1/C1 (Phase 14, ADR-0014) e Hyprland tem integração POC-gated A1/B1/C1 (Phase 15,
+      ADR-0015), ambas unit-tested com IPC falso e com selecção em `main.cpp`, mas **sem
+      capacidades anunciadas em produção** e sem POC real; a matriz global continua sem anunciar
+      capacidades Sway/Hyprland.
 - [x] Detecção do compositor e matriz explícita de capacidades, sem anunciar suporte não validado (Task 11).
 - [x] Matriz de compatibilidade por compositor/versão/capacidade, com quatro graus de evidência e
-      próximo passo de POC por linha (Tasks 3-4; `docs/capability-matrix.md`, ADR-0011).
+      próximo passo de POC por linha (Tasks 3-4; `docs/capability-matrix.md`, ADR-0011; actualizada
+      por ADR-0014/ADR-0015).
 - [ ] Testes automatizados em máquinas virtuais e sessões reais: apenas servidores IPC falsos em
       QtTest (`unit-tested`); nenhum compositor não-Plasma foi instalado, iniciado ou observado.
 
 **Estado (Tasks 1-4, código `e331b39..2876ab4` + documentação/QA final):** `DesktopEnvironment::detect()`
 identifica Plasma (Wayland/X11), GNOME Wayland, Sway e Hyprland por variáveis de ambiente locais;
 `CompositorBackends::capabilities()` só devolve capacidades para Plasma Wayland. Os adaptadores
-Sway/i3 e Hyprland leem IPC documentado — fontes confirmadas nesta sessão em
-<https://i3wm.org/docs/ipc.html> e em `hyprctl/src/main.cpp`/`docs/hyprctl.1.rst` do repositório
-`hyprwm/Hyprland` — e testam o framing contra `QLocalServer`; IDs de janela são apenas de sessão.
-O adaptador GNOME não usa D-Bus e falha explicitamente. **Não há prova de conceito real**: nenhuma
-sessão Sway, Hyprland ou GNOME correu nesta máquina e nenhuma linha não-KWin saiu de `unverified`.
-Carry-forwards dispostos em ADR-0011: Sway `boundedInt()` trunca fracções e IDs inválidos são
-rejeitados em bloco; Hyprland usa `resourceName == resourceClass` e faz parsing de workspaces
-fail-closed; o teste GNOME verifica a ausência de D-Bus por código/callbacks, não com barramento
-espião; `clang-tidy` e build release, não feitos na Task 3, foram executados na Task 4.
+Sway/i3 e Hyprland lêem IPC documentado e testam framing/contratos contra `QLocalServer`; IDs de
+janela são apenas de sessão. O adaptador GNOME não usa D-Bus e falha explicitamente.
+
+**Actualização Phase 14/15:** Backend Hyprland implementado e unit-tested; capacidades de produção desactivadas; validação em compositor real `unverified`. Sway e Hyprland têm agora caminhos
+POC-gated (builder tipado, dispatch/restore C1, A1 vazia em produção), mas **não há prova de
+conceito real**: nenhuma sessão Sway, Hyprland ou GNOME correu nesta máquina e nenhuma linha
+não-KWin saiu de `unverified`. Hyprland: `.socket.sock` apenas, versão >=0.57.0 para escrita,
+sem serial inventado, nomes com espaços rejeitados pela allowlist `[A-Za-z0-9_.:-]`, sem
+shell/`exec_cmd`/`exec_raw`/`keyword`/Lua arbitrário.
 
 QA final: dev **21/21** (15,34 s) e release **21/21** (15,15 s), `git clang-format --diff HEAD` e
 `git diff --check` limpos, `clang-tidy` e `clazy-standalone` com compile DB filtrada (26 ficheiros,
 0 erros), `qmllint -E`, `appstreamcli`, `desktop-file-validate` e `msgfmt` sem erros; comandos e
 saídas reais em `docs/TESTING.md` e `docs/evidence/phase7-final-qa.log`. Os quatro graus de
 evidência (ADR-0007) mantêm-se: servidor IPC falso é `unit-tested`, nunca evidência de compositor.
-Decisões e fontes em `docs/decisions/ADR-0011-portability.md`.
+Decisões e fontes em `docs/decisions/ADR-0011-portability.md`, ADR-0014 e ADR-0015.
 
 **Saída:** investigação e contratos IPC testados, sem reivindicar cobertura Linux mais ampla;
 a preparação da Fase 8 (lançamento) ficou concluída, mas a publicação depende de POC real por
