@@ -1,4 +1,5 @@
 #include "infrastructure/hyprland/hyprland_backend.h"
+#include "infrastructure/hyprland/hyprland_command_builder.h"
 
 #include <QByteArray>
 #include <QDir>
@@ -15,6 +16,7 @@
 #include <QString>
 #include <QTemporaryDir>
 #include <QTest>
+#include <type_traits>
 #include <utility>
 
 namespace {
@@ -290,6 +292,12 @@ class HyprlandBackendTest final : public QObject {
     void rejectsWorkspaceIdOutOfRange();
     void rejectsDuplicateWorkspaceIds();
     void rejectsUnusableVersion();
+
+    void buildsMoveAbsolutePayload();
+    void buildsResizePxPayload();
+    void buildsMoveToMonitorPayload();
+    void buildsMoveToWorkspacePayload();
+    void rejectsInjectionAndUnknownDispatcher();
 
   private:
     QString socketPath() const;
@@ -963,6 +971,190 @@ void HyprlandBackendTest::rejectsUnusableVersion() {
     HyprlandBackend backend;
     QCOMPARE(initialize(backend), CapabilityStatus::Supported);
     QCOMPARE(backend.backendVersion(), QStringLiteral("0.57.0"));
+}
+
+namespace {
+
+const QString kValidAddress = QStringLiteral("0x1234abcd");
+const QStringList kInvalidAddresses = {
+    QString(),
+    QStringLiteral("0x"),
+    QStringLiteral("0xZZ"),
+    QStringLiteral("0X12"),
+    QStringLiteral("1234abcd"),
+    QStringLiteral("0x1234567890abcdef0"),
+    QStringLiteral("0x12 34"),
+    QStringLiteral("0x1234abcd\"; nop"),
+    QStringLiteral("0x1234abcd\n"),
+};
+
+// Nomes fora da allowlist [A-Za-z0-9_.:-]: espaços (ASCII e Unicode), aspas, barras,
+// controlo, UTF-8 e pontuação de Lua/IPC.
+const QStringList kInvalidNames = {
+    QString(),
+    QString(256, QLatin1Char('a')),
+    QStringLiteral("bad name"),
+    QString(1, QChar(0x00a0)),
+    QString(1, QChar(0x2003)),
+    QStringLiteral("bad\"name"),
+    QStringLiteral("bad'name"),
+    QStringLiteral("bad\\name"),
+    QStringLiteral("bad\nname"),
+    QStringLiteral("bad\rname"),
+    QStringLiteral("bad\tname"),
+    QString::fromLatin1("bad\x01name"),
+    QStringLiteral("bad;name"),
+    QStringLiteral("bad)name"),
+    QStringLiteral("bad$name"),
+    QStringLiteral("bad`name"),
+    QStringLiteral("bad/name"),
+    QString::fromUtf8("\xc3\xa9"),
+};
+
+} // namespace
+
+void HyprlandBackendTest::buildsMoveAbsolutePayload() {
+    static_assert(!std::is_base_of_v<QObject, HyprlandCommandBuilder>,
+                  "o construtor de comandos não é um QObject");
+
+    QString error;
+    const auto move = HyprlandCommandBuilder::moveAbsolute(kValidAddress, -10, 20, &error);
+    QVERIFY2(move.has_value(), qPrintable(error));
+    QCOMPARE(*move, QByteArrayLiteral("dispatch hl.dsp.window.move({ window = "
+                                      "\"address:0x1234abcd\", x = -10, y = 20, "
+                                      "relative = false })"));
+
+    const auto extremes =
+        HyprlandCommandBuilder::moveAbsolute(kValidAddress, -1000000, 1000000, &error);
+    QVERIFY2(extremes.has_value(), qPrintable(error));
+
+    for (const QString& address : kInvalidAddresses) {
+        QString invalidError;
+        QVERIFY(!HyprlandCommandBuilder::moveAbsolute(address, 1, 2, &invalidError).has_value());
+        QVERIFY(!invalidError.isEmpty());
+    }
+    const QList<QPair<int, int>> badGeometry = {
+        {-1000001, 0}, {0, -1000001}, {1000001, 0}, {0, 1000001}};
+    for (const auto& geometry : badGeometry) {
+        QString invalidError;
+        QVERIFY(!HyprlandCommandBuilder::moveAbsolute(kValidAddress, geometry.first,
+                                                      geometry.second, &invalidError)
+                     .has_value());
+        QVERIFY(!invalidError.isEmpty());
+    }
+}
+
+void HyprlandBackendTest::buildsResizePxPayload() {
+    QString error;
+    const auto resize = HyprlandCommandBuilder::resizePx(kValidAddress, 800, 600, &error);
+    QVERIFY2(resize.has_value(), qPrintable(error));
+    QCOMPARE(*resize, QByteArrayLiteral("dispatch hl.dsp.window.resize({ window = "
+                                        "\"address:0x1234abcd\", w = 800, h = 600 })"));
+
+    for (const QString& address : kInvalidAddresses) {
+        QString invalidError;
+        QVERIFY(!HyprlandCommandBuilder::resizePx(address, 100, 100, &invalidError).has_value());
+        QVERIFY(!invalidError.isEmpty());
+    }
+    const QList<QPair<int, int>> badGeometry = {{0, 100},  {100, 0},       {-1, 100},
+                                                {100, -1}, {1000001, 100}, {100, 1000001}};
+    for (const auto& geometry : badGeometry) {
+        QString invalidError;
+        QVERIFY(!HyprlandCommandBuilder::resizePx(kValidAddress, geometry.first, geometry.second,
+                                                  &invalidError)
+                     .has_value());
+        QVERIFY(!invalidError.isEmpty());
+    }
+}
+
+void HyprlandBackendTest::buildsMoveToMonitorPayload() {
+    QString error;
+    const auto monitor =
+        HyprlandCommandBuilder::moveToMonitor(kValidAddress, QStringLiteral("HDMI-A-1"), &error);
+    QVERIFY2(monitor.has_value(), qPrintable(error));
+    QCOMPARE(*monitor, QByteArrayLiteral("dispatch hl.dsp.window.move({ window = "
+                                         "\"address:0x1234abcd\", monitor = \"HDMI-A-1\" })"));
+
+    for (const QString& name : kInvalidNames) {
+        QString invalidError;
+        QVERIFY(
+            !HyprlandCommandBuilder::moveToMonitor(kValidAddress, name, &invalidError).has_value());
+        QVERIFY(!invalidError.isEmpty());
+    }
+    for (const QString& address : kInvalidAddresses) {
+        QString invalidError;
+        QVERIFY(
+            !HyprlandCommandBuilder::moveToMonitor(address, QStringLiteral("eDP-1"), &invalidError)
+                 .has_value());
+        QVERIFY(!invalidError.isEmpty());
+    }
+}
+
+void HyprlandBackendTest::buildsMoveToWorkspacePayload() {
+    QString error;
+    const auto workspace =
+        HyprlandCommandBuilder::moveToWorkspace(kValidAddress, QStringLiteral("2"), &error);
+    QVERIFY2(workspace.has_value(), qPrintable(error));
+    QCOMPARE(*workspace, QByteArrayLiteral("dispatch hl.dsp.window.move({ window = "
+                                           "\"address:0x1234abcd\", workspace = \"2\" })"));
+
+    const auto named = HyprlandCommandBuilder::moveToWorkspace(
+        kValidAddress, QStringLiteral("dev:web.1_test-2"), &error);
+    QVERIFY2(named.has_value(), qPrintable(error));
+
+    for (const QString& name : kInvalidNames) {
+        QString invalidError;
+        QVERIFY(!HyprlandCommandBuilder::moveToWorkspace(kValidAddress, name, &invalidError)
+                     .has_value());
+        QVERIFY(!invalidError.isEmpty());
+    }
+    for (const QString& address : kInvalidAddresses) {
+        QString invalidError;
+        QVERIFY(
+            !HyprlandCommandBuilder::moveToWorkspace(address, QStringLiteral("1"), &invalidError)
+                 .has_value());
+        QVERIFY(!invalidError.isEmpty());
+    }
+}
+
+void HyprlandBackendTest::rejectsInjectionAndUnknownDispatcher() {
+    const QStringList payloads = {
+        QStringLiteral("0x1\"); exec_cmd(\"rm -rf /"),
+        QStringLiteral("x = 1, relative = false }); eval(\"bad\")"),
+        QStringLiteral("); keyword bad"),
+        QStringLiteral("\n; exec_raw bad"),
+    };
+    for (const QString& payload : payloads) {
+        QString addressError;
+        QVERIFY(!HyprlandCommandBuilder::moveAbsolute(payload, 1, 1, &addressError).has_value());
+        QVERIFY(!addressError.isEmpty());
+        QString nameError;
+        QVERIFY(
+            !HyprlandCommandBuilder::moveToMonitor(kValidAddress, payload, &nameError).has_value());
+        QVERIFY(!nameError.isEmpty());
+        QString workspaceError;
+        QVERIFY(!HyprlandCommandBuilder::moveToWorkspace(kValidAddress, payload, &workspaceError)
+                     .has_value());
+        QVERIFY(!workspaceError.isEmpty());
+    }
+
+    // A API só produz as quatro formas tipadas: nunca dispatchers arbitrários nem Lua.
+    QString error;
+    const QList<QByteArray> produced = {
+        *HyprlandCommandBuilder::moveAbsolute(kValidAddress, 1, 2, &error),
+        *HyprlandCommandBuilder::resizePx(kValidAddress, 3, 4, &error),
+        *HyprlandCommandBuilder::moveToMonitor(kValidAddress, QStringLiteral("DP-1"), &error),
+        *HyprlandCommandBuilder::moveToWorkspace(kValidAddress, QStringLiteral("1"), &error),
+    };
+    for (const QByteArray& command : produced) {
+        QVERIFY(command.startsWith("dispatch hl.dsp.window."));
+        for (const QByteArray& forbidden :
+             {QByteArrayLiteral("exec_cmd"), QByteArrayLiteral("exec_raw"),
+              QByteArrayLiteral("keyword"), QByteArrayLiteral("eval("), QByteArrayLiteral(";"),
+              QByteArrayLiteral("\n")}) {
+            QVERIFY2(!command.contains(forbidden), command.constData());
+        }
+    }
 }
 
 QTEST_MAIN(HyprlandBackendTest)
