@@ -204,10 +204,82 @@ bool readWindowRule(const QVariant& value, WindowRule* rule, QString* error) {
            readIntField(object, QStringLiteral("screen"), -1, &rule->screen, error);
 }
 
+QVariantMap displayToMap(const DisplaySnapshot& display) {
+    return {{QStringLiteral("name"), display.name},
+            {QStringLiteral("serialNumber"), display.serialNumber},
+            {QStringLiteral("width"), display.width},
+            {QStringLiteral("height"), display.height},
+            {QStringLiteral("scalePercent"), display.scalePercent},
+            {QStringLiteral("logicalOriginX"), display.logicalOriginX},
+            {QStringLiteral("logicalOriginY"), display.logicalOriginY},
+            {QStringLiteral("hasLogicalOrigin"), display.hasLogicalOrigin}};
+}
+
+bool readDisplay(const QVariant& value, DisplaySnapshot* display, QString* error) {
+    if (!value.isValid() || value.typeId() != QMetaType::QVariantMap) {
+        return rejectRule(error, QStringLiteral("Cada monitor tem de ser um objecto."));
+    }
+    const QVariantMap object = value.toMap();
+    if (!safeRuleFields(object, {QStringLiteral("name"), QStringLiteral("serialNumber")}, error)) {
+        return false;
+    }
+    display->name = object.value(QStringLiteral("name")).toString();
+    display->serialNumber = object.value(QStringLiteral("serialNumber")).toString();
+    if (!readIntField(object, QStringLiteral("width"), 0, &display->width, error) ||
+        !readIntField(object, QStringLiteral("height"), 0, &display->height, error) ||
+        !readIntField(object, QStringLiteral("scalePercent"), 1, &display->scalePercent, error)) {
+        return false;
+    }
+    if (object.contains(QStringLiteral("logicalOriginX")) &&
+        !readIntField(object, QStringLiteral("logicalOriginX"), std::numeric_limits<int>::min(),
+                      &display->logicalOriginX, error)) {
+        return false;
+    }
+    if (object.contains(QStringLiteral("logicalOriginY")) &&
+        !readIntField(object, QStringLiteral("logicalOriginY"), std::numeric_limits<int>::min(),
+                      &display->logicalOriginY, error)) {
+        return false;
+    }
+    if (object.contains(QStringLiteral("hasLogicalOrigin")) &&
+        !readBoolField(object, QStringLiteral("hasLogicalOrigin"), &display->hasLogicalOrigin,
+                       error)) {
+        return false;
+    }
+    if (!display->serialNumber.isEmpty() || !display->name.isEmpty()) {
+        if (display->width <= 0 || display->height <= 0 || display->scalePercent <= 0) {
+            return rejectRule(error, QStringLiteral("Geometria do monitor inválida."));
+        }
+    }
+    return true;
+}
+
+QList<DisplaySnapshot> normalizedProfileDisplaysForUi(const LayoutProfile& profile) {
+    if (!profile.displays.isEmpty()) {
+        return profile.displays;
+    }
+    const DisplaySnapshot legacy = legacyDisplaySnapshot(profile);
+    if (legacy.serialNumber.isEmpty() && legacy.name.isEmpty()) {
+        return {};
+    }
+    if (legacy.width <= 0 || legacy.height <= 0 || legacy.scalePercent <= 0) {
+        return {};
+    }
+    return {legacy};
+}
+
 QVariantMap profileToMap(const LayoutProfile& profile) {
     QVariantList rules;
     for (const WindowRule& rule : profile.rules) {
         rules.append(windowRuleToMap(rule));
+    }
+    const QList<DisplaySnapshot> displays = normalizedProfileDisplaysForUi(profile);
+    QVariantList displayMaps;
+    bool identityByNameOnly = !displays.isEmpty();
+    bool legacy = !displays.isEmpty();
+    for (const DisplaySnapshot& display : displays) {
+        displayMaps.append(displayToMap(display));
+        identityByNameOnly = identityByNameOnly && display.serialNumber.isEmpty();
+        legacy = legacy && !display.hasLogicalOrigin;
     }
     return {{QStringLiteral("id"), profile.id},
             {QStringLiteral("workspaceId"), profile.workspaceId},
@@ -218,7 +290,11 @@ QVariantMap profileToMap(const LayoutProfile& profile) {
             {QStringLiteral("height"), profile.height},
             {QStringLiteral("scalePercent"), profile.scalePercent},
             {QStringLiteral("isDefault"), profile.isDefault},
-            {QStringLiteral("rules"), rules}};
+            {QStringLiteral("rules"), rules},
+            {QStringLiteral("displays"), displayMaps},
+            {QStringLiteral("displayCount"), displayMaps.size()},
+            {QStringLiteral("legacy"), legacy},
+            {QStringLiteral("identityByNameOnly"), identityByNameOnly}};
 }
 
 QVariantMap userRuleToMap(const UserMatchRule& rule) {
@@ -582,6 +658,19 @@ bool readProfile(const QVariantMap& value, LayoutProfile* profile, QString* erro
             return false;
         }
         profile->rules.append(rule);
+    }
+
+    const QVariant displays = value.value(QStringLiteral("displays"));
+    if (displays.isValid() && displays.typeId() != QMetaType::QVariantList) {
+        return rejectRule(error, QStringLiteral("Os monitores do perfil têm de ser uma lista."));
+    }
+    profile->displays.clear();
+    for (const QVariant& entry : displays.toList()) {
+        DisplaySnapshot display;
+        if (!readDisplay(entry, &display, error)) {
+            return false;
+        }
+        profile->displays.append(display);
     }
     return true;
 }

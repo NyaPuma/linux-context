@@ -1004,6 +1004,74 @@ QString ActivationService::layoutProgress() const {
     return m_layoutProgress;
 }
 
+QVariantMap ActivationService::profileCompatibilities() const {
+    return m_profileCompatibilities;
+}
+
+void ActivationService::refreshProfileCompatibilities(const QString& workspaceId) {
+    if (m_repository == nullptr) {
+        if (!m_profileCompatibilities.isEmpty()) {
+            m_profileCompatibilities.clear();
+            Q_EMIT profileCompatibilitiesChanged();
+        }
+        return;
+    }
+
+    QString error;
+    const QList<LayoutProfile> profiles = m_repository->profiles(workspaceId, &error);
+    if (!error.isEmpty()) {
+        if (!m_profileCompatibilities.isEmpty()) {
+            m_profileCompatibilities.clear();
+            Q_EMIT profileCompatibilitiesChanged();
+        }
+        return;
+    }
+
+    QPointer<ActivationService> guard(this);
+    if (m_backend == nullptr) {
+        QVariantMap result;
+        for (const LayoutProfile& profile : profiles) {
+            result.insert(
+                profile.id,
+                QVariantMap{{QStringLiteral("compatible"), false},
+                            {QStringLiteral("reasons"),
+                             QStringList{QStringLiteral("backend de janelas indisponível")}},
+                            {QStringLiteral("issues"), QVariantList{}}});
+        }
+        m_profileCompatibilities = result;
+        Q_EMIT profileCompatibilitiesChanged();
+        return;
+    }
+
+    m_backend->listDisplays([guard, this, profiles](BackendResult backendResult) {
+        if (!guard) {
+            return;
+        }
+        const int desktopCount =
+            backendResult.displays.isEmpty() ? 0 : backendResult.displays.constFirst().desktopCount;
+        QVariantMap result;
+        for (const LayoutProfile& profile : profiles) {
+            const LayoutCompatibilityResult compatibility =
+                LayoutCompatibility::check(profile, backendResult.displays, desktopCount);
+            QStringList reasons;
+            QVariantList issues;
+            for (const LayoutCompatibilityIssue& issue : compatibility.issues) {
+                reasons.append(issue.message);
+                issues.append(QVariantMap{
+                    {QStringLiteral("reason"), static_cast<int>(issue.reason)},
+                    {QStringLiteral("message"), issue.message},
+                });
+            }
+            result.insert(profile.id,
+                          QVariantMap{{QStringLiteral("compatible"), compatibility.compatible},
+                                      {QStringLiteral("reasons"), reasons},
+                                      {QStringLiteral("issues"), issues}});
+        }
+        m_profileCompatibilities = result;
+        Q_EMIT profileCompatibilitiesChanged();
+    });
+}
+
 void ActivationService::stopRestoreTracking(bool reportCancellation) {
     const bool wasPending = m_restorePending;
     m_restorePending = false;

@@ -20,6 +20,14 @@ Kirigami.Page {
         return value && typeof value.length === "number" ? Array.prototype.slice.call(value) : []
     }
 
+    function refreshCompatibility() {
+        if (editor.workspaceId.length > 0
+                && typeof activationService !== "undefined"
+                && activationService.refreshProfileCompatibilities) {
+            activationService.refreshProfileCompatibilities(editor.workspaceId)
+        }
+    }
+
     function load() {
         editor.loading = true
         editor.notice = ""
@@ -32,7 +40,11 @@ Kirigami.Page {
                                      outputSerial: row.outputSerial, width: row.width,
                                      height: row.height, scalePercent: row.scalePercent,
                                      isDefault: row.isDefault,
-                                     rules: editor.asArray(row.rules)})})
+                                     rules: editor.asArray(row.rules),
+                                     displays: editor.asArray(row.displays),
+                                     displayCount: row.displayCount !== undefined ? row.displayCount : 0,
+                                     legacy: row.legacy === true,
+                                     identityByNameOnly: row.identityByNameOnly === true})})
         }
         for (const row of workspaceModel.userRules(editor.workspaceId)) {
             userRuleModel.append({ruleJson: JSON.stringify({
@@ -42,6 +54,7 @@ Kirigami.Page {
                                       outputName: row.outputName, enabled: row.enabled})})
         }
         editor.loading = false
+        editor.refreshCompatibility()
     }
 
     function draftProfiles() {
@@ -158,6 +171,14 @@ Kirigami.Page {
         id: userRuleModel
     }
 
+    Connections {
+        target: typeof activationService !== "undefined" ? activationService : null
+        ignoreUnknownSignals: true
+        function onLayoutStatusChanged() {
+            editor.refreshCompatibility()
+        }
+    }
+
     ColumnLayout {
         objectName: "editorRootColumn"
         anchors.fill: parent
@@ -252,7 +273,9 @@ Kirigami.Page {
                                                             id: "", name: "", outputKey: "",
                                                             outputSerial: "", width: 0, height: 0,
                                                             scalePercent: 100, isDefault: false,
-                                                            rules: []})})
+                                                            rules: [], displays: [],
+                                                            displayCount: 0, legacy: false,
+                                                            identityByNameOnly: false})})
                         Accessible.name: text
                     }
                 }
