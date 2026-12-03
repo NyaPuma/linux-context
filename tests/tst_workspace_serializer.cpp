@@ -417,17 +417,22 @@ class WorkspaceSerializerTest final : public QObject {
     void automationActionsRoundTripWithTargetAndDelay();
     void acceptsLegacyAutomationActions();
     void rejectsInvalidAutomationActionsAndAppearance();
-    void exportsSchema4WithSelectorsAndRoundTrips();
+    void exportsSchema5WithSelectorsAndRoundTrips();
     void importsSchema1LegacyLayoutMigratingSelector();
     void rejectsUnknownSelectorKeysAndWrongTypes();
-    void exportsSchema4WithProfilesAndRulesRoundTrip();
+    void exportsSchema5WithProfilesAndRulesRoundTrip();
     void importsOlderSchemasMigratingMissingProfilesAndRules();
     void rejectsInvalidProfilesAndUserRules();
-    void exportsSchema4WithVariablesConditionsAndPermissionsRoundTrip();
-    void schema4VariableTriggerPathRoundTrips();
+    void exportsSchema5WithVariablesConditionsAndPermissionsRoundTrip();
+    void schema5VariableTriggerPathRoundTrips();
     void triggerPathRequiresDeclaredVariables();
     void importsOlderSchemasWithoutAutomationExtensions();
-    void rejectsSchema5WithActionableMessage();
+    void rejectsSchema6WithActionableMessage();
+    void exportsSchema5ProfilesWithDisplays();
+    void importsSchema1To5AndRejects6();
+    void importsLegacyProfilesWithoutDisplaysAsSingleSnapshot();
+    void roundTripsSchema5WithMultipleDisplays();
+    void rejectsInvalidDisplaysFailClosed();
     void rejectsInvalidVariablesAndConditions();
     void rejectsInvalidTriggerConfigAndPermissions();
     void rejectsInvalidExtendedActionFields();
@@ -749,10 +754,10 @@ void WorkspaceSerializerTest::rejectsInvalidAutomationActionsAndAppearance() {
         &error));
 }
 
-void WorkspaceSerializerTest::exportsSchema4WithSelectorsAndRoundTrips() {
+void WorkspaceSerializerTest::exportsSchema5WithSelectorsAndRoundTrips() {
     const QByteArray data = sampleExport();
     const QJsonObject root = rootObject(data);
-    QCOMPARE(root.value(QStringLiteral("schemaVersion")).toInt(), 4);
+    QCOMPARE(root.value(QStringLiteral("schemaVersion")).toInt(), 5);
 
     const QJsonObject exportedSelector = root.value(QStringLiteral("workspace"))
                                              .toObject()
@@ -875,15 +880,15 @@ void WorkspaceSerializerTest::importsSchema1LegacyLayoutMigratingSelector() {
              rule.windowId);
 }
 
-void WorkspaceSerializerTest::rejectsSchema5WithActionableMessage() {
+void WorkspaceSerializerTest::rejectsSchema6WithActionableMessage() {
     QJsonObject root = rootObject(sampleExport());
-    root.insert(QStringLiteral("schemaVersion"), 5);
+    root.insert(QStringLiteral("schemaVersion"), 6);
     const QByteArray data = QJsonDocument(root).toJson(QJsonDocument::Compact);
 
     QString error;
     QVERIFY(!WorkspaceSerializer::validate(data, &error));
-    QVERIFY2(error.contains(QStringLiteral("5")), qPrintable(error));
-    QVERIFY2(error.contains(QStringLiteral("1, 2, 3 e 4")), qPrintable(error));
+    QVERIFY2(error.contains(QStringLiteral("6")), qPrintable(error));
+    QVERIFY2(error.contains(QStringLiteral("1, 2, 3, 4 e 5")), qPrintable(error));
     QVERIFY(!WorkspaceSerializer::importWorkspace(data, nullptr, &error).has_value());
     QVERIFY2(!error.isEmpty(), "a importação tem de explicar a rejeição");
 }
@@ -912,10 +917,10 @@ void WorkspaceSerializerTest::rejectsUnknownSelectorKeysAndWrongTypes() {
     }
 }
 
-void WorkspaceSerializerTest::exportsSchema4WithProfilesAndRulesRoundTrip() {
+void WorkspaceSerializerTest::exportsSchema5WithProfilesAndRulesRoundTrip() {
     const QByteArray data = sampleSchema3Export();
     const QJsonObject root = rootObject(data);
-    QCOMPARE(root.value(QStringLiteral("schemaVersion")).toInt(), 4);
+    QCOMPARE(root.value(QStringLiteral("schemaVersion")).toInt(), 5);
 
     const QJsonObject workspace = root.value(QStringLiteral("workspace")).toObject();
     const QJsonArray profileValues = workspace.value(QStringLiteral("profiles")).toArray();
@@ -1086,10 +1091,10 @@ void WorkspaceSerializerTest::rejectsInvalidProfilesAndUserRules() {
     QVERIFY2(error.contains(QStringLiteral("chave desconhecida")), qPrintable(error));
 }
 
-void WorkspaceSerializerTest::exportsSchema4WithVariablesConditionsAndPermissionsRoundTrip() {
+void WorkspaceSerializerTest::exportsSchema5WithVariablesConditionsAndPermissionsRoundTrip() {
     const QByteArray data = sampleExport();
     const QJsonObject root = rootObject(data);
-    QCOMPARE(root.value(QStringLiteral("schemaVersion")).toInt(), 4);
+    QCOMPARE(root.value(QStringLiteral("schemaVersion")).toInt(), 5);
 
     const QJsonObject automation = root.value(QStringLiteral("workspace"))
                                        .toObject()
@@ -1185,7 +1190,7 @@ void WorkspaceSerializerTest::exportsSchema4WithVariablesConditionsAndPermission
     QCOMPARE(rootObject(reexported), root);
 }
 
-void WorkspaceSerializerTest::schema4VariableTriggerPathRoundTrips() {
+void WorkspaceSerializerTest::schema5VariableTriggerPathRoundTrips() {
     QList<Automation> automations = sampleAutomations();
     Automation& automation = automations.first();
     AutomationVariable folder;
@@ -1200,7 +1205,7 @@ void WorkspaceSerializerTest::schema4VariableTriggerPathRoundTrips() {
         QJsonDocument(WorkspaceSerializer::exportWorkspace(sampleWorkspace(), sampleEntries(),
                                                            sampleLayout(), automations, {}, {}))
             .toJson(QJsonDocument::Compact);
-    QCOMPARE(rootObject(data).value(QStringLiteral("schemaVersion")).toInt(), 4);
+    QCOMPARE(rootObject(data).value(QStringLiteral("schemaVersion")).toInt(), 5);
     QString error;
     QVERIFY2(WorkspaceSerializer::validate(data, &error), qPrintable(error));
 
@@ -1560,6 +1565,316 @@ void WorkspaceSerializerTest::rejectsDanglingAutomationReferences() {
     QVERIFY(!WorkspaceSerializer::importWorkspace(invalid, &repository, &error).has_value());
     QVERIFY2(error.contains(QStringLiteral("condição inexistente")), qPrintable(error));
     QCOMPARE(tableRowCount(database, QStringLiteral("SELECT COUNT(*) FROM automations")), 0);
+}
+
+void WorkspaceSerializerTest::exportsSchema5ProfilesWithDisplays() {
+    LayoutProfile profile = sampleProfiles().constFirst();
+    DisplaySnapshot primary;
+    primary.name = QStringLiteral("DP-1");
+    primary.serialNumber = QStringLiteral("SER-A");
+    primary.width = 1920;
+    primary.height = 1080;
+    primary.scalePercent = 100;
+    primary.logicalOriginX = 0;
+    primary.logicalOriginY = 0;
+    primary.hasLogicalOrigin = true;
+    profile.displays = {primary};
+
+    const QByteArray data = QJsonDocument(WorkspaceSerializer::exportWorkspace(
+                                              sampleWorkspace(), sampleEntries(), sampleLayout(),
+                                              sampleAutomations(), {profile}, sampleUserRules()))
+                                .toJson(QJsonDocument::Compact);
+    const QJsonObject root = rootObject(data);
+    QCOMPARE(root.value(QStringLiteral("schemaVersion")).toInt(), 5);
+
+    const QJsonObject exportedProfile = root.value(QStringLiteral("workspace"))
+                                            .toObject()
+                                            .value(QStringLiteral("profiles"))
+                                            .toArray()
+                                            .at(0)
+                                            .toObject();
+    const QJsonArray displays = exportedProfile.value(QStringLiteral("displays")).toArray();
+    QCOMPARE(displays.size(), 1);
+    const QJsonObject display = displays.at(0).toObject();
+    QCOMPARE(display.value(QStringLiteral("name")).toString(), QStringLiteral("DP-1"));
+    QCOMPARE(display.value(QStringLiteral("serialNumber")).toString(), QStringLiteral("SER-A"));
+    QCOMPARE(display.value(QStringLiteral("width")).toInt(), 1920);
+    QCOMPARE(display.value(QStringLiteral("height")).toInt(), 1080);
+    QCOMPARE(display.value(QStringLiteral("scalePercent")).toInt(), 100);
+    QCOMPARE(display.value(QStringLiteral("logicalOriginX")).toInt(), 0);
+    QCOMPARE(display.value(QStringLiteral("logicalOriginY")).toInt(), 0);
+    QVERIFY(display.value(QStringLiteral("hasLogicalOrigin")).toBool());
+}
+
+void WorkspaceSerializerTest::importsSchema1To5AndRejects6() {
+    QString error;
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+
+    for (int version = 1; version <= 5; ++version) {
+        QByteArray data;
+        if (version == 5) {
+            data = sampleExport();
+        } else {
+            QJsonObject root = asLegacyRoot(rootObject(sampleExport()), version);
+            if (version == 1) {
+                root =
+                    withWindowField(root, QStringLiteral("selector"), QJsonValue(QJsonValue::Null));
+            }
+            data = QJsonDocument(root).toJson(QJsonDocument::Compact);
+        }
+        QVERIFY2(WorkspaceSerializer::validate(data, &error),
+                 qPrintable(QStringLiteral("v%1: %2").arg(version).arg(error)));
+
+        Database database(directory.filePath(QStringLiteral("v%1.sqlite3").arg(version)));
+        WorkspaceRepository repository(&database);
+        QVERIFY2(repository.initialize(&error), qPrintable(error));
+        QVERIFY2(WorkspaceSerializer::importWorkspace(data, &repository, &error).has_value(),
+                 qPrintable(QStringLiteral("v%1: %2").arg(version).arg(error)));
+    }
+
+    QJsonObject root = rootObject(sampleExport());
+    root.insert(QStringLiteral("schemaVersion"), 6);
+    const QByteArray invalid = QJsonDocument(root).toJson(QJsonDocument::Compact);
+    QVERIFY(!WorkspaceSerializer::validate(invalid, &error));
+    QVERIFY2(error.contains(QStringLiteral("1, 2, 3, 4 e 5")), qPrintable(error));
+    QVERIFY(!WorkspaceSerializer::importWorkspace(invalid, nullptr, &error).has_value());
+}
+
+void WorkspaceSerializerTest::importsLegacyProfilesWithoutDisplaysAsSingleSnapshot() {
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+
+    for (const int version : {3, 4}) {
+        QJsonObject root = asLegacyRoot(rootObject(sampleSchema3Export()), version);
+        QJsonObject workspace = root.value(QStringLiteral("workspace")).toObject();
+        QJsonArray profiles = workspace.value(QStringLiteral("profiles")).toArray();
+        QJsonObject profile = profiles.at(0).toObject();
+        profile.remove(QStringLiteral("displays"));
+        profiles.replace(0, profile);
+        workspace.insert(QStringLiteral("profiles"), profiles);
+        root.insert(QStringLiteral("workspace"), workspace);
+        const QByteArray data = QJsonDocument(root).toJson(QJsonDocument::Compact);
+
+        QString error;
+        QVERIFY2(WorkspaceSerializer::validate(data, &error), qPrintable(error));
+
+        Database database(
+            directory.filePath(QStringLiteral("legacy-profile-v%1.sqlite3").arg(version)));
+        WorkspaceRepository repository(&database);
+        QVERIFY2(repository.initialize(&error), qPrintable(error));
+        QVERIFY2(WorkspaceSerializer::importWorkspace(data, &repository, &error).has_value(),
+                 qPrintable(error));
+
+        const QList<LayoutProfile> stored = repository.profiles(sampleWorkspace().id, &error);
+        QVERIFY2(error.isEmpty(), qPrintable(error));
+        QCOMPARE(stored.size(), 1);
+        const LayoutProfile& imported = stored.constFirst();
+        QCOMPARE(imported.displays.size(), 1);
+        const DisplaySnapshot display = imported.displays.constFirst();
+        QCOMPARE(display.name, imported.outputKey);
+        QCOMPARE(display.serialNumber, imported.outputSerial);
+        QCOMPARE(display.width, imported.width);
+        QCOMPARE(display.height, imported.height);
+        QCOMPARE(display.scalePercent, imported.scalePercent);
+        QCOMPARE(display.logicalOriginX, 0);
+        QCOMPARE(display.logicalOriginY, 0);
+        QVERIFY(!display.hasLogicalOrigin);
+    }
+}
+
+void WorkspaceSerializerTest::roundTripsSchema5WithMultipleDisplays() {
+    LayoutProfile profile = sampleProfiles().constFirst();
+    DisplaySnapshot primary;
+    primary.name = QStringLiteral("DP-1");
+    primary.serialNumber = QStringLiteral("SER-A");
+    primary.width = 1920;
+    primary.height = 1080;
+    primary.scalePercent = 100;
+    primary.logicalOriginX = 0;
+    primary.logicalOriginY = 0;
+    primary.hasLogicalOrigin = true;
+    DisplaySnapshot secondary;
+    secondary.name = QStringLiteral("HDMI-1");
+    secondary.serialNumber = QStringLiteral("SER-B");
+    secondary.width = 2560;
+    secondary.height = 1440;
+    secondary.scalePercent = 125;
+    secondary.logicalOriginX = 1920;
+    secondary.logicalOriginY = -10;
+    secondary.hasLogicalOrigin = true;
+    profile.displays = {primary, secondary};
+
+    const QByteArray data = QJsonDocument(WorkspaceSerializer::exportWorkspace(
+                                              sampleWorkspace(), sampleEntries(), sampleLayout(),
+                                              sampleAutomations(), {profile}, sampleUserRules()))
+                                .toJson(QJsonDocument::Compact);
+
+    QString error;
+    QVERIFY2(WorkspaceSerializer::validate(data, &error), qPrintable(error));
+
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    Database database(directory.filePath(QStringLiteral("test.sqlite3")));
+    WorkspaceRepository repository(&database);
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+    QVERIFY2(WorkspaceSerializer::importWorkspace(data, &repository, &error).has_value(),
+             qPrintable(error));
+
+    const QList<LayoutProfile> stored = repository.profiles(sampleWorkspace().id, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(stored.size(), 1);
+    const LayoutProfile& imported = stored.constFirst();
+    QCOMPARE(imported.displays.size(), 2);
+    QCOMPARE(imported.displays.at(0).name, primary.name);
+    QCOMPARE(imported.displays.at(0).serialNumber, primary.serialNumber);
+    QCOMPARE(imported.displays.at(0).width, primary.width);
+    QCOMPARE(imported.displays.at(0).height, primary.height);
+    QCOMPARE(imported.displays.at(0).scalePercent, primary.scalePercent);
+    QCOMPARE(imported.displays.at(0).logicalOriginX, primary.logicalOriginX);
+    QCOMPARE(imported.displays.at(0).logicalOriginY, primary.logicalOriginY);
+    QCOMPARE(imported.displays.at(0).hasLogicalOrigin, primary.hasLogicalOrigin);
+    QCOMPARE(imported.displays.at(1).name, secondary.name);
+    QCOMPARE(imported.displays.at(1).serialNumber, secondary.serialNumber);
+    QCOMPARE(imported.displays.at(1).width, secondary.width);
+    QCOMPARE(imported.displays.at(1).height, secondary.height);
+    QCOMPARE(imported.displays.at(1).scalePercent, secondary.scalePercent);
+    QCOMPARE(imported.displays.at(1).logicalOriginX, secondary.logicalOriginX);
+    QCOMPARE(imported.displays.at(1).logicalOriginY, secondary.logicalOriginY);
+    QCOMPARE(imported.displays.at(1).hasLogicalOrigin, secondary.hasLogicalOrigin);
+
+    const QByteArray reexported =
+        QJsonDocument(WorkspaceSerializer::exportWorkspace(sampleWorkspace(), sampleEntries(),
+                                                           sampleLayout(), sampleAutomations(),
+                                                           stored, sampleUserRules()))
+            .toJson(QJsonDocument::Compact);
+    QVERIFY2(WorkspaceSerializer::validate(reexported, &error), qPrintable(error));
+    QCOMPARE(rootObject(reexported)
+                 .value(QStringLiteral("workspace"))
+                 .toObject()
+                 .value(QStringLiteral("profiles"))
+                 .toArray()
+                 .at(0)
+                 .toObject()
+                 .value(QStringLiteral("displays")),
+             rootObject(data)
+                 .value(QStringLiteral("workspace"))
+                 .toObject()
+                 .value(QStringLiteral("profiles"))
+                 .toArray()
+                 .at(0)
+                 .toObject()
+                 .value(QStringLiteral("displays")));
+}
+
+void WorkspaceSerializerTest::rejectsInvalidDisplaysFailClosed() {
+    LayoutProfile profile = sampleProfiles().constFirst();
+    DisplaySnapshot display;
+    display.name = QStringLiteral("DP-1");
+    display.serialNumber = QStringLiteral("SER-A");
+    display.width = 1920;
+    display.height = 1080;
+    display.scalePercent = 100;
+    display.logicalOriginX = 0;
+    display.logicalOriginY = 0;
+    display.hasLogicalOrigin = true;
+    profile.displays = {display};
+
+    const QJsonObject base =
+        rootObject(QJsonDocument(WorkspaceSerializer::exportWorkspace(
+                                     sampleWorkspace(), sampleEntries(), sampleLayout(),
+                                     sampleAutomations(), {profile}, sampleUserRules()))
+                       .toJson(QJsonDocument::Compact));
+
+    auto withDisplayField = [&](const QString& field, const QJsonValue& value) {
+        QJsonObject root = base;
+        QJsonObject workspace = root.value(QStringLiteral("workspace")).toObject();
+        QJsonArray profiles = workspace.value(QStringLiteral("profiles")).toArray();
+        QJsonObject p = profiles.at(0).toObject();
+        QJsonArray displays = p.value(QStringLiteral("displays")).toArray();
+        QJsonObject d = displays.at(0).toObject();
+        if (value.isUndefined()) {
+            d.remove(field);
+        } else {
+            d.insert(field, value);
+        }
+        displays.replace(0, d);
+        p.insert(QStringLiteral("displays"), displays);
+        profiles.replace(0, p);
+        workspace.insert(QStringLiteral("profiles"), profiles);
+        root.insert(QStringLiteral("workspace"), workspace);
+        return root;
+    };
+
+    const QList<QJsonObject> invalid{
+        withDisplayField(QStringLiteral("unexpected"), true),
+        withDisplayField(QStringLiteral("name"), 42),
+        withDisplayField(QStringLiteral("serialNumber"), QJsonValue(QJsonValue::Null)),
+        withDisplayField(QStringLiteral("width"), -1),
+        withDisplayField(QStringLiteral("height"), QStringLiteral("1080")),
+        withDisplayField(QStringLiteral("scalePercent"), 0),
+        withDisplayField(QStringLiteral("scalePercent"), 1001),
+        withDisplayField(QStringLiteral("logicalOriginX"), 1.5),
+        withDisplayField(QStringLiteral("logicalOriginY"), QStringLiteral("0")),
+        withDisplayField(QStringLiteral("hasLogicalOrigin"), QStringLiteral("true")),
+        withDisplayField(QStringLiteral("name"), QJsonValue(QJsonValue::Undefined)),
+    };
+
+    QJsonObject missingDisplays = base;
+    {
+        QJsonObject workspace = missingDisplays.value(QStringLiteral("workspace")).toObject();
+        QJsonArray profiles = workspace.value(QStringLiteral("profiles")).toArray();
+        QJsonObject p = profiles.at(0).toObject();
+        p.remove(QStringLiteral("displays"));
+        profiles.replace(0, p);
+        workspace.insert(QStringLiteral("profiles"), profiles);
+        missingDisplays.insert(QStringLiteral("workspace"), workspace);
+    }
+    QList<QJsonObject> allInvalid = invalid;
+    allInvalid.append(missingDisplays);
+
+    QJsonObject displaysNotArray = base;
+    {
+        QJsonObject workspace = displaysNotArray.value(QStringLiteral("workspace")).toObject();
+        QJsonArray profiles = workspace.value(QStringLiteral("profiles")).toArray();
+        QJsonObject p = profiles.at(0).toObject();
+        p.insert(QStringLiteral("displays"), 42);
+        profiles.replace(0, p);
+        workspace.insert(QStringLiteral("profiles"), profiles);
+        displaysNotArray.insert(QStringLiteral("workspace"), workspace);
+    }
+    allInvalid.append(displaysNotArray);
+
+    QJsonObject displayNotObject = base;
+    {
+        QJsonObject workspace = displayNotObject.value(QStringLiteral("workspace")).toObject();
+        QJsonArray profiles = workspace.value(QStringLiteral("profiles")).toArray();
+        QJsonObject p = profiles.at(0).toObject();
+        p.insert(QStringLiteral("displays"), QJsonArray{42});
+        profiles.replace(0, p);
+        workspace.insert(QStringLiteral("profiles"), profiles);
+        displayNotObject.insert(QStringLiteral("workspace"), workspace);
+    }
+    allInvalid.append(displayNotObject);
+
+    for (const QJsonObject& object : allInvalid) {
+        QString error;
+        const QByteArray data = QJsonDocument(object).toJson(QJsonDocument::Compact);
+        QVERIFY2(!WorkspaceSerializer::validate(data, &error),
+                 qPrintable(QStringLiteral("deveria rejeitar: %1").arg(QString::fromUtf8(data))));
+        QVERIFY2(!error.isEmpty(), "rejeição sem motivo");
+
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        Database database(directory.filePath(QStringLiteral("test.sqlite3")));
+        WorkspaceRepository repository(&database);
+        QString dbError;
+        QVERIFY2(repository.initialize(&dbError), qPrintable(dbError));
+        QVERIFY(!WorkspaceSerializer::importWorkspace(data, &repository, &error).has_value());
+        QCOMPARE(tableRowCount(database, QStringLiteral("SELECT COUNT(*) FROM workspaces")), 0);
+        QCOMPARE(tableRowCount(database, QStringLiteral("SELECT COUNT(*) FROM layout_profiles")),
+                 0);
+    }
 }
 
 QTEST_GUILESS_MAIN(WorkspaceSerializerTest)
