@@ -477,7 +477,7 @@ void WorkspaceListModelTest::exportsAndImportsProfilesAndRules() {
     QVERIFY(exported.open(QIODevice::ReadOnly));
     const QJsonObject root = QJsonDocument::fromJson(exported.readAll()).object();
     exported.close();
-    QCOMPARE(root.value(QStringLiteral("schemaVersion")).toInt(), 4);
+    QCOMPARE(root.value(QStringLiteral("schemaVersion")).toInt(), 5);
     const QJsonObject workspace = root.value(QStringLiteral("workspace")).toObject();
     QCOMPARE(workspace.value(QStringLiteral("profiles")).toArray().size(), 1);
     QCOMPARE(workspace.value(QStringLiteral("matchRules")).toArray().size(), 1);

@@ -625,17 +625,59 @@ bool safeRuleText(const QString& value) {
            !value.contains(u'|') && !value.contains(u'`') && !value.contains(QStringLiteral("$("));
 }
 
-bool validateProfile(const QJsonValue& value, QString* error) {
+bool validateDisplay(const QJsonValue& value, QString* error) {
+    const QString where = QStringLiteral("profiles.displays");
+    if (!value.isObject()) {
+        return invalid(error, fieldError(where, QStringLiteral("cada ecrã deve ser um objecto")));
+    }
+    const QJsonObject display = value.toObject();
+    static const QStringList keys{
+        QStringLiteral("name"),           QStringLiteral("serialNumber"),
+        QStringLiteral("width"),          QStringLiteral("height"),
+        QStringLiteral("scalePercent"),   QStringLiteral("logicalOriginX"),
+        QStringLiteral("logicalOriginY"), QStringLiteral("hasLogicalOrigin")};
+    if (!exactKeys(display, keys, where, error)) {
+        return false;
+    }
+    for (const QString& key : {QStringLiteral("name"), QStringLiteral("serialNumber")}) {
+        if (!isString(display, key, where, error) || !safeRuleText(display.value(key).toString())) {
+            return invalid(error, fieldError(where, QStringLiteral("'%1' inválido").arg(key)));
+        }
+    }
+    for (const QString& key : {QStringLiteral("width"), QStringLiteral("height")}) {
+        if (!isInteger(display, key, where, error) || display.value(key).toInt() < 0) {
+            return invalid(error, fieldError(where, QStringLiteral("'%1' inválido").arg(key)));
+        }
+    }
+    if (!isInteger(display, QStringLiteral("scalePercent"), where, error) ||
+        display.value(QStringLiteral("scalePercent")).toInt() < 1 ||
+        display.value(QStringLiteral("scalePercent")).toInt() > 1000) {
+        return invalid(error, fieldError(where, QStringLiteral("'scalePercent' inválido")));
+    }
+    for (const QString& key :
+         {QStringLiteral("logicalOriginX"), QStringLiteral("logicalOriginY")}) {
+        if (!isInteger(display, key, where, error)) {
+            return false;
+        }
+    }
+    return isBool(display, QStringLiteral("hasLogicalOrigin"), where, error);
+}
+
+bool validateProfile(const QJsonValue& value, int schemaVersion, QString* error) {
     const QString where = QStringLiteral("profiles");
     if (!value.isObject()) {
         return invalid(error, fieldError(where, QStringLiteral("cada perfil deve ser um objecto")));
     }
     const QJsonObject profile = value.toObject();
-    static const QStringList keys{QStringLiteral("id"),           QStringLiteral("workspaceId"),
-                                  QStringLiteral("name"),         QStringLiteral("outputKey"),
-                                  QStringLiteral("outputSerial"), QStringLiteral("width"),
-                                  QStringLiteral("height"),       QStringLiteral("scalePercent"),
-                                  QStringLiteral("isDefault"),    QStringLiteral("rules")};
+    static const QStringList baseKeys{
+        QStringLiteral("id"),        QStringLiteral("workspaceId"),  QStringLiteral("name"),
+        QStringLiteral("outputKey"), QStringLiteral("outputSerial"), QStringLiteral("width"),
+        QStringLiteral("height"),    QStringLiteral("scalePercent"), QStringLiteral("isDefault"),
+        QStringLiteral("rules")};
+    QStringList keys = baseKeys;
+    if (schemaVersion >= 5) {
+        keys.append(QStringLiteral("displays"));
+    }
     if (!exactKeys(profile, keys, where, error)) {
         return false;
     }
@@ -667,6 +709,16 @@ bool validateProfile(const QJsonValue& value, QString* error) {
     for (const QJsonValue& rule : profile.value(QStringLiteral("rules")).toArray()) {
         if (!validateWindowRule(rule, where, true, error)) {
             return false;
+        }
+    }
+    if (schemaVersion >= 5) {
+        if (!isArray(profile, QStringLiteral("displays"), where, error)) {
+            return false;
+        }
+        for (const QJsonValue& display : profile.value(QStringLiteral("displays")).toArray()) {
+            if (!validateDisplay(display, error)) {
+                return false;
+            }
         }
     }
     return true;
@@ -801,10 +853,27 @@ QJsonObject exportAutomation(const Automation& automation) {
     return object;
 }
 
+QJsonObject exportDisplay(const DisplaySnapshot& display) {
+    QJsonObject object;
+    object.insert(QStringLiteral("name"), display.name);
+    object.insert(QStringLiteral("serialNumber"), display.serialNumber);
+    object.insert(QStringLiteral("width"), display.width);
+    object.insert(QStringLiteral("height"), display.height);
+    object.insert(QStringLiteral("scalePercent"), display.scalePercent);
+    object.insert(QStringLiteral("logicalOriginX"), display.logicalOriginX);
+    object.insert(QStringLiteral("logicalOriginY"), display.logicalOriginY);
+    object.insert(QStringLiteral("hasLogicalOrigin"), display.hasLogicalOrigin);
+    return object;
+}
+
 QJsonObject exportProfile(const LayoutProfile& profile) {
     QJsonArray rules;
     for (const WindowRule& rule : profile.rules) {
         rules.append(exportWindow(rule));
+    }
+    QJsonArray displays;
+    for (const DisplaySnapshot& display : profile.displays) {
+        displays.append(exportDisplay(display));
     }
     QJsonObject object;
     object.insert(QStringLiteral("id"), profile.id);
@@ -817,6 +886,7 @@ QJsonObject exportProfile(const LayoutProfile& profile) {
     object.insert(QStringLiteral("scalePercent"), profile.scalePercent);
     object.insert(QStringLiteral("isDefault"), profile.isDefault);
     object.insert(QStringLiteral("rules"), rules);
+    object.insert(QStringLiteral("displays"), displays);
     return object;
 }
 
@@ -874,6 +944,22 @@ WindowLayout readLayout(const QJsonObject& object) {
     return layout;
 }
 
+DisplaySnapshot readDisplay(const QJsonObject& object) {
+    DisplaySnapshot display;
+    display.name = object.value(QStringLiteral("name")).toString();
+    display.serialNumber = object.value(QStringLiteral("serialNumber")).toString();
+    display.width = static_cast<int>(object.value(QStringLiteral("width")).toInteger());
+    display.height = static_cast<int>(object.value(QStringLiteral("height")).toInteger());
+    display.scalePercent =
+        static_cast<int>(object.value(QStringLiteral("scalePercent")).toInteger(100));
+    display.logicalOriginX =
+        static_cast<int>(object.value(QStringLiteral("logicalOriginX")).toInteger());
+    display.logicalOriginY =
+        static_cast<int>(object.value(QStringLiteral("logicalOriginY")).toInteger());
+    display.hasLogicalOrigin = object.value(QStringLiteral("hasLogicalOrigin")).toBool();
+    return display;
+}
+
 LayoutProfile readProfile(const QJsonObject& object) {
     LayoutProfile profile;
     profile.id = object.value(QStringLiteral("id")).toString();
@@ -888,6 +974,14 @@ LayoutProfile readProfile(const QJsonObject& object) {
     profile.isDefault = object.value(QStringLiteral("isDefault")).toBool();
     for (const QJsonValue& value : object.value(QStringLiteral("rules")).toArray()) {
         profile.rules.append(readWindow(value.toObject()));
+    }
+    const QJsonValue displaysValue = object.value(QStringLiteral("displays"));
+    if (displaysValue.isArray()) {
+        for (const QJsonValue& value : displaysValue.toArray()) {
+            profile.displays.append(readDisplay(value.toObject()));
+        }
+    } else {
+        profile.displays.append(legacyDisplaySnapshot(profile));
     }
     return profile;
 }
@@ -1018,7 +1112,7 @@ QJsonObject WorkspaceSerializer::exportWorkspace(const Workspace& workspace,
 
     QJsonObject root;
     root.insert(QStringLiteral("format"), QString::fromLatin1(formatIdentifier));
-    root.insert(QStringLiteral("schemaVersion"), 4);
+    root.insert(QStringLiteral("schemaVersion"), 5);
     root.insert(QStringLiteral("workspace"), stored);
     return root;
 }
@@ -1048,10 +1142,10 @@ bool WorkspaceSerializer::validate(const QByteArray& data, QString* error) {
         return false;
     }
     const int schemaVersion = static_cast<int>(version.toInteger());
-    if (schemaVersion < 1 || schemaVersion > 4) {
+    if (schemaVersion < 1 || schemaVersion > 5) {
         return invalid(error,
                        QStringLiteral("Versão de esquema %1 não suportada. Esta aplicação suporta "
-                                      "apenas as versões 1, 2, 3 e 4; atualize a aplicação ou "
+                                      "apenas as versões 1, 2, 3, 4 e 5; atualize a aplicação ou "
                                       "reexporte o ficheiro com uma versão suportada.")
                            .arg(schemaVersion));
     }
@@ -1124,7 +1218,7 @@ bool WorkspaceSerializer::validate(const QByteArray& data, QString* error) {
             return false;
         }
         for (const QJsonValue& value : workspace.value(QStringLiteral("profiles")).toArray()) {
-            if (!validateProfile(value, error)) {
+            if (!validateProfile(value, schemaVersion, error)) {
                 return false;
             }
         }
