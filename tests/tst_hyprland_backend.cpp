@@ -101,6 +101,9 @@ class FakeHyprServer final : public QObject {
     [[nodiscard]] int clientCloseCount() const {
         return m_clientCloseCount;
     }
+    [[nodiscard]] int connectionCount() const {
+        return m_connections.size();
+    }
     [[nodiscard]] qint64 lastResponseMs() const {
         return m_lastResponseMs;
     }
@@ -180,6 +183,7 @@ const QByteArray kVersion = R"({
   "major":0,"minor":47,"patch":2,"tag":"v0.47.2","commit":"abc123","branch":"main",
   "commit_date":"2026-01-01","buildtime":"2026-01-01","flags":""
 })";
+const QByteArray kVersion57 = R"({"major":0,"minor":57,"patch":0,"tag":"v0.57.0"})";
 const QByteArray kClients = R"([
   {"address":"0x1234abcd","mapped":true,"hidden":false,"at":[10,20],"size":[800,600],
    "workspace":{"id":1,"name":"1"},"floating":false,"monitor":0,"monitorName":"eDP-1",
@@ -299,13 +303,25 @@ class HyprlandBackendTest final : public QObject {
     void buildsMoveToWorkspacePayload();
     void rejectsInjectionAndUnknownDispatcher();
 
+    void dispatchAcceptsOkResponse();
+    void dispatchRejectsErrorResponse();
+    void dispatchRejectsMalformedResponse();
+    void dispatchRequiresDocumentedVersion();
+    void dispatchUsesSingleConnectionPerCommand();
+
   private:
+    struct DispatchResult {
+        CapabilityStatus status = CapabilityStatus::Failed;
+        QString message;
+    };
     QString socketPath() const;
     CapabilityStatus initialize(HyprlandBackend& backend);
     BackendResult listWindows(HyprlandBackend& backend);
     BackendResult listDisplays(HyprlandBackend& backend);
     BackendResult capture(HyprlandBackend& backend);
     BackendResult restore(HyprlandBackend& backend);
+    DispatchResult dispatch(HyprlandBackend& backend, const QByteArray& payload);
+    static QByteArray movePayload();
 
     QTemporaryDir m_dir;
     FakeHyprServer m_server;
@@ -382,6 +398,27 @@ BackendResult HyprlandBackendTest::restore(HyprlandBackend& backend) {
     bool done = false;
     backend.restoreLayout({}, [&result, &done](BackendResult value) {
         result = std::move(value);
+        done = true;
+    });
+    waitFor(done);
+    return result;
+}
+
+QByteArray HyprlandBackendTest::movePayload() {
+    QString error;
+    const auto payload =
+        HyprlandCommandBuilder::moveAbsolute(QStringLiteral("0x1234abcd"), 10, 20, &error);
+    Q_ASSERT(payload.has_value());
+    return payload.value_or(QByteArray{});
+}
+
+HyprlandBackendTest::DispatchResult HyprlandBackendTest::dispatch(HyprlandBackend& backend,
+                                                                  const QByteArray& payload) {
+    DispatchResult result;
+    bool done = false;
+    backend.dispatch(payload, [&result, &done](CapabilityStatus status, const QString& message) {
+        result.status = status;
+        result.message = message;
         done = true;
     });
     waitFor(done);
@@ -1156,6 +1193,112 @@ void HyprlandBackendTest::rejectsInjectionAndUnknownDispatcher() {
             QVERIFY2(!command.contains(forbidden), command.constData());
         }
     }
+}
+
+void HyprlandBackendTest::dispatchAcceptsOkResponse() {
+    m_server.setResponse(kVersionCommand, QByteArray(kVersion57));
+    HyprlandBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+    QVERIFY(backend.supportsDispatch());
+
+    const QByteArray payload = movePayload();
+    const QString command = QString::fromUtf8(payload);
+    m_server.setResponse(command, QByteArrayLiteral("ok"));
+    DispatchResult result = dispatch(backend, payload);
+    QCOMPARE(result.status, CapabilityStatus::Supported);
+    QVERIFY(result.message.isEmpty());
+    QCOMPARE(m_server.requestCount(command), 1);
+
+    // "ok" é insensível a maiúsculas e aceita espaços à volta da resposta.
+    m_server.setRawResponse(command, QByteArrayLiteral("  OK\r\n"));
+    result = dispatch(backend, payload);
+    QCOMPARE(result.status, CapabilityStatus::Supported);
+    QCOMPARE(m_server.requestCount(command), 2);
+}
+
+void HyprlandBackendTest::dispatchRejectsErrorResponse() {
+    m_server.setResponse(kVersionCommand, QByteArray(kVersion57));
+    HyprlandBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+
+    const QByteArray payload = movePayload();
+    const QString command = QString::fromUtf8(payload);
+    m_server.setRawResponse(command, QByteArrayLiteral("error: permissão negada"));
+    const DispatchResult error = dispatch(backend, payload);
+    QCOMPARE(error.status, CapabilityStatus::Failed);
+    QVERIFY(error.message.contains(QStringLiteral("permissão negada")));
+
+    // Com espaços à frente, "error:" não é "ok" e também não pode ser aceite.
+    m_server.setRawResponse(command, QByteArrayLiteral("  error: ainda negado"));
+    const DispatchResult padded = dispatch(backend, payload);
+    QCOMPARE(padded.status, CapabilityStatus::Failed);
+    QVERIFY(padded.message.contains(QStringLiteral("negado")));
+}
+
+void HyprlandBackendTest::dispatchRejectsMalformedResponse() {
+    m_server.setResponse(kVersionCommand, QByteArray(kVersion57));
+    HyprlandBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+
+    const QByteArray payload = movePayload();
+    const QString command = QString::fromUtf8(payload);
+    for (const QByteArray& raw :
+         {QByteArrayLiteral(" talvez "), QByteArrayLiteral("{}"), QByteArrayLiteral("")}) {
+        m_server.setRawResponse(command, raw);
+        const DispatchResult result = dispatch(backend, payload);
+        QCOMPARE(result.status, CapabilityStatus::Failed);
+        QVERIFY(!result.message.isEmpty());
+    }
+}
+
+void HyprlandBackendTest::dispatchRequiresDocumentedVersion() {
+    const QByteArray payload = movePayload();
+    const QString command = QString::fromUtf8(payload);
+    m_server.setResponse(command, QByteArrayLiteral("ok"));
+
+    HyprlandBackend older;
+    QCOMPARE(initialize(older), CapabilityStatus::Supported); // 0.47.2 da fixture.
+    QVERIFY(!older.supportsDispatch());
+    const DispatchResult blocked = dispatch(older, payload);
+    QCOMPARE(blocked.status, CapabilityStatus::Unsupported);
+    QVERIFY(!blocked.message.isEmpty());
+    QCOMPARE(m_server.requestCount(command), 0);
+
+    m_server.setResponse(kVersionCommand, QByteArray(kVersion57));
+    HyprlandBackend current;
+    QCOMPARE(initialize(current), CapabilityStatus::Supported);
+    QVERIFY(current.supportsDispatch());
+    QCOMPARE(dispatch(current, payload).status, CapabilityStatus::Supported);
+    QCOMPARE(m_server.requestCount(command), 1);
+
+    HyprlandBackend uninitialized;
+    QVERIFY(!uninitialized.supportsDispatch());
+    QCOMPARE(dispatch(uninitialized, payload).status, CapabilityStatus::Unsupported);
+    QCOMPARE(m_server.requestCount(command), 1);
+}
+
+void HyprlandBackendTest::dispatchUsesSingleConnectionPerCommand() {
+    m_server.setResponse(kVersionCommand, QByteArray(kVersion57));
+    HyprlandBackend backend;
+    QCOMPARE(initialize(backend), CapabilityStatus::Supported);
+    const int baseline = m_server.connectionCount();
+
+    QString error;
+    const auto resize =
+        HyprlandCommandBuilder::resizePx(QStringLiteral("0x1234abcd"), 800, 600, &error);
+    QVERIFY2(resize.has_value(), qPrintable(error));
+    const QByteArray first = movePayload();
+    const QByteArray second = *resize;
+    const QString firstCommand = QString::fromUtf8(first);
+    const QString secondCommand = QString::fromUtf8(second);
+    m_server.setResponse(firstCommand, QByteArrayLiteral("ok"));
+    m_server.setResponse(secondCommand, QByteArrayLiteral("ok"));
+
+    QCOMPARE(dispatch(backend, first).status, CapabilityStatus::Supported);
+    QCOMPARE(dispatch(backend, second).status, CapabilityStatus::Supported);
+    QCOMPARE(m_server.requestCount(firstCommand), 1);
+    QCOMPARE(m_server.requestCount(secondCommand), 1);
+    QCOMPARE(m_server.connectionCount(), baseline + 2);
 }
 
 QTEST_MAIN(HyprlandBackendTest)

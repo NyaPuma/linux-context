@@ -40,6 +40,9 @@ class HyprlandBackend final : public QObject, public WindowManagerBackend {
     };
 
     void request(QByteArray command, ResponseCallback callback);
+    using DispatchCallback = std::function<void(CapabilityStatus, const QString&)>;
+    [[nodiscard]] bool supportsDispatch() const;
+    void dispatch(const QByteArray& payload, DispatchCallback callback);
     void pump();
     void openSocket();
     void writeRequest();
@@ -50,6 +53,8 @@ class HyprlandBackend final : public QObject, public WindowManagerBackend {
     void closeSocket();
     void cancelAll(const QString& reason);
     void diagnostics(const QString& message, std::function<void(BackendResult)> callback);
+
+    friend class HyprlandBackendTest; // TEST-ONLY: fake IPC não prova capacidade real.
 
   public:
     [[nodiscard]] static bool validInstanceSignature(const QString& signature);

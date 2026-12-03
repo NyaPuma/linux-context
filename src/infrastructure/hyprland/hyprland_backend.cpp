@@ -23,6 +23,8 @@ constexpr qsizetype kMaxTextBytes = 4096;
 constexpr qsizetype kMaxItems = 2000;
 constexpr int kMaxCoordinate = 1000000;
 constexpr int kMaxVersionPart = 1000;
+constexpr int kMinDispatchMinor = 57;
+const QByteArray kDispatchPrefix = QByteArrayLiteral("dispatch hl.dsp.window.");
 
 QString socketPath() {
     const QString runtimeDir = qEnvironmentVariableIsSet("XDG_RUNTIME_DIR")
@@ -522,6 +524,50 @@ void HyprlandBackend::pump() {
 void HyprlandBackend::request(QByteArray command, ResponseCallback callback) {
     m_queue.append({std::move(command), std::move(callback)});
     pump();
+}
+
+bool HyprlandBackend::supportsDispatch() const {
+    // Política documentada e conservadora: >= 0.57, sem afirmar a primeira versão real.
+    const int major = m_versionNumbers[0];
+    const int minor = m_versionNumbers[1];
+    return major > 0 || (major == 0 && minor >= kMinDispatchMinor);
+}
+
+void HyprlandBackend::dispatch(const QByteArray& payload, DispatchCallback callback) {
+    if (!callback) {
+        return;
+    }
+    if (!supportsDispatch()) {
+        callback(CapabilityStatus::Unsupported,
+                 QStringLiteral("Hyprland IPC: dispatch exige versão >= 0.57"));
+        return;
+    }
+    // Caminho interno: só aceita a forma do builder, nunca Lua ou dispatcher arbitrário.
+    if (payload.isEmpty() || !payload.startsWith(kDispatchPrefix) || payload.contains(';') ||
+        payload.contains('\n') || payload.contains('\r')) {
+        callback(CapabilityStatus::Failed,
+                 QStringLiteral("Hyprland IPC: comando de dispatch inválido"));
+        return;
+    }
+    request(payload, [this, callback = std::move(callback)](bool ok, const QByteArray& response) {
+        if (!ok) {
+            callback(CapabilityStatus::Failed, m_lastError.isEmpty()
+                                                   ? QStringLiteral("Hyprland IPC: dispatch falhou")
+                                                   : m_lastError);
+            return;
+        }
+        const QByteArray trimmed = response.trimmed();
+        if (trimmed.toLower().startsWith(QByteArrayLiteral("ok"))) {
+            callback(CapabilityStatus::Supported, {});
+            return;
+        }
+        const QString detail = QString::fromUtf8(trimmed.left(256));
+        callback(
+            CapabilityStatus::Failed,
+            detail.isEmpty()
+                ? QStringLiteral("Hyprland IPC: resposta de dispatch vazia")
+                : QStringLiteral("Hyprland IPC: resposta de dispatch inesperada: %1").arg(detail));
+    });
 }
 
 void HyprlandBackend::initialize(std::function<void(CapabilityStatus)> callback) {
