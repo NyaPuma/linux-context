@@ -10,7 +10,7 @@ Linux é a única plataforma-alvo, mas não existe uma API universal de gestão 
 | KDE Plasma / X11 | 2 | APIs KDE/X11 existentes, se justificadas | Detectável; sem backend validado (por validar) |
 | GNOME / Wayland | 3 | Extensão GNOME e APIs/portais suportados | Detectável; adaptador `Unsupported`; sem prova de conceito (por validar) |
 | Sway | 4 | IPC do Sway (i3-ipc) | Detectável; backend integrado com policy A1/POC-gated (unit-tested com IPC falso). **Sem capacidade anunciada em produção** e sem POC real (por validar). |
-| Hyprland | 4 | IPC/socket do Hyprland | Detectável; adaptador de investigação somente leitura; sem POC (por validar) |
+| Hyprland | 4 | IPC/socket do Hyprland | Detectável; backend integrado com policy A1/POC-gated (unit-tested com IPC falso). **Sem capacidade anunciada em produção** e sem POC real (por validar). |
 | Outros wlroots | 5 | Só quando existir interface suportável | Não detectados de forma fiável (`Unknown`) |
 
 ## Detecção local e matriz honesta
@@ -146,18 +146,19 @@ Cada adaptador deve passar por uma fase de investigação e prova de conceito. N
 
 | Ambiente | O que existe agora | O que **não** existe |
 |---|---|---|
-| Hyprland | Leitura do socket local sob `$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/` com `j/version`, `j/clients`, `j/monitors`, `j/workspaces`; parse fail-closed | Nenhum `dispatch`, nenhuma sessão Hyprland real, nenhuma capacidade global |
+| Hyprland | Leitura do socket local sob `$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/` com `j/version`, `j/clients`, `j/monitors`, `j/workspaces`; parse fail-closed. A Phase 15 acrescentou transporte seguro, builder tipado `dispatch hl.dsp.*`, envio POC-gated e restauro C1, mas **sem capacidades anunciadas em produção** (A1). | Sessão Hyprland real, POC real, captura/restauro validados em compositor real, capacidades anunciadas em produção |
 | GNOME | Adaptador `gnome-unsupported`: todas as operações devolvem `Unsupported` com explicação; sem `QtDBus` e sem chamadas assíncronas | Nenhuma extensão do Shell, nenhum D-Bus espião observado, nenhuma sessão GNOME real |
 
 Fontes primárias **confirmadas nesta sessão (2026-11-28)**: i3/IPC em
 <https://i3wm.org/docs/ipc.html>; Hyprland em
 <https://raw.githubusercontent.com/hyprwm/Hyprland/main/hyprctl/src/main.cpp> e
-<https://raw.githubusercontent.com/hyprwm/Hyprland/main/docs/hyprctl.1.rst>. A sintaxe de
-`dispatch` na versão actual usa expressões Lua, pelo que qualquer escrita futura exige POC.
+<https://raw.githubusercontent.com/hyprwm/Hyprland/main/docs/hyprctl.1.rst>. A escrita Hyprland
+usa agora `dispatch` tipado por `HyprlandCommandBuilder` (apenas formas confirmadas); sem POC em
+compositor real, capacidades permanecem desactivadas.
 
-Hyprland e GNOME permanecem independentes e não são seleccionados em produção com capacidades
-anunciadas; a aplicação continua a mostrar «sem backend validado — capacidades por validar» quando
-não há policy validada.
+Hyprland, Sway (sem POC real) e GNOME permanecem sem capacidades anunciadas em produção; a
+aplicação continua a mostrar «sem backend validado — capacidades por validar» quando não há
+policy validada.
 
 ## Phase 14 — Sway backend (POC-gated, A1/B1/C1)
 
@@ -175,3 +176,29 @@ máquina** (`SWAYSOCK` ausente, `sway`/`swaymsg` não instalados; ver
 `docs/evidence/phase14-sway-environment.md` e `docs/evidence/phase14-sway-backend.md`). Decisão em
 `docs/decisions/ADR-0014-sway-backend.md`. A próxima fase só deve anunciar capacidades após POC real
 por compositor.
+
+## Phase 15 — Hyprland backend (POC-gated, A1/B1/C1)
+
+Backend Hyprland implementado e unit-tested; capacidades de produção desactivadas; validação em compositor real `unverified`.
+
+O Hyprland passou de investigação read-only para integração POC-gated, **sem reivindicar suporte
+completo**. `main.cpp` selecciona `HyprlandBackend` quando o compositor detectado é `Hyprland`; a
+policy A1 em `CompositorBackends` mantém **nenhuma capacidade anunciada em produção** até haver
+POC real com evidência. O backend inclui transporte seguro (`.socket.sock`, nunca `.socket2.sock`,
+um comando por ligação, timeout 1500 ms, payload 4 MiB), parsing fail-closed, identidade B1
+(`address`/PID/índice de monitor nunca persistidos como identidade), `HyprlandCommandBuilder`
+tipado sem shell/`exec_cmd`/`exec_raw`/`keyword`/Lua arbitrário, e captura/restauro POC-gated com
+preflight C1 tudo-ou-nada antes do primeiro dispatch (falha após envio reportada como parcial, sem
+rollback).
+
+Restrições explícitas: dispatch/captura/restauro POC exigem versão documentada >= 0.57.0 (abaixo
+disso `Unsupported`); monitor serial não é inventado (`serialNumber` vazio); nomes de
+monitor/workspace com espaços são rejeitados pela allowlist `[A-Za-z0-9_.:-]`. O seam
+`setWritePocEnabledForTests` existe apenas em testes; fake IPC não é prova de compositor real.
+
+Evidência: `unit-tested` com IPC falso (`tst_hyprland_backend`, `tst_compositor_backends`,
+alvos afectados). **Compositor Hyprland real: `unverified` nesta máquina**
+(`HYPRLAND_INSTANCE_SIGNATURE` ausente, `hyprland`/`hyprctl` não instalados; ver
+`docs/evidence/phase15-hyprland-backend.md`). Decisão em
+`docs/decisions/ADR-0015-hyprland-backend.md`. A próxima fase só deve anunciar capacidades após
+POC real por compositor.
