@@ -50,6 +50,9 @@ target_sources(linux-context
         infrastructure/kwin/kwin_window_backend.cpp
         infrastructure/sway/sway_backend.h
         infrastructure/sway/sway_backend.cpp
+        infrastructure/hyprland/hyprland_backend.h
+        infrastructure/hyprland/hyprland_backend.cpp
+        infrastructure/hyprland/hyprland_command_builder.h
         infrastructure/database.h
         infrastructure/database.cpp
         infrastructure/process_launcher.h
