@@ -177,6 +177,141 @@ void reportRestoreBackend(const WindowLayout& layout,
     return messages.join(QStringLiteral("; "));
 }
 
+[[nodiscard]] QList<DisplaySnapshot> normalizedProfileDisplays(const LayoutProfile& profile) {
+    if (!profile.displays.isEmpty()) {
+        return profile.displays;
+    }
+    const DisplaySnapshot legacy = legacyDisplaySnapshot(profile);
+    if (legacy.serialNumber.isEmpty() && legacy.name.isEmpty()) {
+        return {};
+    }
+    if (legacy.width <= 0 || legacy.height <= 0 || legacy.scalePercent <= 0) {
+        return {};
+    }
+    return {legacy};
+}
+
+[[nodiscard]] int findActualDisplayIndex(const QList<DisplayInfo>& displays,
+                                         const DisplaySnapshot& saved) {
+    if (!saved.serialNumber.isEmpty()) {
+        for (int i = 0; i < displays.size(); ++i) {
+            if (displays.at(i).serialNumber == saved.serialNumber) {
+                return i;
+            }
+        }
+        return -1;
+    }
+    if (!saved.name.isEmpty()) {
+        for (int i = 0; i < displays.size(); ++i) {
+            if (displays.at(i).name == saved.name) {
+                return i;
+            }
+        }
+    }
+    return -1;
+}
+
+struct RemapResult final {
+    bool ok = false;
+    QString reason;
+    QList<WindowRule> rules;
+};
+
+[[nodiscard]] RemapResult remapProfileRules(const LayoutProfile& profile,
+                                            const QList<DisplayInfo>& displays) {
+    const QList<DisplaySnapshot> savedDisplays = normalizedProfileDisplays(profile);
+    if (savedDisplays.isEmpty()) {
+        return {false, QStringLiteral("topologia do perfil indisponível"), {}};
+    }
+
+    struct Mapping final {
+        int actualIndex = -1;
+        int deltaX = 0;
+        int deltaY = 0;
+        bool applyDelta = false;
+    };
+    QHash<QString, Mapping> bySerial;
+    QHash<QString, Mapping> byName;
+    for (const DisplaySnapshot& saved : savedDisplays) {
+        const int actualIndex = findActualDisplayIndex(displays, saved);
+        if (actualIndex < 0 || actualIndex >= displays.size()) {
+            const QString label = !saved.serialNumber.isEmpty()
+                                      ? QStringLiteral("serial %1").arg(saved.serialNumber)
+                                      : saved.name;
+            return {
+                false, QStringLiteral("saída '%1' ausente do inventário actual").arg(label), {}};
+        }
+        const DisplayInfo& actual = displays.at(actualIndex);
+        Mapping mapping;
+        mapping.actualIndex = actualIndex;
+        mapping.applyDelta = saved.hasLogicalOrigin && actual.hasLogicalOrigin;
+        if (mapping.applyDelta) {
+            mapping.deltaX = actual.logicalOriginX - saved.logicalOriginX;
+            mapping.deltaY = actual.logicalOriginY - saved.logicalOriginY;
+        }
+        if (!saved.serialNumber.isEmpty()) {
+            bySerial.insert(saved.serialNumber, mapping);
+        } else if (!saved.name.isEmpty()) {
+            byName.insert(saved.name, mapping);
+        }
+    }
+
+    QList<WindowRule> remapped;
+    remapped.reserve(profile.rules.size());
+    for (int i = 0; i < profile.rules.size(); ++i) {
+        const WindowRule& source = profile.rules.at(i);
+        const QString& serial = source.selector.outputSerial;
+        const QString& name = source.selector.outputName;
+        const Mapping* mapping = nullptr;
+        if (!serial.isEmpty()) {
+            const auto it = bySerial.constFind(serial);
+            if (it != bySerial.constEnd()) {
+                mapping = &it.value();
+            }
+        } else if (!name.isEmpty()) {
+            const auto it = byName.constFind(name);
+            if (it != byName.constEnd()) {
+                mapping = &it.value();
+            }
+        }
+        if (mapping == nullptr) {
+            return {false,
+                    QStringLiteral("regra %1 referencia saída fora da topologia do perfil").arg(i),
+                    {}};
+        }
+        if (mapping->actualIndex < 0 || mapping->actualIndex >= displays.size()) {
+            return {false, QStringLiteral("mapeamento de monitor inválido"), {}};
+        }
+        const DisplayInfo& actual = displays.at(mapping->actualIndex);
+        WindowRule rule = source;
+        if (mapping->applyDelta) {
+            rule.x = source.x + mapping->deltaX;
+            rule.y = source.y + mapping->deltaY;
+        }
+        rule.screen = mapping->actualIndex;
+        rule.selector.outputName = actual.name;
+        rule.selector.outputSerial = actual.serialNumber;
+
+        if (rule.width <= 0 || rule.height <= 0) {
+            return {false,
+                    QStringLiteral("regra %1 com geometria inválida após transformação").arg(i),
+                    {}};
+        }
+        // Fail closed on obviously invalid transformed geometry. Absolute coords may be negative
+        // in multi-monitor layouts, so only reject extreme overflow relative to actual display.
+        const long long maxAbs = 1'000'000LL;
+        if (std::abs(static_cast<long long>(rule.x)) > maxAbs ||
+            std::abs(static_cast<long long>(rule.y)) > maxAbs) {
+            return {false,
+                    QStringLiteral("regra %1 com coordenadas inválidas após transformação").arg(i),
+                    {}};
+        }
+        remapped.append(rule);
+    }
+
+    return {true, {}, remapped};
+}
+
 // Nada é escolhido ao acaso: perfis incompatíveis ficam de fora e a ambiguidade falha fechada.
 [[nodiscard]] std::optional<LayoutProfile>
 selectCompatibleProfile(const QList<LayoutProfile>& profiles, const QList<DisplayInfo>& displays,
@@ -1057,6 +1192,12 @@ void ActivationService::restoreProfileWorkspace(const QString& workspaceId,
                        .arg(selected.name, issueDetails(compatibility.issues)));
             return;
         }
+        const RemapResult remap = remapProfileRules(selected, result.displays);
+        if (!remap.ok) {
+            report(QStringLiteral("Falha ao repor janelas: perfil '%1' incompatível: %2")
+                       .arg(selected.name, remap.reason));
+            return;
+        }
         QString userRuleError;
         const QList<UserMatchRule> userRules = m_repository->userRules(workspaceId, &userRuleError);
         if (!userRuleError.isEmpty()) {
@@ -1067,7 +1208,7 @@ void ActivationService::restoreProfileWorkspace(const QString& workspaceId,
         layout.id = selected.id;
         layout.workspaceId = selected.workspaceId;
         layout.name = selected.name;
-        layout.windows = selected.rules;
+        layout.windows = remap.rules;
         applyLayoutRestore(layout, userRules, report);
     });
 }

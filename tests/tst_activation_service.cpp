@@ -471,6 +471,15 @@ class ActivationServiceTest final : public QObject {
     void captureFailsWhenInventoryChangesAndPersistsNothing();
     void recaptureSameTopologyUpdatesMatchingProfileDifferentPreserves();
     void capturePersistenceFailureLeavesNoPartialSuccess();
+
+    // Fase 16 — restauro com remapeamento e selecção segura.
+    void restoreRemapsCoordinatesByLogicalOriginDelta();
+    void restoreLegacyProfileWithoutOriginKeepsAbsoluteCoordinates();
+    void restoreRefusesExtraMissingResolutionScaleOrAmbiguousWithZeroMovements();
+    void autoSelectUsesDefaultOnlyWhenMultipleCompatible();
+    void autoSelectReportsReasonWhenNoneCompatible();
+    void manualRestoreRevalidatesProfile();
+    void restoreWithoutNewProfilesUsesLegacyWindowLayouts();
 };
 
 void ActivationServiceTest::previewListsActionsInOrder() {
@@ -2403,6 +2412,368 @@ void ActivationServiceTest::capturePersistenceFailureLeavesNoPartialSuccess() {
     injector.close();
     injector = QSqlDatabase();
     QSqlDatabase::removeDatabase(connectionName);
+}
+
+void ActivationServiceTest::restoreRemapsCoordinatesByLogicalOriginDelta() {
+    RestoreFixture fixture;
+    QString error;
+
+    LayoutProfile profile;
+    profile.id = QStringLiteral("p-remap");
+    profile.workspaceId = fixture.workspaceId;
+    profile.name = QStringLiteral("Remap");
+    profile.isDefault = true;
+
+    DisplaySnapshot laptop;
+    laptop.name = QStringLiteral("eDP-1");
+    laptop.serialNumber = QStringLiteral("serial-1");
+    laptop.width = 1920;
+    laptop.height = 1080;
+    laptop.scalePercent = 125;
+    laptop.logicalOriginX = 0;
+    laptop.logicalOriginY = 0;
+    laptop.hasLogicalOrigin = true;
+
+    DisplaySnapshot hdmi;
+    hdmi.name = QStringLiteral("HDMI-A-1");
+    hdmi.serialNumber = QStringLiteral("serial-2");
+    hdmi.width = 2560;
+    hdmi.height = 1440;
+    hdmi.scalePercent = 100;
+    hdmi.logicalOriginX = 1920;
+    hdmi.logicalOriginY = 0;
+    hdmi.hasLogicalOrigin = true;
+    profile.displays = {laptop, hdmi};
+
+    WindowSelector selector =
+        identitySelector(kTestApp, QStringLiteral("mainWindow"), QStringLiteral("One — Kate"),
+                         QStringLiteral("old-id"));
+    selector.outputName = QStringLiteral("HDMI-A-1");
+    selector.outputSerial = QStringLiteral("serial-2");
+    WindowRule rule = ruleFor(QStringLiteral("old-id"), selector);
+    rule.x = 2000;
+    rule.y = 100;
+    rule.width = 800;
+    rule.height = 600;
+    rule.screen = 1;
+    profile.rules = {rule};
+    QVERIFY2(fixture.repository.saveProfile(profile, &error), qPrintable(error));
+
+    // Inventário actual: posições relativas trocadas e ordem diferente.
+    DisplayInfo actualHdmi = hdmiDisplay();
+    actualHdmi.logicalOriginX = 0;
+    actualHdmi.logicalOriginY = 0;
+    DisplayInfo actualLaptop = laptopDisplay();
+    actualLaptop.logicalOriginX = 2560;
+    actualLaptop.logicalOriginY = 0;
+    const QList<DisplayInfo> displays{actualHdmi, actualLaptop}; // ordem diferente
+
+    fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
+    fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, displays});
+    fixture.backend.deliverList(
+        {liveWindow(QStringLiteral("new-id"), kTestApp, QStringLiteral("mainWindow"),
+                    QStringLiteral("One — Kate"), QStringLiteral("HDMI-A-1"))});
+
+    QCOMPARE(fixture.backend.restoreCount, 1);
+    QCOMPARE(fixture.backend.restoredLayout.windows.size(), 1);
+    const WindowRule restored = fixture.backend.restoredLayout.windows.first();
+    QCOMPARE(restored.x, 80);     // 2000 + (0 - 1920)
+    QCOMPARE(restored.y, 100);    // 100 + (0 - 0)
+    QCOMPARE(restored.screen, 0); // HDMI é índice 0 no inventário actual
+    QCOMPARE(restored.selector.outputSerial, QStringLiteral("serial-2"));
+    QCOMPARE(restored.selector.outputName, QStringLiteral("HDMI-A-1"));
+}
+
+void ActivationServiceTest::restoreLegacyProfileWithoutOriginKeepsAbsoluteCoordinates() {
+    RestoreFixture fixture;
+    QString error;
+
+    LayoutProfile profile;
+    profile.id = QStringLiteral("p-legacy-no-origin");
+    profile.workspaceId = fixture.workspaceId;
+    profile.name = QStringLiteral("Legado");
+    profile.isDefault = true;
+
+    DisplaySnapshot display;
+    display.name = QStringLiteral("eDP-1");
+    display.serialNumber = QStringLiteral("serial-1");
+    display.width = 1920;
+    display.height = 1080;
+    display.scalePercent = 125;
+    display.hasLogicalOrigin = false; // legado sem origem
+    profile.displays = {display};
+
+    WindowRule rule =
+        ruleFor(QStringLiteral("old-id"),
+                identitySelector(kTestApp, QStringLiteral("mainWindow"),
+                                 QStringLiteral("One — Kate"), QStringLiteral("old-id")));
+    rule.x = 123;
+    rule.y = 456;
+    profile.rules = {rule};
+    QVERIFY2(fixture.repository.saveProfile(profile, &error), qPrintable(error));
+
+    DisplayInfo actual = laptopDisplay();
+    actual.logicalOriginX = 500;
+    actual.logicalOriginY = 300;
+    actual.hasLogicalOrigin = true;
+
+    fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
+    fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {actual}});
+    fixture.backend.deliverList(
+        {liveWindow(QStringLiteral("new-id"), kTestApp, QStringLiteral("mainWindow"),
+                    QStringLiteral("One — Kate"), QStringLiteral("eDP-1"))});
+
+    QCOMPARE(fixture.backend.restoreCount, 1);
+    const WindowRule restored = fixture.backend.restoredLayout.windows.first();
+    QCOMPARE(restored.x, 123);
+    QCOMPARE(restored.y, 456);
+}
+
+void ActivationServiceTest::
+    restoreRefusesExtraMissingResolutionScaleOrAmbiguousWithZeroMovements() {
+    RestoreFixture fixture;
+    QString error;
+
+    auto seedSingleProfile = [&](LayoutProfile profile) -> QString {
+        Workspace ws;
+        ws.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        ws.name = QStringLiteral("Subcaso");
+        ws.createdAt = QDateTime::currentDateTimeUtc();
+        ws.updatedAt = ws.createdAt;
+        QString e;
+        if (!fixture.repository.importWorkspaceData(ws, {}, std::nullopt, {}, &e)) {
+            QTest::qFail(qPrintable(e), __FILE__, __LINE__);
+            return {};
+        }
+        profile.workspaceId = ws.id;
+        if (!fixture.repository.saveProfile(profile, &e)) {
+            QTest::qFail(qPrintable(e), __FILE__, __LINE__);
+            return {};
+        }
+        return ws.id;
+    };
+
+    DisplaySnapshot baseDisplay;
+    baseDisplay.name = QStringLiteral("eDP-1");
+    baseDisplay.serialNumber = QStringLiteral("serial-1");
+    baseDisplay.width = 1920;
+    baseDisplay.height = 1080;
+    baseDisplay.scalePercent = 125;
+    baseDisplay.logicalOriginX = 0;
+    baseDisplay.logicalOriginY = 0;
+    baseDisplay.hasLogicalOrigin = true;
+
+    WindowRule baseRule =
+        ruleFor(QStringLiteral("old-id"),
+                identitySelector(kTestApp, QStringLiteral("mainWindow"),
+                                 QStringLiteral("One — Kate"), QStringLiteral("old-id")));
+    baseRule.selector.outputName = QStringLiteral("eDP-1");
+    baseRule.selector.outputSerial = QStringLiteral("serial-1");
+
+    // Extra output
+    {
+        LayoutProfile p;
+        p.id = QStringLiteral("extra");
+        p.name = QStringLiteral("extra");
+        p.isDefault = true;
+        p.displays = {baseDisplay};
+        p.rules = {baseRule};
+        const QString wsId = seedSingleProfile(p);
+        const int before = fixture.backend.restoreCount;
+        fixture.service.restoreWorkspaceLayout(wsId);
+        fixture.backend.deliverDisplays(
+            {CapabilityStatus::Supported, {}, {}, {laptopDisplay(), hdmiDisplay()}});
+        QCOMPARE(fixture.backend.restoreCount, before);
+        QVERIFY2(
+            fixture.service.layoutStatus().contains(QStringLiteral("extra"), Qt::CaseInsensitive),
+            qPrintable(fixture.service.layoutStatus()));
+    }
+
+    // Missing output
+    {
+        DisplaySnapshot hdmiSnap;
+        hdmiSnap.name = QStringLiteral("HDMI-A-1");
+        hdmiSnap.serialNumber = QStringLiteral("serial-2");
+        hdmiSnap.width = 2560;
+        hdmiSnap.height = 1440;
+        hdmiSnap.scalePercent = 100;
+        hdmiSnap.logicalOriginX = 1920;
+        hdmiSnap.logicalOriginY = 0;
+        hdmiSnap.hasLogicalOrigin = true;
+        LayoutProfile p;
+        p.id = QStringLiteral("missing");
+        p.name = QStringLiteral("missing");
+        p.isDefault = true;
+        p.displays = {baseDisplay, hdmiSnap};
+        WindowRule r2 = baseRule;
+        p.rules = {baseRule, r2};
+        p.rules[1].selector.outputName = QStringLiteral("HDMI-A-1");
+        p.rules[1].selector.outputSerial = QStringLiteral("serial-2");
+        const QString wsId = seedSingleProfile(p);
+        const int before = fixture.backend.restoreCount;
+        fixture.service.restoreWorkspaceLayout(wsId);
+        fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
+        QCOMPARE(fixture.backend.restoreCount, before);
+        QVERIFY2(
+            fixture.service.layoutStatus().contains(QStringLiteral("ausente"), Qt::CaseInsensitive),
+            qPrintable(fixture.service.layoutStatus()));
+    }
+
+    // Resolution mismatch
+    {
+        LayoutProfile p;
+        p.id = QStringLiteral("res");
+        p.name = QStringLiteral("res");
+        p.isDefault = true;
+        p.displays = {baseDisplay};
+        p.rules = {baseRule};
+        const QString wsId = seedSingleProfile(p);
+        DisplayInfo different = laptopDisplay();
+        different.width = 1280;
+        different.height = 720;
+        const int before = fixture.backend.restoreCount;
+        fixture.service.restoreWorkspaceLayout(wsId);
+        fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {different}});
+        QCOMPARE(fixture.backend.restoreCount, before);
+        QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("resolução"),
+                                                         Qt::CaseInsensitive),
+                 qPrintable(fixture.service.layoutStatus()));
+    }
+
+    // Scale mismatch
+    {
+        LayoutProfile p;
+        p.id = QStringLiteral("scale");
+        p.name = QStringLiteral("scale");
+        p.isDefault = true;
+        p.displays = {baseDisplay};
+        p.rules = {baseRule};
+        const QString wsId = seedSingleProfile(p);
+        DisplayInfo different = laptopDisplay();
+        different.scale = 1.0;
+        const int before = fixture.backend.restoreCount;
+        fixture.service.restoreWorkspaceLayout(wsId);
+        fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {different}});
+        QCOMPARE(fixture.backend.restoreCount, before);
+        QVERIFY2(
+            fixture.service.layoutStatus().contains(QStringLiteral("escala"), Qt::CaseInsensitive),
+            qPrintable(fixture.service.layoutStatus()));
+    }
+
+    // Ambiguous identity in inventory (same serial twice)
+    {
+        LayoutProfile p;
+        p.id = QStringLiteral("amb");
+        p.name = QStringLiteral("amb");
+        p.isDefault = true;
+        p.displays = {baseDisplay};
+        p.rules = {baseRule};
+        const QString wsId = seedSingleProfile(p);
+        DisplayInfo d1 = laptopDisplay();
+        DisplayInfo d2 = laptopDisplay();
+        d2.name = QStringLiteral("eDP-2");
+        const int before = fixture.backend.restoreCount;
+        fixture.service.restoreWorkspaceLayout(wsId);
+        fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {d1, d2}});
+        QCOMPARE(fixture.backend.restoreCount, before);
+        QVERIFY2(
+            fixture.service.layoutStatus().contains(QStringLiteral("amb"), Qt::CaseInsensitive),
+            qPrintable(fixture.service.layoutStatus()));
+    }
+}
+
+void ActivationServiceTest::autoSelectUsesDefaultOnlyWhenMultipleCompatible() {
+    RestoreFixture fixture;
+    QString error;
+
+    WindowRule rule =
+        ruleFor(QStringLiteral("old-id"),
+                identitySelector(kTestApp, QStringLiteral("mainWindow"),
+                                 QStringLiteral("One — Kate"), QStringLiteral("old-id")));
+    LayoutProfile first = profileFor(QStringLiteral("p1"), QStringLiteral("serial-1"), rule, false);
+    LayoutProfile second = profileFor(QStringLiteral("p2"), QStringLiteral("serial-1"), rule, true);
+    // tornar ambos compatíveis com laptopDisplay
+    QVERIFY2(fixture.repository.saveProfile(first, &error), qPrintable(error));
+    QVERIFY2(fixture.repository.saveProfile(second, &error), qPrintable(error));
+
+    fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
+    fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
+    fixture.backend.deliverList(
+        {liveWindow(QStringLiteral("new-id"), kTestApp, QStringLiteral("mainWindow"),
+                    QStringLiteral("One — Kate"), QStringLiteral("eDP-1"))});
+    QCOMPARE(fixture.backend.restoreCount, 1);
+    QCOMPARE(fixture.backend.restoredLayout.id, QStringLiteral("p2"));
+}
+
+void ActivationServiceTest::autoSelectReportsReasonWhenNoneCompatible() {
+    RestoreFixture fixture;
+    QString error;
+
+    WindowRule rule =
+        ruleFor(QStringLiteral("old-id"),
+                identitySelector(kTestApp, QStringLiteral("mainWindow"),
+                                 QStringLiteral("One — Kate"), QStringLiteral("old-id")));
+    LayoutProfile p = profileFor(QStringLiteral("bad"), QStringLiteral("serial-9"), rule, true);
+    QVERIFY2(fixture.repository.saveProfile(p, &error), qPrintable(error));
+
+    fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
+    fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
+    QCOMPARE(fixture.backend.restoreCount, 0);
+    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("nenhum perfil compatível"),
+                                                     Qt::CaseInsensitive),
+             qPrintable(fixture.service.layoutStatus()));
+}
+
+void ActivationServiceTest::manualRestoreRevalidatesProfile() {
+    RestoreFixture fixture;
+    QString error;
+
+    WindowRule rule =
+        ruleFor(QStringLiteral("old-id"),
+                identitySelector(kTestApp, QStringLiteral("mainWindow"),
+                                 QStringLiteral("One — Kate"), QStringLiteral("old-id")));
+    LayoutProfile p =
+        profileFor(QStringLiteral("p-manual"), QStringLiteral("serial-1"), rule, true);
+    p.width = 1280; // incompatível com laptopDisplay 1920x1080
+    p.height = 720;
+    QVERIFY2(fixture.repository.saveProfile(p, &error), qPrintable(error));
+
+    fixture.service.restoreWorkspaceLayoutForProfile(fixture.workspaceId,
+                                                     QStringLiteral("p-manual"));
+    fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
+    QCOMPARE(fixture.backend.restoreCount, 0);
+    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("incompatível"),
+                                                     Qt::CaseInsensitive),
+             qPrintable(fixture.service.layoutStatus()));
+}
+
+void ActivationServiceTest::restoreWithoutNewProfilesUsesLegacyWindowLayouts() {
+    RestoreFixture fixture;
+    QString error;
+
+    // Sem perfis, mas com window_layout legado - deve usar caminho legado.
+    WindowLayout layout;
+    layout.id = QStringLiteral("legacy-layout");
+    layout.workspaceId = fixture.workspaceId;
+    layout.name = QStringLiteral("Legado");
+    WindowRule rule =
+        ruleFor(QStringLiteral("old-id"),
+                identitySelector(kTestApp, QStringLiteral("mainWindow"),
+                                 QStringLiteral("One — Kate"), QStringLiteral("old-id")));
+    layout.windows = {rule};
+    QVERIFY2(fixture.repository.saveWindowLayout(fixture.workspaceId, layout, &error),
+             qPrintable(error));
+
+    fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
+    // Caminho legado não pede listDisplays para seleção de perfil; vai direto para
+    // applyLayoutRestore. applyLayoutRestore pode listar janelas para matching.
+    QCOMPARE(fixture.backend.displayListCount, 0);
+    QCOMPARE(fixture.backend.listCount, 1);
+    fixture.backend.deliverList(
+        {liveWindow(QStringLiteral("new-id"), kTestApp, QStringLiteral("mainWindow"),
+                    QStringLiteral("One — Kate"), QStringLiteral("eDP-1"))});
+    QCOMPARE(fixture.backend.restoreCount, 1);
+    QCOMPARE(fixture.backend.restoredLayout.id, QStringLiteral("legacy-layout"));
 }
 
 QTEST_MAIN(ActivationServiceTest)
