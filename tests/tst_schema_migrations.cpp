@@ -377,6 +377,73 @@ void createV6HistoryDatabase(const QString& databasePath) {
     QSqlDatabase::removeDatabase(connection);
 }
 
+// Base de dados já no esquema 7, com um perfil legado sem coluna displays.
+void createV7LayoutProfileDatabase(const QString& databasePath, bool blockMigration8 = false) {
+    const QString connection = QStringLiteral("test-v7-layout-profile");
+    {
+        QSqlDatabase database = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connection);
+        database.setDatabaseName(databasePath);
+        if (!database.open()) {
+            QFAIL(qPrintable(database.lastError().text()));
+        }
+        QSqlQuery query(database);
+        const QStringList statements{
+            QStringLiteral("CREATE TABLE workspaces ("
+                           "id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, "
+                           "description TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, "
+                           "icon_name TEXT NOT NULL DEFAULT '', accent_color TEXT NOT NULL DEFAULT "
+                           "'', tags TEXT NOT NULL DEFAULT '[]', favorite INTEGER NOT NULL DEFAULT "
+                           "0, archived INTEGER NOT NULL DEFAULT 0, sort_order INTEGER NOT NULL "
+                           "DEFAULT 0, updated_at TEXT NOT NULL DEFAULT '')"),
+            QStringLiteral("CREATE TABLE layout_profiles ("
+                           "id TEXT PRIMARY KEY NOT NULL,"
+                           "workspace_id TEXT NOT NULL,"
+                           "name TEXT NOT NULL DEFAULT '',"
+                           "output_key TEXT NOT NULL DEFAULT '',"
+                           "output_serial TEXT NOT NULL DEFAULT '',"
+                           "width INTEGER NOT NULL DEFAULT 0,"
+                           "height INTEGER NOT NULL DEFAULT 0,"
+                           "scale_percent INTEGER NOT NULL DEFAULT 100,"
+                           "is_default INTEGER NOT NULL DEFAULT 0,"
+                           "rules TEXT NOT NULL DEFAULT '[]',"
+                           "FOREIGN KEY (workspace_id) REFERENCES workspaces (id) ON DELETE "
+                           "CASCADE)"),
+            QStringLiteral("CREATE TABLE schema_migrations ("
+                           "version INTEGER PRIMARY KEY, applied_at TEXT)"),
+        };
+        for (const QString& statement : statements) {
+            if (!query.exec(statement)) {
+                QFAIL(qPrintable(query.lastError().text()));
+            }
+        }
+        query.prepare(QStringLiteral("INSERT INTO schema_migrations (version, applied_at) "
+                                     "VALUES (:version, '2024-01-01T00:00:00.000Z')"));
+        for (int version : {1, 2, 3, 4, 5, 6, 7}) {
+            query.bindValue(QStringLiteral(":version"), version);
+            if (!query.exec()) {
+                QFAIL(qPrintable(query.lastError().text()));
+            }
+        }
+        if (!query.exec(QStringLiteral("INSERT INTO workspaces (id, name, created_at) VALUES "
+                                       "('ws-legacy', 'Legado', '2024-01-02T03:04:05.000Z')")) ||
+            !query.exec(QStringLiteral(
+                "INSERT INTO layout_profiles (id, workspace_id, name, output_key, output_serial, "
+                "width, height, scale_percent, is_default, rules) VALUES "
+                "('profile-legacy', 'ws-legacy', 'Perfil', 'eDP-1', 'SER123', 1920, 1080, 125, "
+                "1, '[]')"))) {
+            QFAIL(qPrintable(query.lastError().text()));
+        }
+        if (blockMigration8 &&
+            !query.exec(QStringLiteral(
+                "CREATE TRIGGER block_migration8 BEFORE INSERT ON schema_migrations "
+                "WHEN NEW.version = 8 BEGIN SELECT RAISE(ABORT, 'migração 8 bloqueada'); END"))) {
+            QFAIL(qPrintable(query.lastError().text()));
+        }
+        database.close();
+    }
+    QSqlDatabase::removeDatabase(connection);
+}
+
 } // namespace
 
 class SchemaMigrationsTest final : public QObject {
@@ -403,7 +470,9 @@ class SchemaMigrationsTest final : public QObject {
     void migration6RollsBackOnFailure();
     void migration7AddsRunSourceColumnsWithDefaults();
     void migration7PreservesLegacyHistory();
-    void upgradesRepresentativeV1DatabaseThroughV6();
+    void migration8AddsDisplaysColumnAndConvertsLegacyProfiles();
+    void migration8RollsBackOnFailure();
+    void upgradesRepresentativeV1DatabaseThroughV8();
     void recoversFromCorruptLayoutRowWithRollback();
     void databaseFilesAreOwnerOnly();
     void symlinkedDataDirectoryIsRejected();
@@ -419,7 +488,7 @@ void SchemaMigrationsTest::migratesHandMadeV1DatabaseToV2WithoutDataLoss() {
     QString error;
     QVERIFY2(database.initialize(&error), qPrintable(error));
 
-    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6, 7}));
+    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6, 7, 8}));
 
     QSqlQuery query(database.database());
     QVERIFY(query.exec(
@@ -459,7 +528,7 @@ void SchemaMigrationsTest::migrationIsIdempotent() {
     QVERIFY2(database.initialize(&error), qPrintable(error));
     QVERIFY2(database.applyMigrations(&error), qPrintable(error));
 
-    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6, 7}));
+    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6, 7, 8}));
     QCOMPARE(appliedAtStamps(database.database()), stampsBefore);
 
     QSqlQuery countQuery(database.database());
@@ -477,7 +546,7 @@ void SchemaMigrationsTest::freshDatabaseReceivesAllMigrations() {
     QVERIFY2(database.open(&error), qPrintable(error));
     QVERIFY2(database.applyMigrations(&error), qPrintable(error));
 
-    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6, 7}));
+    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6, 7, 8}));
     QVERIFY(tableExists(database.database(), QStringLiteral("workspaces")));
     QVERIFY(tableExists(database.database(), QStringLiteral("schema_migrations")));
 
@@ -665,7 +734,7 @@ void SchemaMigrationsTest::migratesLegacyLayoutToV4WithoutDataLoss() {
     Database database(databasePath);
     QString error;
     QVERIFY2(database.initialize(&error), qPrintable(error));
-    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6, 7}));
+    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6, 7, 8}));
     QVERIFY(columnExists(database.database(), QStringLiteral("window_layouts"),
                          QStringLiteral("identity_version")));
 
@@ -730,7 +799,7 @@ void SchemaMigrationsTest::migration5CreatesProfileAndRuleTablesWithCascade() {
     Database database(temporaryDirectory.filePath(QStringLiteral("schema5.sqlite3")));
     QString error;
     QVERIFY2(database.initialize(&error), qPrintable(error));
-    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6, 7}));
+    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6, 7, 8}));
     QVERIFY(tableExists(database.database(), QStringLiteral("layout_profiles")));
     QVERIFY(tableExists(database.database(), QStringLiteral("match_rules")));
 
@@ -796,7 +865,7 @@ void SchemaMigrationsTest::migration5PreservesV4Data() {
     Database database(databasePath);
     QString error;
     QVERIFY2(database.initialize(&error), qPrintable(error));
-    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6, 7}));
+    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6, 7, 8}));
     QVERIFY(columnExists(database.database(), QStringLiteral("window_layouts"),
                          QStringLiteral("identity_version")));
     QCOMPARE(storedLegacyWindowsText(database.database()), originalJson);
@@ -930,7 +999,7 @@ void SchemaMigrationsTest::migration6CreatesAutomationTablesAndColumnsWithCascad
     Database database(temporaryDirectory.filePath(QStringLiteral("schema6.sqlite3")));
     QString error;
     QVERIFY2(database.initialize(&error), qPrintable(error));
-    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6, 7}));
+    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6, 7, 8}));
     QVERIFY(tableExists(database.database(), QStringLiteral("automation_variables")));
     QVERIFY(tableExists(database.database(), QStringLiteral("automation_conditions")));
 
@@ -1007,7 +1076,7 @@ void SchemaMigrationsTest::migration6PreservesV5AutomationsAsLegacy() {
     Database database(databasePath);
     QString error;
     QVERIFY2(database.initialize(&error), qPrintable(error));
-    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6, 7}));
+    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6, 7, 8}));
 
     QSqlQuery query(database.database());
     QVERIFY(query.exec(QStringLiteral(
@@ -1053,7 +1122,7 @@ void SchemaMigrationsTest::migration7AddsRunSourceColumnsWithDefaults() {
     Database database(temporaryDirectory.filePath(QStringLiteral("schema7.sqlite3")));
     QString error;
     QVERIFY2(database.initialize(&error), qPrintable(error));
-    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6, 7}));
+    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6, 7, 8}));
 
     const QMap<QString, QString> historyTypes =
         columnTypes(database.database(), QStringLiteral("automation_history"));
@@ -1098,7 +1167,7 @@ void SchemaMigrationsTest::migration7PreservesLegacyHistory() {
     Database database(databasePath);
     QString error;
     QVERIFY2(database.initialize(&error), qPrintable(error));
-    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6, 7}));
+    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6, 7, 8}));
     QVERIFY(columnExists(database.database(), QStringLiteral("automation_history"),
                          QStringLiteral("source_workspace_id")));
     QVERIFY(columnExists(database.database(), QStringLiteral("automation_history"),
@@ -1118,7 +1187,74 @@ void SchemaMigrationsTest::migration7PreservesLegacyHistory() {
     QCOMPARE(query.value(6).toString(), QStringLiteral(""));
 }
 
-void SchemaMigrationsTest::upgradesRepresentativeV1DatabaseThroughV6() {
+void SchemaMigrationsTest::migration8AddsDisplaysColumnAndConvertsLegacyProfiles() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+    const QString databasePath = temporaryDirectory.filePath(QStringLiteral("v7-to-v8.sqlite3"));
+    createV7LayoutProfileDatabase(databasePath);
+
+    Database database(databasePath);
+    QString error;
+    QVERIFY2(database.initialize(&error), qPrintable(error));
+    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6, 7, 8}));
+    QVERIFY(columnExists(database.database(), QStringLiteral("layout_profiles"),
+                         QStringLiteral("displays")));
+
+    QSqlQuery query(database.database());
+    QVERIFY(query.exec(
+        QStringLiteral("SELECT output_key, output_serial, width, height, scale_percent, displays "
+                       "FROM layout_profiles WHERE id = 'profile-legacy'")));
+    QVERIFY(query.next());
+    QCOMPARE(query.value(0).toString(), QStringLiteral("eDP-1"));
+    QCOMPARE(query.value(1).toString(), QStringLiteral("SER123"));
+    QCOMPARE(query.value(2).toInt(), 1920);
+    QCOMPARE(query.value(3).toInt(), 1080);
+    QCOMPARE(query.value(4).toInt(), 125);
+
+    const QJsonDocument displaysDocument =
+        QJsonDocument::fromJson(query.value(5).toString().toUtf8());
+    QVERIFY(displaysDocument.isArray());
+    const QJsonArray displays = displaysDocument.array();
+    QCOMPARE(displays.size(), 1);
+    const QJsonObject display = displays.first().toObject();
+    QCOMPARE(display.value(QStringLiteral("name")).toString(), QStringLiteral("eDP-1"));
+    QCOMPARE(display.value(QStringLiteral("serialNumber")).toString(), QStringLiteral("SER123"));
+    QCOMPARE(display.value(QStringLiteral("width")).toInt(), 1920);
+    QCOMPARE(display.value(QStringLiteral("height")).toInt(), 1080);
+    QCOMPARE(display.value(QStringLiteral("scalePercent")).toInt(), 125);
+    QCOMPARE(display.value(QStringLiteral("logicalOriginX")).toInt(), 0);
+    QCOMPARE(display.value(QStringLiteral("logicalOriginY")).toInt(), 0);
+    QCOMPARE(display.value(QStringLiteral("hasLogicalOrigin")).toBool(), false);
+}
+
+void SchemaMigrationsTest::migration8RollsBackOnFailure() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+    const QString databasePath =
+        temporaryDirectory.filePath(QStringLiteral("blocked-migration8.sqlite3"));
+    createV7LayoutProfileDatabase(databasePath, true);
+
+    Database database(databasePath);
+    QString error;
+    QVERIFY(!database.initialize(&error));
+    QVERIFY2(error.contains(QStringLiteral("migração 8 bloqueada")), qPrintable(error));
+    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6, 7}));
+    QVERIFY(!columnExists(database.database(), QStringLiteral("layout_profiles"),
+                          QStringLiteral("displays")));
+
+    QSqlQuery query(database.database());
+    QVERIFY(query.exec(QStringLiteral("SELECT output_key, output_serial, width, height, "
+                                      "scale_percent FROM layout_profiles "
+                                      "WHERE id = 'profile-legacy'")));
+    QVERIFY(query.next());
+    QCOMPARE(query.value(0).toString(), QStringLiteral("eDP-1"));
+    QCOMPARE(query.value(1).toString(), QStringLiteral("SER123"));
+    QCOMPARE(query.value(2).toInt(), 1920);
+    QCOMPARE(query.value(3).toInt(), 1080);
+    QCOMPARE(query.value(4).toInt(), 125);
+}
+
+void SchemaMigrationsTest::upgradesRepresentativeV1DatabaseThroughV8() {
     QTemporaryDir temporaryDirectory;
     QVERIFY(temporaryDirectory.isValid());
     createHandMadeV1Database(temporaryDirectory.filePath(QStringLiteral("v1-to-v6.sqlite3")));
@@ -1126,7 +1262,7 @@ void SchemaMigrationsTest::upgradesRepresentativeV1DatabaseThroughV6() {
     Database database(temporaryDirectory.filePath(QStringLiteral("v1-to-v6.sqlite3")));
     QString error;
     QVERIFY2(database.initialize(&error), qPrintable(error));
-    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6, 7}));
+    QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6, 7, 8}));
 
     struct ExpectedWorkspace {
         QString id;
@@ -1203,7 +1339,7 @@ void SchemaMigrationsTest::upgradesRepresentativeV1DatabaseThroughV6() {
 
     QSqlQuery profile(database.database());
     QVERIFY(profile.exec(QStringLiteral(
-        "SELECT width, height, scale_percent, is_default, rules FROM layout_profiles "
+        "SELECT width, height, scale_percent, is_default, rules, displays FROM layout_profiles "
         "WHERE id = 'perfil-v1'")));
     QVERIFY(profile.next());
     QCOMPARE(profile.value(0).toInt(), 0);
@@ -1211,6 +1347,7 @@ void SchemaMigrationsTest::upgradesRepresentativeV1DatabaseThroughV6() {
     QCOMPARE(profile.value(2).toInt(), 100);
     QCOMPARE(profile.value(3).toInt(), 0);
     QCOMPARE(profile.value(4).toString(), QStringLiteral("[]"));
+    QCOMPARE(profile.value(5).toString(), QStringLiteral("[]"));
 
     QSqlQuery rule(database.database());
     QVERIFY(rule.exec(QStringLiteral("SELECT resource_class, normalized_title, enabled "

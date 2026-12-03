@@ -173,7 +173,7 @@ bool Database::applyMigrations(QString* error) {
     }
 
     bool success = true;
-    for (int version : {1, 2, 3, 4, 5, 6, 7}) {
+    for (int version : {1, 2, 3, 4, 5, 6, 7, 8}) {
         if (std::find(appliedVersions.cbegin(), appliedVersions.cend(), version) !=
             appliedVersions.cend()) {
             continue;
@@ -246,6 +246,89 @@ bool Database::runMigration(int version, QString* error) {
                run(QStringLiteral("ALTER TABLE automation_history ADD COLUMN "
                                   "source_automation_id TEXT NOT NULL DEFAULT ''")) &&
                record();
+    }
+
+    if (version == 8) {
+        QSqlQuery existing(m_database);
+        if (!existing.exec(QStringLiteral(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'layout_profiles'"))) {
+            return fail();
+        }
+        const bool profilesExist = existing.next();
+        existing.finish();
+        if (profilesExist) {
+            if (!run(QStringLiteral("ALTER TABLE layout_profiles ADD COLUMN displays TEXT NOT NULL "
+                                    "DEFAULT '[]'"))) {
+                return false;
+            }
+            // Convert existing rows: build legacy snapshot from scalar columns.
+            struct LegacyProfileRow {
+                QString id;
+                QString outputKey;
+                QString outputSerial;
+                int width = 0;
+                int height = 0;
+                int scalePercent = 100;
+            };
+            QList<LegacyProfileRow> rows;
+            QSqlQuery select(m_database);
+            if (!select.exec(QStringLiteral("SELECT id, output_key, output_serial, width, height, "
+                                            "scale_percent FROM layout_profiles"))) {
+                return fail();
+            }
+            while (select.next()) {
+                rows.append({select.value(0).toString(), select.value(1).toString(),
+                             select.value(2).toString(), select.value(3).toInt(),
+                             select.value(4).toInt(), select.value(5).toInt()});
+            }
+            select.finish();
+
+            QSqlQuery update(m_database);
+            update.prepare(QStringLiteral("UPDATE layout_profiles SET displays = :displays "
+                                          "WHERE id = :id"));
+            for (const LegacyProfileRow& row : rows) {
+                QJsonArray arr;
+                QJsonObject obj;
+                obj.insert(QStringLiteral("name"), row.outputKey);
+                obj.insert(QStringLiteral("serialNumber"), row.outputSerial);
+                obj.insert(QStringLiteral("width"), row.width);
+                obj.insert(QStringLiteral("height"), row.height);
+                obj.insert(QStringLiteral("scalePercent"), row.scalePercent);
+                obj.insert(QStringLiteral("logicalOriginX"), 0);
+                obj.insert(QStringLiteral("logicalOriginY"), 0);
+                obj.insert(QStringLiteral("hasLogicalOrigin"), false);
+                arr.append(obj);
+                const QString displaysJson =
+                    QString::fromUtf8(QJsonDocument(arr).toJson(QJsonDocument::Compact));
+                update.bindValue(QStringLiteral(":displays"), displaysJson);
+                update.bindValue(QStringLiteral(":id"), row.id);
+                if (!update.exec()) {
+                    if (error != nullptr) {
+                        const QString message = update.lastError().text();
+                        *error =
+                            message.isEmpty()
+                                ? QStringLiteral("Falha na migração 8 ao converter perfis legados.")
+                                : message;
+                    }
+                    return false;
+                }
+            }
+        } else {
+            // If table doesn't exist (odd), create it with the new column.
+            if (!run(QStringLiteral(
+                    "CREATE TABLE IF NOT EXISTS layout_profiles ("
+                    "id TEXT PRIMARY KEY NOT NULL, workspace_id TEXT NOT NULL, "
+                    "name TEXT NOT NULL DEFAULT '', output_key TEXT NOT NULL DEFAULT '', "
+                    "output_serial TEXT NOT NULL DEFAULT '', width INTEGER NOT NULL DEFAULT 0, "
+                    "height INTEGER NOT NULL DEFAULT 0, scale_percent INTEGER NOT NULL DEFAULT "
+                    "100, "
+                    "is_default INTEGER NOT NULL DEFAULT 0, rules TEXT NOT NULL DEFAULT '[]', "
+                    "displays TEXT NOT NULL DEFAULT '[]', "
+                    "FOREIGN KEY (workspace_id) REFERENCES workspaces (id) ON DELETE CASCADE)"))) {
+                return false;
+            }
+        }
+        return record();
     }
 
     if (version == 6) {

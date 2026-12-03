@@ -32,6 +32,9 @@ class WorkspaceRepositoryTest final : public QObject {
     void databaseFilesArePrivate();
     void saveLayoutDraftRollsBackWholeDraftOnFailure();
     void saveMethodsDoNotOverwriteAnotherWorkspace();
+    void savesProfileWithDisplaysRoundTrip();
+    void loadsLegacyProfileAsNormalizedDisplaySnapshot();
+    void saveCapturedLayoutAndProfileIsAtomic();
 };
 
 void WorkspaceRepositoryTest::createsAndListsWorkspace() {
@@ -595,6 +598,208 @@ void WorkspaceRepositoryTest::saveMethodsDoNotOverwriteAnotherWorkspace() {
     QCOMPARE(storedAutomations.size(), 1);
     QCOMPARE(storedAutomations.constFirst().id, automation.id);
     QCOMPARE(storedAutomations.constFirst().name, QStringLiteral("Original"));
+}
+
+void WorkspaceRepositoryTest::savesProfileWithDisplaysRoundTrip() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+
+    WorkspaceRepository repository(temporaryDirectory.filePath(QStringLiteral("test.sqlite3")));
+    QString error;
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+    const auto created = repository.create(QStringLiteral("Multi-monitor"), QString(), &error);
+    QVERIFY2(created.has_value(), qPrintable(error));
+
+    LayoutProfile profile;
+    profile.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    profile.workspaceId = created->id;
+    profile.name = QStringLiteral("Escritório");
+    profile.outputKey = QStringLiteral("DP-1");
+    profile.outputSerial = QStringLiteral("SER-A");
+    profile.width = 1920;
+    profile.height = 1080;
+    profile.scalePercent = 100;
+    profile.isDefault = true;
+
+    DisplaySnapshot primary;
+    primary.name = QStringLiteral("DP-1");
+    primary.serialNumber = QStringLiteral("SER-A");
+    primary.width = 1920;
+    primary.height = 1080;
+    primary.scalePercent = 100;
+    primary.logicalOriginX = 0;
+    primary.logicalOriginY = 0;
+    primary.hasLogicalOrigin = true;
+
+    DisplaySnapshot secondary;
+    secondary.name = QStringLiteral("HDMI-1");
+    secondary.serialNumber = QStringLiteral("SER-B");
+    secondary.width = 2560;
+    secondary.height = 1440;
+    secondary.scalePercent = 125;
+    secondary.logicalOriginX = 1920;
+    secondary.logicalOriginY = 0;
+    secondary.hasLogicalOrigin = true;
+
+    profile.displays = {primary, secondary};
+    QVERIFY2(repository.saveProfile(profile, &error), qPrintable(error));
+
+    const QList<LayoutProfile> stored = repository.profiles(created->id, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(stored.size(), 1);
+    const LayoutProfile loaded = stored.constFirst();
+    QCOMPARE(loaded.id, profile.id);
+    QCOMPARE(loaded.displays.size(), 2);
+    QCOMPARE(loaded.displays.at(0).name, QStringLiteral("DP-1"));
+    QCOMPARE(loaded.displays.at(0).serialNumber, QStringLiteral("SER-A"));
+    QCOMPARE(loaded.displays.at(0).width, 1920);
+    QCOMPARE(loaded.displays.at(0).height, 1080);
+    QCOMPARE(loaded.displays.at(0).scalePercent, 100);
+    QCOMPARE(loaded.displays.at(0).logicalOriginX, 0);
+    QCOMPARE(loaded.displays.at(0).logicalOriginY, 0);
+    QCOMPARE(loaded.displays.at(0).hasLogicalOrigin, true);
+    QCOMPARE(loaded.displays.at(1).name, QStringLiteral("HDMI-1"));
+    QCOMPARE(loaded.displays.at(1).serialNumber, QStringLiteral("SER-B"));
+    QCOMPARE(loaded.displays.at(1).width, 2560);
+    QCOMPARE(loaded.displays.at(1).height, 1440);
+    QCOMPARE(loaded.displays.at(1).scalePercent, 125);
+    QCOMPARE(loaded.displays.at(1).logicalOriginX, 1920);
+    QCOMPARE(loaded.displays.at(1).logicalOriginY, 0);
+    QCOMPARE(loaded.displays.at(1).hasLogicalOrigin, true);
+}
+
+void WorkspaceRepositoryTest::loadsLegacyProfileAsNormalizedDisplaySnapshot() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+    const QString path = temporaryDirectory.filePath(QStringLiteral("test.sqlite3"));
+
+    WorkspaceRepository repository(path);
+    QString error;
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+    const auto created = repository.create(QStringLiteral("Legado"), QString(), &error);
+    QVERIFY2(created.has_value(), qPrintable(error));
+
+    const QString connectionName =
+        QStringLiteral("legacy-%1").arg(QUuid::createUuid().toString(QUuid::WithoutBraces));
+    {
+        QSqlDatabase database =
+            QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connectionName);
+        database.setDatabaseName(path);
+        QVERIFY2(database.open(), qPrintable(database.lastError().text()));
+        QSqlQuery query(database);
+        query.prepare(QStringLiteral(
+            "INSERT INTO layout_profiles (id, workspace_id, name, output_key, output_serial, "
+            "width, "
+            "height, scale_percent, is_default, rules, displays) "
+            "VALUES ('legacy-profile', :workspace_id, 'Legado', 'eDP-1', 'SER123', 1920, 1080, "
+            "125, 0, '[]', '[]')"));
+        query.bindValue(QStringLiteral(":workspace_id"), created->id);
+        QVERIFY2(query.exec(), qPrintable(query.lastError().text()));
+        database.close();
+    }
+    QSqlDatabase::removeDatabase(connectionName);
+
+    const QList<LayoutProfile> stored = repository.profiles(created->id, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(stored.size(), 1);
+    const LayoutProfile loaded = stored.constFirst();
+    QCOMPARE(loaded.displays.size(), 1);
+    const DisplaySnapshot display = loaded.displays.constFirst();
+    QCOMPARE(display.name, QStringLiteral("eDP-1"));
+    QCOMPARE(display.serialNumber, QStringLiteral("SER123"));
+    QCOMPARE(display.width, 1920);
+    QCOMPARE(display.height, 1080);
+    QCOMPARE(display.scalePercent, 125);
+    QCOMPARE(display.logicalOriginX, 0);
+    QCOMPARE(display.logicalOriginY, 0);
+    QCOMPARE(display.hasLogicalOrigin, false);
+}
+
+void WorkspaceRepositoryTest::saveCapturedLayoutAndProfileIsAtomic() {
+    QTemporaryDir temporaryDirectory;
+    QVERIFY(temporaryDirectory.isValid());
+    const QString path = temporaryDirectory.filePath(QStringLiteral("test.sqlite3"));
+
+    WorkspaceRepository repository(path);
+    QString error;
+    QVERIFY2(repository.initialize(&error), qPrintable(error));
+    const auto created = repository.create(QStringLiteral("Atómico"), QString(), &error);
+    QVERIFY2(created.has_value(), qPrintable(error));
+
+    WindowLayout layout;
+    layout.id = QStringLiteral("layout-1");
+    layout.name = QStringLiteral("Layout");
+    WindowRule rule;
+    rule.windowId = QStringLiteral("win-1");
+    rule.width = 800;
+    rule.height = 600;
+    layout.windows.append(rule);
+
+    LayoutProfile profile;
+    profile.id = QStringLiteral("profile-1");
+    profile.workspaceId = created->id;
+    profile.name = QStringLiteral("Perfil");
+    profile.outputKey = QStringLiteral("DP-1");
+    profile.width = 1920;
+    profile.height = 1080;
+    DisplaySnapshot display;
+    display.name = QStringLiteral("DP-1");
+    display.width = 1920;
+    display.height = 1080;
+    display.hasLogicalOrigin = true;
+    profile.displays = {display};
+
+    QVERIFY2(repository.saveCapturedLayoutAndProfile(created->id, layout, profile, &error),
+             qPrintable(error));
+
+    const auto storedLayout = repository.windowLayout(created->id, &error);
+    QVERIFY2(storedLayout.has_value(), qPrintable(error));
+    QCOMPARE(storedLayout->id, layout.id);
+    QCOMPARE(storedLayout->windows.size(), 1);
+    const QList<LayoutProfile> storedProfiles = repository.profiles(created->id, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(storedProfiles.size(), 1);
+    QCOMPARE(storedProfiles.constFirst().id, profile.id);
+    QCOMPARE(storedProfiles.constFirst().displays.size(), 1);
+    QCOMPARE(storedProfiles.constFirst().displays.constFirst().hasLogicalOrigin, true);
+
+    // Falha ao gravar o perfil não pode deixar layout parcial.
+    const QString connectionName =
+        QStringLiteral("inject-%1").arg(QUuid::createUuid().toString(QUuid::WithoutBraces));
+    QSqlDatabase injector = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connectionName);
+    injector.setDatabaseName(path);
+    QVERIFY2(injector.open(), qPrintable(injector.lastError().text()));
+    QSqlQuery injectorQuery(injector);
+    QVERIFY2(injectorQuery.exec(QStringLiteral(
+                 "CREATE TRIGGER fail_profile_insert BEFORE INSERT ON layout_profiles "
+                 "BEGIN SELECT RAISE(ABORT, 'inject'); END")),
+             qPrintable(injectorQuery.lastError().text()));
+
+    WindowLayout badLayout;
+    badLayout.id = QStringLiteral("layout-bad");
+    badLayout.name = QStringLiteral("Bad");
+    LayoutProfile badProfile;
+    badProfile.id = QStringLiteral("profile-bad");
+    badProfile.workspaceId = created->id;
+    badProfile.name = QStringLiteral("Bad");
+    QVERIFY(!repository.saveCapturedLayoutAndProfile(created->id, badLayout, badProfile, &error));
+    QVERIFY(!error.isEmpty());
+
+    error.clear();
+    const auto layoutAfterFailure = repository.windowLayout(created->id, &error);
+    QVERIFY2(layoutAfterFailure.has_value(), qPrintable(error));
+    QCOMPARE(layoutAfterFailure->id, layout.id);
+    const QList<LayoutProfile> profilesAfterFailure = repository.profiles(created->id, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(profilesAfterFailure.size(), 1);
+    QCOMPARE(profilesAfterFailure.constFirst().id, profile.id);
+
+    QVERIFY2(injectorQuery.exec(QStringLiteral("DROP TRIGGER fail_profile_insert")),
+             qPrintable(injectorQuery.lastError().text()));
+    injectorQuery.clear();
+    injector.close();
+    injector = QSqlDatabase();
+    QSqlDatabase::removeDatabase(connectionName);
 }
 
 QTEST_GUILESS_MAIN(WorkspaceRepositoryTest)
