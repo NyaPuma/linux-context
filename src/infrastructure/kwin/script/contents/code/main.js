@@ -1,7 +1,7 @@
-// org.linuxcontext.kwin.v2 — user-level KWin 6 script.
+// org.linuxcontext.kwin.v3 — user-level KWin 6 script.
 // Only documented KWin scripting API is used; no external commands are executed.
-const PROTOCOL = "org.linuxcontext.kwin.v2";
-const VERSION = 2;
+const PROTOCOL = "org.linuxcontext.kwin.v3";
+const VERSION = 3;
 const SERVICE = "org.linuxcontext.Agent";
 const OBJECT_PATH = "/linuxcontext";
 const INTERFACE = "org.linuxcontext.Agent1";
@@ -115,7 +115,9 @@ function describeDisplays() {
         const ratio = output.devicePixelRatio;
         if (!finiteNumber(geometry.width) || geometry.width <= 0 ||
             !finiteNumber(geometry.height) || geometry.height <= 0 ||
-            !finiteNumber(ratio) || ratio <= 0) {
+            !finiteNumber(ratio) || ratio <= 0 ||
+            !finiteNumber(geometry.x) || Math.abs(geometry.x) > MAX_COORDINATE ||
+            !finiteNumber(geometry.y) || Math.abs(geometry.y) > MAX_COORDINATE) {
             return null;
         }
         const name = bounded(output.name, MAX_STRING);
@@ -127,7 +129,10 @@ function describeDisplays() {
             width: Math.round(geometry.width),
             height: Math.round(geometry.height),
             scale: ratio,
-            desktopCount: desktopCount
+            desktopCount: desktopCount,
+            x: Math.round(geometry.x),
+            y: Math.round(geometry.y),
+            hasLogicalOrigin: true
         });
     }
     return displays;
