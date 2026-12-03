@@ -75,8 +75,8 @@ function target(windowId, x, extra = {}) {
 
 function restore(targets) {
     return {
-        protocol: "org.linuxcontext.kwin.v2",
-        version: 2,
+        protocol: "org.linuxcontext.kwin.v3",
+        version: 3,
         id: "req-atomic",
         command: "restore",
         payload: {targets, desktop: -1, screen: -1}
