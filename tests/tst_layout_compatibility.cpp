@@ -4,6 +4,7 @@
 #include "domain/ports/window_manager_backend.h"
 
 #include <QtTest>
+#include <cmath>
 
 namespace {
 
@@ -44,6 +45,76 @@ LayoutProfile laptopProfile() {
                          .displays = {}};
 }
 
+DisplayInfo hdmiDisplay() {
+    return DisplayInfo{.name = QStringLiteral("HDMI-1"),
+                       .serialNumber = QStringLiteral("serial-2"),
+                       .width = 2560,
+                       .height = 1440,
+                       .scale = 1.0,
+                       .desktopCount = 4};
+}
+
+DisplayInfo dpDisplay() {
+    return DisplayInfo{.name = QStringLiteral("DP-1"),
+                       .serialNumber = QStringLiteral("serial-3"),
+                       .width = 1920,
+                       .height = 1080,
+                       .scale = 1.0,
+                       .desktopCount = 4};
+}
+
+DisplaySnapshot snapshotFromInfo(const DisplayInfo& info, int originX = 0, int originY = 0,
+                                 bool hasOrigin = false) {
+    DisplaySnapshot snapshot;
+    snapshot.name = info.name;
+    snapshot.serialNumber = info.serialNumber;
+    snapshot.width = info.width;
+    snapshot.height = info.height;
+    snapshot.scalePercent = static_cast<int>(std::lround(info.scale * 100.0));
+    snapshot.logicalOriginX = originX;
+    snapshot.logicalOriginY = originY;
+    snapshot.hasLogicalOrigin = hasOrigin;
+    return snapshot;
+}
+
+WindowRule ruleFor(const QString& windowId, const QString& outputName, const QString& serial,
+                   int desktop = 1) {
+    WindowRule rule;
+    rule.windowId = windowId;
+    rule.width = 800;
+    rule.height = 600;
+    rule.desktop = desktop;
+    rule.screen = 0;
+    rule.selector.desktopFileName = QStringLiteral("org.kde.dolphin.desktop");
+    rule.selector.resourceClass = QStringLiteral("dolphin");
+    rule.selector.outputName = outputName;
+    rule.selector.outputSerial = serial;
+    return rule;
+}
+
+LayoutProfile multiProfile(const QList<DisplayInfo>& infos) {
+    LayoutProfile profile;
+    profile.id = QStringLiteral("p-multi");
+    profile.workspaceId = QStringLiteral("ws");
+    profile.name = QStringLiteral("Multi");
+    profile.isDefault = true;
+    for (int i = 0; i < infos.size(); ++i) {
+        const DisplayInfo& info = infos.at(i);
+        profile.displays.append(snapshotFromInfo(info, i * 1920, 0, true));
+        profile.rules.append(
+            ruleFor(QStringLiteral("{w-%1}").arg(i), info.name, info.serialNumber));
+    }
+    // keep scalar fields coherent for legacy consumers, not authoritative
+    if (!infos.isEmpty()) {
+        profile.outputKey = infos.first().name;
+        profile.outputSerial = infos.first().serialNumber;
+        profile.width = infos.first().width;
+        profile.height = infos.first().height;
+        profile.scalePercent = static_cast<int>(std::lround(infos.first().scale * 100.0));
+    }
+    return profile;
+}
+
 } // namespace
 
 class LayoutCompatibilityTest final : public QObject {
@@ -57,7 +128,7 @@ class LayoutCompatibilityTest final : public QObject {
     void rulesWithoutApplicationAreExplicit();
     void emptyInventoryIsUnknown();
     void serialEmptyUsesName();
-    void legacyIndexIsLastResort();
+    void legacyScalarProfileNormalizesForCompatibility();
     void profileWithoutIdentityIsUnknown();
     void scalePercentUsesRoundedRatio();
     void incompatibleProfileNeverSucceeds();
@@ -65,6 +136,19 @@ class LayoutCompatibilityTest final : public QObject {
     void profileWithoutRulesIsNeverCompatible();
     void profileDisplaysStoreMultipleSnapshots();
     void legacyScalarProfileNormalizesToSingleSnapshot();
+    void compatibleWithMultipleMonitors();
+    void differentOrderIsCompatible();
+    void differentOriginIsCompatible();
+    void savedSerialMissingIsMissingOutputWithoutNameFallback();
+    void duplicateSerialIsAmbiguous();
+    void nameWithoutSerialMatchesByName();
+    void extraOutputIsIncompatible();
+    void missingOutputInTopologyIsIncompatible();
+    void perMonitorResolutionAndScaleMismatch();
+    void ruleWithoutOutputIsExplicit();
+    void invalidTopologyIsExplicit();
+    void monitorWithoutWindowsIsNotInvalid();
+    void duplicateProfileIdentityIsIncompatible();
 };
 void LayoutCompatibilityTest::compatibleProfileIsAccepted() {
     const LayoutCompatibilityResult result =
@@ -101,12 +185,17 @@ void LayoutCompatibilityTest::resolutionMismatchIsExplicit() {
         LayoutCompatibility::check(laptopProfile(), {display}, 2);
     QVERIFY(!result.compatible);
     QVERIFY(result.hasReason(CompatibilityReason::ResolutionMismatch));
+    QVERIFY2(result.issues.first().message.contains(QStringLiteral("1920")),
+             qPrintable(result.issues.first().message));
 
     display = laptopDisplay();
     display.scale = 2.0;
-    QVERIFY(!LayoutCompatibility::check(laptopProfile(), {display}, 2).compatible);
-    QVERIFY(LayoutCompatibility::check(laptopProfile(), {display}, 2)
-                .hasReason(CompatibilityReason::ResolutionMismatch));
+    const LayoutCompatibilityResult scaleResult =
+        LayoutCompatibility::check(laptopProfile(), {display}, 2);
+    QVERIFY(!scaleResult.compatible);
+    QVERIFY(scaleResult.hasReason(CompatibilityReason::ScaleMismatch));
+    QVERIFY2(scaleResult.issues.first().message.contains(QStringLiteral("125")),
+             qPrintable(scaleResult.issues.first().message));
 }
 
 void LayoutCompatibilityTest::desktopOutOfRangeIsExplicit() {
@@ -150,20 +239,14 @@ void LayoutCompatibilityTest::serialEmptyUsesName() {
     QVERIFY(LayoutCompatibility::check(profile, {display}, 2).compatible);
 }
 
-void LayoutCompatibilityTest::legacyIndexIsLastResort() {
+void LayoutCompatibilityTest::legacyScalarProfileNormalizesForCompatibility() {
     LayoutProfile profile = laptopProfile();
-    profile.outputKey.clear();
-    profile.outputSerial.clear();
+    profile.displays.clear(); // força normalização escalar
 
-    QCOMPARE(LayoutCompatibility::check(profile, {laptopDisplay()}, 2).compatible, true);
-
-    WindowRule second = appRule();
-    second.screen = 5;
-    profile.rules.append(second);
     const LayoutCompatibilityResult result =
         LayoutCompatibility::check(profile, {laptopDisplay()}, 2);
-    QVERIFY(!result.compatible);
-    QVERIFY(result.hasReason(CompatibilityReason::MissingOutput));
+    QVERIFY(result.compatible);
+    QVERIFY(result.issues.isEmpty());
 }
 
 void LayoutCompatibilityTest::profileWithoutIdentityIsUnknown() {
@@ -283,6 +366,151 @@ void LayoutCompatibilityTest::legacyScalarProfileNormalizesToSingleSnapshot() {
     QCOMPARE(snapshot.height, profile.height);
     QCOMPARE(snapshot.scalePercent, profile.scalePercent);
     QVERIFY(!snapshot.hasLogicalOrigin);
+}
+
+void LayoutCompatibilityTest::compatibleWithMultipleMonitors() {
+    const QList<DisplayInfo> infos = {laptopDisplay(), hdmiDisplay(), dpDisplay()};
+    const LayoutProfile profile = multiProfile(infos);
+    const LayoutCompatibilityResult result = LayoutCompatibility::check(profile, infos, 4);
+    QVERIFY2(result.compatible,
+             qPrintable(result.issues.isEmpty() ? QString() : result.issues.first().message));
+    QVERIFY(result.issues.isEmpty());
+}
+
+void LayoutCompatibilityTest::differentOrderIsCompatible() {
+    const QList<DisplayInfo> infos = {laptopDisplay(), hdmiDisplay(), dpDisplay()};
+    const LayoutProfile profile = multiProfile(infos);
+    const QList<DisplayInfo> reordered = {dpDisplay(), laptopDisplay(), hdmiDisplay()};
+    const LayoutCompatibilityResult result = LayoutCompatibility::check(profile, reordered, 4);
+    QVERIFY(result.compatible);
+}
+
+void LayoutCompatibilityTest::differentOriginIsCompatible() {
+    QList<DisplayInfo> infos = {laptopDisplay(), hdmiDisplay()};
+    LayoutProfile profile = multiProfile(infos);
+    // Same identity/res/scale, different logical origins in inventory.
+    infos[0].logicalOriginX = 500;
+    infos[0].logicalOriginY = 100;
+    infos[0].hasLogicalOrigin = true;
+    infos[1].logicalOriginX = 2420;
+    infos[1].logicalOriginY = 100;
+    infos[1].hasLogicalOrigin = true;
+    profile.displays[0].logicalOriginX = 0;
+    profile.displays[0].logicalOriginY = 0;
+    profile.displays[1].logicalOriginX = 9999;
+    profile.displays[1].logicalOriginY = 0;
+    const LayoutCompatibilityResult result = LayoutCompatibility::check(profile, infos, 4);
+    QVERIFY2(result.compatible,
+             qPrintable(result.issues.isEmpty() ? QString() : result.issues.first().message));
+}
+
+void LayoutCompatibilityTest::savedSerialMissingIsMissingOutputWithoutNameFallback() {
+    QList<DisplayInfo> infos = {laptopDisplay(), hdmiDisplay()};
+    LayoutProfile profile = multiProfile(infos);
+    // Remove serial from inventory but keep same name - must NOT fallback to name.
+    infos[0].serialNumber = QStringLiteral("other-serial");
+    const LayoutCompatibilityResult result = LayoutCompatibility::check(profile, infos, 4);
+    QVERIFY(!result.compatible);
+    QVERIFY(result.hasReason(CompatibilityReason::MissingOutput));
+}
+
+void LayoutCompatibilityTest::duplicateSerialIsAmbiguous() {
+    QList<DisplayInfo> infos = {laptopDisplay(), hdmiDisplay()};
+    infos[1].serialNumber = infos[0].serialNumber; // duplicate serial in inventory
+    LayoutProfile profile = multiProfile({laptopDisplay(), hdmiDisplay()});
+    const LayoutCompatibilityResult result = LayoutCompatibility::check(profile, infos, 4);
+    QVERIFY(!result.compatible);
+    QVERIFY(result.hasReason(CompatibilityReason::AmbiguousOutput) ||
+            result.hasReason(CompatibilityReason::DuplicateIdentity));
+}
+
+void LayoutCompatibilityTest::nameWithoutSerialMatchesByName() {
+    DisplayInfo info = laptopDisplay();
+    info.serialNumber.clear();
+    LayoutProfile profile = multiProfile({info});
+    profile.displays[0].serialNumber.clear();
+    profile.rules[0].selector.outputSerial.clear();
+
+    DisplayInfo actual = laptopDisplay();
+    actual.serialNumber = QStringLiteral("changed-serial");
+    const LayoutCompatibilityResult result = LayoutCompatibility::check(profile, {actual}, 4);
+    QVERIFY2(result.compatible,
+             qPrintable(result.issues.isEmpty() ? QString() : result.issues.first().message));
+}
+
+void LayoutCompatibilityTest::extraOutputIsIncompatible() {
+    const QList<DisplayInfo> infos = {laptopDisplay(), hdmiDisplay()};
+    const LayoutProfile profile = multiProfile({laptopDisplay()});
+    const LayoutCompatibilityResult result = LayoutCompatibility::check(profile, infos, 4);
+    QVERIFY(!result.compatible);
+    QVERIFY(result.hasReason(CompatibilityReason::ExtraOutput));
+}
+
+void LayoutCompatibilityTest::missingOutputInTopologyIsIncompatible() {
+    const QList<DisplayInfo> infos = {laptopDisplay()};
+    const LayoutProfile profile = multiProfile({laptopDisplay(), hdmiDisplay()});
+    const LayoutCompatibilityResult result = LayoutCompatibility::check(profile, infos, 4);
+    QVERIFY(!result.compatible);
+    QVERIFY(result.hasReason(CompatibilityReason::MissingOutput));
+}
+
+void LayoutCompatibilityTest::perMonitorResolutionAndScaleMismatch() {
+    QList<DisplayInfo> infos = {laptopDisplay(), hdmiDisplay()};
+    LayoutProfile profile = multiProfile(infos);
+    infos[1].width = 1280;
+    infos[1].height = 720;
+    LayoutCompatibilityResult result = LayoutCompatibility::check(profile, infos, 4);
+    QVERIFY(!result.compatible);
+    QVERIFY(result.hasReason(CompatibilityReason::ResolutionMismatch));
+    QVERIFY2(result.issues.first().message.contains(QStringLiteral("HDMI-1")),
+             qPrintable(result.issues.first().message));
+
+    infos = {laptopDisplay(), hdmiDisplay()};
+    infos[1].scale = 1.5;
+    result = LayoutCompatibility::check(profile, infos, 4);
+    QVERIFY(!result.compatible);
+    QVERIFY(result.hasReason(CompatibilityReason::ScaleMismatch));
+    QVERIFY2(result.issues.first().message.contains(QStringLiteral("HDMI-1")),
+             qPrintable(result.issues.first().message));
+}
+
+void LayoutCompatibilityTest::ruleWithoutOutputIsExplicit() {
+    LayoutProfile profile = multiProfile({laptopDisplay()});
+    profile.rules.first().selector.outputName.clear();
+    profile.rules.first().selector.outputSerial.clear();
+    const LayoutCompatibilityResult result =
+        LayoutCompatibility::check(profile, {laptopDisplay()}, 4);
+    QVERIFY(!result.compatible);
+    QVERIFY(result.hasReason(CompatibilityReason::RuleWithoutOutput));
+}
+
+void LayoutCompatibilityTest::invalidTopologyIsExplicit() {
+    LayoutProfile profile = multiProfile({laptopDisplay(), hdmiDisplay()});
+    profile.displays[1].width = 0; // incomplete topology
+    const LayoutCompatibilityResult result =
+        LayoutCompatibility::check(profile, {laptopDisplay(), hdmiDisplay()}, 4);
+    QVERIFY(!result.compatible);
+    QVERIFY(result.hasReason(CompatibilityReason::InvalidTopology));
+}
+
+void LayoutCompatibilityTest::monitorWithoutWindowsIsNotInvalid() {
+    // 2 monitors in topology, only 1 rule targeting first monitor - second has no rules/windows.
+    QList<DisplayInfo> infos = {laptopDisplay(), hdmiDisplay()};
+    LayoutProfile profile = multiProfile(infos);
+    profile.rules.removeLast(); // remove rule for hdmi
+    const LayoutCompatibilityResult result = LayoutCompatibility::check(profile, infos, 4);
+    QVERIFY2(result.compatible,
+             qPrintable(result.issues.isEmpty() ? QString() : result.issues.first().message));
+}
+
+void LayoutCompatibilityTest::duplicateProfileIdentityIsIncompatible() {
+    QList<DisplayInfo> infos = {laptopDisplay(), hdmiDisplay()};
+    LayoutProfile profile = multiProfile(infos);
+    profile.displays[1].serialNumber = profile.displays[0].serialNumber; // duplicate in profile
+    const LayoutCompatibilityResult result = LayoutCompatibility::check(profile, infos, 4);
+    QVERIFY(!result.compatible);
+    QVERIFY(result.hasReason(CompatibilityReason::DuplicateIdentity) ||
+            result.hasReason(CompatibilityReason::AmbiguousOutput));
 }
 
 QTEST_MAIN(LayoutCompatibilityTest)

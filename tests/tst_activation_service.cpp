@@ -245,6 +245,15 @@ WindowRule ruleFor(const QString& id, const WindowSelector& selector) {
     WindowRule rule;
     rule.windowId = id;
     rule.selector = selector;
+    const bool hasStableIdentity =
+        !rule.selector.desktopFileName.isEmpty() || !rule.selector.resourceClass.isEmpty() ||
+        !rule.selector.resourceName.isEmpty() || !rule.selector.windowRole.isEmpty() ||
+        !rule.selector.normalizedTitle.isEmpty() || !rule.selector.titleKey.isEmpty();
+    if (hasStableIdentity && rule.selector.outputName.isEmpty() &&
+        rule.selector.outputSerial.isEmpty()) {
+        rule.selector.outputName = QStringLiteral("eDP-1");
+        rule.selector.outputSerial = QStringLiteral("serial-1");
+    }
     rule.x = 10;
     rule.y = 20;
     rule.width = 800;

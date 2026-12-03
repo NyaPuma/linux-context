@@ -1,16 +1,93 @@
 #include "application/layout_compatibility.h"
 
+#include <QSet>
 #include <cmath>
 
 namespace {
 
 void addIssue(LayoutCompatibilityResult& result, CompatibilityReason reason,
               const QString& message) {
+    for (const LayoutCompatibilityIssue& issue : result.issues) {
+        if (issue.reason == reason && issue.message == message) {
+            return;
+        }
+    }
     result.issues.append({reason, message});
 }
 
-[[nodiscard]] bool inventoryHasOutput(const QList<DisplayInfo>& displays, const QString& serial,
-                                      const QString& name) {
+[[nodiscard]] QString displayLabel(const QString& serial, const QString& name) {
+    if (!serial.isEmpty() && !name.isEmpty()) {
+        return QStringLiteral("%1 (serial %2)").arg(name, serial);
+    }
+    if (!serial.isEmpty()) {
+        return QStringLiteral("serial %1").arg(serial);
+    }
+    if (!name.isEmpty()) {
+        return name;
+    }
+    return QStringLiteral("<sem identidade>");
+}
+
+[[nodiscard]] QString displayLabel(const DisplaySnapshot& display) {
+    return displayLabel(display.serialNumber, display.name);
+}
+
+[[nodiscard]] QString displayLabel(const DisplayInfo& display) {
+    return displayLabel(display.serialNumber, display.name);
+}
+
+[[nodiscard]] bool hasUsableIdentity(const DisplaySnapshot& display) {
+    return !display.serialNumber.isEmpty() || !display.name.isEmpty();
+}
+
+[[nodiscard]] bool hasValidGeometry(const DisplaySnapshot& display) {
+    return display.width > 0 && display.height > 0 && display.scalePercent > 0;
+}
+
+[[nodiscard]] QList<DisplaySnapshot> profileDisplays(const LayoutProfile& profile,
+                                                     LayoutCompatibilityResult& result) {
+    if (!profile.displays.isEmpty()) {
+        return profile.displays;
+    }
+
+    const DisplaySnapshot legacy = legacyDisplaySnapshot(profile);
+    const bool hasIdentity = hasUsableIdentity(legacy);
+    if (!hasIdentity) {
+        addIssue(result, CompatibilityReason::Unknown,
+                 QStringLiteral("perfil sem identidade de saída"));
+        return {};
+    }
+    if (!hasValidGeometry(legacy)) {
+        addIssue(
+            result, CompatibilityReason::InvalidTopology,
+            QStringLiteral("topologia do perfil incompleta para %1").arg(displayLabel(legacy)));
+        return {};
+    }
+    return {legacy};
+}
+
+[[nodiscard]] int inventorySerialCount(const QList<DisplayInfo>& displays, const QString& serial) {
+    int count = 0;
+    for (const DisplayInfo& display : displays) {
+        if (display.serialNumber == serial) {
+            ++count;
+        }
+    }
+    return count;
+}
+
+[[nodiscard]] int inventoryNameCount(const QList<DisplayInfo>& displays, const QString& name) {
+    int count = 0;
+    for (const DisplayInfo& display : displays) {
+        if (display.name == name) {
+            ++count;
+        }
+    }
+    return count;
+}
+
+[[nodiscard]] bool inventoryHasRuleOutput(const QList<DisplayInfo>& displays, const QString& serial,
+                                          const QString& name) {
     for (const DisplayInfo& display : displays) {
         if (!serial.isEmpty() && display.serialNumber == serial) {
             return true;
@@ -39,77 +116,199 @@ LayoutCompatibilityResult check(const LayoutProfile& profile, const QList<Displa
                                 int desktopCount) {
     LayoutCompatibilityResult result;
 
-    // Sem inventário (script desactualizado, backend sem capacidade) nada pode ser afirmado.
     if (displays.isEmpty()) {
         addIssue(result, CompatibilityReason::Unknown,
                  QStringLiteral("inventário de ecrãs indisponível"));
         return result;
     }
-    if (profile.rules.isEmpty()) {
-        addIssue(result, CompatibilityReason::NoRules, QStringLiteral("perfil sem regras"));
+
+    const QList<DisplaySnapshot> expected = profileDisplays(profile, result);
+    if (expected.isEmpty()) {
+        result.compatible = false;
         return result;
     }
 
-    const DisplayInfo* matched = nullptr;
-    if (!profile.outputSerial.isEmpty()) {
-        for (const DisplayInfo& display : displays) {
-            if (display.serialNumber == profile.outputSerial) {
-                matched = &display;
-                break;
+    QSet<int> matchedInventory;
+    bool topologyUsable = true;
+
+    for (int i = 0; i < expected.size(); ++i) {
+        const DisplaySnapshot& snapshot = expected.at(i);
+        if (!hasUsableIdentity(snapshot)) {
+            addIssue(result, CompatibilityReason::InvalidTopology,
+                     QStringLiteral("topologia do perfil tem monitor sem identidade na posição %1")
+                         .arg(i));
+            topologyUsable = false;
+            continue;
+        }
+        if (!hasValidGeometry(snapshot)) {
+            addIssue(result, CompatibilityReason::InvalidTopology,
+                     QStringLiteral("topologia do perfil incompleta para %1")
+                         .arg(displayLabel(snapshot)));
+            topologyUsable = false;
+            continue;
+        }
+
+        const bool hasSerial = !snapshot.serialNumber.isEmpty();
+        if (hasSerial) {
+            int profileSerialCount = 0;
+            for (const DisplaySnapshot& other : expected) {
+                if (other.serialNumber == snapshot.serialNumber) {
+                    ++profileSerialCount;
+                }
             }
-        }
-        if (matched == nullptr) {
-            addIssue(result, CompatibilityReason::MissingOutput,
-                     QStringLiteral("saída com serial %1 ausente").arg(profile.outputSerial));
-        }
-    } else if (!profile.outputKey.isEmpty()) {
-        for (const DisplayInfo& display : displays) {
-            if (display.name == profile.outputKey) {
-                matched = &display;
-                break;
-            }
-        }
-        if (matched == nullptr) {
-            addIssue(result, CompatibilityReason::MissingOutput,
-                     QStringLiteral("saída %1 ausente").arg(profile.outputKey));
-        }
-    } else {
-        bool hasLegacyIndex = false;
-        for (const WindowRule& rule : profile.rules) {
-            if (rule.screen < 0) {
+            if (profileSerialCount > 1) {
+                addIssue(
+                    result, CompatibilityReason::DuplicateIdentity,
+                    QStringLiteral("perfil com serial duplicado: %1").arg(snapshot.serialNumber));
+                topologyUsable = false;
                 continue;
             }
-            hasLegacyIndex = true;
-            if (rule.screen >= displays.size()) {
-                addIssue(result, CompatibilityReason::MissingOutput,
-                         QStringLiteral("índice de ecrã legado %1 ausente").arg(rule.screen));
-            } else if (matched == nullptr) {
-                matched = &displays.at(rule.screen);
+        } else {
+            int profileNameCount = 0;
+            for (const DisplaySnapshot& other : expected) {
+                if (other.serialNumber.isEmpty() && other.name == snapshot.name) {
+                    ++profileNameCount;
+                }
+            }
+            if (profileNameCount > 1) {
+                addIssue(
+                    result, CompatibilityReason::DuplicateIdentity,
+                    QStringLiteral("perfil com nome duplicado sem serial: %1").arg(snapshot.name));
+                topologyUsable = false;
+                continue;
             }
         }
-        if (!hasLegacyIndex) {
-            addIssue(result, CompatibilityReason::Unknown,
-                     QStringLiteral("perfil sem identidade de saída"));
+
+        int matchIndex = -1;
+        int matches = 0;
+        if (hasSerial) {
+            for (int j = 0; j < displays.size(); ++j) {
+                if (displays.at(j).serialNumber == snapshot.serialNumber) {
+                    ++matches;
+                    matchIndex = j;
+                }
+            }
+            if (matches == 0) {
+                addIssue(result, CompatibilityReason::MissingOutput,
+                         QStringLiteral("saída com serial %1 ausente").arg(snapshot.serialNumber));
+                continue;
+            }
+            if (matches > 1) {
+                addIssue(result, CompatibilityReason::AmbiguousOutput,
+                         QStringLiteral("serial %1 ambíguo no inventário (%2 saídas)")
+                             .arg(snapshot.serialNumber)
+                             .arg(matches));
+                topologyUsable = false;
+                continue;
+            }
+        } else {
+            for (int j = 0; j < displays.size(); ++j) {
+                if (displays.at(j).name == snapshot.name) {
+                    ++matches;
+                    matchIndex = j;
+                }
+            }
+            if (matches == 0) {
+                addIssue(result, CompatibilityReason::MissingOutput,
+                         QStringLiteral("saída %1 ausente").arg(snapshot.name));
+                continue;
+            }
+            if (matches > 1) {
+                addIssue(result, CompatibilityReason::AmbiguousOutput,
+                         QStringLiteral("nome %1 ambíguo no inventário (%2 saídas)")
+                             .arg(snapshot.name)
+                             .arg(matches));
+                topologyUsable = false;
+                continue;
+            }
+        }
+
+        if (matchedInventory.contains(matchIndex)) {
+            addIssue(result, CompatibilityReason::DuplicateIdentity,
+                     QStringLiteral("monitor %1 corresponde a múltiplos monitores do perfil")
+                         .arg(displayLabel(displays.at(matchIndex))));
+            topologyUsable = false;
+            continue;
+        }
+        matchedInventory.insert(matchIndex);
+
+        const DisplayInfo& actual = displays.at(matchIndex);
+        if (actual.width != snapshot.width || actual.height != snapshot.height) {
+            addIssue(result, CompatibilityReason::ResolutionMismatch,
+                     QStringLiteral("resolução diferente em %1: perfil %2x%3, actual %4x%5")
+                         .arg(displayLabel(snapshot))
+                         .arg(snapshot.width)
+                         .arg(snapshot.height)
+                         .arg(actual.width)
+                         .arg(actual.height));
+        }
+        const int actualScalePercent = static_cast<int>(std::lround(actual.scale * 100.0));
+        if (actualScalePercent != snapshot.scalePercent) {
+            addIssue(result, CompatibilityReason::ScaleMismatch,
+                     QStringLiteral("escala diferente em %1: perfil %2%%, actual %3%%")
+                         .arg(displayLabel(snapshot))
+                         .arg(snapshot.scalePercent)
+                         .arg(actualScalePercent));
         }
     }
 
-    if (matched != nullptr &&
-        (matched->width != profile.width || matched->height != profile.height ||
-         static_cast<int>(std::lround(matched->scale * 100.0)) != profile.scalePercent)) {
-        addIssue(
-            result, CompatibilityReason::ResolutionMismatch,
-            QStringLiteral("resolução/escala da saída %1 diferentes do perfil").arg(matched->name));
+    if (topologyUsable) {
+        for (int j = 0; j < displays.size(); ++j) {
+            if (!matchedInventory.contains(j)) {
+                addIssue(result, CompatibilityReason::ExtraOutput,
+                         QStringLiteral("saída extra no inventário: %1")
+                             .arg(displayLabel(displays.at(j))));
+            }
+        }
+    }
+
+    if (profile.rules.isEmpty()) {
+        addIssue(result, CompatibilityReason::NoRules, QStringLiteral("perfil sem regras"));
     }
 
     for (const WindowRule& rule : profile.rules) {
         const QString& ruleSerial = rule.selector.outputSerial;
         const QString& ruleName = rule.selector.outputName;
-        if ((!ruleSerial.isEmpty() || !ruleName.isEmpty()) &&
-            !inventoryHasOutput(displays, ruleSerial, ruleName)) {
-            addIssue(result, CompatibilityReason::MissingRuleOutput,
-                     QStringLiteral("monitor da regra %1 ausente: %2")
-                         .arg(rule.windowId, ruleSerial.isEmpty() ? ruleName : ruleSerial));
+        const bool hasRuleOutput = !ruleSerial.isEmpty() || !ruleName.isEmpty();
+        if (hasRuleOutput) {
+            if (!ruleSerial.isEmpty() && inventorySerialCount(displays, ruleSerial) > 1) {
+                addIssue(result, CompatibilityReason::AmbiguousOutput,
+                         QStringLiteral("monitor da regra %1 ambíguo: %2")
+                             .arg(rule.windowId, ruleSerial));
+            } else if (ruleSerial.isEmpty() && inventoryNameCount(displays, ruleName) > 1) {
+                addIssue(
+                    result, CompatibilityReason::AmbiguousOutput,
+                    QStringLiteral("monitor da regra %1 ambíguo: %2").arg(rule.windowId, ruleName));
+            } else if (!inventoryHasRuleOutput(displays, ruleSerial, ruleName)) {
+                addIssue(result, CompatibilityReason::MissingRuleOutput,
+                         QStringLiteral("monitor da regra %1 ausente: %2")
+                             .arg(rule.windowId, ruleSerial.isEmpty() ? ruleName : ruleSerial));
+            } else {
+                const QString& ruleOutput = ruleSerial.isEmpty() ? ruleName : ruleSerial;
+                bool inTopology = false;
+                for (const DisplaySnapshot& snapshot : expected) {
+                    if (!ruleSerial.isEmpty()) {
+                        if (snapshot.serialNumber == ruleSerial) {
+                            inTopology = true;
+                            break;
+                        }
+                    } else if (snapshot.name == ruleName) {
+                        inTopology = true;
+                        break;
+                    }
+                }
+                if (!inTopology) {
+                    addIssue(
+                        result, CompatibilityReason::RuleWithoutOutput,
+                        QStringLiteral("regra %1 referencia saída %2 fora da topologia do perfil")
+                            .arg(rule.windowId, ruleOutput));
+                }
+            }
+        } else {
+            addIssue(result, CompatibilityReason::RuleWithoutOutput,
+                     QStringLiteral("regra %1 sem saída identificável").arg(rule.windowId));
         }
+
         if (rule.desktop < -1 || rule.desktop >= desktopCount) {
             addIssue(result, CompatibilityReason::DesktopOutOfRange,
                      QStringLiteral("desktop %1 fora do intervalo (0..%2)")
