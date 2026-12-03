@@ -1,4 +1,5 @@
 #include "application/layout_compatibility.h"
+#include "domain/display_snapshot.h"
 #include "domain/layout_profile.h"
 #include "domain/ports/window_manager_backend.h"
 
@@ -39,7 +40,8 @@ LayoutProfile laptopProfile() {
                          .height = 1080,
                          .scalePercent = 125,
                          .isDefault = true,
-                         .rules = {appRule()}};
+                         .rules = {appRule()},
+                         .displays = {}};
 }
 
 } // namespace
@@ -61,8 +63,9 @@ class LayoutCompatibilityTest final : public QObject {
     void incompatibleProfileNeverSucceeds();
     void ruleWithMissingMonitorIsExplicit();
     void profileWithoutRulesIsNeverCompatible();
+    void profileDisplaysStoreMultipleSnapshots();
+    void legacyScalarProfileNormalizesToSingleSnapshot();
 };
-
 void LayoutCompatibilityTest::compatibleProfileIsAccepted() {
     const LayoutCompatibilityResult result =
         LayoutCompatibility::check(laptopProfile(), {laptopDisplay()}, 2);
@@ -235,6 +238,51 @@ void LayoutCompatibilityTest::profileWithoutRulesIsNeverCompatible() {
         LayoutCompatibility::check(profile, {laptopDisplay()}, 2);
     QVERIFY(!result.compatible);
     QVERIFY(result.hasReason(CompatibilityReason::NoRules));
+}
+
+void LayoutCompatibilityTest::profileDisplaysStoreMultipleSnapshots() {
+    LayoutProfile profile = laptopProfile();
+    DisplaySnapshot primary;
+    primary.name = QStringLiteral("eDP-1");
+    primary.serialNumber = QStringLiteral("serial-1");
+    primary.width = 1920;
+    primary.height = 1080;
+    primary.scalePercent = 125;
+    primary.logicalOriginX = 0;
+    primary.logicalOriginY = 0;
+    primary.hasLogicalOrigin = true;
+
+    DisplaySnapshot secondary;
+    secondary.name = QStringLiteral("HDMI-1");
+    secondary.serialNumber = QStringLiteral("serial-2");
+    secondary.width = 2560;
+    secondary.height = 1440;
+    secondary.scalePercent = 100;
+    secondary.logicalOriginX = 1920;
+    secondary.logicalOriginY = 0;
+    secondary.hasLogicalOrigin = true;
+
+    profile.displays = {primary, secondary};
+
+    QCOMPARE(profile.displays.size(), 2);
+    QCOMPARE(profile.displays.at(0).name, QStringLiteral("eDP-1"));
+    QCOMPARE(profile.displays.at(1).serialNumber, QStringLiteral("serial-2"));
+    QCOMPARE(profile.displays.at(1).logicalOriginX, 1920);
+    QVERIFY(profile.displays.at(1).hasLogicalOrigin);
+}
+
+void LayoutCompatibilityTest::legacyScalarProfileNormalizesToSingleSnapshot() {
+    LayoutProfile profile = laptopProfile();
+    profile.displays.clear();
+
+    const DisplaySnapshot snapshot = legacyDisplaySnapshot(profile);
+
+    QCOMPARE(snapshot.name, profile.outputKey);
+    QCOMPARE(snapshot.serialNumber, profile.outputSerial);
+    QCOMPARE(snapshot.width, profile.width);
+    QCOMPARE(snapshot.height, profile.height);
+    QCOMPARE(snapshot.scalePercent, profile.scalePercent);
+    QVERIFY(!snapshot.hasLogicalOrigin);
 }
 
 QTEST_MAIN(LayoutCompatibilityTest)
