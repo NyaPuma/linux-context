@@ -1,39 +1,39 @@
-# Capturas de validação visual
+# Visual validation screenshots
 
-Conjunto actual de capturas da interface, recolhido em **2026-12-02** numa sessão
-**Plasma Wayland real** (`WAYLAND_DISPLAY=wayland-1`, 1920x1080, escala 1) com o binário
-`build/dev/bin/linux-context` da árvore `main` após a Fase 14.
+This is the current set of UI screenshots, taken on **2026-12-02** in a
+**real Plasma Wayland session** (`WAYLAND_DISPLAY=wayland-1`, 1920x1080, scale 1) using the
+`build/dev/bin/linux-context` binary from the `main` tree after Phase 14.
 
-Todas as capturas anteriores deste directório foram removidas e substituídas por este
-conjunto. Referências a nomes antigos (`p3-*`, `p5-*`, `p7-*`, `p9-*`, `p10t9-*`,
-`p32*`, `phase13-*`, `task2-*`, `task5-*`, `dark-*`, `light-*`) noutros documentos são
-históricas e apontam para ficheiros que já não existem aqui.
+All previous screenshots in this folder were removed and replaced with this set.
+References to old names (`p3-*`, `p5-*`, `p7-*`, `p9-*`, `p10t9-*`, `p32*`, `phase13-*`,
+`task2-*`, `task5-*`, `dark-*`, `light-*`) in other documents are historical and point to files
+that are no longer here.
 
-| Ficheiro | Página / estado verificado |
+| File | Page / state shown |
 |---|---|
-| `01-visao-geral.png` | Visão geral: estado vazio de favoritos/contextos e compositor `kwin-wayland pronto`. |
-| `02-contextos.png` | Contextos: lista com um contexto sem descrição, pesquisa, filtros e acção «Novo contexto». |
-| `03-contexto-resumo.png` | Subpágina Resumo do contexto: nome, descrição, etiquetas e configuração. |
-| `04-contexto-aplicacoes.png` | Subpágina Aplicações do contexto: acções, pesquisa e estado vazio. |
-| `05-contexto-disposicao.png` | Subpágina Disposição: perfis, regras de utilizador e estado vazio. |
-| `06-contexto-automatizacoes.png` | Subpágina Automatizações: grupos de gatilho, variáveis e condições. |
-| `07-plugins.png` | Plugins: estado vazio com indicação de manifestos ausentes. |
-| `08-preferencias.png` | Preferências: aparência, acções/atalhos e atalhos globais. |
+| `01-visao-geral.png` | Overview: empty state for favorites/contexts and a `kwin-wayland` compositor marked as ready. |
+| `02-contextos.png` | Contexts: list with one context that has no description, plus search, filters, and the “New context” action. |
+| `03-contexto-resumo.png` | Context summary subpage: name, description, tags, and settings. |
+| `04-contexto-aplicacoes.png` | Context applications subpage: actions, search, and an empty state. |
+| `05-contexto-disposicao.png` | Layout subpage: profiles, user rules, and an empty state. |
+| `06-contexto-automatizacoes.png` | Automations subpage: trigger groups, variables, and conditions. |
+| `07-plugins.png` | Plugins: empty state showing that no manifests were found. |
+| `08-preferencias.png` | Preferences: appearance, actions/shortcuts, and global shortcuts. |
 
-## Como foram obtidas
+## How these were taken
 
-`grim` falha nesta sessão com `compositor doesn't support the screen capture protocol`.
-As capturas foram obtidas com `spectacle -b -n -o docs/screenshots/<nome>.png` (ecrã
-completo, 1920x1080). A navegação entre páginas foi feita pela árvore AT-SPI
-(`pyatspi`, com `QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1`) usando as acções dos botões da
-barra lateral e do menu «Acções rápidas»; não houve montagem ou simulação de interface.
+`grim` fails in this session with `compositor doesn't support the screen capture protocol`.
+The screenshots were taken with `spectacle -b -n -o docs/screenshots/<name>.png` (full screen,
+1920x1080). Navigation between pages was done through the AT-SPI tree
+(`pyatspi`, with `QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1`) by using the actions on the sidebar buttons
+and the “Quick actions” menu. The UI was not mocked up or stitched together.
 
-Para repetir:
+To reproduce:
 
 ```sh
 cmake --build --preset dev
 QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1 ./build/dev/bin/linux-context
 ```
 
-Tema actual: `System`/escuro. Não foram capturadas variantes de tema claro, escala
-150 % nem diálogos nesta substituição.
+Current theme: `System`/dark. This replacement did not capture light-theme variants, 150% scaling,
+or dialogs.

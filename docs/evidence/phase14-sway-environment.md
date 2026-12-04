@@ -1,4 +1,4 @@
-# Phase 14 — Sway Environment Audit
+# Phase 14 — Sway environment audit
 
 Date: 2026-12-02
 Worktree: `/home/puma/.local/share/opencode/worktree/c6eb2c/phase14-sway-backend`
@@ -24,7 +24,7 @@ sway not installed
 swaymsg unavailable
 ```
 
-Result: **no real Sway session in this environment** (`SWAYSOCK` unset, `sway`/`swaymsg` not installed). Any Sway IPC write/capture/restore behavior remains `unverified` in production here; the fake IPC server used by tests is never real compositor proof.
+Result: **no real Sway session in this environment** (`SWAYSOCK` is unset, and `sway`/`swaymsg` are not installed). Any Sway IPC write/capture/restore behavior remains `unverified` in production here; the fake IPC server used by tests is never real compositor proof.
 
 ## Official Sway IPC references consulted
 
@@ -40,7 +40,7 @@ Messages/replies are: `<magic-string> <payload-length> <payload-type> <payload>`
 - `<magic-string>`: `i3-ipc`
 - `<payload-length>`: 32-bit integer, native byte order
 - `<payload-type>`: 32-bit integer, native byte order
-- Reply payload is valid serialized JSON.
+- The reply payload is valid serialized JSON.
 
 Socket discovery: `SWAYSOCK` (and `I3SOCK` for i3 compatibility), or `sway --get-socketpath`.
 
@@ -49,18 +49,18 @@ Socket discovery: `SWAYSOCK` (and `I3SOCK` for i3 compatibility), or `sway --get
 | Type | Name | Purpose |
 |---:|---|---|
 | 0 | `RUN_COMMAND` | Runs the payload as sway commands |
-| 1 | `GET_WORKSPACES` | Get the list of current workspaces |
-| 3 | `GET_OUTPUTS` | Get the list of current outputs |
-| 4 | `GET_TREE` | Get the node layout tree |
-| 7 | `GET_VERSION` | Get the version of sway that owns the IPC socket |
+| 1 | `GET_WORKSPACES` | Gets the list of current workspaces |
+| 3 | `GET_OUTPUTS` | Gets the list of current outputs |
+| 4 | `GET_TREE` | Gets the node layout tree |
+| 7 | `GET_VERSION` | Gets the version of sway that owns the IPC socket |
 
 ### `RUN_COMMAND` (type 0)
 
 - Request payload: sway command(s) as text.
-- Reply: JSON array, one object per parsed command.
-- Each object has `success` (boolean). On failure it may include `error` (human-readable) and `parse_error` (boolean; true when command unknown/unparseable).
+- Reply: a JSON array with one object per parsed command.
+- Each object has `success` (boolean). On failure it may include `error` (human-readable) and `parse_error` (boolean; true when the command is unknown or cannot be parsed).
 
-Example from docs:
+Example from the docs:
 
 ```json
 [
@@ -71,23 +71,23 @@ Example from docs:
 
 ### `GET_WORKSPACES` (type 1)
 
-Reply array objects include: `num` (integer, -1 for non-numeric names), `name`, `visible`, `focused` (focused by default seat `seat0`), `urgent`, `rect` (`x`,`y`,`width`,`height`), `output`.
+Reply array objects include: `num` (integer, -1 for non-numeric names), `name`, `visible`, `focused` (focused by the default seat `seat0`), `urgent`, `rect` (`x`,`y`,`width`,`height`), `output`.
 
 ### `GET_OUTPUTS` (type 3)
 
-Reply array objects include: `name` (DRM connector name), `make`, `model`, `serial`, `active`, `power` (`dpms` deprecated), `primary` (false for i3 compat), `scale`, `subpixel_hinting`, `transform`, `current_workspace`, `modes` (`width`,`height`,`refresh`), `current_mode`, `rect`, `hdr`.
+Reply array objects include: `name` (DRM connector name), `make`, `model`, `serial`, `active`, `power` (`dpms` is deprecated), `primary` (false for i3 compatibility), `scale`, `subpixel_hinting`, `transform`, `current_workspace`, `modes` (`width`,`height`,`refresh`), `current_mode`, `rect`, `hdr`.
 
 ### `GET_TREE` (type 4)
 
-Reply is a node tree. Relevant node properties include: `id`, `name`, `type` (`root|output|workspace|con|floating_con`), `layout`, `rect`, `focused`, `focus` (child IDs in focus order), `nodes`, `floating_nodes`, `app_id` (xdg-shell), `pid`, `visible`, `shell` (`xdg_shell|xwayland`), `window_properties` (xwayland: `title/class/instance/window_role/window_type/transient_for`), `fullscreen_mode`, `floating`, `sticky`, `marks`.
+The reply is a node tree. Relevant node properties include: `id`, `name`, `type` (`root|output|workspace|con|floating_con`), `layout`, `rect`, `focused`, `focus` (child IDs in focus order), `nodes`, `floating_nodes`, `app_id` (xdg-shell), `pid`, `visible`, `shell` (`xdg_shell|xwayland`), `window_properties` (xwayland: `title/class/instance/window_role/window_type/transient_for`), `fullscreen_mode`, `floating`, `sticky`, `marks`.
 
 ### `GET_VERSION` (type 7)
 
-Reply object includes: `major`, `minor`, `patch`, `human_readable`, `loaded_config_file_name`. Useful for capability/compatibility checks; must be treated as untrusted data from a local socket.
+The reply object includes: `major`, `minor`, `patch`, `human_readable`, `loaded_config_file_name`. This is useful for capability/compatibility checks, but it must be treated as untrusted data from a local socket.
 
 ## Notes for implementation
 
 - Validate all IPC JSON and socket data as untrusted input.
-- `RUN_COMMAND` success is per command; callers must inspect every element, not only transport success.
+- `RUN_COMMAND` success is reported per command; callers must inspect every element, not only transport success.
 - Output/workspace/window identity and geometry fields come from compositor state; no production capability should be announced without real-session verification.
-- This audit records documentation and local environment only; it does not prove Sway backend behavior.
+- This audit records documentation and the local environment only; it does not prove Sway backend behavior.

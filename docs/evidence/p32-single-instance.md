@@ -1,29 +1,29 @@
-# Evidência live — instância única, `Raise()` e descarrego do script
+# Live evidence — single instance, `Raise()`, and script unload
 
-- Data/hora: 2026-11-27 17:27 UTC.
-- Sessão: Plasma Wayland nativo (`XDG_SESSION_TYPE=wayland`, `WAYLAND_DISPLAY=wayland-1`),
+- Date/time: 2026-11-27 17:27 UTC.
+- Session: native Plasma Wayland (`XDG_SESSION_TYPE=wayland`, `WAYLAND_DISPLAY=wayland-1`),
   `kwin_wayland --version` → `kwin 6.8.3`.
-- Binário: `build/dev/bin/linux-context` deste worktree, branch `phase32-real-validation`.
-- Isolamento: `XDG_DATA_HOME`, `XDG_CONFIG_HOME`, `XDG_STATE_HOME` e `XDG_CACHE_HOME` apontados
-  para `/tmp/opencode/lc-single-evidence/`. Nenhum dado ou configuração do utilizador foi alterado.
-- Grau: `actual compositor verification` (sessão live real). A emissão de `raiseRequested` e o
-  handler QML são cobertos por `unit-tested`; esta captura não instrumenta o QML.
+- Binary: `build/dev/bin/linux-context` from this worktree, branch `phase32-real-validation`.
+- Isolation: `XDG_DATA_HOME`, `XDG_CONFIG_HOME`, `XDG_STATE_HOME`, and `XDG_CACHE_HOME` pointed to
+  `/tmp/opencode/lc-single-evidence/`. No user data or configuration was changed.
+- Level: `actual compositor verification` (real live session). `raiseRequested` emission and the
+  QML handler are covered by `unit-tested`; this capture does not instrument QML.
 
-## 1. Registo do guard e da interface
+## 1. Guard and interface registration
 
 ```text
 $ busctl --user list | grep -i linuxcontext
 org.linuxcontext.Agent  47170 linux-context puma :1.863 user@1000.service -       -
 org.linuxcontext.App    47170 linux-context puma :1.863 user@1000.service -       -
 
-$ busctl --user status org.linuxcontext.App   (extracto)
+$ busctl --user status org.linuxcontext.App   (extract)
 PID=47170
 UID=1000
 Comm=linux-context
 Exe=/home/puma/.local/share/opencode/worktree/c6eb2c/phase32-real-validation/build/dev/bin/linux-context
 UniqueName=:1.863
 
-$ busctl --user status org.linuxcontext.Agent   (extracto)
+$ busctl --user status org.linuxcontext.Agent   (extract)
 PID=47170
 UID=1000
 Comm=linux-context
@@ -45,10 +45,10 @@ org.linuxcontext.App1               interface -         -            -
 .Raise                              method    -         -            -
 ```
 
-Ambos os nomes pertencem ao mesmo PID/ligação: a primeira instância registou o agente **depois** de
-exclusivar `org.linuxcontext.App`.
+Both names belong to the same PID/connection: the first instance registered the agent **after**
+taking `org.linuxcontext.App` exclusively.
 
-## 2. Segunda instância e `Raise()`
+## 2. Second instance and `Raise()`
 
 ```text
 $ env XDG_DATA_HOME=... build/dev/bin/linux-context
@@ -56,26 +56,27 @@ exit=0
 $ cat second.log
 (empty)
 
-$ busctl --user status org.linuxcontext.App   (extracto)
+$ busctl --user status org.linuxcontext.App   (extract)
 PID=47170
 UniqueName=:1.863
 
-$ busctl --user status org.linuxcontext.Agent  (extracto)
+$ busctl --user status org.linuxcontext.Agent  (extract)
 PID=47170
 UniqueName=:1.863
 
 $ busctl --user call org.linuxcontext.App /linuxcontext/app org.linuxcontext.App1 Raise
-(sem saída; exit 0)
+(no output; exit 0)
 ```
 
-A segunda instância saiu com código 0, sem log e sem alterar os donos dos serviços: não registou um
-novo `org.linuxcontext.Agent` nem mostrou «Backend indisponível». `Raise()` foi aceite pelo
-barramento. A mudança de janela activa **não** é afirmada (política de foco do KWin; ADR-0007 §1.4).
+The second instance exited with code 0, with no log and without changing the service owners: it
+did not register a new `org.linuxcontext.Agent` and it did not show “Backend unavailable”.
+`Raise()` was accepted by the bus. The active window change is **not** claimed (KWin focus policy;
+ADR-0007 §1.4).
 
-## 3. Shutdown limpo e descarrego pelo caminho carregado
+## 3. Clean shutdown and unload through the loaded path
 
-`dbus-monitor --session "type=method_call,member='unloadScript'"` foi iniciado antes de fechar a
-janela da aplicação com `Alt+F4` (encerramento graceful, `aboutToQuit`):
+`dbus-monitor --session "type=method_call,member='unloadScript'"` was started before closing the
+app window with `Alt+F4` (graceful shutdown, `aboutToQuit`):
 
 ```text
 method call time=1795800452.879192 sender=:1.873 -> destination=:1.6 serial=8 path=/Scripting; interface=org.kde.kwin.Scripting; member=unloadScript
@@ -97,15 +98,16 @@ $ cat first.log
 (empty)
 ```
 
-A ligação da aplicação (`:1.863`) descarregou **apenas** o caminho completo que ela própria
-carregou. O `unloadScript` de `/tmp/kwin-mcp-script-*/script.js` veio de outra ligação (`:1.873`),
-do harness kwin-mcp, e não foi provocado pela aplicação. O nome curto `linux-context` nunca aparece
-como argumento de `unloadScript`.
+The app's connection (`:1.863`) unloaded **only** the full path it had loaded itself. The
+`unloadScript` for `/tmp/kwin-mcp-script-*/script.js` came from another connection (`:1.873`), from
+the kwin-mcp harness, and was not caused by the app. The short name `linux-context` never appears
+as an `unloadScript` argument.
 
-## Limitações desta captura
+## Limits of this capture
 
-- Não foi exercitado um chamador com UID estrangeiro real; `Raise()` não verifica UID por decisão
-  explícita (ADR-0007 §1.6): o efeito é apenas `show`/`raise` da própria janela.
-- `SIGTERM`/crash não foi repetido aqui; o script pode ficar carregado nesses caminhos, como
-  documentado em ADR-0007 e `docs/SECURITY_AUDIT.md`.
-- A confirmação do handler QML e do sinal `raiseRequested` vem dos testes C++, não desta transcrição.
+- No real foreign-UID caller was exercised; `Raise()` does not check UID by explicit decision
+  (ADR-0007 §1.6): the effect is only `show`/`raise` of the app's own window.
+- `SIGTERM`/crash was not repeated here; the script may stay loaded in those paths, as documented
+  in ADR-0007 and `docs/SECURITY_AUDIT.md`.
+- Confirmation of the QML handler and the `raiseRequested` signal comes from the C++ tests, not
+  from this transcript.
