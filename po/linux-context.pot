@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: linux-context 0.1.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 14:43+0000\n"
+"POT-Creation-Date: 2026-12-04 15:42+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -168,7 +168,7 @@ msgstr ""
 #: src/qml/components/AutomationIdentificationSection.qml:33
 #: src/qml/pages/AutomationsPage.qml:41 src/qml/pages/LaunchActionsPage.qml:41
 #: src/qml/pages/LaunchEditor.qml:123 src/qml/pages/WindowLayoutPage.qml:41
-msgid "Context seleccionado"
+msgid "Selected context"
 msgstr ""
 
 #: src/qml/components/AutomationIdentificationSection.qml:58
@@ -972,7 +972,7 @@ msgid "Backend failure"
 msgstr ""
 
 #: src/qml/pages/ContextOverviewPage.qml:51
-msgid "Identidade, estado e configuration do context seleccionado"
+msgid "Identity, status, and settings for the selected context"
 msgstr ""
 
 #: src/qml/pages/ContextOverviewPage.qml:119
@@ -1033,7 +1033,8 @@ msgid "Window layout"
 msgstr ""
 
 #: src/qml/pages/ContextOverviewPage.qml:278
-msgid "None context seleccionado"
+#: src/qml/pages/WindowLayoutPage.qml:42
+msgid "No context selected"
 msgstr ""
 
 #: src/qml/pages/ContextOverviewPage.qml:279
@@ -1166,11 +1167,11 @@ msgstr ""
 
 #: src/qml/pages/ContextsPage.qml:372 src/qml/pages/ContextsPage.qml:377
 #: src/qml/pages/ContextsPage.qml:382
-msgid "None context corresponde aos filtros."
+msgid "No context matches the current filters."
 msgstr ""
 
 #: src/qml/pages/ContextsPage.qml:373
-msgid "None context corresponde à pesquisa."
+msgid "No context matches the search."
 msgstr ""
 
 #: src/qml/pages/ContextsPage.qml:374 src/qml/pages/OverviewPage.qml:204
@@ -1182,7 +1183,7 @@ msgid "There are no favorite contexts."
 msgstr ""
 
 #: src/qml/pages/ContextsPage.qml:381
-msgid "None context corresponde à etiqueta."
+msgid "No context matches the tag."
 msgstr ""
 
 #: src/qml/pages/ContextsPage.qml:386
@@ -1695,8 +1696,4 @@ msgstr ""
 
 #: src/qml/pages/Preferences.qml:216
 msgid "No global shortcut to clear"
-msgstr ""
-
-#: src/qml/pages/WindowLayoutPage.qml:42
-msgid "No context selected"
 msgstr ""
