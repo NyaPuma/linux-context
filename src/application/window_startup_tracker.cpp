@@ -31,15 +31,20 @@ void upsertWindow(QList<WindowInfo>& windows, const WindowInfo& info) {
         leaf = selector.desktopFileName;
     }
     if (leaf.isEmpty()) {
+        leaf = selector.resourceClass;
+    }
+    if (leaf.isEmpty()) {
         leaf = selector.legacyWindowId;
     }
     if (leaf.isEmpty()) {
         leaf = QString::number(index);
     }
-    if (selector.desktopFileName.isEmpty() || selector.desktopFileName == leaf) {
+    const QString appIdentity =
+        !selector.desktopFileName.isEmpty() ? selector.desktopFileName : selector.resourceClass;
+    if (appIdentity.isEmpty() || appIdentity == leaf) {
         return leaf;
     }
-    return QStringLiteral("%1 (%2)").arg(selector.desktopFileName, leaf);
+    return QStringLiteral("%1 (%2)").arg(appIdentity, leaf);
 }
 
 } // namespace

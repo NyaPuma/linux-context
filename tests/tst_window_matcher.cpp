@@ -62,6 +62,12 @@ class WindowMatcherTest final : public QObject {
     void userRuleWithTwoCandidatesIsNotPromoted();
     void legacyExactSurvivesUserRules();
     void weakAndProbableAreNeverPromotedByUserRules();
+    void resourceClassFallbackIdentityTripleScoresHigh();
+    void resourceClassFallbackNormalizedTitleScoresHigh();
+    void resourceClassFallbackRejectedWhenDesktopFileNamesConflict();
+    void isolatedResourceClassNeverScoresHigh();
+    void resourceClassFallbackAppPresentAvoidsMissingApplication();
+    void resourceClassFallbackAmbiguityRemainsFailClosed();
 };
 
 void WindowMatcherTest::legacyWindowIdWinsExactly() {
@@ -678,6 +684,117 @@ void WindowMatcherTest::weakAndProbableAreNeverPromotedByUserRules() {
     QVERIFY(!matches.at(1).reason.contains(QStringLiteral("user-rule")));
     QCOMPARE(matches.at(2).confidence, MatchConfidence::High);
     QCOMPARE(matches.at(2).matchedWindowId, QStringLiteral("w-rule"));
+}
+
+void WindowMatcherTest::resourceClassFallbackIdentityTripleScoresHigh() {
+    WindowSelector selector;
+    selector.resourceClass = QStringLiteral("org.gnome.Calculator");
+    selector.windowRole = QStringLiteral("main-window");
+    selector.resourceName = QStringLiteral("gnome-calculator");
+
+    WindowInfo window;
+    window.id = QStringLiteral("w1");
+    window.resourceClass = QStringLiteral("org.gnome.Calculator");
+    window.resourceName = QStringLiteral("gnome-calculator");
+    window.windowRole = QStringLiteral("main-window");
+    window.title = QStringLiteral("Calculator");
+
+    const QList<WindowMatch> matches = WindowMatcher::match({selector}, {window});
+    QCOMPARE(matches.size(), 1);
+    QCOMPARE(matches.at(0).confidence, MatchConfidence::High);
+    QCOMPARE(matches.at(0).matchedWindowId, QStringLiteral("w1"));
+}
+
+void WindowMatcherTest::resourceClassFallbackNormalizedTitleScoresHigh() {
+    WindowSelector selector;
+    selector.resourceClass = QStringLiteral("org.gnome.TextEditor");
+    selector.normalizedTitle = normalizeTitle(QStringLiteral("Unsaved Document 1"));
+
+    WindowInfo target;
+    target.id = QStringLiteral("w-target");
+    target.resourceClass = QStringLiteral("org.gnome.TextEditor");
+    target.title = QStringLiteral("Unsaved Document 1");
+    WindowInfo otherApp;
+    otherApp.id = QStringLiteral("w-other");
+    otherApp.resourceClass = QStringLiteral("org.gnome.Calculator");
+    otherApp.title = QStringLiteral("Unsaved Document 1");
+
+    const QList<WindowMatch> matches = WindowMatcher::match({selector}, {target, otherApp});
+    QCOMPARE(matches.size(), 1);
+    QCOMPARE(matches.at(0).confidence, MatchConfidence::High);
+    QCOMPARE(matches.at(0).matchedWindowId, QStringLiteral("w-target"));
+}
+
+void WindowMatcherTest::resourceClassFallbackRejectedWhenDesktopFileNamesConflict() {
+    WindowSelector selector = makeSelector(QStringLiteral("org.kde.kate"));
+    selector.resourceClass = QStringLiteral("shared-class");
+    selector.windowRole = QStringLiteral("mainwindow");
+    selector.resourceName = QStringLiteral("shared-class");
+
+    WindowInfo window = makeWindow(QStringLiteral("w1"), QStringLiteral("org.gnome.gedit"));
+    window.resourceClass = QStringLiteral("shared-class");
+    window.resourceName = QStringLiteral("shared-class");
+    window.windowRole = QStringLiteral("mainwindow");
+
+    const QList<WindowMatch> matches = WindowMatcher::match({selector}, {window});
+    QCOMPARE(matches.size(), 1);
+    QVERIFY(matches.at(0).confidence != MatchConfidence::High);
+    QVERIFY(matches.at(0).confidence != MatchConfidence::Exact);
+}
+
+void WindowMatcherTest::isolatedResourceClassNeverScoresHigh() {
+    WindowSelector selector;
+    selector.resourceClass = QStringLiteral("org.gnome.Calculator");
+
+    WindowInfo window;
+    window.id = QStringLiteral("w1");
+    window.resourceClass = QStringLiteral("org.gnome.Calculator");
+    window.title = QStringLiteral("Calculator");
+
+    const QList<WindowMatch> matches = WindowMatcher::match({selector}, {window});
+    QCOMPARE(matches.size(), 1);
+    QVERIFY(matches.at(0).confidence != MatchConfidence::High);
+    QVERIFY(matches.at(0).confidence != MatchConfidence::Exact);
+}
+
+void WindowMatcherTest::resourceClassFallbackAppPresentAvoidsMissingApplication() {
+    WindowSelector selector;
+    selector.resourceClass = QStringLiteral("org.gnome.Nautilus");
+    selector.normalizedTitle = normalizeTitle(QStringLiteral("Nonexistent window title"));
+
+    WindowInfo present;
+    present.id = QStringLiteral("w1");
+    present.resourceClass = QStringLiteral("org.gnome.Nautilus");
+    present.windowRole = QStringLiteral("main");
+    present.title = QStringLiteral("Files");
+
+    const QList<WindowMatch> matches = WindowMatcher::match({selector}, {present});
+    QCOMPARE(matches.size(), 1);
+    QVERIFY(matches.at(0).reason != QStringLiteral("missing-application"));
+    QVERIFY(matches.at(0).confidence != MatchConfidence::High);
+    QVERIFY(matches.at(0).confidence != MatchConfidence::Exact);
+}
+
+void WindowMatcherTest::resourceClassFallbackAmbiguityRemainsFailClosed() {
+    WindowSelector selector;
+    selector.resourceClass = QStringLiteral("org.gnome.Calculator");
+    selector.windowRole = QStringLiteral("main");
+    selector.resourceName = QStringLiteral("gnome-calculator");
+
+    WindowInfo w1;
+    w1.id = QStringLiteral("w1");
+    w1.resourceClass = QStringLiteral("org.gnome.Calculator");
+    w1.windowRole = QStringLiteral("main");
+    w1.resourceName = QStringLiteral("gnome-calculator");
+    WindowInfo w2;
+    w2.id = QStringLiteral("w2");
+    w2.resourceClass = QStringLiteral("org.gnome.Calculator");
+    w2.windowRole = QStringLiteral("main");
+    w2.resourceName = QStringLiteral("gnome-calculator");
+
+    const QList<WindowMatch> matches = WindowMatcher::match({selector}, {w1, w2});
+    QCOMPARE(matches.size(), 1);
+    QCOMPARE(matches.at(0).reason, QStringLiteral("ambiguous"));
 }
 
 QTEST_APPLESS_MAIN(WindowMatcherTest)
