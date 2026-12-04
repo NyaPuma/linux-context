@@ -1,107 +1,69 @@
-# Design — Fase 4: layouts e regras
+# Design — Phase 4: layouts and rules
 
-- Data: 2026-11-27
-- Estado: aceite (utilizador delegou decisões; "continua para a fase 4")
-- Relacionado: ADR-0004, ADR-0005, ADR-0006, ADR-0007, `docs/ROADMAP.md` Fase 4
+- Date: 2026-11-27
+- Status: accepted (the user delegated the decisions; "keep going to phase 4")
+- Related: ADR-0004, ADR-0005, ADR-0006, ADR-0007, `docs/ROADMAP.md` Phase 4
 
-## Intenção
+## Goal
 
-A Fase 3.2 validou o restauro real e Quando há selectores. Falta tornar os layouts configuráveis
-pelo utilizador: editar regras capturadas, guardar perfis por monitor/resolução, definir regras
-explícitas de correspondência, mapear janelas para áreas de trabalho virtuais e detectar layouts
-incompatíveis antes de mover qualquer janela.
+Phase 3.2 validated real restore and the selectors it depends on. What is still missing is making layouts configurable by the user: editing captured rules, saving profiles per monitor/resolution, defining explicit matching rules, mapping windows to virtual desktops, and detecting incompatible layouts before moving any window.
 
-## Objectivos
+## Goals
 
-- Editor visual baseado em formulário (não canvas) para regras de janela: aplicação, classe, papel,
-  título normalizado, monitor, desktop e geometria.
-- Perfis nomeados por identidade de saída (`outputName`/`outputSerial`) e resolução.
-- Regras do utilizador com critérios explícitos, validadas e com confiança alta apenas quando
-  os critérios são inequívocos.
-- Verificação de compatibilidade com o ambiente actual; falha explícita e modo de recuperação
-  sem mover janelas não relacionadas.
-- Persistência SQLite versionada e exportação versionada, sem perda de layouts antigos.
+- A form-based visual editor (not a canvas) for window rules: app, class, role, normalized title, monitor, desktop, and geometry.
+- Named profiles by output identity (`outputName`/`outputSerial`) and resolution.
+- User rules with explicit criteria, validated, and given high confidence only when the criteria are unambiguous.
+- Compatibility check against the current environment; an explicit failure and a recovery mode that does not move unrelated windows.
+- Versioned SQLite persistence and versioned export, with no loss of old layouts.
 
-## Não objectivos
+## Non-goals
 
-- Arrastar janelas num canvas, backends GNOME/Sway/Hyprland, execução de plugins.
-- Afirmar suporte a dois monitores físicos ou escala mista sem evidência real.
-- Reformular outras páginas da interface.
+- Dragging windows on a canvas, GNOME/Sway/Hyprland backends, or executed plugins.
+- Claiming support for two physical monitors or mixed scaling without real evidence.
+- Redesigning other UI pages.
 
-## Abordagens
+## Approaches
 
-| Opção | Vantagem | Decisão |
+| Option | Advantage | Decision |
 |---|---|---|
-| Canvas drag-and-drop | Intuitivo | Rejeitado: Wayland impede manipulação arbitrária; reformulação ampla |
-| Formulário estruturado + perfis + regras | Reutiliza captura/restauro, testável, QML simples | **Escolhida** |
-| Edição JSON apenas | Mínimo código | Rejeitado: não é visual nem acessível |
+| Drag-and-drop canvas | Intuitive | Rejected: Wayland blocks arbitrary window control; large redesign |
+| Structured form + profiles + rules | Reuses capture/restore, testable, simple QML | **Chosen** |
+| JSON-only editing | Minimal code | Rejected: not visual and not accessible |
 
-## Decisões de arquitectura
+## Architecture decisions
 
-### 1. Modelo
+### 1. Model
 
-- Decisão do builder-check Q1: `LayoutProfile {id, workspaceId, name, outputKey, outputSerial,
-  width, height, scalePercent, isDefault, rules}` pertence ao **workspace**, não à linha volátil
-  de `window_layouts`. Uma recaptura actualiza o perfil da saída corrente e nunca apaga os outros.
-  `window_layouts` mantém-se para o legado e para a captura bruta; o restauro legado continua intacto.
-- Decisão do builder-check Q2: `LayoutProfile.rules` é uma `QList<WindowRule>` (geometria + selector);
-  `UserMatchRule` é uma fonte de arestas independente com `workspaceId`, comparada por igualdade
-  exacta (sem wildcards/regex). `WindowSelector.userRuleId` é apenas uma etiqueta opcional que
-  associa uma regra capturada a uma regra do utilizador; não substitui o scoring automático.
-- Decisão do builder-check Q5: identidade canónica da saída = `serialNumber` não vazio → `outputName`
-  → índice apenas como último recurso legado. `scalePercent = round(devicePixelRatio * 100)`;
-  a coluna é INTEGER. Resolução/escala são metadados de compatibilidade, não chave primária.
+- Builder-check decision Q1: `LayoutProfile {id, workspaceId, name, outputKey, outputSerial, width, height, scalePercent, isDefault, rules}` belongs to the **workspace**, not to the volatile `window_layouts` row. A new capture updates the profile for the current output and never deletes the others. `window_layouts` stays in place for legacy data and raw capture; the legacy restore path stays intact.
+- Builder-check decision Q2: `LayoutProfile.rules` is a `QList<WindowRule>` (geometry + selector); `UserMatchRule` is a separate source of edges with `workspaceId`, compared by exact equality (no wildcards/regex). `WindowSelector.userRuleId` is only an optional label that links a captured rule to a user rule; it does not replace automatic scoring.
+- Builder-check decision Q5: canonical output identity = non-empty `serialNumber` → `outputName` → index only as a last legacy fallback. `scalePercent = round(devicePixelRatio * 100)`; the column is INTEGER. Resolution/scale are compatibility metadata, not the primary key.
 
-### 2. Correspondência com regras do utilizador
+### 2. Matching with user rules
 
-`WindowMatcher::match(selectors, windows, QList<UserMatchRule> userRules = {})` mantém o contrato
-existente (quando a lista vem vazia). Uma regra activa com `desktopFileName` ou `resourceClass` mais
-`windowRole`/`normalizedTitle` inequívocos produz uma aresta `High` com motivo `user-rule`; o
-`userRuleId` do selector é apenas ecoado na reason para rastreabilidade. Regras desactivadas,
-incompletas ou com múltiplos candidatos não produzem aresta; nunca se usa `Weak`/`Probable` para
-mover. O legado `legacyWindowId` mantém prioridade `Exact`. Decisão: igualdade exacta, não padrões —
-critérios explícitos são a garantia de segurança.
+`WindowMatcher::match(selectors, windows, QList<UserMatchRule> userRules = {})` keeps the existing contract (when the list is empty). An active rule with `desktopFileName` or `resourceClass` plus an unambiguous `windowRole`/`normalizedTitle` produces a `High` edge with the `user-rule` reason; the selector's `userRuleId` is only echoed in the reason for traceability. Disabled, incomplete, or multi-candidate rules produce no edge; `Weak`/`Probable` are never used to move a window. The legacy `legacyWindowId` keeps `Exact` priority. Decision: exact equality, not patterns — explicit criteria are the safety guarantee.
 
-### 3. Perfis e compatibilidade
+### 3. Profiles and compatibility
 
-Decisão do builder-check Q3: novo comando `listDisplays` no protocolo `org.linuxcontext.kwin.v2`
-devolve `{name, serialNumber, width, height, scale, desktopCount}` — `desktopCount` vem de
-`workspace.desktops.length`, usando apenas API documentada. Um script desactualizado devolve
-`unsupported` e o backend reporta compatibilidade desconhecida, nunca uma lista inventada.
-`LayoutCompatibility::check(profile, displays, desktopCount)` produz razões explícitas: saída
-ausente, resolução diferente, desktop fora do intervalo, regras sem aplicação.
+Builder-check decision Q3: a new `listDisplays` command in the `org.linuxcontext.kwin.v2` protocol returns `{name, serialNumber, width, height, scale, desktopCount}` — `desktopCount` comes from `workspace.desktops.length`, using only documented API. An outdated script returns `unsupported` and the backend reports unknown compatibility, never a made-up list. `LayoutCompatibility::check(profile, displays, desktopCount)` produces explicit reasons: missing output, different resolution, desktop out of range, rules with no app.
 
-Decisão do builder-check Q4: `restoreWorkspaceLayout(workspaceId)` auto-selecciona o perfil
-por omissão compatível com as saídas correntes (ou o perfil cuja saída corresponde); em caso de
-incompatibilidade falha explicitamente. `restoreWorkspaceLayoutForProfile(workspaceId, profileId)`
-permite repetir depois de o utilizador escolher outro perfil no editor. A activação automática
-no fim de `activateWorkspace()` usa apenas a selecção automática — nunca interrompe o fluxo com
-um diálogo. Nenhuma janela é movida em aplicação parcial.
+Builder-check decision Q4: `restoreWorkspaceLayout(workspaceId)` auto-selects the default profile that is compatible with the current outputs (or the profile whose output matches); if it is incompatible, it fails explicitly. `restoreWorkspaceLayoutForProfile(workspaceId, profileId)` lets the user try again after picking another profile in the editor. The automatic activation at the end of `activateWorkspace()` uses only the automatic selection — it never interrupts the flow with a dialog. No window is moved in a partial apply.
 
-### 4. Persistência e versões
+### 4. Persistence and versions
 
-- Migração SQLite 5: tabelas `layout_profiles` e `match_rules`, com FK **apenas para `workspaces`**
-  e `ON DELETE CASCADE`; transaccional com rollback. `window_layouts` mantém-se como dados brutos e
-  legado, sem FK destas tabelas.
-- Exportação `schemaVersion: 3` acrescenta `profiles` e `matchRules`; importação aceita 1, 2 e 3,
-  migrando ausências para valores por omissão; versões futuras rejeitadas com mensagem accionável.
-- Nenhum campo antigo é removido; layouts antigos continuam a restaurar pelo caminho legado.
+- SQLite migration 5: `layout_profiles` and `match_rules` tables, with a FK **only to `workspaces`** and `ON DELETE CASCADE`; transactional with rollback. `window_layouts` stays as raw/legacy data, with no FK from these tables.
+- Export `schemaVersion: 3` adds `profiles` and `matchRules`; import accepts 1, 2, and 3, filling missing values with defaults; future versions are rejected with a clear, actionable message.
+- No old field is removed; old layouts still restore through the legacy path.
 
-### 5. Interface
+### 5. UI
 
-Novo diálogo `LayoutEditor.qml` ligado ao botão existente de captura/reposição: lista de regras com
-campos editáveis, lista de perfis e lista de regras do utilizador; botões Guardar, Validar e Cancelar.
-Toda a validação vive em C++ (`Q_INVOKABLE` no modelo/serviço); QML apenas apresenta e reporta erros.
-Estados vazio/erro/sucesso, nomes acessíveis, navegação por teclado, temas claro/escuro.
+A new `LayoutEditor.qml` dialog connected to the existing capture/restore button: a rule list with editable fields, a profile list, and a user-rule list; Save, Validate, and Cancel buttons. All validation lives in C++ (`Q_INVOKABLE` on the model/service); QML only displays and reports errors. Empty/error/success states, accessible names, keyboard navigation, light/dark themes.
 
-## Segurança
+## Security
 
-- Nenhuma regra do utilizador pode conter shell, `..`, newlines ou caracteres de comando.
-- Nenhuma janela é movida quando a compatibilidade é desconhecida ou a correspondência é ambígua.
-- Sem root, rede, plugin executado ou escrita fora do perfil do utilizador.
+- No user rule may contain shell, `..`, newlines, or command characters.
+- No window is moved when compatibility is unknown or the match is ambiguous.
+- No root, network, executed plugins, or writes outside the user profile.
 
-## Verificação
+## Verification
 
-Testes unitários para perfis, regras, migração 5, esquema 3, validação e compatibilidade; integração
-em sessão Plasma Wayland real com edição e restauro; dev/release 15+ alvos, estática, validadores e
-capturas claro/escuro. Resultados reais entram no relatório; nada é afirmado com mock.
+Unit tests for profiles, rules, migration 5, schema 3, validation, and compatibility; real integration in a Plasma Wayland session with editing and restore; dev/release 15+ targets, static checks, validators, and light/dark screenshots. Real results go into the report; nothing is claimed with a mock.

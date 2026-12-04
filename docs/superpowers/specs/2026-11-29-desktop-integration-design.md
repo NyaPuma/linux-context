@@ -1,67 +1,67 @@
-# Design — Fase 10: Real Desktop Integration & Multi-Output Reliability
+# Design — Phase 10: Real Desktop Integration & Multi-Output Reliability
 
-- Data: 2026-11-29
-- Estado: aceite para execução autónoma (o utilizador aprovou o avanço após o resumo da abordagem)
-- Relacionado: ADR-0007..0012, docs/ROADMAP.md, TESTING.md, INTEGRATION_PROCEDURE.md, capability-matrix.md, RELEASE_CHECKLIST.md
+- Date: 2026-11-29
+- Status: accepted for autonomous execution (the user approved moving forward after the approach summary)
+- Related: ADR-0007..0012, docs/ROADMAP.md, TESTING.md, INTEGRATION_PROCEDURE.md, capability-matrix.md, RELEASE_CHECKLIST.md
 
-## Intenção e porquê
+## Goal and why
 
-Tornar previsíveis as integrações já implementadas em condições reais: múltiplas saídas KWin, gatilhos automáticos, atalhos globais, temas/acessibilidade e o próprio CI. Não é uma fase de funcionalidades novas. A Fase 9 deixou RC técnico com evidência real de um ecrã; a Fase 10 deve fechar as lacunas que ainda impedem confiar no comportamento quando janelas, ecrãs, atalhos e gatilhos interagem.
+Make the integrations that are already built behave predictably in real conditions: multiple KWin outputs, automatic triggers, global shortcuts, themes/accessibility, and CI itself. This is not a new-features phase. Phase 9 left a technical RC with real single-screen evidence; Phase 10 needs to close the gaps that still make it hard to trust behavior when windows, screens, shortcuts, and triggers interact.
 
-## Auditoria prévia (factos observados)
+## Pre-audit (observed facts)
 
-- `main` em `e8e2268`, limpo; baseline Debug 21/21 e Release 21/21; CI do commit `46283717225` concluído com 19/19 passos `success` (`https://github.com/NyaPuma/linux-context/actions/runs/46283717225`).
-- KWin 6.8.3 aceita `--virtual` e `--output-count <count>`; há um único ecrã físico `eDP-1` 1920x1080@60. `kwin-mcp` voltou a estar disponível após a mudança de sessão.
-- Defeitos confirmados por leitura de código: execuções `Refused` consomem o cooldown de 5 s (`automation_engine.cpp:247-263`); `setShortcut()` aceita a sequência cacheada sem reler KGlobalAccel (`global_shortcut_manager.cpp:90-94`); `userRuleId` é texto livre não validado; a remoção no editor recarrega e descarta edições por gravar; `saveProfile`/`saveUserRule`/`saveAutomation` apagam por ID sem filtrar workspace.
-- Lacunas de evidência: nenhum `listDisplays()` real em teste; harness JS de atomicidade fora do CTest; nenhum disparo automático em sessão real; conflitos reais de atalho e mudanças externas por kcm por verificar; combinações de tema/AT-SPI sem matriz conclusiva.
-- Rastreio desactualizado: os 47 checkbox do plano da Fase 9 estão por marcar apesar de todo o trabalho cometido; `TESTING.md` não tem secção Task 8 e diz que `qmllint` está indisponível; `README.md:191-193` contradiz a evidência real de `listDisplays`/perfil.
+- `main` at `e8e2268`, clean; baseline Debug 21/21 and Release 21/21; CI for commit `46283717225` finished with 19/19 steps `success` (`https://github.com/NyaPuma/linux-context/actions/runs/46283717225`).
+- KWin 6.8.3 accepts `--virtual` and `--output-count <count>`; there is a single physical screen `eDP-1` 1920x1080@60. `kwin-mcp` became available again after the session change.
+- Defects confirmed by reading the code: `Refused` runs consume the 5 s cooldown (`automation_engine.cpp:247-263`); `setShortcut()` accepts the cached sequence without reading KGlobalAccel again (`global_shortcut_manager.cpp:90-94`); `userRuleId` is free text with no validation; removing a rule in the editor reloads and drops unsaved edits; `saveProfile`/`saveUserRule`/`saveAutomation` delete by ID without filtering by workspace.
+- Evidence gaps: no real `listDisplays()` test; JS atomicity harness outside CTest; no automatic trigger fired in a real session; real shortcut conflicts and external changes through kcm still need checking; theme/AT-SPI combinations have no conclusive matrix.
+- Tracking is out of date: the 47 checkboxes in the Phase 9 plan are still unchecked even though all the work was committed; `TESTING.md` has no Task 8 section and says `qmllint` is unavailable; `README.md:191-193` contradicts the real `listDisplays()`/profile evidence.
 
-## Objectivos
+## Goals
 
-1. Ambiente KWin isolado e reproduzível com duas saídas virtuais; `listDisplays()` com múltiplas saídas; restauro de perfil multi-saída (auto e por ID) com geometria/output observados.
-2. Disparos SessionStart/FileAppeared/Timer executados na aplicação real com dados isolados e resultado determinístico (histórico SQLite), incluindo revogação, dedupe e re-registo.
-3. Registo/conflito real de `KGlobalAccel`, idempotência, limpeza ao remover workspace e ativação sempre pelo diálogo de confirmação.
-4. Matriz de temas (KDE global × preferência da app × runtime × estilo) e verificação AT-SPI/teclado das remoções e confirmações.
-5. Corrigir os defeitos confirmados com testes de regressão e acrescentar cobertura `listDisplays`/JS ao CTest quando possível.
-6. Reconciliar rastreio/documentação sem reescrever evidência histórica.
+1. An isolated, reproducible KWin environment with two virtual outputs; `listDisplays()` with multiple outputs; multi-output profile restore (auto and by ID) with observed geometry/output.
+2. SessionStart/FileAppeared/Timer triggers fired in the real app with isolated data and a deterministic result (SQLite history), including revocation, dedupe, and re-registration.
+3. Real `KGlobalAccel` registration/conflict, idempotency, cleanup when a workspace is removed, and activation always going through the confirmation dialog.
+4. Theme matrix (global KDE × app preference × runtime × style) and AT-SPI/keyboard checks for removals and confirmations.
+5. Fix the confirmed defects with regression tests and add `listDisplays`/JS coverage to CTest when possible.
+6. Reconcile tracking/docs without rewriting historical evidence.
 
-## Não objectivos
+## Non-goals
 
-Publicar/tag/assinar; mudar identidade/versão; activar GNOME/Sway/Hyprland; plugins nativos; root/rede/telemetria; redesenho visual; migrar esquema SQLite salvo necessidade concreta; promover `Weak`/`Probable`; repetir trabalho da Fase 9 que esteja correcto.
+Publish/tag/sign; change identity/version; enable GNOME/Sway/Hyprland; native plugins; root/network/telemetry; visual redesign; migrate the SQLite schema unless there is a concrete need; promote `Weak`/`Probable`; repeat Phase 9 work that is already correct.
 
-## Abordagens consideradas
+## Approaches considered
 
-| Área | Escolha | Alternativa rejeitada |
+| Area | Choice | Rejected alternative |
 |---|---|---|
-| A1 ambiente | `dbus-run-session` + `kwin_wayland --virtual --output-count 2`, evidência `virtual`; sessão live de um ecrã como verificação de não-regressão | Usar `kwin-mcp session_start(output_count)` sem confirmar o parâmetro (já falhou na Fase 9) |
-| A2/A3 inventário e perfil | Invocar `listDisplays()` no backend real; observar geometria/output via logs e D-Bus; tests C++ para validação de campos/ordem | Aceitar que o backend compila e inferir comportamento |
-| A4 hardware | Um ecrã físico real; dois ecrãs físicos permanecem `blocked`/`unverified` | Classificar ecrãs virtuais como físicos |
-| B gatilhos | Histórico SQLite como marcador determinístico; acções `delay`/`launch` inofensivas com dados isolados | Lançar aplicações arbitrárias do utilizador |
-| C atalhos | Dados KConfig isolados e sequência única; D-Bus `invokeShortcut` para verificação; kcm externo ficará `unverified` se não houver API fiável | Alterar atalhos reais do utilizador |
-| D QML | AT-SPI primeiro, capturas como complemento; corrigir apenas defeitos de validação/a11y observados | Pixel-diff ou novo framework de UI testing |
-| E/CI | Adicionar testes ao CTest apenas se as dependências existirem; caso contrário documentar o comando manual | Suprimir avisos ou enfraquecer checks |
+| A1 environment | `dbus-run-session` + `kwin_wayland --virtual --output-count 2`, evidence labeled `virtual`; live single-screen session as a no-regression check | Use `kwin-mcp session_start(output_count)` without confirming the parameter (it already failed in Phase 9) |
+| A2/A3 inventory and profile | Call `listDisplays()` on the real backend; observe geometry/output through logs and D-Bus; C++ tests for field/order validation | Assume the backend compiles and infer behavior |
+| A4 hardware | One real physical screen; two physical screens stay `blocked`/`unverified` | Label virtual screens as physical |
+| B triggers | SQLite history as the deterministic marker; harmless `delay`/`launch` actions with isolated data | Launch arbitrary user apps |
+| C shortcuts | Isolated KConfig data and a throwaway sequence; D-Bus `invokeShortcut` for verification; external kcm changes stay `unverified` if there is no reliable API | Change the user's real shortcuts |
+| D QML | AT-SPI first, screenshots as a complement; fix only observed validation/a11y defects | Pixel-diff or a new UI testing framework |
+| E/CI | Add tests to CTest only if dependencies exist; otherwise document the manual command | Hide warnings or weaken checks |
 
-## Decisões de implementação
+## Implementation decisions
 
-1. **Cooldown:** `createPending(..., countAsStart)` só conta como início quando a execução é realmente iniciada; recusas por `enabled`/consentimento não consomem cooldown. Teste de regressão com cooldown não nulo.
-2. **Atalhos:** `setShortcut()` deixa de confiar no cache para aceitar uma sequência igual; volta a consultar `KGlobalAccel::isGlobalShortcutAvailable()` e a ler o valor gravado. Mudanças externas enquanto a app corre continuam sem notificação: registrar como `unverified`/requer refresh ou restart, sem polling.
-3. **Editor:** validar `userRuleId` contra as regras do mesmo workspace em `saveLayoutDraft()`; manter `validateLayoutDraft()` como validação de forma. Botões de remoção passam a ter `Accessible.description`. A remoção de registo gravado continuará a recarregar a lista (comportamento existente); o risco de perder edições por gravar será documentado, não red desenhado nesta fase.
-4. **Repositório:** `saveProfile`, `saveUserRule` e `saveAutomation` passam a limitar o `DELETE` por `workspace_id`, usando o workspace da entidade; mesma direcção já usada por `saveLayoutDraft()`.
-5. **Multi-saída:** não alterar o esquema de perfis. Se a validação mostrar que um perfil com regras de várias saídas é interpretado como pertença a uma única saída, ajustar a compatibilidade para considerar todas as identidades presentes nas regras, sem promover correspondências fracas nem inventar informação.
-6. **Evidência:** manter os quatro níveis (`unit-tested`, `simulated backend`, `actual compositor verification`, `unverified`). KWin virtual com duas saídas é sempre `virtual`; apenas o ecrã físico actual dá `actual compositor verification`.
-7. **Rastreio:** marcar os 47 passos do plano da Fase 9 com base nos commits existentes; acrescentar uma nota de que os checkboxes foram sincronizados em 2026-11-29, sem alterar o conteúdo histórico.
+1. **Cooldown:** `createPending(..., countAsStart)` only counts as a start when the run actually starts; refusals because of `enabled`/consent do not consume cooldown. Regression test with a non-zero cooldown.
+2. **Shortcuts:** `setShortcut()` stops trusting the cache to accept an equal sequence; it checks `KGlobalAccel::isGlobalShortcutAvailable()` again and reads back the saved value. External changes while the app is running still have no notification: record this as `unverified`/needs refresh or restart, with no polling.
+3. **Editor:** validate `userRuleId` against rules in the same workspace in `saveLayoutDraft()`; keep `validateLayoutDraft()` as a shape validation. Removal buttons get an `Accessible.description`. Removing a saved record still reloads the list (existing behavior); the risk of losing unsaved edits is documented, not redesigned in this phase.
+4. **Repository:** `saveProfile`, `saveUserRule`, and `saveAutomation` limit `DELETE` by `workspace_id`, using the entity's workspace; same direction already used by `saveLayoutDraft()`.
+5. **Multi-output:** do not change the profile schema. If validation shows a profile with rules for several outputs is treated as belonging to one output, adjust compatibility to consider all identities present in the rules, without promoting weak matches or making up information.
+6. **Evidence:** keep the four levels (`unit-tested`, `simulated backend`, `actual compositor verification`, `unverified`). KWin virtual with two outputs is always `virtual`; only the current physical screen gives `actual compositor verification`.
+7. **Tracking:** mark the 47 Phase 9 plan steps based on existing commits; add a note that the checkboxes were synced on 2026-11-29, without changing the historical content.
 
-## Decisões do builder-check
+## Builder-check decisions
 
-1. **Matriz de temas:** eixos = (a) esquema global KDE em `kdeglobals` isolado (`BreezeLight`/`BreezeDark`), (b) preferência da app (`System`/`Light`/`Dark`), (c) `runtime` = mudar a preferência na interface com a aplicação aberta, (d) `estilo` = estilo Qt Quick Controls, por omissão `org.kde.desktop`, com `Fusion` apenas como comparação se estiver instalado. Cobertura real obrigatória: um par por esquema global com preferência `System`, um com preferência explícita clara/escura e uma mudança em runtime; capturas reais desses casos, não as nove combinações. O esquema global é alterado **apenas** em `XDG_CONFIG_HOME` isolado antes de lançar a app, nunca na configuração do utilizador — custo: combinações não amostradas ficam `unverified`.
-2. **Confirmação por atalho global:** é condição de verificação, não mudança de comportamento. Configurar `confirmBeforeActivate=true` no perfil isolado e observar o diálogo ao disparar o atalho. `Main.qml` continua a honrar a preferência do utilizador; quando ela é falsa o atalho activa directamente, como contrato existente — custo: nenhuma alteração de produto; o comportamento com preferência falsa permanece documentado.
-3. **Conflito real de `KGlobalAccel`:** demonstrar (a) conflito com outro processo independente usando uma sequência descartável dentro de `dbus-run-session` com `kglobalacceld` isolado, e (b) duplicado entre workspaces da própria app (já `unit-tested`). Na sessão live só se invoca o atalho da própria app com config isolada; não se alteram atalhos reais do utilizador. Mudanças externas via kcm enquanto a app corre ficam `unverified`/requerem refresh ou restart — custo: necessário harness extra para o processo independente; sem ele, o conflito inter-processos é reportado como `blocked`.
+1. **Theme matrix:** axes = (a) global KDE scheme in an isolated `kdeglobals` (`BreezeLight`/`BreezeDark`), (b) app preference (`System`/`Light`/`Dark`), (c) `runtime` = change the preference in the UI while the app is open, (d) `style` = Qt Quick Controls style, default `org.kde.desktop`, with `Fusion` only as a comparison if installed. Required real coverage: one pair per global scheme with `System` preference, one with an explicit light/dark preference, and one runtime change; real screenshots of those cases, not all nine combinations. The global scheme is changed **only** in an isolated `XDG_CONFIG_HOME` before launching the app, never in the user's config — cost: unsampled combinations stay `unverified`.
+2. **Global-shortcut confirmation:** this is a verification condition, not a behavior change. Set `confirmBeforeActivate=true` in the isolated profile and watch the dialog when the shortcut fires. `Main.qml` keeps honoring the user's preference; when it is false the shortcut activates directly, as the existing contract — cost: no product change; the false-preference behavior stays documented.
+3. **Real `KGlobalAccel` conflict:** show (a) a conflict with another independent process using a throwaway sequence inside `dbus-run-session` with an isolated `kglobalacceld`, and (b) a duplicate between workspaces in the same app (already `unit-tested`). In the live session only the app's own shortcut is invoked with isolated config; real user shortcuts are not changed. External changes through kcm while the app is running stay `unverified`/need refresh or restart — cost: needs an extra harness for the independent process; without it, inter-process conflict is reported as `blocked`.
 
-## Verificação planeada
+## Planned verification
 
-- Debug/Release: configure + build + `ctest` antes e depois das alterações.
-- Testes novos: cooldown de recusa, cache de atalho, `userRuleId` inválido, delete escopado por workspace, `listDisplays` real (com skip em CI), harness JS no CTest se `node` existir.
-- Sessão virtual KWin de duas saídas: `listDisplays`, captura/restauro com duas janelas, auto e por ID, negativos (output em falta, resolução/escala incompatíveis, ordem trocada, selector ausente/ambíguo).
-- Sessão live de um ecrã: ciclo da Fase 9 como verificação de não-regressão; gatilhos automáticos; atalho global.
-- QML: matriz de temas com capturas reais; AT-SPI para remoção/confirmação; `qmllint`.
-- CI: executar os passos localmente e confirmar a última run remota; URL e contagens no relatório final.
+- Debug/Release: configure + build + `ctest` before and after changes.
+- New tests: refusal cooldown, shortcut cache, invalid `userRuleId`, workspace-scoped delete, real `listDisplays` (skipped in CI), JS harness in CTest if `node` exists.
+- Virtual KWin session with two outputs: `listDisplays`, capture/restore with two windows, auto and by ID, negatives (missing output, incompatible resolution/scale, swapped order, missing/ambiguous selector).
+- Live single-screen session: Phase 9 cycle as a no-regression check; automatic triggers; global shortcut.
+- QML: theme matrix with real screenshots; AT-SPI for removal/confirmation; `qmllint`.
+- CI: run the steps locally and confirm the latest remote run; URL and counts in the final report.

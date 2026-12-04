@@ -1,110 +1,74 @@
-# Design — Fase 9: Release Candidate
+# Design — Phase 9: Release Candidate
 
-- Data: 2026-11-29
-- Estado: aceite (goal detalhado; decisões delegadas ao engenheiro)
-- Relacionado: docs/ROADMAP, TESTING, INTEGRATION_PROCEDURE, SECURITY_AUDIT, RELEASE_CHECKLIST, RELEASE_PROCESS, capability-matrix, ADR-0007..0011
+- Date: 2026-11-29
+- Status: accepted (detailed goal; decisions delegated to the engineer)
+- Related: docs/ROADMAP, TESTING, INTEGRATION_PROCEDURE, SECURITY_AUDIT, RELEASE_CHECKLIST, RELEASE_PROCESS, capability-matrix, ADR-0007..0011
 
-## Intenção
+## Goal
 
-Levar o projecto a um estado técnico de Release Candidate para Plasma 6/Wayland, corrigindo
-problemas de integridade, repetição de automatizações, permissões, validação real, QML e CI.
-Não publicar release, tag, assinatura nem mudar identidade.
+Bring the project to a technical Release Candidate state for Plasma 6/Wayland by fixing integrity, automation repeat, permissions, real validation, QML, and CI issues. Do not publish a release, tag, signature, or change identity.
 
-## Objectivos
+## Goals
 
-1. Persistência atómica de rascunhos de layout, com workspace isolado e erros SQLite úteis.
-2. Repetição de automatizações após reinício, lendo sempre a automatização actual da BD.
-3. Modelo de permissões testado para diretório/ficheiros SQLite/KConfig, sem umask global.
-4. Revalidar restauro real KWin e perfis de ecrã; manter backend fronteiro e fail-closed.
-5. Corrigir tema `Light` no editor e cobrir interações QML com testes práticos.
-6. CI completo: Debug + Release, format, tidy, qmllint, metadados, manifests.
-7. Documentação coerente com o código e checklist com bloqueios classificados.
+1. Atomic persistence for layout drafts, with isolated workspace scope and useful SQLite errors.
+2. Automation repeat after restart, always reading the current automation from the DB.
+3. A tested permission model for the data directory/SQLite files/KConfig, with no global umask.
+4. Revalidate real KWin restore and screen profiles; keep the backend boundary and fail-closed behavior.
+5. Fix the `Light` theme in the editor and cover QML interactions with practical tests.
+6. Full CI: Debug + Release, format, tidy, qmllint, metadata, manifests.
+7. Docs consistent with the code and a checklist with blockers clearly labeled.
 
-## Não objectivos
+## Non-goals
 
-Publicar, criar tag, assinar artefactos, mudar `Linux Context`/`org.linuxcontext.LinuxContext`/`linuxcontext.org`,
-ativar backends Sway/Hyprland/GNOME em produção, plugins nativos, root/shell/rede.
+Publish, create a tag, sign artifacts, change `Linux Context`/`org.linuxcontext.LinuxContext`/`linuxcontext.org`, enable Sway/Hyprland/GNOME backends in production, native plugins, root/shell/network.
 
-## Abordagens
+## Approaches
 
-| Área | Escolha | Alternativa rejeitada |
+| Area | Choice | Rejected alternative |
 |---|---|---|
-| A1 | Método transaccional único no repositório; upsert de todos os itens do rascunho, sem apagar omissos | Várias chamadas transaccionais independentes (não atómicas) |
-| A1 falha | Gatilho SQLite no teste para abortar a segunda escrita | Flag production-only de failure injection |
-| A2 | Diretório de dados 0700, ficheiros 0600, checagem de symlinks; sidecars pré-criados quando possível; umask global inalterado | Mudar umask do processo (afeta outros componentes) |
-| B1 | Migração 7 com colunas de origem em `automation_history`; repetição carrega automatização actual da BD | Guardar payload executável no histórico |
-| B3 | Medir custo das leituras; só mudar se houver latência demonstrável | Tornar tudo assíncrono sem evidência |
-| C | Executar procedimento real com janelas lançadas pelo teste; KWin virtual para casos reproduzíveis | Usar backend falso como prova |
-| D | Corrigir paleta dos controles via `palette` QML + validar em Wayland; Qt Quick Test apenas para lógica estável | Testes de pixel/coordenadas |
-| E | Workflow com dois jobs (Debug/Release) e validações explícitas | "Preset release" configurado mas sem build/test |
+| A1 | One transactional repository method; upsert every item in the draft, without deleting omitted ones | Several independent transactional calls (not atomic) |
+| A1 failure | SQLite trigger in the test to abort the second write | Production-only failure-injection flag |
+| A2 | 0700 data directory, 0600 files, symlink checks; pre-create sidecars when possible; keep global umask unchanged | Change the process umask (affects other components) |
+| B1 | Migration 7 with source columns in `automation_history`; repeat loads the current automation from the DB | Store an executable payload in history |
+| B3 | Measure read cost; change only if there is proven latency | Make everything async without evidence |
+| C | Run the real procedure with windows launched by the test; virtual KWin for reproducible cases | Use a fake backend as proof |
+| D | Fix control palette through QML `palette` + validate in Wayland; Qt Quick Test only for stable logic | Pixel/coordinate tests |
+| E | Workflow with two jobs (Debug/Release) and explicit validations | "release preset" configured but with no build/test |
 
-## Decisões detalhadas
+## Detailed decisions
 
-### A1 — Transacção de rascunho
-`WorkspaceRepository::saveLayoutDraft(workspaceId, profiles, userRules)` executa DELETE+INSERT
-de cada registo numa única transacção com rollback em qualquer falha. IDs fornecidos são validados
-contra o workspace ( UUID novo se inválido/pertencer a outro ); `workspaceId` é sempre o da chamada.
-A remoção explícita continua em `removeProfile`/`removeUserRule` — perfis ausentes do rascunho
-**não** são apagados, preservando o contrato actual.
+### A1 — Draft transaction
+`WorkspaceRepository::saveLayoutDraft(workspaceId, profiles, userRules)` runs DELETE+INSERT for each record in a single transaction with rollback on any failure. Provided IDs are validated against the workspace (a new UUID is used if invalid/belongs to another workspace); `workspaceId` is always the one from the call. Explicit removal stays in `removeProfile`/`removeUserRule` — profiles missing from the draft are **not** deleted, preserving the current contract.
 
-### A2 — Permissões
-`Database::open()` valida que o diretório de dados não é symlink, cria diretório com 0700 e
-aplica 0600 ao ficheiro principal e a `-wal`/`-shm` após abrir em modo WAL. `Settings` aplica 0600
-após `sync()`. Falhas são reportadas por `qWarning` e via erro de inicialização quando impossibilitam
-a abertura. Se SQLite recriar sidecars mais tarde, o limite é documentado — não se altera o umask global.
+### A2 — Permissions
+`Database::open()` checks that the data directory is not a symlink, creates the directory with 0700, and applies 0600 to the main file and to `-wal`/`-shm` after opening in WAL mode. `Settings` applies 0600 after `sync()`. Failures are reported by `qWarning` and through the init error when they prevent opening. If SQLite recreates sidecars later, that limit is documented — the global umask is not changed.
 
-### B1 — Repetição persistente
-Migração 7 adiciona `source_workspace_id` e `source_automation_id` a `automation_history` (DEFAULT '').
-`saveRun()` grava esses ids para execuções de automatizações guardadas. `repeat(runId)` exige estado
-`Completed`, fontes gravadas, automatização existente na BD, `enabled`, consentimento actual,
-permissões e acções válidas; falha fechada com mensagem. Rascunhos continuam não repetíveis.
-Novo run recebe UUID próprio.Histórico antigo sem fonte não é repetível (explicação explícita).
+### B1 — Persistent repeat
+Migration 7 adds `source_workspace_id` and `source_automation_id` to `automation_history` (DEFAULT ''). `saveRun()` stores those IDs for runs of saved automations. `repeat(runId)` requires `Completed` state, saved sources, an automation that exists in the DB, `enabled`, current consent, and valid permissions and actions; it fails closed with a message. Drafts are still not repeatable. The new run gets its own UUID. Old history with no source is not repeatable (explicit explanation).
 
-### B2 — Gatilhos
-`SessionStart` continua a significar "arranque da aplicação Linux Context", nunca login do sistema.
-`FileAppeared` usa a pasta-mãe canonicalizada, deduplica eventos,reporta falha de `addPath()`;
-`Timer` valida limites e substitui timers antigos no registo. Consentimento revogado impede disparo.
+### B2 — Triggers
+`SessionStart` still means "Linux Context app startup", never system login. `FileAppeared` uses the canonicalized parent folder, dedupes events, and reports `addPath()` failure; `Timer` validates limits and replaces old timers in the registry. Revoked consent prevents firing.
 
 ### B3 — GUI thread
-Medir `consentValid()`/`allowedNow()` com QElapsedTimer em teste; se <1 ms típico, manter síncrono
-(e aspecto crítico de revogação imediata) e documentar medição.
+Measure `consentValid()`/`allowedNow()` with QElapsedTimer in a test; if <1 ms typical, keep it synchronous (and critical for immediate revocation) and document the measurement.
 
-### C — Restauro real
-Usar `session_connect`, janelas lançadas apenas pelo procedimento, XDG isolation, `window_geometry`
-antes/depois, capturas reais. Para `listDisplays`/perfis, usar KWin virtual de dois ecrãs se a
-sessão live não puder ser reiniciada; rotular `virtual`, nunca físico.
+### C — Real restore
+Use `session_connect`, windows launched only by the procedure, XDG isolation, `window_geometry` before/after, real screenshots. For `listDisplays`/profiles, use a two-screen virtual KWin if the live session cannot be restarted; label it `virtual`, never physical.
 
 ### D — QML
-Aplicar `palette` explícito aos controles do editor a partir das cores de `SettingsModel`,
-garantindo contraste no tema `Light`. Qt Quick Test: integrar apenas se `Qt6::QuickTest` existir
-e os testes forem estáveis; focar validação/remoção/confirmação, não pixels.
+Apply an explicit `palette` to editor controls from `SettingsModel` colors, making sure contrast works in the `Light` theme. Qt Quick Test: integrate it only if `Qt6::QuickTest` exists and the tests are stable; focus on validation/removal/confirmation, not pixels.
 
 ### E — CI
-Adicionar configure/build/ctest Release, `qmllint` com fallback de caminho, validação de todos os
-manifestos de exemplo via `plugin_tool --validate`, e checagens de JSON/YAML já presentes. Sem
-suprimir avisos novos.
+Add configure/build/ctest for Release, `qmllint` with a path fallback, validation of every example manifest through `plugin_tool --validate`, and the JSON/YAML checks already present. Do not suppress new warnings.
 
-## Decisões do builder-check
+## Builder-check decisions
 
-1. **Consentimento na repetição após reinício:** DECISÃO — `repeat()` usa SEMPRE o estado actual da
-   automatização gravada (`enabled` + `consentValid()`), ignorando o booleano da execução original.
-   Isto permite repetir depois de revogar e voltar a consentir explicitamente, e é coerente com
-   "carregar a automatização actual, não uma cópia antiga". Actualizará também o caminho em sessão.
-2. **Barreira de aceitação C:** DECISÃO — procurar pelo menos UM restauro por perfil com geometria
-   exacta antes/depois num KWin virtual de dois ecrãs. Se a sessão não o permitir, registar
-   `listDisplays` + recusa fail-closed como evidência parcial e manter "restauro por perfil em KWin
-   real" como `unverified`, sem declarar RC completo nesse ponto.
-3. **Diretório de dados pré-existente:** DECISÃO — apertar para 0700 o diretório específico da
-   aplicação (`AppDataLocation`), nunca os pais controlados pelo utilizador (`XDG_DATA_HOME`), e
-   rejeitar symlink nesse diretório. Falha de `setPermissions` é reportada.
-4. **Alcance do tema `Light`:** DECISÃO — investigar no compositor real; corrigir primeiro
-   `LayoutEditor.qml` (sintoma documentado), alargar a outras páginas apenas se o mesmo sintoma for
-   observado. Preferir correção global via paleta/QML compartilhado a duplicar bindings, sem
-   reformulação ampla.
-5. **Decisões:** DECISÃO — novo `ADR-0012-release-candidate.md` para A1/A2/B1 e referências
-   cruzadas nos ADR-0007/0008/0009, sem reescrever decisões anteriores.
+1. **Consent on repeat after restart:** DECISION — `repeat()` ALWAYS uses the current state of the saved automation (`enabled` + `consentValid()`), ignoring the boolean from the original run. This allows repeating after revoking and giving explicit consent again, and it matches "load the current automation, not an old copy". The in-session path will also be updated.
+2. **Acceptance bar for C:** DECISION — look for at least ONE profile restore with exact before/after geometry in a two-screen virtual KWin. If the session does not allow it, record `listDisplays` + fail-closed refusal as partial evidence and keep "profile restore in real KWin" as `unverified`, without declaring RC complete on that point.
+3. **Pre-existing data directory:** DECISION — tighten permissions to 0700 on the app-specific data directory (`AppDataLocation`), never on user-controlled parent dirs (`XDG_DATA_HOME`), and reject a symlink on that directory. `setPermissions` failure is reported.
+4. **`Light` theme scope:** DECISION — investigate in the real compositor; fix `LayoutEditor.qml` first (the documented symptom), and extend to other pages only if the same symptom is observed. Prefer a global fix through shared palette/QML over duplicating bindings, with no large redesign.
+5. **Decisions:** DECISION — new `ADR-0012-release-candidate.md` for A1/A2/B1 and cross-references in ADR-0007/0008/0009, without rewriting earlier decisions.
 
-## Verificação
+## Verification
 
-Todos os comandos e saídas reais entram em `docs/TESTING.md`; capturas apenas de sessão real;
-bloqueios (hardware, credenciais) permanecem explícitos.
+All commands and real outputs go into `docs/TESTING.md`; screenshots only from a real session; blockers (hardware, credentials) stay explicit.
