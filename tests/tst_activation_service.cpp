@@ -435,6 +435,7 @@ class ActivationServiceTest final : public QObject {
     void globalAssignmentResolvesLocalTieDuringRestore();
     void ambiguousMatchIsRejectedWithoutMovingWindows();
     void missingApplicationIsReportedExplicitly();
+    void missingApplicationByResourceClassIsReportedExplicitly();
     void missingWindowIsReportedExplicitly();
     void lateWindowStartIsTrackedWithoutBlocking();
     void cancelWhileWaitingClearsReasonAndProgress();
@@ -1380,6 +1381,34 @@ void ActivationServiceTest::missingApplicationIsReportedExplicitly() {
     QTRY_VERIFY_WITH_TIMEOUT(
         fixture.service.layoutStatus().contains(QStringLiteral("Aplicação em falta")), 1000);
     QVERIFY2(fixture.service.layoutStatus().contains(kTestApp),
+             qPrintable(fixture.service.layoutStatus()));
+    QCOMPARE(fixture.backend.restoreCount, 0);
+}
+
+void ActivationServiceTest::missingApplicationByResourceClassIsReportedExplicitly() {
+    RestoreFixture fixture;
+    QString error;
+    WindowLayout layout;
+    layout.id = QStringLiteral("layout-no-app-class");
+    WindowSelector selector;
+    selector.resourceClass = QStringLiteral("org.gnome.Calculator");
+    selector.windowRole = QStringLiteral("main-window");
+    selector.resourceName = QStringLiteral("gnome-calculator");
+    layout.windows = {ruleFor(QStringLiteral("old-id"), selector)};
+    QVERIFY2(fixture.seedLayout(layout, &error), qPrintable(error));
+
+    fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
+    WindowInfo other;
+    other.id = QStringLiteral("w-other");
+    other.resourceClass = QStringLiteral("org.gnome.Characters");
+    other.windowRole = QStringLiteral("main-window");
+    other.resourceName = QStringLiteral("gnome-characters");
+    other.title = QStringLiteral("Characters");
+    fixture.backend.deliverList({other});
+
+    QTRY_VERIFY_WITH_TIMEOUT(
+        fixture.service.layoutStatus().contains(QStringLiteral("Aplicação em falta")), 1000);
+    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("org.gnome.Calculator")),
              qPrintable(fixture.service.layoutStatus()));
     QCOMPARE(fixture.backend.restoreCount, 0);
 }
