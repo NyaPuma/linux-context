@@ -223,7 +223,7 @@ void WorkspaceListModelTest::totalCountIncludesArchivedAndIgnoresFilters() {
     QCOMPARE(model.count(), 1);
     QCOMPARE(model.totalCount(), 2);
 
-    model.setSearchFilter(QStringLiteral("sem resultados"));
+    model.setSearchFilter(QStringLiteral("no results"));
     QCOMPARE(model.count(), 0);
     QCOMPARE(model.totalCount(), 2);
 
@@ -266,7 +266,7 @@ void WorkspaceListModelTest::favoriteWorkspacesIgnoreSearchAndRespectArchiveVisi
     QCOMPARE(active.value(QStringLiteral("iconName")).toString(), QString());
     QCOMPARE(active.value(QStringLiteral("favorite")).toBool(), true);
 
-    model.setSearchFilter(QStringLiteral("sem resultados"));
+    model.setSearchFilter(QStringLiteral("no results"));
     QCOMPARE(model.count(), 0);
     QCOMPARE(model.favoriteWorkspaces().size(), 1);
 
@@ -293,7 +293,7 @@ void WorkspaceListModelTest::workspaceIdentityIgnoresSearchAndArchiveFilters() {
     QVERIFY(model.archiveWorkspace(workspaceId, true));
     QCOMPARE(model.count(), 0);
 
-    model.setSearchFilter(QStringLiteral("sem resultados"));
+    model.setSearchFilter(QStringLiteral("no results"));
     QCOMPARE(model.count(), 0);
     QVERIFY(model.containsWorkspace(workspaceId));
     const QVariantMap info = model.workspaceInfo(workspaceId);
@@ -328,7 +328,7 @@ void WorkspaceListModelTest::editsAppearanceAndRejectsInvalidValues() {
     QCOMPARE(repository.listAll(&error).constFirst().accentColor, QStringLiteral("#3daee9"));
 
     QVERIFY(!model.updateWorkspace(created->id, QStringLiteral("Appearance"), QString(), {},
-                                   QString(), QStringLiteral("nao-e-uma-cor")));
+                                   QString(), QStringLiteral("not-a-color")));
     QVERIFY(!model.errorMessage().isEmpty());
     QCOMPARE(model.data(model.index(0, 0), WorkspaceListModel::AccentColorRole).toString(),
              QStringLiteral("#3daee9"));
@@ -375,7 +375,7 @@ void WorkspaceListModelTest::emitsChangeSignalsForMutationsAndErrors() {
     QVERIFY(model.data(model.index(0, 0), WorkspaceListModel::FavoriteRole).toBool());
     QCOMPARE(countSpy.count(), 3);
 
-    QVERIFY(!model.toggleFavorite(QStringLiteral("inexistente")));
+    QVERIFY(!model.toggleFavorite(QStringLiteral("nonexistent")));
     QCOMPARE(errorSpy.count(), 1);
 
     QVERIFY(model.exportWorkspaceToFile(
@@ -540,7 +540,7 @@ void WorkspaceListModelTest::managesLaunchEntriesWithValidation() {
                                   QStringLiteral("file"), 0));
     QVERIFY(!model.errorMessage().isEmpty());
     QVERIFY(!model.addLaunchEntry(created->id, QString(), QString(), {}, {},
-                                  QStringLiteral("desconhecido"), 0));
+                                  QStringLiteral("unknown"), 0));
     QVERIFY(!model.errorMessage().isEmpty());
     QVERIFY(model.launchEntries(created->id).isEmpty());
 }
@@ -551,7 +551,7 @@ void WorkspaceListModelTest::managesProfilesWithValidation() {
     WorkspaceRepository repository(temporaryDirectory.filePath(QStringLiteral("test.sqlite3")));
     QString error;
     QVERIFY2(repository.initialize(&error), qPrintable(error));
-    const auto created = repository.create(QStringLiteral("Perfis"), QString(), &error);
+    const auto created = repository.create(QStringLiteral("Profiles"), QString(), &error);
     QVERIFY2(created.has_value(), qPrintable(error));
     WorkspaceListModel model(&repository);
 
@@ -608,7 +608,7 @@ void WorkspaceListModelTest::rejectsNonObjectSelector() {
     WorkspaceListModel model(&repository);
 
     QVariantMap rule = profileRuleMap();
-    rule.insert(QStringLiteral("selector"), QStringLiteral("nao-e-objecto"));
+    rule.insert(QStringLiteral("selector"), QStringLiteral("not-an-object"));
     QVariantMap profile = profileMap();
     profile.insert(QStringLiteral("rules"), QVariantList{rule});
     QVERIFY(!model.saveProfile(created->id, profile));
@@ -622,7 +622,7 @@ void WorkspaceListModelTest::managesUserRulesWithValidation() {
     WorkspaceRepository repository(temporaryDirectory.filePath(QStringLiteral("test.sqlite3")));
     QString error;
     QVERIFY2(repository.initialize(&error), qPrintable(error));
-    const auto created = repository.create(QStringLiteral("Regras"), QString(), &error);
+    const auto created = repository.create(QStringLiteral("Rules"), QString(), &error);
     QVERIFY2(created.has_value(), qPrintable(error));
     WorkspaceListModel model(&repository);
 
@@ -652,7 +652,7 @@ void WorkspaceListModelTest::managesUserRulesWithValidation() {
     QVERIFY(!model.saveUserRule(created->id, invalid));
     QVERIFY(!model.errorMessage().isEmpty());
     invalid = userRuleMap();
-    invalid.insert(QStringLiteral("normalizedTitle"), QStringLiteral("uma\nlinha"));
+    invalid.insert(QStringLiteral("normalizedTitle"), QStringLiteral("one\nline"));
     QVERIFY(!model.saveUserRule(created->id, invalid));
     QVERIFY(!model.errorMessage().isEmpty());
     invalid = userRuleMap();
@@ -680,7 +680,7 @@ void WorkspaceListModelTest::editorDraftValidationAndWorkspaceIsolation() {
 
     QVariantMap spoofed = profileMap();
     spoofed.insert(QStringLiteral("workspaceId"), second->id);
-    spoofed.insert(QStringLiteral("id"), QStringLiteral("../perfil;rm -rf /tmp"));
+    spoofed.insert(QStringLiteral("id"), QStringLiteral("../profile;rm -rf /tmp"));
     QVERIFY2(model.saveProfile(first->id, spoofed), qPrintable(model.errorMessage()));
     QCOMPARE(model.profiles(first->id).size(), 1);
     QVERIFY(model.profiles(second->id).isEmpty());
@@ -691,7 +691,7 @@ void WorkspaceListModelTest::editorDraftValidationAndWorkspaceIsolation() {
 
     QVariantMap spoofedRule = userRuleMap();
     spoofedRule.insert(QStringLiteral("workspaceId"), second->id);
-    spoofedRule.insert(QStringLiteral("id"), QStringLiteral("regra\nmaliciosa"));
+    spoofedRule.insert(QStringLiteral("id"), QStringLiteral("rule\nmaliciosa"));
     QVERIFY2(model.saveUserRule(first->id, spoofedRule), qPrintable(model.errorMessage()));
     QCOMPARE(model.userRules(first->id).size(), 1);
     QVERIFY(model.userRules(second->id).isEmpty());

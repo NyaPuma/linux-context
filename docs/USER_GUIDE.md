@@ -12,7 +12,7 @@ A context groups apps, files, URLs, a window layout, and automations for an acti
 
 | Action | Where | How |
 |---|---|---|
-| Create | **New context** button | **Create context** dialog: **Nome** (required), **Description (optional)**, and **Criar**. |
+| Create | **New context** button | **Create context** dialog: **Name** (required), **Description (optional)**, and **Create**. |
 | Edit | **Edit** on the card | **Edit context** dialog: **Name**, **Description (optional)**, **Icon (theme name, e.g. folder)**, **Accent color (#RRGGBB or #RRGGBBAA)**, and **Tags (comma-separated)**; **Save**. |
 | Duplicate | **Duplicate** (card or **Quick actions** menu) | Creates a copy of the context. |
 | Archive / restore | **Archive** / **Restore** on the card or menu; **Archived** checkbox at the top | Archived contexts are hidden from the main list; turn on **Archived** to see them. |
@@ -90,7 +90,7 @@ The **Automations** page defines automations per context:
 | Symptom | Explanation and action |
 |---|---|
 | **Backend unavailable** / **Backend unsupported** / **no validated backend — capabilities to verify** | Non-Plasma Wayland session, KWin < 6, different protocol, script not installed/loaded, or D-Bus agent not registered. Open **Compositor capabilities** and **Refresh**. The script is installed per user, no `sudo`; the backend does not fake success. |
-| **Falha no backend** | Timeout (3 s), invalid payload, missing window, or non-movable window. Try capture/restore again; transient and non-normal windows are excluded on purpose. |
+| **Backend failure** | Timeout (3 s), invalid payload, missing window, or non-movable window. Try capture/restore again; transient and non-normal windows are excluded on purpose. |
 | Missing app in results | The `.desktop` ID does not exist or the file/path is invalid. Fix it in **Context actions** and use **Preview**. |
 | No window moves, with an ambiguity warning | Several windows match the same selector. Restore fails closed: edit **Window rules**/**User rules** in **Layout editor** and use **Restore this profile**. |
 | Missing monitor (name/serial) | The output target returns `unavailable` and the window is not moved; legacy index is only a fallback. Profiles with outdated name/serial need recapture. Two physical monitors and mixed scaling were not validated. |

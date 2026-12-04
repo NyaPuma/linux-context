@@ -44,9 +44,9 @@ All temporary files from the real run were kept in `/tmp/opencode/`. Set `P32_TM
 
    In the "Compositor capabilities" panel, confirm the real label `Backend kwin-wayland pronto`. Since Phase 3.2, a second instance calls `org.linuxcontext.App.Raise()`, brings the first window to the front, and exits with code 0 without registering `org.linuxcontext.Agent`. If you see "Backend inavailable" (or no window is raised), stop and investigate before going on — see ADR-0007.
 
-3. **Create the context with two real apps.** In the UI: "New context" → name → "Criar"; then "Context actions" → select the context → add two "Application (.desktop)" entries:
+3. **Create the context with two real apps.** In the UI: "New context" → name → "Create"; then "Context actions" → select the context → add two "Application (.desktop)" entries:
 
-   - `org.kde.konsole.desktop`, with "Pasta de trabalho" set to a stable folder;
+   - `org.kde.konsole.desktop`, with "Working directory" set to a stable folder;
    - `org.kde.dolphin.desktop`, with the argument set to a stable folder (for example `/tmp/opencode/linux-context-starter`).
 
    The "Preview (resolved commands)" box should show `Executable: konsole` and `Executable: dolphin`. Documented alternative when editing forms is blocked by a modal dialog: import a prepared schema 2 JSON file through the app's "Importar" button (never write to the database directly).
@@ -97,7 +97,7 @@ All temporary files from the real run were kept in `/tmp/opencode/`. Set `P32_TM
 
 ## 4. Operational notes from the real run
 
-- Qt Quick dialogs report AT-SPI rectangles that are offset. To click the "Fechar" button in the results box, use the coordinates from the screenshot, not the ones from the AT-SPI tree.
+- Qt Quick dialogs report AT-SPI rectangles that are offset. To click the "Close" button in the results box, use the coordinates from the screenshot, not the ones from the AT-SPI tree.
 - A file dialog can stay open **behind** the main window and block clicks. Check the AT-SPI tree for `role=dialog` before blaming a button.
 - `keyboard_type` produced a leading `/` as `-` in the file dialog. Use `keyboard_type_unicode` with the absolute path.
 - The KWin script emitted three `windowAdded` events per window (duplicate connections from earlier script instances). The protocol uses `upsert` by ID, so the result is idempotent.
@@ -108,7 +108,7 @@ Full repeat run in a **live** session, with the same successful result (evidence
 
 1. **Import alternative (step 3):** in a schema 2 JSON file, each entry's `type` field must be `application` — writing `desktop` (the UI label is "Application (.desktop)") produces `Could not preview the actions: Unknown action: desktop`. Entry `id` values must also be unique across contexts: reimporting with the same IDs returns `UNIQUE constraint failed: launch_entries.id Could not get the row`. Always use isolated XDG directories, as in step 2, so a failed import does not touch real data.
 2. **Focus before clicking (steps 5 and 7):** `launch_app` for Konsole/Dolphin leaves those windows in front of the app; a click at the app's coordinates can land on an overlapping window. Call `focus_window` on the `org.linuxcontext.LinuxContext` window before clicking cards. Always confirm the status label through the AT-SPI tree, not just the screenshot — the "Activation results" box can be partly hidden by restored windows.
-3. **Profiles (step 8):** a capture with a real `listDisplays` records `Perfil guardado: <output name>.` and creates a profile with the `outputName`/`outputSerial` from the inventory. You do not need to restart the compositor to exercise profile restore: **Restore windows** (`restoreWorkspaceLayout`, automatic selection) and **Restore this profile** in the editor (`restoreWorkspaceLayoutForProfile`, by ID) both run in the live session itself. The editor button is at the end of the profile rule list; you may need to drag the inner scroll bar until it becomes visible in the AT-SPI tree (`showing`/`visible`). This proves profile restore on **one physical screen**; two physical monitors, mixed scaling, and a non-empty `outputSerial` remain `unverified`.
+3. **Profiles (step 8):** a capture with a real `listDisplays` records `Profile saved: <output name>.` and creates a profile with the `outputName`/`outputSerial` from the inventory. You do not need to restart the compositor to exercise profile restore: **Restore windows** (`restoreWorkspaceLayout`, automatic selection) and **Restore this profile** in the editor (`restoreWorkspaceLayoutForProfile`, by ID) both run in the live session itself. The editor button is at the end of the profile rule list; you may need to drag the inner scroll bar until it becomes visible in the AT-SPI tree (`showing`/`visible`). This proves profile restore on **one physical screen**; two physical monitors, mixed scaling, and a non-empty `outputSerial` remain `unverified`.
 
 ## 6. `listDisplays()` inventory in a two-output virtual KWin (Phase 10, Task 5)
 

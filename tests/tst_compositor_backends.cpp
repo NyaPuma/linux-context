@@ -131,9 +131,9 @@ void CompositorBackendsTest::hyprlandReportsAllCapsButNoCapabilityIsAnnounced() 
     });
     QTRY_VERIFY(done);
     QVERIFY2(initStatus == CapabilityStatus::Supported,
-             qPrintable(QStringLiteral("init falhou: %1").arg(backend.lastError())));
+             qPrintable(QStringLiteral("initialization failed: %1").arg(backend.lastError())));
 
-    // O backend pode reportar capacidades internas de leitura, mas a policy A1 do
+    // The backend may report internal read capabilities, but the A1 policy of
     // CompositorBackends keeps Hyprland empty: fake IPC does not promote announced capabilities.
     QVERIFY(backend.capabilities().contains(Capability::EnumerateWindows));
     QVERIFY(backend.capabilities().contains(Capability::IdentifyDisplays));

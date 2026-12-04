@@ -172,7 +172,7 @@ void GlobalShortcutsTest::unchangedSequenceIsNotAConflict() {
     QVERIFY(manager.setShortcut(id, sequence(29)));
 
     // Even when already cached, the sequence is validated again; with KGlobalAccel confirming
-    // a posse, o registo permanece idempotente.
+    // ownership, registration remains idempotent.
     QSignalSpy changedSpy(&manager, &GlobalShortcutManager::shortcutChanged);
     QVERIFY(manager.setShortcut(id, sequence(29)));
     QVERIFY(manager.errorMessage().isEmpty());
@@ -196,7 +196,7 @@ void GlobalShortcutsTest::cachedSequenceStillRequiresKGlobalAccelValidation() {
     QCOMPARE(manager.errorMessage(),
              QStringLiteral("That shortcut is already used by another application."));
 
-    // Mesmo com disponibilidade confirmada, a leitura do valor gravado pode falhar.
+    // Even with confirmed availability, reading the stored value may fail.
     manager.externalConflict = false;
     manager.keepsNothing = true;
     QVERIFY(!manager.setShortcut(id, sequence(33)));
@@ -304,7 +304,7 @@ void GlobalShortcutsTest::syncRemovesMissingAndArchived() {
         QVERIFY(manager.setShortcut(removed, sequence(26)));
         QVERIFY(manager.setShortcut(archived, sequence(27)));
 
-        // "removed" deixou de existir e "archived" passou a arquivado: ambos saem do sync.
+        // "removed" no longer exists and "archived" became archived: both leave sync.
         manager.sync({kept});
         QCOMPARE(manager.workspaceIds(), QStringList({kept}));
         QVERIFY(manager.shortcut(removed).isEmpty());

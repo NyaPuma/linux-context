@@ -320,11 +320,11 @@ void WorkspaceRepositoryTest::savesSingleWindowLayout() {
     WorkspaceRepository repository(temporaryDirectory.filePath(QStringLiteral("test.sqlite3")));
     QString error;
     QVERIFY2(repository.initialize(&error), qPrintable(error));
-    const auto created = repository.create(QStringLiteral("Janelas"), QString(), &error);
+    const auto created = repository.create(QStringLiteral("Windows"), QString(), &error);
     QVERIFY2(created.has_value(), qPrintable(error));
 
     WindowRule rule;
-    rule.windowId = QStringLiteral("janela-1");
+    rule.windowId = QStringLiteral("window-1");
     rule.x = 10;
     rule.y = 20;
     rule.width = 800;
@@ -479,7 +479,7 @@ void WorkspaceRepositoryTest::saveLayoutDraftRollsBackWholeDraftOnFailure() {
     WorkspaceRepository repository(path);
     QString error;
     QVERIFY2(repository.initialize(&error), qPrintable(error));
-    const auto created = repository.create(QStringLiteral("Rascunho"), QString(), &error);
+    const auto created = repository.create(QStringLiteral("Draft"), QString(), &error);
     QVERIFY2(created.has_value(), qPrintable(error));
 
     LayoutProfile seededProfile;
@@ -518,7 +518,7 @@ void WorkspaceRepositoryTest::saveLayoutDraftRollsBackWholeDraftOnFailure() {
         UserMatchRule rule;
         rule.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
         rule.workspaceId = created->id;
-        rule.resourceClass = QStringLiteral("novo-%1").arg(index);
+        rule.resourceClass = QStringLiteral("new-%1").arg(index);
         rules.append(rule);
     }
 
@@ -556,12 +556,12 @@ void WorkspaceRepositoryTest::saveMethodsDoNotOverwriteAnotherWorkspace() {
     QVERIFY2(first.has_value() && second.has_value(), qPrintable(error));
 
     LayoutProfile profile;
-    profile.id = QStringLiteral("perfil-1");
+    profile.id = QStringLiteral("profile-1");
     profile.workspaceId = first->id;
     profile.name = QStringLiteral("Original");
     QVERIFY2(repository.saveProfile(profile, &error), qPrintable(error));
     UserMatchRule rule;
-    rule.id = QStringLiteral("regra-1");
+    rule.id = QStringLiteral("rule-1");
     rule.workspaceId = first->id;
     rule.resourceClass = QStringLiteral("original");
     QVERIFY2(repository.saveUserRule(rule, &error), qPrintable(error));
@@ -678,7 +678,7 @@ void WorkspaceRepositoryTest::loadsLegacyProfileAsNormalizedDisplaySnapshot() {
     WorkspaceRepository repository(path);
     QString error;
     QVERIFY2(repository.initialize(&error), qPrintable(error));
-    const auto created = repository.create(QStringLiteral("Legado"), QString(), &error);
+    const auto created = repository.create(QStringLiteral("Legacy"), QString(), &error);
     QVERIFY2(created.has_value(), qPrintable(error));
 
     const QString connectionName =
@@ -693,7 +693,7 @@ void WorkspaceRepositoryTest::loadsLegacyProfileAsNormalizedDisplaySnapshot() {
             "INSERT INTO layout_profiles (id, workspace_id, name, output_key, output_serial, "
             "width, "
             "height, scale_percent, is_default, rules, displays) "
-            "VALUES ('legacy-profile', :workspace_id, 'Legado', 'eDP-1', 'SER123', 1920, 1080, "
+            "VALUES ('legacy-profile', :workspace_id, 'Legacy', 'eDP-1', 'SER123', 1920, 1080, "
             "125, 0, '[]', '[]')"));
         query.bindValue(QStringLiteral(":workspace_id"), created->id);
         QVERIFY2(query.exec(), qPrintable(query.lastError().text()));

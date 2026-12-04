@@ -544,7 +544,7 @@ void WindowMatcherTest::symmetricHighGraphFailsFastWithoutMovingWindows() {
 
     // 4 s em vez de 2 s: o limite continua a ser 1 000 000 arestas, mas tolera CI carregado.
     QVERIFY2(timer.elapsed() < 4000,
-             qPrintable(QStringLiteral("demorou %1 ms").arg(timer.elapsed())));
+             qPrintable(QStringLiteral("took %1 ms").arg(timer.elapsed())));
     QCOMPARE(matches.size(), 32);
     for (const WindowMatch& match : matches) {
         QCOMPARE(match.confidence, MatchConfidence::None);
@@ -557,7 +557,7 @@ void WindowMatcherTest::symmetricHighGraphFailsFastWithoutMovingWindows() {
 void WindowMatcherTest::activeUserRuleProducesHighAndEchoesId() {
     WindowSelector selector;
     selector.desktopFileName = QStringLiteral("org.kde.kate");
-    selector.userRuleId = QStringLiteral("regra-1");
+    selector.userRuleId = QStringLiteral("rule-1");
 
     WindowInfo target = makeWindow(QStringLiteral("w-target"), QStringLiteral("org.kde.kate"));
     target.windowRole = QStringLiteral("mainwindow");
@@ -565,7 +565,7 @@ void WindowMatcherTest::activeUserRuleProducesHighAndEchoesId() {
     decoy.windowRole = QStringLiteral("dialog");
 
     const QList<UserMatchRule> rules{makeUserRule(
-        QStringLiteral("regra-1"), QStringLiteral("org.kde.kate"), QStringLiteral("mainwindow"))};
+        QStringLiteral("rule-1"), QStringLiteral("org.kde.kate"), QStringLiteral("mainwindow"))};
 
     const QList<WindowMatch> matched = WindowMatcher::match({selector}, {target, decoy}, rules);
     QCOMPARE(matched.size(), 1);
@@ -573,7 +573,7 @@ void WindowMatcherTest::activeUserRuleProducesHighAndEchoesId() {
     QCOMPARE(matched.at(0).windowIndex, 0);
     QCOMPARE(matched.at(0).matchedWindowId, QStringLiteral("w-target"));
     QVERIFY(matched.at(0).reason.contains(QStringLiteral("user-rule")));
-    QVERIFY(matched.at(0).reason.contains(QStringLiteral("regra-1")));
+    QVERIFY(matched.at(0).reason.contains(QStringLiteral("rule-1")));
 
     // Without rules, the label is not evidence: the two-argument contract remains.
     const QList<WindowMatch> baseline = WindowMatcher::match({selector}, {target, decoy});
@@ -584,15 +584,15 @@ void WindowMatcherTest::activeUserRuleProducesHighAndEchoesId() {
 
 void WindowMatcherTest::disabledAndIncompleteUserRulesAreIgnored() {
     WindowSelector disabledSelector;
-    disabledSelector.userRuleId = QStringLiteral("regra-off");
+    disabledSelector.userRuleId = QStringLiteral("rule-disabled");
     WindowSelector incompleteSelector;
-    incompleteSelector.userRuleId = QStringLiteral("regra-incompleta");
+    incompleteSelector.userRuleId = QStringLiteral("rule-incomplete");
 
     UserMatchRule disabled = makeUserRule(
-        QStringLiteral("regra-off"), QStringLiteral("org.kde.kate"), QStringLiteral("mainwindow"));
+        QStringLiteral("rule-disabled"), QStringLiteral("org.kde.kate"), QStringLiteral("mainwindow"));
     disabled.enabled = false;
     UserMatchRule incomplete;
-    incomplete.id = QStringLiteral("regra-incompleta");
+    incomplete.id = QStringLiteral("rule-incomplete");
     incomplete.desktopFileName = QStringLiteral("org.kde.kate"); // no role or title
 
     WindowInfo target = makeWindow(QStringLiteral("w-target"), QStringLiteral("org.kde.kate"));
@@ -610,10 +610,10 @@ void WindowMatcherTest::disabledAndIncompleteUserRulesAreIgnored() {
 
 void WindowMatcherTest::unreferencedUserRuleIsIgnored() {
     WindowSelector selector;
-    selector.userRuleId = QStringLiteral("regra-outra");
+    selector.userRuleId = QStringLiteral("other-rule");
 
     const UserMatchRule rule = makeUserRule(
-        QStringLiteral("regra-1"), QStringLiteral("org.kde.kate"), QStringLiteral("mainwindow"));
+        QStringLiteral("rule-1"), QStringLiteral("org.kde.kate"), QStringLiteral("mainwindow"));
     WindowInfo target = makeWindow(QStringLiteral("w-target"), QStringLiteral("org.kde.kate"));
     target.windowRole = QStringLiteral("mainwindow");
 
@@ -625,10 +625,10 @@ void WindowMatcherTest::unreferencedUserRuleIsIgnored() {
 
 void WindowMatcherTest::userRuleWithTwoCandidatesIsNotPromoted() {
     WindowSelector selector;
-    selector.userRuleId = QStringLiteral("regra-ambigua");
+    selector.userRuleId = QStringLiteral("rule-ambiguous");
 
     const UserMatchRule rule =
-        makeUserRule(QStringLiteral("regra-ambigua"), QStringLiteral("org.kde.kate"),
+        makeUserRule(QStringLiteral("rule-ambiguous"), QStringLiteral("org.kde.kate"),
                      QStringLiteral("mainwindow"));
     WindowInfo first = makeWindow(QStringLiteral("w-1"), QStringLiteral("org.kde.kate"));
     first.windowRole = QStringLiteral("mainwindow");
@@ -645,11 +645,11 @@ void WindowMatcherTest::userRuleWithTwoCandidatesIsNotPromoted() {
 
 void WindowMatcherTest::legacyExactSurvivesUserRules() {
     WindowSelector selector;
-    selector.userRuleId = QStringLiteral("regra-1");
+    selector.userRuleId = QStringLiteral("rule-1");
     selector.legacyWindowId = QStringLiteral("w-legacy");
 
     const UserMatchRule rule = makeUserRule(
-        QStringLiteral("regra-1"), QStringLiteral("org.kde.kate"), QStringLiteral("mainwindow"));
+        QStringLiteral("rule-1"), QStringLiteral("org.kde.kate"), QStringLiteral("mainwindow"));
     WindowInfo legacy = makeWindow(QStringLiteral("w-legacy"), QStringLiteral("org.kde.kate"));
     legacy.windowRole = QStringLiteral("dialog");
     WindowInfo target = makeWindow(QStringLiteral("w-rule"), QStringLiteral("org.kde.kate"));
@@ -671,20 +671,20 @@ void WindowMatcherTest::weakAndProbableAreNeverPromotedByUserRules() {
     probableSelector.ordinal = 0;
     WindowSelector ruleSelector;
     ruleSelector.desktopFileName = QStringLiteral("org.kde.kate");
-    ruleSelector.userRuleId = QStringLiteral("regra-1");
+    ruleSelector.userRuleId = QStringLiteral("rule-1");
 
     const UserMatchRule rule = makeUserRule(
-        QStringLiteral("regra-1"), QStringLiteral("org.kde.kate"), QStringLiteral("dialog"));
+        QStringLiteral("rule-1"), QStringLiteral("org.kde.kate"), QStringLiteral("dialog"));
     WindowInfo weakWindow =
         makeWindow(QStringLiteral("w-weak"), QStringLiteral("org.kde.konqueror"));
     weakWindow.title = QStringLiteral("Weak title");
     WindowInfo probableWindow =
         makeWindow(QStringLiteral("w-probable"), QStringLiteral("org.kde.kate"));
     probableWindow.windowRole = QStringLiteral("mainwindow");
-    probableWindow.title = QStringLiteral("Outro documento — Kate");
+    probableWindow.title = QStringLiteral("Other document — Kate");
     WindowInfo ruleWindow = makeWindow(QStringLiteral("w-rule"), QStringLiteral("org.kde.kate"));
     ruleWindow.windowRole = QStringLiteral("dialog");
-    ruleWindow.title = QStringLiteral("Outro documento — Kate");
+    ruleWindow.title = QStringLiteral("Other document — Kate");
 
     const QList<WindowMatch> matches =
         WindowMatcher::match({weakSelector, probableSelector, ruleSelector},

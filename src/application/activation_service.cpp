@@ -750,7 +750,7 @@ QString ActivationService::layoutBackendError(Capability capability) const {
         return QStringLiteral("window backend unavailable");
     }
     if (m_backendStatus != QStringLiteral("supported")) {
-        return QStringLiteral("backend em estado '%1'%2")
+        return QStringLiteral("backend is in state '%1'%2")
             .arg(m_backendStatus, m_backendMessage.isEmpty()
                                       ? QString()
                                       : QStringLiteral(": %1").arg(m_backendMessage));
@@ -1171,7 +1171,7 @@ void ActivationService::applyLayoutRestore(const WindowLayout& layout,
 
     QObject::connect(
         m_restoreTracker, &WindowStartupTracker::progress, this, [this](int matched, int total) {
-            setLayoutProgress(QStringLiteral("Janelas: %1/%2").arg(matched).arg(total));
+            setLayoutProgress(QStringLiteral("Windows: %1/%2").arg(matched).arg(total));
         });
     QObject::connect(m_restoreTracker, &WindowStartupTracker::finished, this, onFinished);
     m_restorePending = true;

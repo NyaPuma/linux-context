@@ -1,4 +1,4 @@
-// Harness Node para o script KWin: no-new-KWin, workspace/callDBus simulados.
+// Node harness for the KWin script: no-new-KWin, simulated workspace/callDBus.
 // Not a CTest target (dev/release keep 14/14). Run:
 //   node tests/js/kwin-restore-atomicity.cjs
 const assert = require("node:assert/strict");
@@ -121,9 +121,9 @@ const screens = [{name: "eDP-1", serialNumber: "serial-1"}];
     const second = makeWindow("w-2", screens[0]);
     const context = makeContext([first, second], screens);
     const result = run(context, [target("w-1", 111),
-                                 target("w-2", 222, {outputSerial: "serial-inexistente"})]);
+                                 target("w-2", 222, {outputSerial: "serial-missing"})]);
     assert.equal(result.status, "unavailable");
-    assert.deepEqual(result.unavailableDisplays, ["serial-inexistente"]);
+    assert.deepEqual(result.unavailableDisplays, ["serial-missing"]);
     assert.equal(first.frameGeometry.x, 0);
     assert.equal(second.frameGeometry.x, 0);
 }

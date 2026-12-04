@@ -124,7 +124,7 @@ bool KWinAgentAdaptor::peerIsAllowed() const {
     // QDBusContext belongs to the exported object, not the adapter (Qt documentation).
     auto* context = dynamic_cast<QDBusContext*>(parent());
     if (context == nullptr || !context->calledFromDBus()) {
-        return true; // chamada directa em processo
+        return true; // direct in-process call
     }
     auto* iface = context->connection().interface();
     const QString sender = context->message().service();

@@ -1051,7 +1051,7 @@ void WindowProtocolTest::nextCommandChecksPeerUid() {
     WindowProtocolSession protocol(3000);
     protocol.execute(sampleCommand(CommandKind::List), [](BackendResult) {});
 
-    // UID esperado diferente do UID real: a chamada D-Bus tem de ser recusada sem esvaziar a fila.
+    // Expected UID differs from real UID: the D-Bus call must be rejected without draining the queue.
     AgentOwner owner;
     new KWinAgentAdaptor(&protocol, &owner, static_cast<uint>(::getuid()) + 1);
     QVERIFY(bus.registerObject(path, &owner));
@@ -1131,7 +1131,7 @@ void WindowProtocolTest::unavailableMonitorIsNeverSuccess() {
     command.targets.first().outputName = QStringLiteral("HDMI-1");
     command.targets.first().outputSerial = QStringLiteral("serial-2");
 
-    // O script responde com status "unavailable" e o identificador estruturado do monitor ausente.
+    // The script responds with status "unavailable" and the structured identifier of the missing monitor.
     Result scriptResult;
     scriptResult.id = command.id;
     scriptResult.status = CapabilityStatus::Unavailable;

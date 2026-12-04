@@ -11,14 +11,14 @@ that are no longer here.
 
 | File | Page / state shown |
 |---|---|
-| `01-visao-geral.png` | Overview: empty state for favorites/contexts and a `kwin-wayland` compositor marked as ready. |
-| `02-contextos.png` | Contexts: list with one context that has no description, plus search, filters, and the “New context” action. |
-| `03-contexto-resumo.png` | Context summary subpage: name, description, tags, and settings. |
-| `04-contexto-aplicacoes.png` | Context applications subpage: actions, search, and an empty state. |
-| `05-contexto-disposicao.png` | Layout subpage: profiles, user rules, and an empty state. |
-| `06-contexto-automatizacoes.png` | Automations subpage: trigger groups, variables, and conditions. |
+| `01-overview.png` | Overview: empty state for favorites/contexts and a `kwin-wayland` compositor marked as ready. |
+| `02-contexts.png` | Contexts: list with one context that has no description, plus search, filters, and the “New context” action. |
+| `03-context-overview.png` | Context summary subpage: name, description, tags, and settings. |
+| `04-context-apps.png` | Context applications subpage: actions, search, and an empty state. |
+| `05-context-layout.png` | Layout subpage: profiles, user rules, and an empty state. |
+| `06-context-automations.png` | Automations subpage: trigger groups, variables, and conditions. |
 | `07-plugins.png` | Plugins: empty state showing that no manifests were found. |
-| `08-preferencias.png` | Preferences: appearance, actions/shortcuts, and global shortcuts. |
+| `08-preferences.png` | Preferences: appearance, actions/shortcuts, and global shortcuts. |
 
 ## How these were taken
 

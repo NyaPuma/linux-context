@@ -56,7 +56,7 @@ QList<LaunchEntry> sampleEntries() {
 
 std::optional<WindowLayout> sampleLayout() {
     WindowRule rule;
-    rule.windowId = QStringLiteral("janela-1");
+    rule.windowId = QStringLiteral("window-1");
     rule.x = 10;
     rule.y = 20;
     rule.width = 800;
@@ -70,7 +70,7 @@ std::optional<WindowLayout> sampleLayout() {
     rule.selector.outputName = QStringLiteral("eDP-1");
     rule.selector.outputSerial = QStringLiteral("serial-1");
     rule.selector.legacyWindowId = rule.windowId;
-    rule.selector.userRuleId = QStringLiteral("regra-1");
+    rule.selector.userRuleId = QStringLiteral("rule-1");
     rule.selector.normalWindow = true;
     rule.selector.transient = false;
     rule.selector.ordinal = 2;
@@ -94,14 +94,14 @@ QList<Automation> sampleAutomations() {
 
     AutomationVariable variable;
     variable.id = QStringLiteral("var-1");
-    variable.name = QStringLiteral("destino");
+    variable.name = QStringLiteral("destination");
     variable.kind = AutomationVariableKind::Text;
     variable.value = QStringLiteral("https://example.test");
 
     AutomationCondition condition;
     condition.id = QStringLiteral("cond-1");
     condition.automationId = QStringLiteral("automation-1");
-    condition.variableName = QStringLiteral("destino");
+    condition.variableName = QStringLiteral("destination");
     condition.op = AutomationConditionOp::Equals;
     condition.value = QStringLiteral("https://example.test");
 
@@ -115,7 +115,7 @@ QList<Automation> sampleAutomations() {
     automation.conditions = {condition};
     automation.grantedPermissions = {QStringLiteral("openUrl")};
     automation.permissionsVersion = 1;
-    automation.triggerPath = QDir::homePath() + QStringLiteral("/entrada");
+    automation.triggerPath = QDir::homePath() + QStringLiteral("/input");
     automation.triggerIntervalMs = 60000;
     automation.consentGiven = true;
     automation.consentRevision = 3;
@@ -125,7 +125,7 @@ QList<Automation> sampleAutomations() {
 
 QList<LayoutProfile> sampleProfiles() {
     WindowRule rule;
-    rule.windowId = QStringLiteral("janela-1");
+    rule.windowId = QStringLiteral("window-1");
     rule.x = 10;
     rule.y = 20;
     rule.width = 800;
@@ -142,7 +142,7 @@ QList<LayoutProfile> sampleProfiles() {
     display.hasLogicalOrigin = false;
 
     LayoutProfile profile;
-    profile.id = QStringLiteral("perfil-1");
+    profile.id = QStringLiteral("profile-1");
     profile.workspaceId = sampleWorkspace().id;
     profile.name = QStringLiteral("Laptop");
     profile.outputKey = QStringLiteral("eDP-1");
@@ -158,7 +158,7 @@ QList<LayoutProfile> sampleProfiles() {
 
 QList<UserMatchRule> sampleUserRules() {
     UserMatchRule rule;
-    rule.id = QStringLiteral("regra-1");
+    rule.id = QStringLiteral("rule-1");
     rule.workspaceId = sampleWorkspace().id;
     rule.desktopFileName = QStringLiteral("org.kde.kate");
     rule.resourceClass = QStringLiteral("kate");
@@ -490,7 +490,7 @@ void WorkspaceSerializerTest::roundTripExportValidateImport() {
 
 void WorkspaceSerializerTest::windowRulePlacementRoundTrips() {
     WindowRule rule;
-    rule.windowId = QStringLiteral("janela-2");
+    rule.windowId = QStringLiteral("window-2");
     rule.x = 30;
     rule.y = 40;
     rule.width = 640;
@@ -862,7 +862,7 @@ void WorkspaceSerializerTest::importsSchema1LegacyLayoutMigratingSelector() {
     QVERIFY2(stored.has_value(), qPrintable(error));
     QCOMPARE(stored->windows.size(), 1);
     const WindowRule& rule = stored->windows.first();
-    QCOMPARE(rule.windowId, QStringLiteral("janela-1"));
+    QCOMPARE(rule.windowId, QStringLiteral("window-1"));
     QCOMPARE(rule.x, 10);
     QCOMPARE(rule.y, 20);
     QCOMPARE(rule.width, 800);
@@ -1037,7 +1037,7 @@ void WorkspaceSerializerTest::importsOlderSchemasMigratingMissingProfilesAndRule
         const auto layout = repository.windowLayout(sampleWorkspace().id, &error);
         QVERIFY2(layout.has_value(), qPrintable(error));
         QCOMPARE(layout->windows.size(), 1);
-        QCOMPARE(layout->windows.first().selector.legacyWindowId, QStringLiteral("janela-1"));
+        QCOMPARE(layout->windows.first().selector.legacyWindowId, QStringLiteral("window-1"));
     }
 }
 
@@ -1119,7 +1119,7 @@ void WorkspaceSerializerTest::exportsSchema5WithVariablesConditionsAndPermission
     const QJsonObject variable =
         automation.value(QStringLiteral("variables")).toArray().at(0).toObject();
     QCOMPARE(variable.value(QStringLiteral("id")).toString(), QStringLiteral("var-1"));
-    QCOMPARE(variable.value(QStringLiteral("name")).toString(), QStringLiteral("destino"));
+    QCOMPARE(variable.value(QStringLiteral("name")).toString(), QStringLiteral("destination"));
     QCOMPARE(variable.value(QStringLiteral("kind")).toString(), QStringLiteral("Text"));
     QCOMPARE(variable.value(QStringLiteral("value")).toString(),
              QStringLiteral("https://example.test"));
@@ -1129,12 +1129,12 @@ void WorkspaceSerializerTest::exportsSchema5WithVariablesConditionsAndPermission
     QCOMPARE(condition.value(QStringLiteral("id")).toString(), QStringLiteral("cond-1"));
     QCOMPARE(condition.value(QStringLiteral("automationId")).toString(),
              QStringLiteral("automation-1"));
-    QCOMPARE(condition.value(QStringLiteral("variableName")).toString(), QStringLiteral("destino"));
+    QCOMPARE(condition.value(QStringLiteral("variableName")).toString(), QStringLiteral("destination"));
     QCOMPARE(condition.value(QStringLiteral("op")).toString(), QStringLiteral("Equals"));
 
     const QJsonObject triggerConfig = automation.value(QStringLiteral("triggerConfig")).toObject();
     QCOMPARE(triggerConfig.value(QStringLiteral("path")).toString(),
-             QDir::homePath() + QStringLiteral("/entrada"));
+             QDir::homePath() + QStringLiteral("/input"));
     QCOMPARE(triggerConfig.value(QStringLiteral("intervalMs")).toInt(), 60000);
     QVERIFY(triggerConfig.value(QStringLiteral("consentGiven")).toBool());
     QCOMPARE(triggerConfig.value(QStringLiteral("consentRevision")).toInt(), 3);
@@ -1170,7 +1170,7 @@ void WorkspaceSerializerTest::exportsSchema5WithVariablesConditionsAndPermission
     const Automation& stored = automations.constFirst();
     QCOMPARE(stored.variables.size(), 1);
     QCOMPARE(stored.variables.first().id, QStringLiteral("var-1"));
-    QCOMPARE(stored.variables.first().name, QStringLiteral("destino"));
+    QCOMPARE(stored.variables.first().name, QStringLiteral("destination"));
     QCOMPARE(stored.variables.first().kind, AutomationVariableKind::Text);
     QCOMPARE(stored.conditions.size(), 1);
     QCOMPARE(stored.conditions.first().id, QStringLiteral("cond-1"));
@@ -1181,7 +1181,7 @@ void WorkspaceSerializerTest::exportsSchema5WithVariablesConditionsAndPermission
     QVERIFY(stored.actions.first().confirmBeforeRun);
     QCOMPARE(stored.grantedPermissions, QStringList{QStringLiteral("openUrl")});
     QCOMPARE(stored.permissionsVersion, 1);
-    QCOMPARE(stored.triggerPath, QDir::homePath() + QStringLiteral("/entrada"));
+    QCOMPARE(stored.triggerPath, QDir::homePath() + QStringLiteral("/input"));
     QCOMPARE(stored.triggerIntervalMs, 60000);
     QVERIFY(stored.consentGiven);
     QCOMPARE(stored.consentRevision, 3ULL);
@@ -1203,12 +1203,12 @@ void WorkspaceSerializerTest::schema5VariableTriggerPathRoundTrips() {
     QList<Automation> automations = sampleAutomations();
     Automation& automation = automations.first();
     AutomationVariable folder;
-    folder.id = QStringLiteral("var-pasta");
-    folder.name = QStringLiteral("pasta");
+    folder.id = QStringLiteral("var-folder");
+    folder.name = QStringLiteral("folder");
     folder.kind = AutomationVariableKind::Path;
     folder.value = QDir::homePath();
     automation.variables.append(folder);
-    automation.triggerPath = QStringLiteral("${pasta}/entrada.txt");
+    automation.triggerPath = QStringLiteral("${folder}/input.txt");
 
     const QByteArray data =
         QJsonDocument(WorkspaceSerializer::exportWorkspace(sampleWorkspace(), sampleEntries(),
@@ -1228,7 +1228,7 @@ void WorkspaceSerializerTest::schema5VariableTriggerPathRoundTrips() {
     const QList<Automation> stored = repository.automations(importedWorkspace->id, &error);
     QVERIFY2(error.isEmpty(), qPrintable(error));
     QCOMPARE(stored.size(), 1);
-    QCOMPARE(stored.first().triggerPath, QStringLiteral("${pasta}/entrada.txt"));
+    QCOMPARE(stored.first().triggerPath, QStringLiteral("${folder}/input.txt"));
 
     const QByteArray reexported =
         QJsonDocument(WorkspaceSerializer::exportWorkspace(sampleWorkspace(), sampleEntries(),
@@ -1241,7 +1241,7 @@ void WorkspaceSerializerTest::schema5VariableTriggerPathRoundTrips() {
     QJsonArray automationValues = workspace.value(QStringLiteral("automations")).toArray();
     QJsonObject triggerConfig =
         automationValues.at(0).toObject().value(QStringLiteral("triggerConfig")).toObject();
-    triggerConfig.insert(QStringLiteral("path"), QStringLiteral("${pasta}/../../etc/passwd"));
+    triggerConfig.insert(QStringLiteral("path"), QStringLiteral("${folder}/../../etc/passwd"));
     QJsonObject unsafeAutomation = automationValues.at(0).toObject();
     unsafeAutomation.insert(QStringLiteral("triggerConfig"), triggerConfig);
     automationValues.replace(0, unsafeAutomation);
@@ -1256,22 +1256,22 @@ void WorkspaceSerializerTest::triggerPathRequiresDeclaredVariables() {
     QString error;
     const QJsonObject declared =
         withAutomationSectionField(base, QStringLiteral("triggerConfig"), QStringLiteral("path"),
-                                   QStringLiteral("${destino}/entrada.txt"));
+                                   QStringLiteral("${destination}/input.txt"));
     QVERIFY2(WorkspaceSerializer::validate(QJsonDocument(declared).toJson(QJsonDocument::Compact),
                                            &error),
              qPrintable(error));
 
     const QJsonObject undeclared =
         withAutomationSectionField(base, QStringLiteral("triggerConfig"), QStringLiteral("path"),
-                                   QStringLiteral("${inexistente}/entrada.txt"));
+                                   QStringLiteral("${undefined}/input.txt"));
     QVERIFY(!WorkspaceSerializer::validate(QJsonDocument(undeclared).toJson(QJsonDocument::Compact),
                                            &error));
-    QVERIFY2(error.contains(QStringLiteral("inexistente")), qPrintable(error));
+    QVERIFY2(error.contains(QStringLiteral("nonexistent")), qPrintable(error));
 
     // Reserved names with a dot are not valid placeholders and fail path validation.
     const QJsonObject reserved =
         withAutomationSectionField(base, QStringLiteral("triggerConfig"), QStringLiteral("path"),
-                                   QStringLiteral("${lc.lastRunStatus}/entrada.txt"));
+                                   QStringLiteral("${lc.lastRunStatus}/input.txt"));
     QVERIFY(!WorkspaceSerializer::validate(QJsonDocument(reserved).toJson(QJsonDocument::Compact),
                                            &error));
     QVERIFY(!error.isEmpty());
@@ -1548,13 +1548,13 @@ void WorkspaceSerializerTest::rejectsDanglingAutomationReferences() {
     };
     const QList<Case> cases{
         {withAutomationField(base, QStringLiteral("conditions"),
-                             QJsonArray{QStringLiteral("cond-inexistente")}),
+                             QJsonArray{QStringLiteral("cond-nonexistent")}),
          QStringLiteral("non-existent")},
         {withAutomationArrayField(base, QStringLiteral("conditions"),
                                   QStringLiteral("automationId"), QStringLiteral("outra")),
          QStringLiteral("another automation")},
         {withAutomationArrayField(base, QStringLiteral("conditions"),
-                                  QStringLiteral("variableName"), QStringLiteral("inexistente")),
+                                  QStringLiteral("variableName"), QStringLiteral("nonexistent")),
          QStringLiteral("non-existent variable")},
     };
     for (const Case& item : cases) {
