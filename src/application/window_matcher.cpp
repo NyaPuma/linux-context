@@ -28,7 +28,7 @@ struct Edge final {
 
 struct SolveResult final {
     bool valid = false;
-    QList<int> profile; // Exact=2, High=1, sem aresta=0, na ordem ordenada dos selectores.
+    QList<int> profile; // Exact=2, High=1, no edge=0, in sorted selector order.
     QList<int> choice;  // window by sorted position, -1 when unassigned.
     // (sorted position, window) observed in all optimal assignments for this state.
     QSet<QPair<int, int>> possible;

@@ -11,7 +11,7 @@ ColumnLayout {
 
     SectionHeader {
         Layout.fillWidth: true
-        title: i18n("Triggers registados")
+        title: i18n("Registered triggers")
         description: i18n("Automatic triggers currently registered.")
     }
 
@@ -62,7 +62,7 @@ ColumnLayout {
                         Accessible.name: text
                     }
                     Controls.Button {
-                        text: i18n("Repetir")
+                        text: i18n("Repeat")
                         icon.name: "edit-undo"
                         enabled: modelData.repeatable && !automationEngine.running
                         onClicked: root.editor.repeatRun(modelData.id)

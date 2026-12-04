@@ -32,7 +32,7 @@ Controls.Frame {
 
         SectionHeader {
             Layout.fillWidth: true
-            title: profileRow.form.name.length > 0 ? profileRow.form.name : i18n("Perfil %1", profileRow.profileIndex + 1)
+            title: profileRow.form.name.length > 0 ? profileRow.form.name : i18n("Profile %1", profileRow.profileIndex + 1)
             description: profileRow.form.isDefault ? i18n("Default profile") : i18n("Layout profile")
         }
 
@@ -118,7 +118,7 @@ Controls.Frame {
                     Controls.Label {
                         Layout.fillWidth: true
                         text: i18n("Serial: %1", displayRow.modelData.serialNumber && displayRow.modelData.serialNumber.length > 0
-                                   ? displayRow.modelData.serialNumber : i18n("(sem serial)"))
+                                   ? displayRow.modelData.serialNumber : i18n("(no serial)"))
                         color: AppTheme.textSecondary
                         wrapMode: Text.WordWrap
                         Accessible.name: text
@@ -235,21 +235,21 @@ Controls.Frame {
                             placeholderText: i18n("Output name")
                             text: ruleRow.modelData.selector.outputName
                             onTextEdited: profileRow.ruleFieldChanged(profileRow.profileIndex, ruleRow.index, "outputName", text, false)
-                            Accessible.name: i18n("Output name da regra")
+                            Accessible.name: i18n("Rule output name")
                         }
                         Controls.TextField {
                             Layout.fillWidth: true
                             placeholderText: i18n("Output serial")
                             text: ruleRow.modelData.selector.outputSerial
                             onTextEdited: profileRow.ruleFieldChanged(profileRow.profileIndex, ruleRow.index, "outputSerial", text, false)
-                            Accessible.name: i18n("Output serial da regra")
+                            Accessible.name: i18n("Rule output serial")
                         }
                         Controls.TextField {
                             Layout.fillWidth: true
                             placeholderText: i18n("User rule ID")
                             text: ruleRow.modelData.selector.userRuleId
                             onTextEdited: profileRow.ruleFieldChanged(profileRow.profileIndex, ruleRow.index, "userRuleId", text, false)
-                            Accessible.name: i18n("Identificador da regra do user")
+                            Accessible.name: i18n("User rule identifier")
                         }
                         Controls.SpinBox {
                             Layout.fillWidth: true
@@ -296,7 +296,7 @@ Controls.Frame {
                     }
 
                     Controls.Button {
-                        text: i18n("Remove regra")
+                        text: i18n("Remove rule")
                         icon.name: "list-remove"
                         onClicked: profileRow.removeRuleRequested(profileRow.profileIndex, ruleRow.index)
                         Accessible.name: text

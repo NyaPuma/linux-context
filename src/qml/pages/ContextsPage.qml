@@ -96,10 +96,10 @@ Kirigami.Page {
         AppHeader {
             Layout.fillWidth: true
             title: root.title
-            subtitle: i18n("Organiza o teu ambiente de trabalho")
+            subtitle: i18n("Organize your work environment")
 
             Controls.ToolButton {
-                text: root.gridView ? i18n("Lista") : i18n("Grelha")
+                text: root.gridView ? i18n("List") : i18n("Grid")
                 icon.name: root.gridView ? "view-list-details" : "view-grid"
                 activeFocusOnTab: true
                 onClicked: settingsModel.setViewMode(root.gridView ? "List" : "Grid")
@@ -137,11 +137,11 @@ Kirigami.Page {
                 width: filterBar.width >= Kirigami.Units.gridUnit * 30
                        ? Math.min(filterBar.width * 0.24, Kirigami.Units.gridUnit * 12)
                        : filterBar.width
-                placeholderText: i18n("Filtrar por etiqueta")
+                placeholderText: i18n("Filter by tag")
                 onTextChanged: root.tagFilter = text
                 activeFocusOnTab: true
-                Accessible.name: i18n("Filtrar por etiqueta")
-                Accessible.description: i18n("Mostra apenas contexts com a etiqueta indicada")
+                Accessible.name: i18n("Filter by tag")
+                Accessible.description: i18n("Shows only contexts with the selected tag")
             }
 
             Controls.CheckBox {
@@ -150,17 +150,17 @@ Kirigami.Page {
                 onToggled: root.favoritesOnly = checked
                 activeFocusOnTab: true
                 Accessible.name: text
-                Accessible.description: i18n("Mostra apenas contexts favoritos")
+                Accessible.description: i18n("Shows only favorite contexts")
             }
 
             Controls.CheckBox {
                 objectName: "includeArchivedFilter"
-                text: i18n("Archiveds")
+                text: i18n("Archived")
                 checked: workspaceModel.showArchived
                 onToggled: workspaceModel.showArchived = checked
                 activeFocusOnTab: true
                 Accessible.name: text
-                Accessible.description: i18n("Inclui contexts arquivados na lista")
+                Accessible.description: i18n("Includes archived contexts in the list")
             }
 
             Controls.Button {
@@ -173,7 +173,7 @@ Kirigami.Page {
             }
 
             Controls.Button {
-                text: i18n("Importar")
+                text: i18n("Import")
                 icon.name: "document-open"
                 activeFocusOnTab: true
                 onClicked: importDialog.open()
@@ -216,7 +216,7 @@ Kirigami.Page {
             Layout.fillHeight: true
             clip: true
             visible: workspaceModel.count > 0 && (!root.hasLocalFilters || root.visibleCount !== 0)
-            Accessible.name: i18n("Lista de contexts")
+            Accessible.name: i18n("Contexts list")
 
             Flow {
                 id: cards
@@ -260,35 +260,35 @@ Kirigami.Page {
                                 onTriggered: root.activate(workspaceId)
                             },
                             Controls.MenuItem {
-                                text: i18n("Capturar janelas")
+                                text: i18n("Capture windows")
                                 icon.name: "window-new"
                                 activeFocusOnTab: true
                                 Accessible.name: text
                                 onTriggered: activationService.captureWorkspaceLayout(workspaceId)
                             },
                             Controls.MenuItem {
-                                text: i18n("Repor janelas")
+                                text: i18n("Restore windows")
                                 icon.name: "edit-undo"
                                 activeFocusOnTab: true
                                 Accessible.name: text
                                 onTriggered: activationService.restoreWorkspaceLayout(workspaceId)
                             },
                             Controls.MenuItem {
-                                text: favorite ? i18n("Remove dos favoritos") : i18n("Add aos favoritos")
+                                text: favorite ? i18n("Remove from favorites") : i18n("Add to favorites")
                                 icon.name: favorite ? "star" : "star-outline"
                                 activeFocusOnTab: true
                                 Accessible.name: text
                                 onTriggered: workspaceModel.toggleFavorite(workspaceId)
                             },
                             Controls.MenuItem {
-                                text: i18n("Duplicar")
+                                text: i18n("Duplicate")
                                 icon.name: "edit-copy"
                                 activeFocusOnTab: true
                                 Accessible.name: text
                                 onTriggered: workspaceModel.duplicateWorkspace(workspaceId)
                             },
                             Controls.MenuItem {
-                                text: archived ? i18n("Restaurar") : i18n("Arquivar")
+                                text: archived ? i18n("Restore") : i18n("Archive")
                                 icon.name: archived ? "edit-undo" : "archive"
                                 activeFocusOnTab: true
                                 Accessible.name: text
@@ -296,7 +296,7 @@ Kirigami.Page {
                             },
                             Controls.MenuItem {
                                 enabled: root.searchText.length === 0 && !workspaceModel.showArchived
-                                text: i18n("Subir")
+                                text: i18n("Move up")
                                 icon.name: "go-up"
                                 activeFocusOnTab: true
                                 Accessible.name: text
@@ -304,7 +304,7 @@ Kirigami.Page {
                             },
                             Controls.MenuItem {
                                 enabled: root.searchText.length === 0 && !workspaceModel.showArchived
-                                text: i18n("Descer")
+                                text: i18n("Move down")
                                 icon.name: "go-down"
                                 activeFocusOnTab: true
                                 Accessible.name: text
@@ -319,7 +319,7 @@ Kirigami.Page {
                                                                 tags, iconName, accentColor)
                             },
                             Controls.MenuItem {
-                                text: i18n("Exportar")
+                                text: i18n("Export")
                                 icon.name: "document-save-as"
                                 activeFocusOnTab: true
                                 Accessible.name: text
@@ -388,7 +388,7 @@ Kirigami.Page {
                     return i18n("Create your first context to start organizing your work.")
                 if (workspaceModel.count === 0 && root.hasSearchFilter)
                     return i18n("Tenta outra pesquisa ou limpa os filtros.")
-                return i18n("Ajusta ou limpa os filtros para ver os contexts existentes.")
+                return i18n("Adjust or clear the filters to see existing contexts.")
             }
             actionText: {
                 if (root.onlyArchived)
@@ -444,7 +444,7 @@ Kirigami.Page {
     Dialogs.FileDialog {
         id: importDialog
         title: i18n("Import context")
-        nameFilters: [i18n("Ficheiros JSON (*.json)")]
+        nameFilters: [i18n("JSON files (*.json)")]
         onAccepted: workspaceModel.importWorkspaceFromFile(selectedFile)
     }
 
@@ -452,7 +452,7 @@ Kirigami.Page {
         id: exportDialog
         title: i18n("Export context")
         fileMode: Dialogs.FileDialog.SaveFile
-        nameFilters: [i18n("Ficheiros JSON (*.json)")]
+        nameFilters: [i18n("JSON files (*.json)")]
         property string workspaceId: ""
         onAccepted: workspaceModel.exportWorkspaceToFile(exportDialog.workspaceId, selectedFile)
     }

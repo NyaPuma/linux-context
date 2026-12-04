@@ -7,7 +7,7 @@ Controls.GroupBox {
     id: root
     required property var editor
 
-    title: i18n("Gatilho e consentimento")
+    title: i18n("Trigger and consent")
 
     ColumnLayout {
         anchors.fill: parent
@@ -15,7 +15,7 @@ Controls.GroupBox {
 
         RowLayout {
             Layout.fillWidth: true
-            Controls.Label { text: i18n("Tipo de gatilho") }
+            Controls.Label { text: i18n("Trigger type") }
             Controls.ComboBox {
                 Layout.fillWidth: true
                 model: root.editor.triggerTypes
@@ -30,14 +30,14 @@ Controls.GroupBox {
             Layout.fillWidth: true
             visible: automationEngine.triggerRequiresConsent(root.editor.triggerValue())
                      && root.editor.triggerValue() === "fileAppeared"
-            Controls.Label { text: i18n("Caminho do ficheiro") }
+            Controls.Label { text: i18n("File path") }
             Controls.TextField {
                 Layout.fillWidth: true
-                placeholderText: i18n("/caminho/para/ficheiro")
+                placeholderText: i18n("/path/to/file")
                 text: root.editor.automationTriggerPath
                 onTextEdited: root.editor.automationTriggerPath = text
                 activeFocusOnTab: true
-                Accessible.name: i18n("Caminho do ficheiro do gatilho")
+                Accessible.name: i18n("Trigger file path")
             }
         }
 
@@ -53,13 +53,13 @@ Controls.GroupBox {
                 value: root.editor.automationTriggerIntervalMs
                 onValueModified: root.editor.automationTriggerIntervalMs = value
                 activeFocusOnTab: true
-                Accessible.name: i18n("Intervalo do temporizador em milissegundos")
+                Accessible.name: i18n("Timer interval in milliseconds")
             }
         }
 
         Controls.CheckBox {
             visible: automationEngine.triggerRequiresConsent(root.editor.triggerValue())
-            text: i18n("Autorizar este gatilho")
+            text: i18n("Authorize this trigger")
             checked: root.editor.automationConsentChecked
             onToggled: root.editor.automationConsentChecked = checked
             activeFocusOnTab: true

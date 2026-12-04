@@ -39,12 +39,12 @@ Kirigami.Page {
         AppHeader {
             Layout.fillWidth: true
             title: i18n("Linux Context")
-            subtitle: i18n("Organiza o teu ambiente de trabalho")
+            subtitle: i18n("Organize your work environment")
         }
 
         Controls.Label {
             Layout.fillWidth: true
-            text: i18n("Cria contexts para actividades, projectos e rotinas diferentes.")
+            text: i18n("Create contexts for different activities, projects, and routines.")
             color: AppTheme.textSecondary
             wrapMode: Text.WordWrap
             Accessible.name: text
@@ -227,7 +227,7 @@ Kirigami.Page {
 
                 SectionHeader {
                     Layout.fillWidth: true
-                    title: i18n("Estado do compositor")
+                    title: i18n("Compositor status")
                 }
 
                 RowLayout {

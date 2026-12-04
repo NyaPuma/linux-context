@@ -10,7 +10,7 @@
   migration 5, and schema 3; decisions in ADR-0008. Adds Phase 5 on `phase5-automation`
   (`64da716..bbdb209`, final docs in `ee21b49`, final fix round in `5afdaf8`): data-driven
   variables/conditions, triggers with consent, per-action permissions, safe repeat, migration 6, and
-  schema 4; decisions in ADR-0009. Adds Phase 6 on this branch (`8acd690..365dc65`): global
+  schema 5 (current export) / migration 8 (current DB); decisions in ADR-0009/ADR-0016. Adds Phase 6 on this branch (`8acd690..365dc65`): global
   shortcuts with `KF6::GlobalAccel`, the quick-actions menu, and declarative plugin tools/examples;
   decisions in ADR-0010. Adds Phase 7 in this worktree (`e331b39..2876ab4` + final QA): investigation
   adapters for Sway/i3 and Hyprland (local IPC) and a GNOME adapter that is explicitly
@@ -57,7 +57,7 @@
 | Plugins | Declarative metadata only; explicit trust; manifests up to 256 KiB | Trust is tied to the ID, not the content |
 | Local data | User SQLite/KConfig; no network; app data folder `0700` with symlink rejected; `0600` on SQLite, `-wal`, `-shm`, and KConfig after `sync()`, without changing the global `umask` | `-wal`/`-shm` recreated after the last reapply depend on `umask`; a directory shared with other UIDs is outside the app's control; KWin script `0644` because the compositor needs it |
 | Profiles/rules (Phase 4 + RC) | Validation in C++, `safeRuleText`, exact equality, fail-closed compatibility, FK only for `workspaces`; removal wired in the UI and scoped to the workspace; `saveLayoutDraft` in a single transaction with no deletion of omitted items | `userRuleId` in a selector does not go through `safeRuleText` (it is a link id validated in C++); `user-rule:<id>` reason is a de facto contract; remove buttons not revalidated by AT-SPI |
-| Automation (Phase 5 + RC) | Data-driven data (no expressions), revalidation after substitution, conditions by id, consent by revision, v1 permissions *fail-closed*, repeat only for `Completed` with a new UUID, transactional migrations 6/7 and schema 4; restart repeat uses the current automation and current consent from the DB | Orphan condition ids in legacy records are refused on re-save; consent warning is inaccurate for a new automation; `consentValid()` reads SQLite on the UI thread (measured: 0.115 ms/read, kept); legacy drafts and history without origin are not repeatable; `setDesktop` has no backend (`Weak`/`Probable` and UI labels remain `unverified`) |
+| Automation (Phase 5 + RC) | Data-driven data (no expressions), revalidation after substitution, conditions by id, consent by revision, v1 permissions *fail-closed*, repeat only for `Completed` with a new UUID, transactional migrations and schema 5 import/export; restart repeat uses the current automation and current consent from the DB | Orphan condition ids in legacy records are refused on re-save; consent warning is inaccurate for a new automation; `consentValid()` reads SQLite on the UI thread (measured: 0.115 ms/read, kept); legacy drafts and history without origin are not repeatable; `setDesktop` has no backend (`Weak`/`Probable` and UI labels remain `unverified`) |
 | Global shortcuts (Phase 6) | No default shortcut; explicit registration in Preferences; internal duplicates and occupied sequences are refused without stealing; read-back after registration; activation uses `confirmBeforeActivate=true` through the existing confirmation dialog | Persistence depends on `kglobalacceld`; inter-process conflict, rejected duplicate, idempotency, and cleanup observed in `virtual` KWin (Phase 10 Task 8), not on two physical monitors; with the preference off the shortcut activates directly (existing contract, unchanged in this phase); since Phase 11 daemon signals are mirrored with no polling (ADR-0013), observed in `virtual` in the helper; kcm inside the GUI process and `setShortcut` without a signal remain `unverified` |
 | Quick actions (Phase 6) | Reuse existing invokables/dialogs; removal and activation keep confirmation; accessible names and tab focus; no new business logic in QML | Dark theme, 150% scaling, and arrow navigation inside the menu not exercised; some AT-SPI observations have no committed artifact |
 | IPC adapters (Phase 7 / Phase 14-15) | Sway/Hyprland use validated local sockets, payload ≤ 4 MiB, node/item limits, timeout/cancellation, and fail-closed JSON. Sway Phase 14: `RUN_COMMAND` only through typed `SwayCommandBuilder` (allowlist, IDs `1..2^53-1`, pre-validated inventory), no shell/arbitrary payload; POC-gated, empty A1, C1 all-or-nothing with no rollback. Hyprland Phase 15: `dispatch hl.dsp.*` only through typed `HyprlandCommandBuilder` (allowlist `[A-Za-z0-9_.:-]`, `address:0x...`, version >=0.57.0 for writes), no shell/`exec_cmd`/`exec_raw`/`keyword`/arbitrary Lua; POC-gated, empty A1, C1 all-or-nothing with no rollback; no invented serial. Session-only IDs. | Real Sway/Hyprland compositors `unverified` on this machine; fake IPC does not prove a compositor. Sway rejects invalid IDs/names/fields as a block; Hyprland rejects names with spaces and volatile ids through validation/builder; workspaces/outputs fail closed. Caller must keep the adapter alive until callbacks finish. |
@@ -281,7 +281,7 @@ In the editor, `validateLayoutDraft()` validates all drafts in C++ before any wr
 `saveProfile()`/`saveUserRule()` use `resolvedRecordId()`, which regenerates ids that do not belong
 to the requested workspace (including `../`, `;`, newlines, and a UUID from another context) and
 forces the call's `workspaceId`. Profile/rule fields go through `safeRuleText` (no `..`, newlines,
-`;`, `|`, `` ` ``, `$(`; size limit). Export uses `schemaVersion: 3` with `profiles`/`matchRules`;
+`;`, `|`, `` ` ``, `$(`; size limit). Export uses `schemaVersion: 5` (current) with profiles/match rules and full display topology;
 import accepts 1/2/3 and rejects future versions. Migration 5 creates tables with FK only for
 `workspaces` and `ON DELETE CASCADE`, in a transaction with rollback.
 
@@ -402,13 +402,13 @@ Repeat: `repeat(runId)` requires `Completed`, refuses `Cancelled`/`Failed`/`Refu
 UUID, reloads the saved automation, and re-evaluates consent/permissions/cooldown. Re-entry is
 prevented by a stable key (`automation.id` or `draft:<uuid>`) with a 5 s cooldown on a monotonic
 clock; history is limited to 50 runs. Persistence: transactional migration 6 with rollback (migrates
-v5 to `permissionsVersion = 0`) and `schemaVersion: 4` export that accepts 1–4, rejects future
+v5 to `permissionsVersion = 0`) and schema 5 export that accepts 1–5, rejects future
 versions, and checks for orphan condition references before writing
 (`migration6PreservesV5AutomationsAsLegacy`, `migration6RollsBackOnFailure`,
 `rejectsDanglingAutomationReferences`, `draftRepeatIsRefusedInProduction`).
 
 **Residual risks (disposition in the table below):** legacy records with orphan condition ids are
-refused on re-save (no migration 6 cleanup); the consent message is inaccurate for a new
+refused on re-save (no migration cleanup); the consent message is inaccurate for a new
 automation; `consentValid()` reads SQLite on the UI thread, but the Phase 9 measurement (0.115
 ms/read) did not justify making it async — the synchronous read preserves immediate revocation;
 **resolved in RC:** migration 7 persists run origin and `repeat()` now reloads the current
@@ -665,7 +665,7 @@ rest in the table above; no `Unverified` risk is presented as existing protectio
 validation for profiles/rules, exact equality, fail-closed compatibility, and versioned
 schema/migration, with its own risks recorded in §3.3 and the final table. Phase 5 added data-driven
 data (no expressions), conditions by id, consent by revision, v1 *fail-closed* permissions, repeat
-only for `Completed`, and versioned migration 6/schema 4, with risks disposed in the Phase 5 table
+only for `Completed`, and versioned migrations/schema 5, with risks disposed in the Phase 5 table
 and in ADR-0009. Phase 6 added global shortcuts under confirmation, quick actions that reuse
 existing dialogs, and declarative tools/examples, with the "manifests are data" boundary intact;
 risks are in §5.2, the Phase 6 table, and ADR-0010.

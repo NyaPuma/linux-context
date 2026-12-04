@@ -157,7 +157,7 @@ Controls.Control {
                 Layout.preferredHeight: Kirigami.Units.gridUnit / 2
                 radius: width / 2
                 color: root.selectedWorkspaceAccentColor()
-                Accessible.name: i18n("Color do context")
+                Accessible.name: i18n("Context color")
             }
 
             Controls.Label {
@@ -176,7 +176,7 @@ Controls.Control {
             Layout.fillWidth: true
             visible: root.showContextSections
             compact: root.compact
-            text: i18n("Resumo")
+            text: i18n("Overview")
             icon.name: "view-list-details"
             selected: root.activeSection === "context" && root.activeContextSection === "context-overview"
             onClicked: root.contextSectionRequested("context-overview")

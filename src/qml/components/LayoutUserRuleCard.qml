@@ -34,32 +34,32 @@ Controls.Frame {
                 placeholderText: i18n("Resource class")
                 text: matchRow.entry.resourceClass
                 onTextEdited: matchRow.fieldChanged(matchRow.ruleIndex, "resourceClass", text)
-                Accessible.name: i18n("Classe da regra do user")
+                Accessible.name: i18n("User rule class")
             }
             Controls.TextField {
                 Layout.fillWidth: true
                 placeholderText: i18n("Window role")
                 text: matchRow.entry.windowRole
                 onTextEdited: matchRow.fieldChanged(matchRow.ruleIndex, "windowRole", text)
-                Accessible.name: i18n("Role da regra do user")
+                Accessible.name: i18n("User rule role")
             }
             Controls.TextField {
                 Layout.fillWidth: true
                 placeholderText: i18n("Normalized title")
                 text: matchRow.entry.normalizedTitle
                 onTextEdited: matchRow.fieldChanged(matchRow.ruleIndex, "normalizedTitle", text)
-                Accessible.name: i18n("Title da regra do user")
+                Accessible.name: i18n("User rule title")
             }
             Controls.TextField {
                 Layout.fillWidth: true
                 placeholderText: i18n("Output name")
                 text: matchRow.entry.outputName
                 onTextEdited: matchRow.fieldChanged(matchRow.ruleIndex, "outputName", text)
-                Accessible.name: i18n("Output da regra do user")
+                Accessible.name: i18n("User rule output")
             }
             Controls.CheckBox {
                 Layout.columnSpan: 2
-                text: i18n("Regra activa")
+                text: i18n("Rule active")
                 checked: matchRow.entry.enabled
                 onToggled: matchRow.fieldChanged(matchRow.ruleIndex, "enabled", checked)
                 Accessible.name: text
@@ -71,7 +71,7 @@ Controls.Frame {
             icon.name: "list-remove"
             onClicked: matchRow.removeRequested(matchRow.ruleIndex)
             Accessible.name: text
-            Accessible.description: i18n("Remove esta regra do user e recarrega a lista de regras.")
+            Accessible.description: i18n("Remove this user rule and reload the rules list.")
         }
     }
 }

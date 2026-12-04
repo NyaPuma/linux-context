@@ -945,14 +945,14 @@ QtObject {
         QVERIFY2(fx.create(QStringLiteral("ContextsPage"), &page, &err), qPrintable(err));
         QCOMPARE(page->property("gridView").toBool(), true);
 
-        QObject* toggle = findByText(page, QStringLiteral("Lista"));
+        QObject* toggle = findByText(page, QStringLiteral("List"));
         QVERIFY2(toggle != nullptr, "grid toggle button not found");
 
         QMetaObject::invokeMethod(toggle, "clicked");
         QTRY_COMPARE(fx.settingsModel()->viewMode(), QStringLiteral("List"));
         QTRY_COMPARE(page->property("gridView").toBool(), false);
 
-        QObject* toggleList = findByText(page, QStringLiteral("Grelha"));
+        QObject* toggleList = findByText(page, QStringLiteral("Grid"));
         QVERIFY2(toggleList != nullptr, "list toggle button not found");
         QMetaObject::invokeMethod(toggleList, "clicked");
         QTRY_COMPARE(fx.settingsModel()->viewMode(), QStringLiteral("Grid"));
@@ -1109,8 +1109,8 @@ Item {
         QObject* fav = findByText(page, QStringLiteral("Favorites"));
         QVERIFY2(fav != nullptr, "Favorites filter not found");
         QCOMPARE(fav->property("activeFocusOnTab").toBool(), true);
-        QObject* archived = findByText(page, QStringLiteral("Archiveds"));
-        QVERIFY2(archived != nullptr, "Archiveds filter not found");
+        QObject* archived = findByText(page, QStringLiteral("Archived"));
+        QVERIFY2(archived != nullptr, "Archived filter not found");
         QCOMPARE(archived->property("activeFocusOnTab").toBool(), true);
         QObject* newCtx = findByText(page, QStringLiteral("New context"));
         QVERIFY2(newCtx != nullptr, "New context button not found");
@@ -1148,11 +1148,11 @@ Item {
         QVERIFY2(menu != nullptr, "quick actions menu not found");
         QStringList expectedTexts;
         expectedTexts << QStringLiteral("Open context") << QStringLiteral("Activate context")
-                      << QStringLiteral("Capturar janelas") << QStringLiteral("Repor janelas")
-                      << QStringLiteral("Add aos favoritos") << QStringLiteral("Duplicar")
-                      << QStringLiteral("Arquivar") << QStringLiteral("Subir")
-                      << QStringLiteral("Descer") << QStringLiteral("Edit")
-                      << QStringLiteral("Exportar") << QStringLiteral("Preview actions")
+                      << QStringLiteral("Capture windows") << QStringLiteral("Restore windows")
+                      << QStringLiteral("Add to favorites") << QStringLiteral("Duplicate")
+                      << QStringLiteral("Archive") << QStringLiteral("Move up")
+                      << QStringLiteral("Move down") << QStringLiteral("Edit")
+                      << QStringLiteral("Export") << QStringLiteral("Preview actions")
                       << QStringLiteral("Edit layout") << QStringLiteral("Remove");
         for (const QString& text : expectedTexts) {
             const QString message = QStringLiteral("menu item not found: %1").arg(text);

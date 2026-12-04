@@ -48,7 +48,7 @@ struct PluginManifest final {
             return fail(QStringLiteral("JSON invalid: %1").arg(parseError.errorString()));
         }
         if (!document.isObject()) {
-            return fail(QStringLiteral("O manifesto deve ser um objecto JSON."));
+            return fail(QStringLiteral("The manifest must be a JSON object."));
         }
 
         const QJsonObject object = document.object();
@@ -73,8 +73,7 @@ struct PluginManifest final {
         }
         if (!required("name", manifest.name) || !required("version", manifest.version) ||
             !required("author", manifest.author) || !required("license", manifest.license)) {
-            return fail(
-                QStringLiteral("Required fields missing: name, version, author, license."));
+            return fail(QStringLiteral("Required fields missing: name, version, author, license."));
         }
 
         const QJsonValue apiValue = object.value(QStringLiteral("apiVersion"));
@@ -87,7 +86,7 @@ struct PluginManifest final {
 
         const QJsonValue capabilitiesValue = object.value(QStringLiteral("capabilities"));
         if (!capabilitiesValue.isArray()) {
-            return fail(QStringLiteral("Capacidades devem ser uma lista."));
+            return fail(QStringLiteral("Capabilities must be a list."));
         }
         const QStringList known = knownCapabilities();
         for (const QJsonValue& capability : capabilitiesValue.toArray()) {

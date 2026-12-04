@@ -258,7 +258,7 @@ Additional verification repeated in this task: with no instance running, startin
 `build/dev/bin/linux-context` registered `org.linuxcontext.Agent` on the session bus (confirmed
 by `org.freedesktop.DBus.ListNames`) and the v2 script installed at
 `$XDG_DATA_HOME/kwin/scripts/linux-context/contents/code/main.js` contains
-`const PROTOCOL = "org.linuxcontext.kwin.v2"` / `const VERSION = 2`. The process was terminated at the end.
+`const PROTOCOL = "org.linuxcontext.kwin.v3"` / `const VERSION = 2`. The process was terminated at the end.
 
 ### Unverified limitations
 
@@ -340,7 +340,7 @@ in an isolated `dbus-run-session` and connected with `session_connect`. Observed
 - Application launched with `XDG_CURRENT_DESKTOP=KDE`/`XDG_SESSION_TYPE=wayland`: `org.linuxcontext.Agent`
   registered, `isScriptLoaded` = true, "kwin-wayland backend ready" UI — real KWin, virtual
   screens (`p32-two-outputs-backend-ready.png`).
-- With the real v2 script and only the **command source** replaced by a Python client
+- With the real v3 script and only the **command source** replaced by a Python client
   (`p32-two-outputs-mock-agent.py`), `list` returned two windows with correct `screen`/`outputName`;
   `move` with `outputName="Virtual-DOES-NOT-EXIST"` returned `unavailable` with
   `unavailableMonitors=["Virtual-DOES-NOT-EXIST"]` and without moving windows; `move` with
@@ -1268,7 +1268,7 @@ absolute socket path (`p10-kwin` is not found outside `/run/user/1000`).
   `Virtual-0`/`Virtual-1`, 1280×800, `scale:1`, `desktopCount:1`, `serialNumber:""` in both.
   The test rejects duplicated/invented names, non-positive values, a count different
   from the one provided by the harness, and a window `outputName` missing from the inventory.
-- `dbus-monitor --session` captured the raw v2 protocol `PushResult`:
+- `dbus-monitor --session` captured the raw v3 protocol `PushResult`:
   `{"status":"ok",...,"displays":[{"name":"Virtual-0","serialNumber":"","width":1280,"height":800,"scale":1,"desktopCount":1},{"name":"Virtual-1", ...}]}`.
   A `list` right after returned `"displays":[]` — no invented inventory.
 - Real application `build/dev/bin/linux-context` (PID 37567, isolated XDG dirs): screenshot

@@ -345,8 +345,8 @@ selectCompatibleProfile(const QList<LayoutProfile>& profiles, const QList<Displa
         rejected.append(QStringLiteral("'%1': %2").arg(profile.name, issueDetails(result.issues)));
     }
     if (compatible.isEmpty()) {
-        *reason = QStringLiteral("no compatible profile (%1)")
-                      .arg(rejected.join(QStringLiteral(" | ")));
+        *reason =
+            QStringLiteral("no compatible profile (%1)").arg(rejected.join(QStringLiteral(" | ")));
         return std::nullopt;
     }
     if (compatible.size() > 1) {
@@ -359,8 +359,8 @@ selectCompatibleProfile(const QList<LayoutProfile>& profiles, const QList<Displa
         if (defaults.size() == 1) {
             return defaults.first();
         }
-        *reason =
-            QStringLiteral("ambiguous selection among %1 compatible profiles").arg(compatible.size());
+        *reason = QStringLiteral("ambiguous selection among %1 compatible profiles")
+                      .arg(compatible.size());
         return std::nullopt;
     }
     return compatible.first();
@@ -429,8 +429,7 @@ selectCompatibleProfile(const QList<LayoutProfile>& profiles, const QList<Displa
             return false;
         }
         if (identities.contains(identity)) {
-            *reason =
-                QStringLiteral("duplicate monitor identity in inventory: %1").arg(identity);
+            *reason = QStringLiteral("duplicate monitor identity in inventory: %1").arg(identity);
             return false;
         }
         identities.insert(identity);
@@ -527,10 +526,11 @@ selectCompatibleProfile(const QList<LayoutProfile>& profiles, const QList<Displa
         }
         if (matches == 1) {
             if (!match->serialNumber.isEmpty()) {
-                *reason = QStringLiteral(
-                              "window refers to output '%1' by name, but the inventory reports a serial; "
-                              "identidade ambiguous")
-                              .arg(outputName);
+                *reason =
+                    QStringLiteral(
+                        "window refers to output '%1' by name, but the inventory reports a serial; "
+                        "identidade ambiguous")
+                        .arg(outputName);
                 return nullptr;
             }
             return match;
@@ -575,7 +575,7 @@ QStringList ActivationService::previewLines(const QString& workspaceId, bool* er
         if (error != nullptr) {
             *error = true;
         }
-        return {QStringLiteral("Erro: %1").arg(errorText)};
+        return {QStringLiteral("Error: %1").arg(errorText)};
     }
 
     for (const LaunchEntry& entry : entries) {
@@ -612,8 +612,8 @@ QStringList ActivationService::previewLines(const QString& workspaceId, bool* er
         }
         case Kind::File:
             lines.append(
-                QStringLiteral("%1Ficheiro: %2")
-                    .arg(validLocalPath(entry.path) ? QString() : QStringLiteral("[em falta] "),
+                QStringLiteral("%1File: %2")
+                    .arg(validLocalPath(entry.path) ? QString() : QStringLiteral("[missing] "),
                          entry.path));
             break;
         case Kind::Url:
@@ -631,8 +631,9 @@ void ActivationService::activate(const QString& workspaceId,
                                  std::function<void(LaunchResult, int)> callback) {
     if (m_active) {
         if (callback) {
-            callback({LaunchStatus::Failed, QStringLiteral("An activation is already in progress.")},
-                     -1);
+            callback(
+                {LaunchStatus::Failed, QStringLiteral("An activation is already in progress.")},
+                -1);
         }
         return;
     }
@@ -772,8 +773,7 @@ void ActivationService::captureWorkspaceLayout(const QString& workspaceId) {
         return;
     }
     if (m_repository == nullptr) {
-        setLayoutStatus(
-            QStringLiteral("Failed to capture windows: data service unavailable."));
+        setLayoutStatus(QStringLiteral("Failed to capture windows: data service unavailable."));
         return;
     }
 
@@ -787,9 +787,8 @@ void ActivationService::captureWorkspaceLayout(const QString& workspaceId) {
             setLayoutStatus(
                 QStringLiteral("Failed to capture windows [backend: %1]: display inventory "
                                "unavailable: %2")
-                    .arg(statusA, inventoryA.message.isEmpty()
-                                      ? QStringLiteral("no backend detail")
-                                      : inventoryA.message));
+                    .arg(statusA, inventoryA.message.isEmpty() ? QStringLiteral("no backend detail")
+                                                               : inventoryA.message));
             return;
         }
         QString inventoryReason;
@@ -820,9 +819,8 @@ void ActivationService::captureWorkspaceLayout(const QString& workspaceId) {
                 const QString statusB = backendStatusName(inventoryB.status);
                 if (inventoryB.status != CapabilityStatus::Supported) {
                     setLayoutStatus(
-                        QStringLiteral(
-                            "Failed to capture windows [backend: %1]: display inventory "
-                            "unavailable: %2")
+                        QStringLiteral("Failed to capture windows [backend: %1]: display inventory "
+                                       "unavailable: %2")
                             .arg(statusB, inventoryB.message.isEmpty()
                                               ? QStringLiteral("no backend detail")
                                               : inventoryB.message));
@@ -854,12 +852,11 @@ void ActivationService::captureWorkspaceLayout(const QString& workspaceId) {
                     const DisplayInfo* display = findInventoryDisplay(
                         initialDisplays, info.outputSerial, info.outputName, &associationReason);
                     if (display == nullptr) {
-                        setLayoutStatus(
-                            QStringLiteral(
-                                "Failed to capture windows: window '%1' has no identifiable monitor: "
-                                "%2; nothing was persisted.")
-                                .arg(info.title.isEmpty() ? info.id : info.title,
-                                     associationReason));
+                        setLayoutStatus(QStringLiteral("Failed to capture windows: window '%1' has "
+                                                       "no identifiable monitor: "
+                                                       "%2; nothing was persisted.")
+                                            .arg(info.title.isEmpty() ? info.id : info.title,
+                                                 associationReason));
                         return;
                     }
 
@@ -957,23 +954,21 @@ void ActivationService::captureWorkspaceLayout(const QString& workspaceId) {
                 QString saveError;
                 if (!m_repository->saveCapturedLayoutAndProfile(workspaceId, layout, profile,
                                                                 &saveError)) {
-                    setLayoutStatus(
-                        QStringLiteral("Failed to save layout [backend: %1]: %2")
-                            .arg(status, saveError.isEmpty() ? QStringLiteral("unknown error")
-                                                             : saveError));
+                    setLayoutStatus(QStringLiteral("Failed to save layout [backend: %1]: %2")
+                                        .arg(status, saveError.isEmpty()
+                                                         ? QStringLiteral("unknown error")
+                                                         : saveError));
                     return;
                 }
 
-                QString statusMessage =
-                    QStringLiteral("Layout saved: %1 window(s), %2 monitor(s) "
-                                   "[backend: %3]")
-                        .arg(layout.windows.size())
-                        .arg(profile.displays.size())
-                        .arg(status);
+                QString statusMessage = QStringLiteral("Layout saved: %1 window(s), %2 monitor(s) "
+                                                       "[backend: %3]")
+                                            .arg(layout.windows.size())
+                                            .arg(profile.displays.size())
+                                            .arg(status);
                 if (replacingRules) {
                     statusMessage +=
-                        QStringLiteral(
-                            " Profile '%1': existing rules replaced by recapture.")
+                        QStringLiteral(" Profile '%1': existing rules replaced by recapture.")
                             .arg(profile.name);
                 } else if (!matching.isEmpty()) {
                     statusMessage += QStringLiteral(" Profile '%1' updated.").arg(profile.name);
@@ -1044,12 +1039,11 @@ void ActivationService::refreshProfileCompatibilities(const QString& workspaceId
     if (m_backend == nullptr) {
         QVariantMap result;
         for (const LayoutProfile& profile : profiles) {
-            result.insert(
-                profile.id,
-                QVariantMap{{QStringLiteral("compatible"), false},
-                            {QStringLiteral("reasons"),
-                             QStringList{QStringLiteral("window backend unavailable")}},
-                            {QStringLiteral("issues"), QVariantList{}}});
+            result.insert(profile.id,
+                          QVariantMap{{QStringLiteral("compatible"), false},
+                                      {QStringLiteral("reasons"),
+                                       QStringList{QStringLiteral("window backend unavailable")}},
+                                      {QStringLiteral("issues"), QVariantList{}}});
         }
         m_profileCompatibilityError.clear();
         m_profileCompatibilities = result;
@@ -1111,7 +1105,7 @@ void ActivationService::stopRestoreTracking(bool reportCancellation) {
     const bool wasPending = m_restorePending;
     m_restorePending = false;
     if (wasPending && reportCancellation) {
-        m_restoreTracker->cancel(); // Emite 'finished' com o motivo "cancelado".
+        m_restoreTracker->cancel(); // Emits 'finished' with the "cancelled" reason.
     }
     m_restoreTracker->disconnect(this);
     if (!reportCancellation) {
@@ -1156,8 +1150,8 @@ void ActivationService::applyLayoutRestore(const WindowLayout& layout,
         setLayoutProgress({});
         if (!success) {
             report(QStringLiteral("Failed to restore windows: %1")
-                       .arg(message == QStringLiteral("cancelado")
-                                ? QStringLiteral("restauro cancelado")
+                       .arg(message == QStringLiteral("cancelled")
+                                ? QStringLiteral("restore cancelled")
                                 : unresolvedDetail(message, matches, layout)));
             return;
         }
@@ -1267,7 +1261,8 @@ void ActivationService::restoreProfileWorkspace(const QString& workspaceId,
         profiles.cbegin(), profiles.cend(),
         [&profileId](const LayoutProfile& profile) { return profile.id == profileId; });
     if (!profileId.isEmpty() && found == profiles.cend()) {
-        report(QStringLiteral("Failed to restore windows: profile '%1' does not exist.").arg(profileId));
+        report(QStringLiteral("Failed to restore windows: profile '%1' does not exist.")
+                   .arg(profileId));
         return;
     }
 
@@ -1339,8 +1334,7 @@ void ActivationService::refreshBackendStatus() {
         // Without a validated backend no window action is started.
         setBackendState(
             QStringLiteral("unsupported"),
-            QStringLiteral(
-                "Compositor %1 detectado; sem backend validado — capacidades por validar.")
+            QStringLiteral("Compositor %1 detected; no validated backend — capabilities to verify.")
                 .arg(compositorName(m_compositor)),
             {});
         return;
@@ -1406,14 +1400,14 @@ LaunchResult ActivationService::openTarget(const LaunchEntry& entry) const {
     const Kind kind = kindOf(entry);
     if (kind == Kind::File) {
         if (!validLocalPath(entry.path)) {
-            return {LaunchStatus::Failed,
-                    QStringLiteral("The specified file or folder does not exist: %1").arg(entry.path)};
+            return {
+                LaunchStatus::Failed,
+                QStringLiteral("The specified file or folder does not exist: %1").arg(entry.path)};
         }
         const QUrl url = QUrl::fromLocalFile(QFileInfo(entry.path).absoluteFilePath());
         return QDesktopServices::openUrl(url)
-                   ? LaunchResult{LaunchStatus::Launched, QStringLiteral("Ficheiro aberto.")}
-                   : LaunchResult{LaunchStatus::Failed,
-                                  QStringLiteral("Could not open the file.")};
+                   ? LaunchResult{LaunchStatus::Launched, QStringLiteral("File opened.")}
+                   : LaunchResult{LaunchStatus::Failed, QStringLiteral("Could not open the file.")};
     }
     if (kind == Kind::Url) {
         const QUrl url(entry.path, QUrl::TolerantMode);
@@ -1421,15 +1415,16 @@ LaunchResult ActivationService::openTarget(const LaunchEntry& entry) const {
         if (!url.isValid() ||
             (scheme != QStringLiteral("http") && scheme != QStringLiteral("https") &&
              scheme != QStringLiteral("mailto") && scheme != QStringLiteral("file"))) {
-            return {LaunchStatus::InvalidEntry, QStringLiteral("The specified URL is not supported.")};
+            return {LaunchStatus::InvalidEntry,
+                    QStringLiteral("The specified URL is not supported.")};
         }
         if (scheme == u"file" && !validLocalPath(url.toLocalFile())) {
-            return {LaunchStatus::Failed, QStringLiteral("The file specified in the URL does not exist.")};
+            return {LaunchStatus::Failed,
+                    QStringLiteral("The file specified in the URL does not exist.")};
         }
         return QDesktopServices::openUrl(url)
-                   ? LaunchResult{LaunchStatus::Launched, QStringLiteral("URL aberto.")}
-                   : LaunchResult{LaunchStatus::Failed,
-                                  QStringLiteral("Could not abrir o URL.")};
+                   ? LaunchResult{LaunchStatus::Launched, QStringLiteral("URL opened.")}
+                   : LaunchResult{LaunchStatus::Failed, QStringLiteral("Could not open the URL.")};
     }
     return {LaunchStatus::InvalidEntry, QStringLiteral("Unknown action type.")};
 }
@@ -1453,8 +1448,8 @@ void ActivationService::activateNext() {
     switch (kindOf(current)) {
     case Kind::Application:
         if (m_launcher == nullptr) {
-            handleResult(index, {LaunchStatus::MissingApplication,
-                                 QStringLiteral("No launch backend.")});
+            handleResult(index,
+                         {LaunchStatus::MissingApplication, QStringLiteral("No launch backend.")});
         } else {
             m_launcher->launch(current,
                                [this, index](LaunchResult result) { handleResult(index, result); });
@@ -1465,8 +1460,7 @@ void ActivationService::activateNext() {
         handleResult(index, openTarget(current));
         break;
     case Kind::Invalid:
-        handleResult(index,
-                     {LaunchStatus::InvalidEntry, QStringLiteral("Unknown action type.")});
+        handleResult(index, {LaunchStatus::InvalidEntry, QStringLiteral("Unknown action type.")});
         break;
     }
 }

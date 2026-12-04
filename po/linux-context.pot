@@ -1,14 +1,14 @@
-# Linux Context translation template.
-# Copyright (C) 2026 Linux Context contributors
-# This file is distributed under the same license as the linux-context package.
-# Generated from src/qml/*.qml with xgettext --keyword=i18n --language=JavaScript.
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the PACKAGE package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
 #
 #, fuzzy
 msgid ""
 msgstr ""
-"Project-Id-Version: linux-context 0.1.0\n"
+"Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 15:42+0000\n"
+"POT-Creation-Date: 2026-12-04 17:04+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -26,7 +26,8 @@ msgstr ""
 msgid "Linux Context"
 msgstr ""
 
-#: src/qml/components/AppSidebar.qml:99 src/qml/pages/OverviewPage.qml:9
+#: src/qml/components/AppSidebar.qml:99 src/qml/components/AppSidebar.qml:179
+#: src/qml/pages/OverviewPage.qml:9
 msgid "Overview"
 msgstr ""
 
@@ -45,7 +46,7 @@ msgid "Preferences"
 msgstr ""
 
 #: src/qml/components/AppSidebar.qml:160
-msgid "Color do context"
+msgid "Context color"
 msgstr ""
 
 #: src/qml/components/AppSidebar.qml:167 src/qml/pages/LayoutEditor.qml:189
@@ -56,10 +57,6 @@ msgstr ""
 #: src/qml/components/AutomationIdentificationSection.qml:41
 #: src/qml/pages/LaunchEditor.qml:131
 msgid "Context"
-msgstr ""
-
-#: src/qml/components/AppSidebar.qml:179
-msgid "Resumo"
 msgstr ""
 
 #: src/qml/components/AppSidebar.qml:189
@@ -98,7 +95,7 @@ msgstr ""
 
 #: src/qml/components/AutomationConditionsSection.qml:53
 #: src/qml/components/AutomationVariablesSection.qml:44
-msgid "Valor"
+msgid "Value"
 msgstr ""
 
 #: src/qml/components/AutomationConditionsSection.qml:56
@@ -118,7 +115,7 @@ msgid "Add condition"
 msgstr ""
 
 #: src/qml/components/AutomationHistorySection.qml:14
-msgid "Triggers registados"
+msgid "Registered triggers"
 msgstr ""
 
 #: src/qml/components/AutomationHistorySection.qml:15
@@ -138,7 +135,7 @@ msgid "Recent runs and their logs."
 msgstr ""
 
 #: src/qml/components/AutomationHistorySection.qml:65
-msgid "Repetir"
+msgid "Repeat"
 msgstr ""
 
 #: src/qml/components/AutomationHistorySection.qml:70
@@ -194,7 +191,7 @@ msgid "New sequence"
 msgstr ""
 
 #: src/qml/components/AutomationPermissionsSection.qml:10
-msgid "Permissions concedidas"
+msgid "Granted permissions"
 msgstr ""
 
 #: src/qml/components/AutomationPermissionsSection.qml:26
@@ -232,7 +229,7 @@ msgid "Edit"
 msgstr ""
 
 #: src/qml/components/AutomationSavedSection.qml:51
-msgid "Autorizar para executar"
+msgid "Authorize to run"
 msgstr ""
 
 #: src/qml/components/AutomationSavedSection.qml:58
@@ -377,11 +374,11 @@ msgid "Cancel"
 msgstr ""
 
 #: src/qml/components/AutomationTriggersSection.qml:10
-msgid "Gatilho e consentimento"
+msgid "Trigger and consent"
 msgstr ""
 
 #: src/qml/components/AutomationTriggersSection.qml:18
-msgid "Tipo de gatilho"
+msgid "Trigger type"
 msgstr ""
 
 #: src/qml/components/AutomationTriggersSection.qml:24
@@ -389,15 +386,15 @@ msgid "Automation trigger"
 msgstr ""
 
 #: src/qml/components/AutomationTriggersSection.qml:33
-msgid "Caminho do ficheiro"
+msgid "File path"
 msgstr ""
 
 #: src/qml/components/AutomationTriggersSection.qml:36
-msgid "/caminho/para/ficheiro"
+msgid "/path/to/file"
 msgstr ""
 
 #: src/qml/components/AutomationTriggersSection.qml:40
-msgid "Caminho do ficheiro do gatilho"
+msgid "Trigger file path"
 msgstr ""
 
 #: src/qml/components/AutomationTriggersSection.qml:47
@@ -405,11 +402,11 @@ msgid "Intervalo (ms)"
 msgstr ""
 
 #: src/qml/components/AutomationTriggersSection.qml:56
-msgid "Intervalo do temporizador em milissegundos"
+msgid "Timer interval in milliseconds"
 msgstr ""
 
 #: src/qml/components/AutomationTriggersSection.qml:62
-msgid "Autorizar este gatilho"
+msgid "Authorize this trigger"
 msgstr ""
 
 #: src/qml/components/AutomationTriggersSection.qml:72
@@ -481,7 +478,7 @@ msgid "Estado vazio"
 msgstr ""
 
 #: src/qml/components/LayoutProfileCard.qml:35
-msgid "Perfil %1"
+msgid "Profile %1"
 msgstr ""
 
 #: src/qml/components/LayoutProfileCard.qml:36
@@ -522,7 +519,7 @@ msgid "Display %1"
 msgstr ""
 
 #: src/qml/components/LayoutProfileCard.qml:121
-msgid "(sem serial)"
+msgid "(no serial)"
 msgstr ""
 
 #: src/qml/components/LayoutProfileCard.qml:120
@@ -595,7 +592,7 @@ msgid "Output name"
 msgstr ""
 
 #: src/qml/components/LayoutProfileCard.qml:238
-msgid "Output name da regra"
+msgid "Rule output name"
 msgstr ""
 
 #: src/qml/components/LayoutProfileCard.qml:242
@@ -603,7 +600,7 @@ msgid "Output serial"
 msgstr ""
 
 #: src/qml/components/LayoutProfileCard.qml:245
-msgid "Output serial da regra"
+msgid "Rule output serial"
 msgstr ""
 
 #: src/qml/components/LayoutProfileCard.qml:249
@@ -611,7 +608,7 @@ msgid "User rule ID"
 msgstr ""
 
 #: src/qml/components/LayoutProfileCard.qml:252
-msgid "Identificador da regra do user"
+msgid "User rule identifier"
 msgstr ""
 
 #: src/qml/components/LayoutProfileCard.qml:259
@@ -639,7 +636,7 @@ msgid "Window height"
 msgstr ""
 
 #: src/qml/components/LayoutProfileCard.qml:299
-msgid "Remove regra"
+msgid "Remove rule"
 msgstr ""
 
 #: src/qml/components/LayoutProfileCard.qml:313
@@ -683,23 +680,23 @@ msgid "User rule application"
 msgstr ""
 
 #: src/qml/components/LayoutUserRuleCard.qml:37
-msgid "Classe da regra do user"
+msgid "User rule class"
 msgstr ""
 
 #: src/qml/components/LayoutUserRuleCard.qml:44
-msgid "Role da regra do user"
+msgid "User rule role"
 msgstr ""
 
 #: src/qml/components/LayoutUserRuleCard.qml:51
-msgid "Title da regra do user"
+msgid "User rule title"
 msgstr ""
 
 #: src/qml/components/LayoutUserRuleCard.qml:58
-msgid "Output da regra do user"
+msgid "User rule output"
 msgstr ""
 
 #: src/qml/components/LayoutUserRuleCard.qml:62
-msgid "Regra activa"
+msgid "Rule active"
 msgstr ""
 
 #: src/qml/components/LayoutUserRuleCard.qml:70
@@ -707,7 +704,7 @@ msgid "Remove user rule"
 msgstr ""
 
 #: src/qml/components/LayoutUserRuleCard.qml:74
-msgid "Remove esta regra do user e recarrega a lista de regras."
+msgid "Remove this user rule and reload the rules list."
 msgstr ""
 
 #: src/qml/components/NavButton.qml:20
@@ -724,7 +721,7 @@ msgid "Search"
 msgstr ""
 
 #: src/qml/components/SearchField.qml:60
-msgid "Limpar pesquisa"
+msgid "Clear search"
 msgstr ""
 
 #: src/qml/components/StatusBadge.qml:20
@@ -759,7 +756,7 @@ msgstr ""
 
 #: src/qml/dialogs/ActivationPreviewDialog.qml:40
 #: src/qml/pages/LaunchEditor.qml:412
-msgid "Este context not tem actions para preview."
+msgid "This context has no actions to preview."
 msgstr ""
 
 #: src/qml/dialogs/ActivationPreviewDialog.qml:55
@@ -912,11 +909,11 @@ msgid "Session start"
 msgstr ""
 
 #: src/qml/pages/AutomationEditor.qml:15
-msgid "Ficheiro criado"
+msgid "File created"
 msgstr ""
 
 #: src/qml/pages/AutomationEditor.qml:15
-msgid "Temporizador"
+msgid "Timer"
 msgstr ""
 
 #: src/qml/pages/AutomationEditor.qml:204
@@ -924,8 +921,7 @@ msgid "Automation saved."
 msgstr ""
 
 #: src/qml/pages/AutomationEditor.qml:205
-msgid ""
-"Configuration alterada: consentimento revogado. Autoriza e guarda novamente."
+msgid "Configuration changed: consent revoked. Authorize and save again."
 msgstr ""
 
 #: src/qml/pages/AutomationEditor.qml:257
@@ -975,7 +971,7 @@ msgstr ""
 msgid "Identity, status, and settings for the selected context"
 msgstr ""
 
-#: src/qml/pages/ContextOverviewPage.qml:119
+#: src/qml/pages/ContextOverviewPage.qml:119 src/qml/pages/ContextsPage.qml:158
 msgid "Archived"
 msgstr ""
 
@@ -1005,7 +1001,7 @@ msgid "Ver todos"
 msgstr ""
 
 #: src/qml/pages/ContextOverviewPage.qml:192 src/qml/pages/OverviewPage.qml:230
-msgid "Estado do compositor"
+msgid "Compositor status"
 msgstr ""
 
 #: src/qml/pages/ContextOverviewPage.qml:210
@@ -1042,7 +1038,7 @@ msgid "Select a context from the list to see its details."
 msgstr ""
 
 #: src/qml/pages/ContextOverviewPage.qml:280
-msgid "Ir para contexts"
+msgid "Go to contexts"
 msgstr ""
 
 #: src/qml/pages/ContextsPage.qml:10 src/qml/pages/OverviewPage.qml:72
@@ -1050,15 +1046,15 @@ msgid "Os teus contexts"
 msgstr ""
 
 #: src/qml/pages/ContextsPage.qml:99 src/qml/pages/OverviewPage.qml:42
-msgid "Organiza o teu ambiente de trabalho"
+msgid "Organize your work environment"
 msgstr ""
 
 #: src/qml/pages/ContextsPage.qml:102
-msgid "Lista"
+msgid "List"
 msgstr ""
 
 #: src/qml/pages/ContextsPage.qml:102
-msgid "Grelha"
+msgid "Grid"
 msgstr ""
 
 #: src/qml/pages/ContextsPage.qml:130
@@ -1070,11 +1066,11 @@ msgid "Search contexts"
 msgstr ""
 
 #: src/qml/pages/ContextsPage.qml:140 src/qml/pages/ContextsPage.qml:143
-msgid "Filtrar por etiqueta"
+msgid "Filter by tag"
 msgstr ""
 
 #: src/qml/pages/ContextsPage.qml:144
-msgid "Mostra apenas contexts com a etiqueta indicada"
+msgid "Shows only contexts with the selected tag"
 msgstr ""
 
 #: src/qml/pages/ContextsPage.qml:148 src/qml/pages/OverviewPage.qml:129
@@ -1082,15 +1078,11 @@ msgid "Favorites"
 msgstr ""
 
 #: src/qml/pages/ContextsPage.qml:153
-msgid "Mostra apenas contexts favoritos"
-msgstr ""
-
-#: src/qml/pages/ContextsPage.qml:158
-msgid "Archiveds"
+msgid "Shows only favorite contexts"
 msgstr ""
 
 #: src/qml/pages/ContextsPage.qml:163
-msgid "Inclui contexts arquivados na lista"
+msgid "Includes archived contexts in the list"
 msgstr ""
 
 #: src/qml/pages/ContextsPage.qml:168 src/qml/pages/ContextsPage.qml:397
@@ -1098,7 +1090,7 @@ msgid "New context"
 msgstr ""
 
 #: src/qml/pages/ContextsPage.qml:176
-msgid "Importar"
+msgid "Import"
 msgstr ""
 
 #: src/qml/pages/ContextsPage.qml:202
@@ -1106,7 +1098,7 @@ msgid "Failure"
 msgstr ""
 
 #: src/qml/pages/ContextsPage.qml:219
-msgid "Lista de contexts"
+msgid "Contexts list"
 msgstr ""
 
 #: src/qml/pages/ContextsPage.qml:249
@@ -1114,43 +1106,43 @@ msgid "Open context"
 msgstr ""
 
 #: src/qml/pages/ContextsPage.qml:263
-msgid "Capturar janelas"
+msgid "Capture windows"
 msgstr ""
 
 #: src/qml/pages/ContextsPage.qml:270
-msgid "Repor janelas"
+msgid "Restore windows"
 msgstr ""
 
 #: src/qml/pages/ContextsPage.qml:277
-msgid "Remove dos favoritos"
+msgid "Remove from favorites"
 msgstr ""
 
 #: src/qml/pages/ContextsPage.qml:277
-msgid "Add aos favoritos"
+msgid "Add to favorites"
 msgstr ""
 
 #: src/qml/pages/ContextsPage.qml:284
-msgid "Duplicar"
+msgid "Duplicate"
 msgstr ""
 
 #: src/qml/pages/ContextsPage.qml:291
-msgid "Restaurar"
+msgid "Restore"
 msgstr ""
 
 #: src/qml/pages/ContextsPage.qml:291
-msgid "Arquivar"
+msgid "Archive"
 msgstr ""
 
 #: src/qml/pages/ContextsPage.qml:299
-msgid "Subir"
+msgid "Move up"
 msgstr ""
 
 #: src/qml/pages/ContextsPage.qml:307
-msgid "Descer"
+msgid "Move down"
 msgstr ""
 
 #: src/qml/pages/ContextsPage.qml:322
-msgid "Exportar"
+msgid "Export"
 msgstr ""
 
 #: src/qml/pages/ContextsPage.qml:332
@@ -1199,7 +1191,7 @@ msgid "Tenta outra pesquisa ou limpa os filtros."
 msgstr ""
 
 #: src/qml/pages/ContextsPage.qml:391
-msgid "Ajusta ou limpa os filtros para ver os contexts existentes."
+msgid "Adjust or clear the filters to see existing contexts."
 msgstr ""
 
 #: src/qml/pages/ContextsPage.qml:395
@@ -1223,7 +1215,7 @@ msgid "Import context"
 msgstr ""
 
 #: src/qml/pages/ContextsPage.qml:447 src/qml/pages/ContextsPage.qml:455
-msgid "Ficheiros JSON (*.json)"
+msgid "JSON files (*.json)"
 msgstr ""
 
 #: src/qml/pages/ContextsPage.qml:453
@@ -1235,7 +1227,7 @@ msgid "Application (.desktop)"
 msgstr ""
 
 #: src/qml/pages/LaunchEditor.qml:16
-msgid "Ficheiro ou pasta"
+msgid "File or folder"
 msgstr ""
 
 #: src/qml/pages/LaunchEditor.qml:148
@@ -1243,7 +1235,7 @@ msgid "Context das actions"
 msgstr ""
 
 #: src/qml/pages/LaunchEditor.qml:155
-msgid "Cria primeiro um context para definir as suas actions."
+msgid "Create a context first to define its actions."
 msgstr ""
 
 #: src/qml/pages/LaunchEditor.qml:177
@@ -1275,11 +1267,11 @@ msgid "URL http, https, mailto ou file"
 msgstr ""
 
 #: src/qml/pages/LaunchEditor.qml:231
-msgid "Caminho local do ficheiro ou pasta"
+msgid "Local file or folder path"
 msgstr ""
 
 #: src/qml/pages/LaunchEditor.qml:233
-msgid "Caminho ou URL da action"
+msgid "Action path or URL"
 msgstr ""
 
 #: src/qml/pages/LaunchEditor.qml:238
@@ -1295,11 +1287,11 @@ msgid "Argumentos da application"
 msgstr ""
 
 #: src/qml/pages/LaunchEditor.qml:252 src/qml/pages/LaunchEditor.qml:261
-msgid "Pasta de trabalho"
+msgid "Working directory"
 msgstr ""
 
 #: src/qml/pages/LaunchEditor.qml:259
-msgid "Pasta de trabalho (opcional)"
+msgid "Working directory (optional)"
 msgstr ""
 
 #: src/qml/pages/LaunchEditor.qml:265
@@ -1397,7 +1389,7 @@ msgid "Validate the draft, capture/restore, and check backend compatibility."
 msgstr ""
 
 #: src/qml/pages/LayoutEditor.qml:337
-msgid "Estado do backend: %1 (%2)"
+msgid "Backend state: %1 (%2)"
 msgstr ""
 
 #: src/qml/pages/LayoutEditor.qml:338
@@ -1405,7 +1397,7 @@ msgid "Backend status unavailable in this context."
 msgstr ""
 
 #: src/qml/pages/LayoutEditor.qml:350
-msgid "Error de compatibilidade: %1"
+msgid "Compatibility error: %1"
 msgstr ""
 
 #: src/qml/pages/LayoutEditor.qml:362
@@ -1423,11 +1415,11 @@ msgid ""
 msgstr ""
 
 #: src/qml/pages/LayoutEditor.qml:409
-msgid "Validar"
+msgid "Validate"
 msgstr ""
 
 #: src/qml/pages/OverviewPage.qml:47
-msgid "Cria contexts para actividades, projectos e rotinas diferentes."
+msgid "Create contexts for different activities, projects, and routines."
 msgstr ""
 
 #: src/qml/pages/OverviewPage.qml:62
@@ -1481,7 +1473,7 @@ msgid ""
 "profile and may enable future capabilities."
 msgstr ""
 
-#: src/qml/pages/Plugins.qml:36 src/qml/pages/Plugins.qml:163
+#: src/qml/pages/Plugins.qml:36
 msgid "Capacidades declaradas: %1"
 msgstr ""
 
@@ -1516,7 +1508,7 @@ msgid "Author: %1 — License: %2 — API version: %3"
 msgstr ""
 
 #: src/qml/pages/Plugins.qml:134
-msgid "Origem: %1"
+msgid "Source: %1"
 msgstr ""
 
 #: src/qml/pages/Plugins.qml:138
@@ -1541,6 +1533,10 @@ msgstr ""
 
 #: src/qml/pages/Plugins.qml:153
 msgid "Activation: %1"
+msgstr ""
+
+#: src/qml/pages/Plugins.qml:163
+msgid "Declared capabilities: %1"
 msgstr ""
 
 #: src/qml/pages/Plugins.qml:170
@@ -1683,11 +1679,11 @@ msgid "Set the global shortcut; leave empty to disable"
 msgstr ""
 
 #: src/qml/pages/Preferences.qml:208
-msgid "Limpar"
+msgid "Clear"
 msgstr ""
 
 #: src/qml/pages/Preferences.qml:214
-msgid "Limpar atalho global de %1"
+msgid "Clear global shortcut for %1"
 msgstr ""
 
 #: src/qml/pages/Preferences.qml:215

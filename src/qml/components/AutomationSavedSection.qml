@@ -48,7 +48,7 @@ ColumnLayout {
                     }
                     Controls.CheckBox {
                         visible: automationEngine.triggerRequiresConsent(modelData.trigger)
-                        text: i18n("Autorizar para executar")
+                        text: i18n("Authorize to run")
                         checked: rowConsent
                         onToggled: rowConsent = checked
                         activeFocusOnTab: true

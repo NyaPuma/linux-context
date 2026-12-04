@@ -189,7 +189,7 @@ Kirigami.Page {
 
                                 SectionHeader {
                                     Layout.fillWidth: true
-                                    title: i18n("Estado do compositor")
+                                    title: i18n("Compositor status")
                                 }
 
                                 RowLayout {
@@ -277,7 +277,7 @@ Kirigami.Page {
                     visible: root.workspaceId.length === 0
                     title: i18n("No context selected")
                     message: i18n("Select a context from the list to see its details.")
-                    actionText: i18n("Ir para contexts")
+                    actionText: i18n("Go to contexts")
                     onActionTriggered: root.openContexts()
                 }
             }

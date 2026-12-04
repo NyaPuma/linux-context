@@ -25,7 +25,7 @@ void addIssue(LayoutCompatibilityResult& result, CompatibilityReason reason,
     if (!name.isEmpty()) {
         return name;
     }
-    return QStringLiteral("<sem identidade>");
+    return QStringLiteral("<no identity>");
 }
 
 [[nodiscard]] QString displayLabel(const DisplaySnapshot& display) {
@@ -58,9 +58,8 @@ void addIssue(LayoutCompatibilityResult& result, CompatibilityReason reason,
         return {};
     }
     if (!hasValidGeometry(legacy)) {
-        addIssue(
-            result, CompatibilityReason::InvalidTopology,
-            QStringLiteral("topologia do perfil incompleta para %1").arg(displayLabel(legacy)));
+        addIssue(result, CompatibilityReason::InvalidTopology,
+                 QStringLiteral("incomplete profile topology for %1").arg(displayLabel(legacy)));
         return {};
     }
     return {legacy};
@@ -134,16 +133,17 @@ LayoutCompatibilityResult check(const LayoutProfile& profile, const QList<Displa
     for (int i = 0; i < expected.size(); ++i) {
         const DisplaySnapshot& snapshot = expected.at(i);
         if (!hasUsableIdentity(snapshot)) {
-            addIssue(result, CompatibilityReason::InvalidTopology,
-                     QStringLiteral("profile topology has a monitor without identity at position %1")
-                         .arg(i));
+            addIssue(
+                result, CompatibilityReason::InvalidTopology,
+                QStringLiteral("profile topology has a monitor without identity at position %1")
+                    .arg(i));
             topologyUsable = false;
             continue;
         }
         if (!hasValidGeometry(snapshot)) {
-            addIssue(result, CompatibilityReason::InvalidTopology,
-                     QStringLiteral("topologia do perfil incompleta para %1")
-                         .arg(displayLabel(snapshot)));
+            addIssue(
+                result, CompatibilityReason::InvalidTopology,
+                QStringLiteral("incomplete profile topology for %1").arg(displayLabel(snapshot)));
             topologyUsable = false;
             continue;
         }
@@ -159,7 +159,7 @@ LayoutCompatibilityResult check(const LayoutProfile& profile, const QList<Displa
             if (profileSerialCount > 1) {
                 addIssue(
                     result, CompatibilityReason::DuplicateIdentity,
-                    QStringLiteral("perfil com serial duplicado: %1").arg(snapshot.serialNumber));
+                    QStringLiteral("profile with duplicate serial: %1").arg(snapshot.serialNumber));
                 topologyUsable = false;
                 continue;
             }
@@ -171,9 +171,9 @@ LayoutCompatibilityResult check(const LayoutProfile& profile, const QList<Displa
                 }
             }
             if (profileNameCount > 1) {
-                addIssue(
-                    result, CompatibilityReason::DuplicateIdentity,
-                    QStringLiteral("perfil com nome duplicado sem serial: %1").arg(snapshot.name));
+                addIssue(result, CompatibilityReason::DuplicateIdentity,
+                         QStringLiteral("profile with duplicate name and no serial: %1")
+                             .arg(snapshot.name));
                 topologyUsable = false;
                 continue;
             }
@@ -189,8 +189,9 @@ LayoutCompatibilityResult check(const LayoutProfile& profile, const QList<Displa
                 }
             }
             if (matches == 0) {
-                addIssue(result, CompatibilityReason::MissingOutput,
-                         QStringLiteral("output with serial %1 missing").arg(snapshot.serialNumber));
+                addIssue(
+                    result, CompatibilityReason::MissingOutput,
+                    QStringLiteral("output with serial %1 missing").arg(snapshot.serialNumber));
                 continue;
             }
             if (matches > 1) {
@@ -245,7 +246,7 @@ LayoutCompatibilityResult check(const LayoutProfile& profile, const QList<Displa
         const int actualScalePercent = static_cast<int>(std::lround(actual.scale * 100.0));
         if (actualScalePercent != snapshot.scalePercent) {
             addIssue(result, CompatibilityReason::ScaleMismatch,
-                     QStringLiteral("escala diferente em %1: perfil %2%%, actual %3%%")
+                     QStringLiteral("different scale on %1: profile %2%%, actual %3%%")
                          .arg(displayLabel(snapshot))
                          .arg(snapshot.scalePercent)
                          .arg(actualScalePercent));
@@ -263,7 +264,7 @@ LayoutCompatibilityResult check(const LayoutProfile& profile, const QList<Displa
     }
 
     if (profile.rules.isEmpty()) {
-        addIssue(result, CompatibilityReason::NoRules, QStringLiteral("perfil sem regras"));
+        addIssue(result, CompatibilityReason::NoRules, QStringLiteral("profile has no rules"));
     }
 
     for (const WindowRule& rule : profile.rules) {
@@ -273,15 +274,15 @@ LayoutCompatibilityResult check(const LayoutProfile& profile, const QList<Displa
         if (hasRuleOutput) {
             if (!ruleSerial.isEmpty() && inventorySerialCount(displays, ruleSerial) > 1) {
                 addIssue(result, CompatibilityReason::AmbiguousOutput,
-                         QStringLiteral("monitor da regra %1 ambiguous: %2")
+                         QStringLiteral("ambiguous monitor for rule %1: %2")
                              .arg(rule.windowId, ruleSerial));
             } else if (ruleSerial.isEmpty() && inventoryNameCount(displays, ruleName) > 1) {
-                addIssue(
-                    result, CompatibilityReason::AmbiguousOutput,
-                    QStringLiteral("monitor da regra %1 ambiguous: %2").arg(rule.windowId, ruleName));
+                addIssue(result, CompatibilityReason::AmbiguousOutput,
+                         QStringLiteral("ambiguous monitor for rule %1: %2")
+                             .arg(rule.windowId, ruleName));
             } else if (!inventoryHasRuleOutput(displays, ruleSerial, ruleName)) {
                 addIssue(result, CompatibilityReason::MissingRuleOutput,
-                         QStringLiteral("monitor da regra %1 ausente: %2")
+                         QStringLiteral("missing monitor for rule %1: %2")
                              .arg(rule.windowId, ruleSerial.isEmpty() ? ruleName : ruleSerial));
             } else {
                 const QString& ruleOutput = ruleSerial.isEmpty() ? ruleName : ruleSerial;
