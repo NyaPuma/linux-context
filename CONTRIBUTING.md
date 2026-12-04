@@ -1,11 +1,11 @@
-# Contribuir
+# Contributing
 
-1. Lê `README.md`, `AGENTS.md` e a documentação da área que pretendes alterar.
-2. Abre uma issue para alterações grandes ou mudanças de arquitectura.
-3. Mantém cada pull request focado e explica o problema resolvido.
-4. Inclui testes para novas regras e regressões.
-5. Executa build, testes, formatação e análise estática relevantes.
-6. Actualiza a documentação e a roadmap.
-7. Para alterações de UI, inclui capturas de ecrã e indica ambiente, compositor e escala utilizados.
+1. Read `README.md`, `AGENTS.md`, and the docs for the area you want to change.
+2. Open an issue for large changes or architecture changes.
+3. Keep each pull request focused and explain the problem it solves.
+4. Include tests for new rules and regressions.
+5. Run the relevant build, tests, formatting, and static analysis.
+6. Update the documentation and the roadmap.
+7. For UI changes, include screenshots and note the environment, compositor, and scale you used.
 
-Não incluir ficheiros de configuração pessoal, bases de dados reais, tokens, credenciais ou pastas locais de ferramentas de agentes nos pull requests.
+Do not include personal config files, real databases, tokens, credentials, or local folders from agent tools in pull requests.
