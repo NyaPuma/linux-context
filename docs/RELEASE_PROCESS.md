@@ -119,7 +119,7 @@ Phase 9 evidence does not remove the blockers above: it only gives some of them 
 
 - **External shortcuts:** `yourShortcutGotChanged`/`yourShortcutsChanged` are now mirrored at runtime with no polling and no write to the daemon (ADR-0013). `virtual` evidence in product code compiled in a helper (`docs/evidence/p11-shortcut-external-change.md`); `unverified` inside the GUI process, in the live-session kcm, and for `setShortcut` without a signal.
 - **QuickTest:** `qml-layout-editor` in CTest (3 cases; 23/23 in dev and release), no pixel-diff; the table above reflects the current count.
-- **AT-SPI:** tree read with `pyatspi` in an isolated KWin (`virtual`, `docs/evidence/p11-atspi.md`); confirmation dialog and window "Remover regra" not exercised/not reached; live-session AT-SPI remains `unverified`.
+- **AT-SPI:** tree read with `pyatspi` in an isolated KWin (`virtual`, `docs/evidence/p11-atspi.md`); confirmation dialog and "Remove rule" window not exercised/not reached; live-session AT-SPI remains `unverified`.
 - **Hardware:** one physical output `eDP-1` (`1920x1080@60`, scale 1) observed with `kscreen-doctor -o` and `wayland-info` (`docs/evidence/p11-hardware.md`); two physical monitors, mixed scaling, non-empty serial, and dynamic topology remain `unverified`/`blocked`. No virtual output was created in Phase 11 and no `virtual` run was promoted to `actual compositor verification`. The four ADR-0007 levels remain.
 
 ## What was NOT run on this machine (and why)
