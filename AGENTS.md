@@ -1,58 +1,58 @@
-# Instruções para agentes de programação
+# Instructions for coding agents
 
-## Missão
+## Mission
 
-Desenvolver Linux Context como uma aplicação de produtividade Linux-first, local, fiável e extensível. A qualidade funcional e a integração correcta com o ambiente gráfico têm prioridade sobre a quantidade de funcionalidades.
+Build Linux Context as a Linux-first, local, reliable, and extensible productivity app. Correct behavior and solid desktop integration matter more than feature count.
 
-## Antes de alterar código
+## Before changing code
 
-1. Ler `README.md`, `docs/PRODUCT_SPEC.md`, `docs/ARCHITECTURE.md` e o ADR relevante.
-2. Identificar a camada correcta para a alteração. Não colocar lógica de negócio dentro de QML.
-3. Consultar a documentação oficial Qt através do MCP `qt-docs` quando a tarefa envolver APIs Qt/QML.
-4. Para KDE Frameworks e KWin, consultar a documentação oficial KDE ligada em `docs/REFERENCES.md`.
-5. Confirmar versões e APIs efectivamente instaladas. Não presumir que exemplos para Qt 5 ou Plasma 5 continuam válidos.
+1. Read `README.md`, `docs/PRODUCT_SPEC.md`, `docs/ARCHITECTURE.md`, and the relevant ADR.
+2. Pick the right layer for the change. Do not put business logic in QML.
+3. Check the official Qt docs through the `qt-docs` MCP when the task involves Qt/QML APIs.
+4. For KDE Frameworks and KWin, check the official KDE docs linked in `docs/REFERENCES.md`.
+5. Confirm the versions and APIs actually installed. Do not assume Qt 5 or Plasma 5 examples still apply.
 
-## Regras técnicas
+## Technical rules
 
 - C++20; Qt 6; QML; Kirigami; KDE Frameworks 6.
-- Usar CMake e Ninja. Manter as dependências explícitas.
-- Manter QML dedicado à apresentação e interacções visuais. Regras de negócio, persistência e integração com o sistema pertencem ao C++ ou a adaptadores próprios.
-- Não introduzir dependências para resolver problemas que Qt/KDE já resolvem.
-- Não criar abstrações genéricas sem pelo menos um caso de uso concreto.
-- Não bloquear a thread da interface com I/O, processos ou chamadas D-Bus demoradas.
-- Usar sinais/slots, tarefas assíncronas ou workers de forma adequada.
-- Todas as operações persistentes devem ter tratamento de erro e testes.
-- Preservar compatibilidade do formato de exportação através de versões explícitas de esquema.
-- Não executar comandos construindo strings para `sh -c`. Usar processos com executável e argumentos separados.
-- Nunca exigir `sudo`, privilégios de root ou alterações globais ao sistema para as funções normais.
-- Não assumir que Wayland permite controlar janelas arbitrárias. Usar adaptadores específicos e capacidades detectáveis.
-- Nunca fingir que uma função está implementada: manter os estados da roadmap actualizados.
+- Use CMake and Ninja. Keep dependencies explicit.
+- Keep QML focused on presentation and visual interaction. Business rules, persistence, and system integration belong in C++ or dedicated adapters.
+- Do not add dependencies for problems Qt/KDE already solve.
+- Do not create generic abstractions without at least one concrete use case.
+- Do not block the UI thread with I/O, processes, or slow D-Bus calls.
+- Use signals/slots, async tasks, or workers as appropriate.
+- Every persistent operation must handle errors and have tests.
+- Preserve export format compatibility with explicit schema versions.
+- Do not run commands by building strings for `sh -c`. Use a process with a separate executable and arguments.
+- Never require `sudo`, root privileges, or global system changes for normal features.
+- Do not assume Wayland lets an app control arbitrary windows. Use specific adapters and detectable capabilities.
+- Never pretend a feature is implemented. Keep roadmap statuses accurate.
 
-## Qualidade obrigatória
+## Required quality checks
 
-Antes de considerar uma tarefa concluída:
+Before calling a task done:
 
-1. Compilar com `cmake --build --preset dev`.
-2. Executar `ctest --preset dev`.
-3. Executar `clang-format` nos ficheiros C++ alterados.
-4. Executar `clang-tidy`/`clazy` quando aplicável.
-5. Validar QML com `qmllint` e testar a interface numa sessão KDE Plasma Wayland real.
-6. Verificar os logs e erros de runtime; não aceitar apenas uma compilação bem-sucedida.
-7. Actualizar a documentação e a roadmap.
+1. Build with `cmake --build --preset dev`.
+2. Run `ctest --preset dev`.
+3. Run `clang-format` on changed C++ files.
+4. Run `clang-tidy`/`clazy` when applicable.
+5. Validate QML with `qmllint` and test the UI in a real KDE Plasma Wayland session.
+6. Check logs and runtime errors; a successful build is not enough.
+7. Update docs and the roadmap.
 
-Para alterações de interface, validar estados vazios, carregamento, erro, conteúdo longo, escalonamento, teclado, acessibilidade e temas claro/escuro. Guardar capturas de ecrã em artefactos de CI ou na descrição do pull request quando a infra-estrutura o permitir.
+For UI changes, check empty, loading, error, and long-content states, plus scaling, keyboard use, accessibility, and light/dark themes. Save screenshots as CI artifacts or in the pull request description when the infrastructure allows it.
 
-## Segurança
+## Security
 
-- Tratar nomes de aplicações, caminhos, ficheiros importados e configurações como dados não fiáveis.
-- Pedir confirmação antes de executar acções destrutivas ou comandos definidos pelo utilizador.
-- Separar permissões por capacidade. Não conceder acesso geral ao sistema a plugins.
-- Não adicionar telemetria, serviços externos ou sincronização remota sem uma decisão explícita documentada.
+- Treat app names, paths, imported files, and settings as untrusted data.
+- Ask for confirmation before running destructive actions or user-defined commands.
+- Separate permissions by capability. Do not give plugins broad system access.
+- Do not add telemetry, external services, or remote sync without an explicit, documented decision.
 
-## Processo de trabalho
+## Workflow
 
-- Uma alteração por objectivo; evitar refactorizações não relacionadas.
-- Criar ou actualizar testes antes de alterar contratos relevantes.
-- Registar decisões arquitecturais em `docs/decisions/`.
-- Actualizar `docs/ROADMAP.md` apenas com trabalho realmente concluído.
-- Se uma API do compositor não estiver disponível, documentar a limitação e oferecer um comportamento alternativo seguro.
+- One change per goal; avoid unrelated refactors.
+- Add or update tests before changing relevant contracts.
+- Record architecture decisions in `docs/decisions/`.
+- Update `docs/ROADMAP.md` only for work that is actually done.
+- If a compositor API is not available, document the limitation and provide a safe fallback.

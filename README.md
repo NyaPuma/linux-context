@@ -1,75 +1,75 @@
 # Linux Context
 
-**Gestor de contextos e produtividade para Linux**  
-Estado: protótipo técnico — versão `0.1.0`
+**A local workspace context and productivity manager for Linux**  
+Status: technical prototype — version `0.1.0`
 
-Linux Context permite preparar, guardar e recuperar contextos de trabalho locais: aplicações, projectos, ficheiros, disposições de janelas e automatizações associadas a cada actividade.
+Linux Context lets you set up, save, and restore local work contexts: apps, projects, files, window layouts, and automations tied to each activity.
 
-> Esta é uma versão de protótipo, não uma aplicação final. Inclui gestão de contextos em SQLite, lançamento seguro com pré-visualização e confirmação, importação/exportação JSON versionada (esquema 4), editor visual de layouts com perfis por saída e regras explícitas, restauro de janelas por identidade persistente com protocolo KWin v2, instância única, personalização, motor de automatizações com variáveis/condições/gatilhos/permissões/repetição e uma API de plugins declarativa. A Fase 12 redesenhou a interface em QML modular com navegação lateral persistente, preservando contratos C++ e funcionalidades. O ciclo fechar→reabrir→restaurar foi exercitado em Plasma Wayland real com IDs/PIDs novos e geometria exacta; `listDisplays` e o restauro por perfil foram verificados em KWin real num único ecrã físico (`eDP-1`), e o protocolo foi sondado num KWin virtual com dois ecrãs. **Dois monitores físicos, escala mista e `outputSerial` não vazio não foram validados**. Os atalhos globais por contexto são gravados com `KF6::GlobalAccel` e activam sempre pelo diálogo de confirmação; cada contexto tem um menu de acções rápidas. Há uma CLI e exemplos para autores de manifestos de plugins, que continuam **declarativos** (nenhum código é executado). Não há suporte validado para outros compositores, carregamento de código nativo de plugins, sincronização remota nem telemetria. A Phase 14 integrou o Sway e a Phase 15 integrou o Hyprland com policy A1/B1/C1 e caminhos POC-gated (unit-tested com IPC falso): `main.cpp` selecciona os backends quando detectados, mas **nenhuma capacidade Sway/Hyprland é anunciada em produção** sem POC real comprovado. Backend Hyprland implementado e unit-tested; capacidades de produção desactivadas; validação em compositor real `unverified`. GNOME permanece adaptador de investigação `Unsupported`. Ver `docs/ROADMAP.md`, `docs/capability-matrix.md` e ADR-0006 a ADR-0015 (inclui ADR-0011, ADR-0014 e ADR-0015).
+> This is a prototype, not a finished app. It includes SQLite-backed context management, safe launching with preview and confirmation, versioned JSON import/export (schema 4), a visual layout editor with per-output profiles and explicit layout rules, window restore by persistent identity with the KWin v2 protocol, single-instance behavior, customization, an automation engine with variables/conditions/triggers/permissions/repeat, and a declarative plugin API. Phase 12 redesigned the UI in modular QML with persistent side navigation, while keeping the C++ contracts and features intact. The close → reopen → restore cycle was exercised on real Plasma Wayland with new IDs/PIDs and exact geometry; `listDisplays` and profile-based restore were verified on real KWin with a single physical screen (`eDP-1`), and the protocol was probed on a virtual KWin setup with two screens. **Two physical monitors, mixed scaling, and a non-empty `outputSerial` have not been validated.** Global per-context shortcuts are stored with `KF6::GlobalAccel` and always go through the confirmation dialog; each context also has a quick actions menu. There is a CLI and examples for plugin manifest authors, and plugins remain **declarative** (no code is executed). There is no validated support for other compositors, no native plugin code loading, no remote sync, and no telemetry. Phase 14 integrated Sway and Phase 15 integrated Hyprland with A1/B1/C1 policy and POC-gated paths (unit-tested with fake IPC): `main.cpp` selects the backends when they are detected, but **no Sway/Hyprland capability is advertised in production** without a proven real POC. The Hyprland backend is implemented and unit-tested; production capabilities are disabled; real compositor validation is `unverified`. GNOME remains an `Unsupported` investigation adapter. See `docs/ROADMAP.md`, `docs/capability-matrix.md`, and ADR-0006 through ADR-0015 (including ADR-0011, ADR-0014, and ADR-0015).
+ 
+## Product goals
 
-## Objectivos do produto
+- Linux only.
+- Wayland first; initial integration with KDE Plasma 6.
+- Local contexts that can be exported and imported.
+- No account, subscription, required telemetry, or remote service.
+- Modular architecture, with environment-specific integrations per desktop environment.
+- Customizable UI, shortcuts, actions, and automations.
+- Never require `sudo` or run commands as `root`.
 
-- Linux como plataforma exclusiva.
-- Wayland como prioridade; integração inicial com KDE Plasma 6.
-- Contextos locais, exportáveis e importáveis.
-- Sem conta, subscrição, telemetria obrigatória ou serviço remoto.
-- Arquitectura modular, com integrações específicas por ambiente gráfico.
-- Personalização da interface, atalhos, acções e automatizações.
-- Não exigir `sudo` nem executar comandos como `root`.
+## Chosen stack
 
-## Stack escolhida
-
-| Área | Tecnologia | Motivo |
+| Area | Technology | Why |
 |---|---|---|
-| Linguagem | C++20 | Integração directa com Qt e KDE Frameworks |
-| Interface | Qt 6 Quick / QML | Interface declarativa, animações e personalização extensiva |
-| Componentes visuais | KDE Kirigami | Padrões KDE adaptáveis e componentes prontos |
-| Integração desktop | KDE Frameworks 6 | D-Bus, configuração, atalhos, ícones e integração KDE |
-| Build | CMake 3.25+ + Ninja | Toolchain madura e suportada oficialmente por Qt/KDE |
-| Dados | SQLite através de Qt SQL | Persistência local, sem servidor |
-| Testes | Qt Test + CTest + Qt Quick Test | Testes C++ e QML integrados no ecossistema Qt |
-| IDE | Qt Creator | Ferramentas Qt/C++ e MCP integrado nas versões que o suportam |
-| Assistência IA | Qt Documentation MCP | Documentação oficial consultável pelo agente |
+| Language | C++20 | Direct integration with Qt and KDE Frameworks |
+| UI | Qt 6 Quick / QML | Declarative UI, animations, and flexible customization |
+| UI components | KDE Kirigami | KDE-friendly patterns and ready-made components |
+| Desktop integration | KDE Frameworks 6 | D-Bus, config, shortcuts, icons, and KDE integration |
+| Build | CMake 3.25+ + Ninja | Mature toolchain with official Qt/KDE support |
+| Data | SQLite through Qt SQL | Local persistence, no server |
+| Tests | Qt Test + CTest + Qt Quick Test | C++ and QML tests in the Qt ecosystem |
+| IDE | Qt Creator | Qt/C++ tooling and built-in MCP in versions that support it |
+| AI assistance | Qt Documentation MCP | Official docs the agent can query |
 
-A escolha é explicada em `docs/TOOLING_AND_MCP.md` e nas decisões em `docs/decisions/`.
+The choice is explained in `docs/TOOLING_AND_MCP.md` and the decisions in `docs/decisions/`.
 
-## Estado do protótipo
+## Prototype status
 
-- [x] Estrutura CMake/ECM/KF6 e 24 alvos CTest aprovados.
-- [x] Interface Kirigami modular (Fase 12): shell com barra lateral, páginas por área/contexto, componentes/tokens partilhados; editores existentes preservados.
-- [x] Modelo de lista ligado a QML.
-- [x] Repositório SQLite com migrações transaccionais.
-- [x] Criar, listar, editar, duplicar, ordenar, pesquisar, favoritar e remover contextos (remoção com confirmação).
-- [x] Editor das acções do contexto (aplicações `.desktop`, ficheiros e URLs) com pré-visualização dos comandos resolvidos.
-- [x] Importação/exportação JSON com esquema versionado (esquema 4 com `profiles`/`matchRules` e variáveis/condições/permissões de automatização, aceita 1–4) e validação.
-- [x] Lançamento seguro de aplicações `.desktop`, ficheiros e URLs, com pré-visualização e confirmação.
-- [x] Captura/restauro de janelas no Plasma Wayland (KWin 6.8.3). Identificadores persistentes, protocolo v2 e recusa de mover janelas ambíguas validados com backend falso; o ciclo real fechar→reabrir→restaurar foi executado no compositor (sucesso com títulos estáveis, falha explícita com títulos dinâmicos/ambiguidade). Ver `docs/INTEGRATION_PROCEDURE.md` e `docs/TESTING.md`.
-- [x] Migração SQLite 4 e restauro tudo-ou-nada com espera limitada, progresso e cancelamento; atribuição global única (`Exact`/`High`) sem promover `Weak`/`Probable`.
-- [x] Instância única via `org.linuxcontext.App.Raise()`: a segunda instância levanta a primeira e termina sem mensagem de erro; descarrego do script KWin pelo caminho carregado no shutdown limpo; verificação de UID e limite de 64 KiB no agente D-Bus e `0600` em SQLite/KConfig. Ver `docs/decisions/ADR-0007-instance-and-hardening.md`.
-- [x] Detecção local do compositor com matriz de capacidades explícita.
-- [x] Personalização (tema, densidade, vista, confirmação, atalho app-local) guardada em KConfig.
-- [x] Editor e motor de automatizações (Fase 5): variáveis tipadas com `${nome}`, condições por id, gatilhos manual/sessão/ficheiro/temporizador com consentimento por revisão, permissões por acção com modo legado, repetição segura de execuções concluídas e histórico de até 50 runs; migração 6 e esquema 4 (`unit-tested`; editor exercitado em Wayland real; ver ADR-0009). `SessionStart` significa arranque da aplicação, não login do sistema. Desde a Fase 9 (Task 3), a repetição de uma execução guardada sobrevive ao reinício do motor e usa sempre a automatização **actual** da BD, incluindo o consentimento corrente; rascunhos e histórico legado sem origem gravada não são repetíveis.
-- [x] API de plugins declarativa com confiança explícita (nenhum código nativo é carregado), CLI de validação/geração de manifestos e dois exemplos (`docs/PLUGIN_DEVELOPMENT.md`).
-- [x] Atalhos globais configuráveis por contexto (`KF6::GlobalAccel`, sem tecla por omissão nem roubo de conflitos) e menu de acções rápidas com sete acções que reutilizam os diálogos existentes (ADR-0010).
-- [x] Metadados AppStream, ícone, template de tradução, manifesto Flatpak (esqueleto) e CI.
-- [x] Editor visual de layouts (formulário, não canvas), perfis por saída/resolução guardados no workspace, regras do utilizador por igualdade exacta, mapeamento para áreas de trabalho virtuais e detecção de layouts incompatíveis com falha explícita (Fase 4; `unit-tested`, interface vista em Wayland real). A remoção de perfis/regras está disponível na interface e `saveLayoutDraft` grava o rascunho numa única transacção sem apagar registos ausentes do rascunho (Fase 9, Task 1). `listDisplays` e o restauro por perfil passaram a ter evidência em KWin real com um ecrã físico (Task 7). O sintoma histórico «campos escuros no tema `Light`» não se reproduziu nesta sessão; a paleta global ficou como protecção declarativa, sem mudança visual atribuível (Task 6). Ver ADR-0008 e ADR-0012.
-- [ ] Validação real com dois monitores físicos, escala mista, `outputSerial` não vazio e janelas GTK/XWayland/transitórias com perfis; restauro por perfil multi-ecrã (um ecrã verificado na Fase 9, Task 7).
-- [x] Sway backend integrado (Phase 14, A1/B1/C1): parsing fail-closed, identidade B1, `RUN_COMMAND` tipado sem shell/payload arbitrário, captura/restauro POC-gated com preflight C1; `unit-tested` com IPC falso. **Nenhuma capacidade Sway anunciada em produção** e compositor real `unverified` (ADR-0014).
-- [x] Hyprland backend integrado (Phase 15, A1/B1/C1): transporte `.socket.sock`, parsing fail-closed, identidade B1, `dispatch hl.dsp.*` tipado sem shell/`exec_cmd`/`exec_raw`/`keyword`/Lua arbitrário, versão >=0.57.0 para escrita, captura/restauro POC-gated com preflight C1; `unit-tested` com IPC falso. **Nenhuma capacidade Hyprland anunciada em produção** e compositor real `unverified` (ADR-0015).
-- [x] Adaptador **de investigação** GNOME (Fase 7): contrato `Unsupported` explícito, sem D-Bus; sem capacidades globais anunciadas (ADR-0011).
-- [ ] Suporte validado a Sway, Hyprland e GNOME em sessão real — exige prova de conceito por compositor; nesta máquina só existe Plasma Wayland.
-- [ ] Carregamento/execução de plugins nativos (a API continua declarativa; exige nova decisão de segurança).
-- [ ] Validação de conflito real de atalho entre processos na sessão live e de alterações feitas no kcm do Plasma enquanto a app corre. Desde a Fase 11 a app espelha os sinais `yourShortcutGotChanged`/`yourShortcutsChanged` do KGlobalAccel sem polling nem escrita no daemon (ADR-0013); o espelho foi observado em KWin isolado com `setForeignShortcut` (`virtual`), mas dentro do processo GUI e no kcm da sessão live continua `unverified`.
-- [ ] Artefactos assinados e pacotes nativos publicados.
-- [x] Teste completo de upgrade SQLite v1→v6 com dados preservados e rollback em linha
-      corrompida (fixture representativa construída no teste; não existe BD v1 publicada).
-      Ver `docs/MIGRATION.md`.
-- [x] Documentação de utilizador, notas de versão e política de suporte publicadas em
-      `docs/USER_GUIDE.md`, `docs/RELEASE_NOTES.md` e `docs/SUPPORT_POLICY.md`.
+- [x] CMake/ECM/KF6 structure and 24 CTest targets passing.
+- [x] Modular Kirigami UI (Phase 12): shell with a persistent sidebar, pages per area/context, shared components/tokens; existing editors preserved.
+- [x] List model wired to QML.
+- [x] SQLite repository with transactional migrations.
+- [x] Create, list, edit, duplicate, reorder, search, favorite, and delete contexts (delete asks for confirmation).
+- [x] Context action editor (`.desktop` apps, files, and URLs) with a preview of resolved commands.
+- [x] JSON import/export with a versioned schema (schema 4 with `profiles`/`matchRules` and automation variables/conditions/permissions, accepts 1–4) and validation.
+- [x] Safe launch of `.desktop` apps, files, and URLs, with preview and confirmation.
+- [x] Window capture/restore on Plasma Wayland (KWin 6.8.3). Persistent identifiers, v2 protocol, and refusal to move ambiguous windows validated with a fake backend; the real close → reopen → restore cycle was run on the compositor (success with stable titles, explicit failure with dynamic titles/ambiguity). See `docs/INTEGRATION_PROCEDURE.md` and `docs/TESTING.md`.
+- [x] SQLite migration 4 and all-or-nothing restore with a limited wait, progress, and cancel; single global assignment (`Exact`/`High`) without promoting `Weak`/`Probable`.
+- [x] Single instance via `org.linuxcontext.App.Raise()`: a second instance brings the first one to the front and exits without an error message; KWin script unloads by the path loaded at clean shutdown; UID check and 64 KiB limit on the D-Bus agent, and `0600` on SQLite/KConfig. See `docs/decisions/ADR-0007-instance-and-hardening.md`.
+- [x] Local compositor detection with an explicit capability matrix.
+- [x] Customization (theme, density, view, confirmation, app-local shortcut) stored in KConfig.
+- [x] Automation editor and engine (Phase 5): typed variables with `${name}`, conditions by id, manual/session/file/timer triggers with consent on review, per-action permissions with a legacy mode, safe repeat of completed runs, and history of up to 50 runs; migration 6 and schema 4 (`unit-tested`; editor exercised on real Wayland; see ADR-0009). `SessionStart` means app startup, not system login. Since Phase 9 (Task 3), repeating a saved run survives an engine restart and always uses the **current** automation from the DB, including current consent; drafts and legacy history without a stored source are not repeatable.
+- [x] Declarative plugin API with explicit trust (no native code is loaded), CLI for validating/generating manifests, and two examples (`docs/PLUGIN_DEVELOPMENT.md`).
+- [x] Configurable global per-context shortcuts (`KF6::GlobalAccel`, no default key and no conflict stealing) and a quick actions menu with seven actions that reuse the existing dialogs (ADR-0010).
+- [x] AppStream metadata, icon, translation template, Flatpak manifest (skeleton), and CI.
+- [x] Visual layout editor (form-based, not a canvas), per-output/resolution profiles stored in the workspace, user rules by exact equality, mapping to virtual desktops, and detection of incompatible layouts with an explicit failure (Phase 4; `unit-tested`, UI seen on real Wayland). Profile/rule deletion is available in the UI, and `saveLayoutDraft` saves the draft in a single transaction without deleting records missing from the draft (Phase 9, Task 1). `listDisplays` and profile-based restore now have evidence on real KWin with one physical screen (Task 7). The old "dark fields in the `Light` theme" symptom did not reproduce in this session; the global palette stayed as a declarative safeguard, with no attributable visual change (Task 6). See ADR-0008 and ADR-0012.
+- [ ] Real validation with two physical monitors, mixed scaling, non-empty `outputSerial`, and GTK/XWayland/transient windows with profiles; multi-screen profile restore (one screen verified in Phase 9, Task 7).
+- [x] Sway backend integrated (Phase 14, A1/B1/C1): fail-closed parsing, B1 identity, typed `RUN_COMMAND` with no shell/arbitrary payload, POC-gated capture/restore with C1 preflight; `unit-tested` with fake IPC. **No Sway capabilities advertised in production** and real compositor `unverified` (ADR-0014).
+- [x] Hyprland backend integrated (Phase 15, A1/B1/C1): `.socket.sock` transport, fail-closed parsing, B1 identity, typed `dispatch hl.dsp.*` with no shell/arbitrary `exec_cmd`/`exec_raw`/`keyword`/Lua, version >= 0.57.0 required for writes, POC-gated capture/restore with C1 preflight; `unit-tested` with fake IPC. **No Hyprland capabilities advertised in production** and real compositor `unverified` (ADR-0015).
+- [x] **Investigation** GNOME adapter (Phase 7): explicit `Unsupported` contract, no D-Bus; no global capabilities advertised (ADR-0011).
+- [ ] Validated support for Sway, Hyprland, and GNOME in a real session — requires a proof of concept per compositor; this machine only has Plasma Wayland.
+- [ ] Native plugin loading/execution (the API remains declarative; requires a new security decision).
+- [ ] Real validation of shortcut conflicts between processes in a live session and of changes made in Plasma's kcm while the app is running. Since Phase 11, the app mirrors `yourShortcutGotChanged`/`yourShortcutsChanged` signals from KGlobalAccel with no polling and no writes to the daemon (ADR-0013); the mirror was observed on isolated KWin with `setForeignShortcut` (`virtual`), but inside the GUI process and in the live session kcm it remains `unverified`.
+- [ ] Signed artifacts and published native packages.
+- [x] Full SQLite v1→v6 upgrade test with preserved data and rollback on a corrupted row
+      (representative fixture built in the test; no published v1 DB exists).
+      See `docs/MIGRATION.md`.
+- [x] User docs, release notes, and support policy published in
+      `docs/USER_GUIDE.md`, `docs/RELEASE_NOTES.md`, and `docs/SUPPORT_POLICY.md`.
 
-## Compilar no Arch Linux / CachyOS
+## Build on Arch Linux / CachyOS
 
-Instala primeiro apenas as dependências necessárias para compilar a aplicação:
+First install only the dependencies needed to build the app:
 
 ```bash
 sudo pacman -S --needed \
@@ -78,15 +78,15 @@ sudo pacman -S --needed \
   kirigami ki18n kcoreaddons kiconthemes kglobalaccel qqc2-desktop-style
 ```
 
-As ferramentas de desenvolvimento adicionais são opcionais e devem ser instaladas separadamente:
+Extra development tools are optional and should be installed separately:
 
 ```bash
 sudo pacman -S --needed clang clang-tools-extra clazy cppcheck gdb
-# IDE opcional; a versão nos repositórios pode não incluir o MCP do Qt Creator 21.
+# Optional IDE; the repo version may not include the Qt Creator 21 MCP.
 sudo pacman -S --needed qtcreator
 ```
 
-Configura, compila e só executa os testes se a compilação tiver sucesso:
+Configure, build, and only run tests if the build succeeds:
 
 ```bash
 cmake --preset dev && \
@@ -94,222 +94,223 @@ cmake --preset dev && \
   ctest --preset dev
 ```
 
-Executa:
+Run it:
 
 ```bash
 ./build/dev/src/linux-context
 ```
 
-Instala localmente (opcional): instala o executável, o ficheiro `.desktop`, os metadados
-AppStream e o ícone SVG escalável.
+Install locally (optional): this installs the executable, the `.desktop` file, the
+AppStream metadata, and the scalable SVG icon.
 
 ```bash
 cmake --install build/dev --prefix "$HOME/.local"
 ```
 
-O manifesto Flatpak em `flatpak/` é um esqueleto para builds de teste: ainda não foi compilado
-nem publicado, e o controlo de janelas não está disponível dentro da sandbox (ver
-`docs/SECURITY_AUDIT.md`). O workflow em `.github/workflows/ci.yml` executa configure/build/test,
-verificação de formatação das linhas alteradas, `clang-tidy` e validação de metadados num
-contentor Arch/KF6; a execução do GitHub Actions não foi reproduzida localmente.
+The Flatpak manifest in `flatpak/` is a skeleton for test builds: it has not been built
+or published, and window control is not available inside the sandbox (see
+`docs/SECURITY_AUDIT.md`). The workflow in `.github/workflows/ci.yml` runs configure/build/test,
+checks formatting on changed lines, runs `clang-tidy`, and validates metadata in an
+Arch/KF6 container; the GitHub Actions run itself was not reproduced locally.
 
-Se `pacman` devolver `404 Not Found`, a base de dados local e os mirrors podem estar dessincronizados. Actualiza primeiro a lista de mirrors e o sistema, seguindo a [FAQ oficial do CachyOS](https://wiki.cachyos.org/cachyos_basic/faq/):
+If `pacman` returns `404 Not Found`, your local database and mirrors may be out of sync. Update the mirror list and the system first, following the [official CachyOS FAQ](https://wiki.cachyos.org/cachyos_basic/faq/):
 
 ```bash
 sudo cachyos-rate-mirrors
 sudo pacman -Syu
 ```
 
-Depois repete a instalação. Evita misturar uma actualização parcial do Arch/CachyOS com a instalação de dependências. Se CMake não encontrar uma dependência, confirma primeiro se o respectivo pacote de desenvolvimento e o plugin QML estão instalados. Não contornes erros removendo dependências do `CMakeLists.txt` sem verificar a causa.
+Then run the install again. Avoid mixing a partial Arch/CachyOS upgrade with dependency installation. If CMake cannot find a dependency, first check that the matching development package and QML plugin are installed. Do not work around errors by removing dependencies from `CMakeLists.txt` without checking the cause.
 
-## Estrutura do repositório
+## Repository layout
 
 ```text
 .
-├── .github/workflows/ci.yml    # CI em Arch/KF6: configure, build, test, format, lint
-├── docs/                       # Especificação, arquitectura, decisões e auditoria
-├── flatpak/                    # Manifesto Flatpak (esqueleto, não executado)
-├── icons/hicolor/scalable/apps/  # Ícone SVG da aplicação
-├── po/                         # Template de tradução (POT)
+├── .github/workflows/ci.yml    # CI on Arch/KF6: configure, build, test, format, lint
+├── docs/                       # Spec, architecture, decisions, and audit
+├── flatpak/                    # Flatpak manifest (skeleton, not run)
+├── icons/hicolor/scalable/apps/  # App SVG icon
+├── po/                         # Translation template (POT)
 ├── src/
-│   ├── domain/                 # Entidades independentes da interface
-│   ├── infrastructure/         # Persistência e integrações externas
-│   ├── presentation/           # Modelos Qt expostos a QML
-│   ├── qml/                    # Interface Kirigami
+│   ├── domain/                 # Entities independent of the UI
+│   ├── infrastructure/         # Persistence and external integrations
+│   ├── presentation/           # Qt models exposed to QML
+│   ├── qml/                    # Kirigami UI
 │   └── main.cpp
-├── tests/                      # Testes C++ (21 alvos CTest)
-├── tools/plugin_tool.cpp       # CLI de validação/geração de manifestos (build-only)
-├── examples/plugins/           # Dois manifestos declarativos de exemplo
+├── tests/                      # C++ tests (24 CTest targets)
+├── tools/plugin_tool.cpp       # Manifest validation/generation CLI (build-only)
+├── examples/plugins/           # Two declarative example manifests
 ├── org.linuxcontext.LinuxContext.desktop
 ├── org.linuxcontext.LinuxContext.metainfo.xml
-├── AGENTS.md                   # Regras para agentes de programação
+├── AGENTS.md                   # Rules for coding agents
 ├── CMakeLists.txt
 ├── CMakePresets.json
-├── opencode.jsonc              # MCP oficial da documentação Qt
+├── opencode.jsonc              # Official Qt docs MCP
 └── LICENSE
 ```
 
-## Documentação de trabalho
+## Working docs
 
-- `docs/PRODUCT_SPEC.md` — problema, utilizadores, âmbito e critérios de aceitação.
-- `docs/ARCHITECTURE.md` — camadas, serviços e integrações de desktop.
-- `docs/ROADMAP.md` — sequência recomendada de desenvolvimento.
-- `docs/TOOLING_AND_MCP.md` — IDE, compilador, LSP, ferramentas de qualidade e MCP.
-- `docs/DEVELOPMENT_SETUP.md` — instalação e fluxo de trabalho.
-- `docs/BUILD_FIXES.md` — correcções aos erros identificados no primeiro build.
-- `docs/TESTING.md` — testes, depuração, validação visual e QA final.
-- `docs/INTEGRATION_PROCEDURE.md` — procedimento reproduzível do ciclo real em Plasma Wayland.
-- `docs/CUSTOMIZATION.md` — sistema de personalização e extensões.
-- `docs/SECURITY.md` — princípios de execução de aplicações, permissões e dados locais.
-- `docs/SECURITY_AUDIT.md` — auditoria concreta de subprocessos, importação, D-Bus/KWin, plugins e dados, com riscos residuais.
-- `docs/PLUGIN_DEVELOPMENT.md` — campos do manifesto, capacidades, CLI (`plugin_tool`) e exemplos declarativos.
-- `docs/PLATFORM_SUPPORT.md` e `docs/capability-matrix.md` — Wayland, Plasma e capacidades verificadas.
-- `docs/USER_GUIDE.md` — utilização da interface e limitações reais de cada capacidade.
-- `docs/RELEASE_NOTES.md` — 0.1.0 como pré-visualização; capacidades validadas, por validar
-  e quatro graus de evidência.
-- `docs/MIGRATION.md` — migrações SQLite 1→6 e compatibilidade de exportação JSON 1–4.
-- `docs/SUPPORT_POLICY.md` — Plasma 6/Wayland validado, outros ambientes `por validar`,
-  canal de bugs no GitHub Issues, sem conta/telemetria.
-- `docs/RELEASE_CHECKLIST.md` — estado verificado/bloqueado para uma versão pública.
-- `docs/RELEASE_PROCESS.md` — comandos reproduzíveis de release, tag/checksums e o que não foi executado.
-- `docs/OPENCODE_START_PROMPT.md` — prompt `/goal` para arrancar a investigação e desenvolvimento com OpenCode.
-- `docs/decisions/` — decisões técnicas registadas (ADRs).
+- `docs/PRODUCT_SPEC.md` — problem, users, scope, and acceptance criteria.
+- `docs/ARCHITECTURE.md` — layers, services, and desktop integrations.
+- `docs/ROADMAP.md` — recommended development sequence.
+- `docs/TOOLING_AND_MCP.md` — IDE, compiler, LSP, quality tools, and MCP.
+- `docs/DEVELOPMENT_SETUP.md` — setup and workflow.
+- `docs/BUILD_FIXES.md` — fixes for issues found in the first build.
+- `docs/TESTING.md` — tests, debugging, visual checks, and final QA.
+- `docs/INTEGRATION_PROCEDURE.md` — reproducible procedure for the real Plasma Wayland cycle.
+- `docs/CUSTOMIZATION.md` — customization and extension system.
+- `docs/SECURITY.md` — app execution, permissions, and local data principles.
+- `docs/SECURITY_AUDIT.md` — concrete audit of subprocesses, import, D-Bus/KWin, plugins, and data, with residual risks.
+- `docs/PLUGIN_DEVELOPMENT.md` — manifest fields, capabilities, CLI (`plugin_tool`), and declarative examples.
+- `docs/PLATFORM_SUPPORT.md` and `docs/capability-matrix.md` — Wayland, Plasma, and verified capabilities.
+- `docs/USER_GUIDE.md` — how to use the UI and the real limits of each capability.
+- `docs/RELEASE_NOTES.md` — 0.1.0 as a preview; validated, not-yet-validated, and four evidence levels.
+- `docs/MIGRATION.md` — SQLite 1→6 migrations and JSON export compatibility for 1–4.
+- `docs/SUPPORT_POLICY.md` — Plasma 6/Wayland validated, other environments `unverified`,
+  bug reports via GitHub Issues, no account/telemetry.
+- `docs/RELEASE_CHECKLIST.md` — verified/blocked status for a public release.
+- `docs/RELEASE_PROCESS.md` — reproducible release commands, tag/checksums, and what was not run.
+- `docs/OPENCODE_START_PROMPT.md` — `/goal` prompt to start investigation and development with OpenCode.
+- `docs/decisions/` — recorded technical decisions (ADRs).
 
-## Validação desta entrega
+## Validation for this delivery
 
-Verificação final da Fase 5 executada em 2026-11-28 (CachyOS, Qt 6.12.1, Plasma Wayland,
+Final Phase 5 verification run on 2026-11-28 (CachyOS, Qt 6.12.1, Plasma Wayland,
 KWin 6.8.3): `cmake --preset dev && cmake --build --preset dev -j 4 && ctest --preset dev
---output-on-failure` (**17/17**, 6,54 s) e o equivalente `release` (**17/17**, 6,24 s).
-`git clang-format --diff HEAD` e `git diff --check` limpos; `clang-tidy` com compile DB filtrada e
-`clazy-standalone` sem erros; `/usr/lib/qt6/bin/qmllint -E src/qml/*.qml` sem erros de sintaxe;
-validadores `appstreamcli`, `desktop-file-validate`, `msgfmt` e `node --check` sem erros. Comandos
-e saídas completos em `docs/TESTING.md`. As capturas `docs/screenshots/p5-automation-*.png` mostram
-o editor de automatizações, IDs de condição, selecção de gatilho, gravação e histórico com
-"Repetir" em Plasma Wayland real — foram obtidas na Task 4 e copiadas para o repositório na Task 5;
-nenhuma captura nova foi feita na Task 5. Nenhuma captura mostra restauro por perfil, gatilhos
-automáticos a disparar ou dois monitores físicos. Decisões em ADR-0007, ADR-0008 e
-`docs/decisions/ADR-0009-automation-completion.md`, disposição dos achados em
-`docs/SECURITY_AUDIT.md` e graus de evidência em `docs/capability-matrix.md`. **Não** foram
-executados localmente um build Flatpak nem o workflow do GitHub Actions. `listDisplays` e o
-restauro por perfil correram em KWin real num ecrã (Fase 9, Task 7); os gatilhos automáticos
-não correram num compositor real naquela entrega e passaram a ter evidência real na Fase 10,
-Task 7. Dois monitores físicos, escala mista e janelas GTK/XWayland/transitórias permanecem por
-validar.
+--output-on-failure` (**17/17**, 6.54 s) and the `release` equivalent (**17/17**, 6.24 s).
+`git clang-format --diff HEAD` and `git diff --check` were clean; `clang-tidy` with a filtered
+compile DB and `clazy-standalone` reported no errors; `/usr/lib/qt6/bin/qmllint -E src/qml/*.qml`
+reported no syntax errors; `appstreamcli`, `desktop-file-validate`, `msgfmt`, and `node --check`
+validators reported no errors. Full commands and output are in `docs/TESTING.md`. The
+`docs/screenshots/p5-automation-*.png` captures show the automation editor, condition IDs, trigger
+selection, saving, and history with "Repeat" on real Plasma Wayland — they were taken in Task 4
+and copied into the repo in Task 5; no new captures were taken in Task 5. No capture shows
+profile-based restore, automatic triggers firing, or two physical monitors. Decisions are in
+ADR-0007, ADR-0008, and `docs/decisions/ADR-0009-automation-completion.md`; finding disposition is
+in `docs/SECURITY_AUDIT.md`; evidence levels are in `docs/capability-matrix.md`. A local Flatpak
+build and the GitHub Actions workflow were **not** run. `listDisplays` and profile-based restore
+ran on real KWin with one screen (Phase 9, Task 7); automatic triggers did not run on a real
+compositor in that delivery and got real evidence later in Phase 10, Task 7. Two physical
+monitors, mixed scaling, and GTK/XWayland/transient windows remain unverified.
 
-A Fase 6 fechou em 2026-11-28 com `cmake --preset dev && cmake --build --preset dev -j 4 &&
-ctest --preset dev --output-on-failure` (**19/19**, 7,06 s) e o equivalente `release` (**19/19**,
-6,76 s); `git clang-format`, `clang-tidy`/`clazy-standalone` com compile DB filtrada, `qmllint -E`
-e os validadores `appstreamcli`/`desktop-file-validate`/`msgfmt` sem erros. Os exemplos de plugins
-foram validados com `build/dev/bin/plugin_tool --validate`. As capturas `docs/screenshots/task2-*.png`
-(documentadas em `docs/screenshots/README.md`) mostram o menu de acções rápidas e os diálogos em
-Plasma Wayland real; nenhuma captura nova foi feita nesta entrega, e não há prova de conflito real
-de atalho entre processos nem de execução de plugins. Decisões e limitações em
-`docs/decisions/ADR-0010-extensibility.md`.
+Phase 6 closed on 2026-11-28 with `cmake --preset dev && cmake --build --preset dev -j 4 &&
+ctest --preset dev --output-on-failure` (**19/19**, 7.06 s) and the `release` equivalent (**19/19**,
+6.76 s); `git clang-format`, `clang-tidy`/`clazy-standalone` with a filtered compile DB, `qmllint -E`,
+and the `appstreamcli`/`desktop-file-validate`/`msgfmt` validators reported no errors. The plugin
+examples were validated with `build/dev/bin/plugin_tool --validate`. The
+`docs/screenshots/task2-*.png` captures (documented in `docs/screenshots/README.md`) show the quick
+actions menu and dialogs on real Plasma Wayland; no new captures were taken in this delivery, and
+there is no proof of a real cross-process shortcut conflict or plugin execution. Decisions and
+limits are in `docs/decisions/ADR-0010-extensibility.md`.
 
-A Fase 7 fechou em 2026-11-28 com código e testes de investigação, **sem POC real**: Sway/i3 e
-Hyprland liam IPC documentado e o adaptador GNOME devolvia `Unsupported`. `ctest --preset dev` e
-`ctest --preset release` passaram **21/21** (15,34 s e 15,15 s) naquela fase. Os testes com servidor
-IPC falso são `unit-tested`, **não** prova de compositor; nenhuma sessão Sway/Hyprland/GNOME foi
-executada (`unverified`). Decisões em `docs/decisions/ADR-0011-portability.md`.
+Phase 7 closed on 2026-11-28 with investigation code and tests, **no real POC**: Sway/i3 and
+Hyprland read documented IPC and the GNOME adapter returned `Unsupported`. `ctest --preset dev` and
+`ctest --preset release` passed **21/21** (15.34 s and 15.15 s) in that phase. The fake IPC server
+tests are `unit-tested`, **not** compositor proof; no Sway/Hyprland/GNOME session was run
+(`unverified`). Decisions are in `docs/decisions/ADR-0011-portability.md`.
 
-A Phase 14 (2026-12-02) evoluiu o Sway para integração POC-gated A1/B1/C1: parsing fail-closed,
-identidade B1, `SwayCommandBuilder` tipado sem shell/payload arbitrário, preflight C1
-tudo-ou-nada e selecção em `main.cpp`. A policy A1 mantém **nenhuma capacidade Sway anunciada em
-produção**; captura/restauro real em compositor Sway permanecem `unverified` nesta máquina
-(`SWAYSOCK` ausente, `sway`/`swaymsg` não instalados). Validação docs-only desta task:
+Phase 14 (2026-12-02) moved Sway toward A1/B1/C1 POC-gated integration: fail-closed parsing,
+B1 identity, typed `SwayCommandBuilder` with no shell/arbitrary payload, all-or-nothing C1
+preflight, and selection in `main.cpp`. A1 policy keeps **no Sway capabilities advertised in
+production**; real capture/restore on a Sway compositor remains `unverified` on this machine
+(`SWAYSOCK` missing, `sway`/`swaymsg` not installed). Docs-only validation for this task:
 `ctest --preset dev -R "sway-backend|compositor-backends|activation-service|window-protocol" --output-on-failure`
-passou **4/4**. Decisão em `docs/decisions/ADR-0014-sway-backend.md`; evidência em
-`docs/evidence/phase14-sway-backend.md`. Nada disto reivindica suporte Sway completo.
+passed **4/4**. Decision in `docs/decisions/ADR-0014-sway-backend.md`; evidence in
+`docs/evidence/phase14-sway-backend.md`. None of this claims full Sway support.
 
-A Phase 15 (2026-12-03) evoluiu o Hyprland para integração POC-gated A1/B1/C1: transporte
-`.socket.sock`, parsing fail-closed, identidade B1, `HyprlandCommandBuilder` tipado
-(`dispatch hl.dsp.*`, sem shell/`exec_cmd`/`exec_raw`/`keyword`/Lua arbitrário), versão >= 0.57.0
-para escrita, preflight C1 tudo-ou-nada e selecção em `main.cpp`. A policy A1 mantém **nenhuma
-capacidade Hyprland anunciada em produção**; captura/restauro real em compositor Hyprland
-permanecem `unverified` nesta máquina (`HYPRLAND_INSTANCE_SIGNATURE` ausente, `hyprland`/`hyprctl`
-não instalados). Backend Hyprland implementado e unit-tested; capacidades de produção desactivadas; validação em compositor real `unverified`. Validação Task 8: `ctest --preset dev --output-on-failure`
-**26/26**. Decisão em `docs/decisions/ADR-0015-hyprland-backend.md`; evidência em
-`docs/evidence/phase15-hyprland-backend.md`. Nada disto reivindica suporte Hyprland completo.
+Phase 15 (2026-12-03) moved Hyprland toward A1/B1/C1 POC-gated integration: `.socket.sock`
+transport, fail-closed parsing, B1 identity, typed `HyprlandCommandBuilder`
+(`dispatch hl.dsp.*`, no shell/arbitrary `exec_cmd`/`exec_raw`/`keyword`/Lua), version >= 0.57.0
+required for writes, all-or-nothing C1 preflight, and selection in `main.cpp`. A1 policy keeps
+**no Hyprland capabilities advertised in production**; real capture/restore on a Hyprland
+compositor remains `unverified` on this machine (`HYPRLAND_INSTANCE_SIGNATURE` missing,
+`hyprland`/`hyprctl` not installed). Hyprland backend implemented and unit-tested; production
+capabilities disabled; real compositor validation `unverified`. Task 8 validation:
+`ctest --preset dev --output-on-failure` **26/26**. Decision in
+`docs/decisions/ADR-0015-hyprland-backend.md`; evidence in
+`docs/evidence/phase15-hyprland-backend.md`. None of this claims full Hyprland support.
 
-A Fase 8 fechou a preparação em 2026-11-28 com QA final real: `cmake --preset dev` + build +
-`ctest --preset dev --output-on-failure` (**21/21**, 16,87 s) e o equivalente `release`
-(**21/21**, 18,91 s); `clang-format --dry-run --Werror`, `git clang-format --diff HEAD` e
-`git diff --check` limpos; `clang-tidy` e `clazy-standalone` com compile DB filtrada (126
-entradas, 26 ficheiros `src/**/*.cpp`, 0 erros); `/usr/lib/qt6/bin/qmllint -E` sem erros de
-sintaxe; `appstreamcli`, `desktop-file-validate`, `msgfmt`, `node --check` e
-`plugin_tool --validate examples/plugins/*.json` sem erros. **Não** foram executados assinatura
-de artefactos/`git tag -s`, build Flatpak, CI remoto, validação YAML local nem testes em outras
-distribuições — razões em `docs/RELEASE_PROCESS.md`. Comandos e saídas em `docs/TESTING.md`.
+Phase 8 closed preparation on 2026-11-28 with final real QA: `cmake --preset dev` + build +
+`ctest --preset dev --output-on-failure` (**21/21**, 16.87 s) and the `release` equivalent
+(**21/21**, 18.91 s); `clang-format --dry-run --Werror`, `git clang-format --diff HEAD`, and
+`git diff --check` clean; `clang-tidy` and `clazy-standalone` with a filtered compile DB (126
+entries, 26 `src/**/*.cpp` files, 0 errors); `/usr/lib/qt6/bin/qmllint -E` reported no syntax
+errors; `appstreamcli`, `desktop-file-validate`, `msgfmt`, `node --check`, and
+`plugin_tool --validate examples/plugins/*.json` reported no errors. Artifact signing/`git tag -s`,
+Flatpak build, remote CI, local YAML validation, and tests on other distros were **not** run —
+reasons are in `docs/RELEASE_PROCESS.md`. Commands and output are in `docs/TESTING.md`.
 
-A Fase 9 (release candidate) fechou a preparação técnica em 2026-11-29 sem alterar identidade nem
-versão: `ctest --preset dev` e `ctest --preset release` tinham **21/21** nessa data (a Fase 10
-acrescentou o harness JS ao CTest e a suíte passou a **22/22** nos dois presets); o rascunho de layout
-passou a gravar-se numa transacção, a pasta de dados a `0700` (symlink rejeitado) e os ficheiros
-SQLite/KConfig a `0600` sem mudar o `umask`; a migração 7 permite repetir execuções guardadas após
-reinício com o consentimento actual; os gatilhos foram endurecidos e as leituras síncronas de
-consentimento foram medidas (0,115 ms/leitura) e mantidas. A Task 7 repetiu o ciclo real em Plasma
-Wayland com IDs/PIDs novos, geometria exacta, `listDisplays` e restauro por perfil num ecrã físico.
-A Task 8 acrescentou ao CI build/teste Release, `qmllint` e validação de manifestos — o workflow
-não foi executado no GitHub. **Não** há evidência para dois monitores físicos, escala mista,
-`outputSerial` não vazio, casos `Weak`/`Probable`/ambiguidade em sessão real, outros compositores
-nem mudança visual atribuível à paleta do tema `Light`. Classificação item a item em
-`docs/RELEASE_CHECKLIST.md` e `docs/RELEASE_PROCESS.md`; decisões em ADR-0012; comandos e capturas
-em `docs/TESTING.md`. Nenhuma tag, assinatura ou publicação foi feita.
+Phase 9 (release candidate) closed technical preparation on 2026-11-29 without changing identity or
+version: `ctest --preset dev` and `ctest --preset release` were **21/21** on that date (Phase 10
+added the JS harness to CTest and the suite became **22/22** in both presets); layout draft saving
+became a single transaction, the data folder became `0700` (symlink rejected), and SQLite/KConfig
+files became `0600` without changing `umask`; migration 7 allows repeating saved runs after restart
+with current consent; triggers were hardened and synchronous consent reads were measured
+(0.115 ms/read) and kept. Task 7 repeated the real cycle on Plasma Wayland with new IDs/PIDs, exact
+geometry, `listDisplays`, and profile restore on one physical screen. Task 8 added Release
+build/test, `qmllint`, and manifest validation to CI — the workflow was not run on GitHub. There is
+**no** evidence for two physical monitors, mixed scaling, non-empty `outputSerial`,
+`Weak`/`Probable`/ambiguity cases in a real session, other compositors, or an attributable visual
+change from the `Light` theme palette. Item-by-item status is in `docs/RELEASE_CHECKLIST.md` and
+`docs/RELEASE_PROCESS.md`; decisions are in ADR-0012; commands and captures are in
+`docs/TESTING.md`. No tag, signature, or publication was made.
 
-A Fase 10 (2026-11-29) fechou as lacunas de integração sem funcionalidades novas: inventário
-`listDisplays` com duas saídas **virtuais** e restauro multi-saída (auto e por ID, com
-negativos) em `docs/evidence/p10-two-output-kwin-virtual.md`; disparos `SessionStart`/
-`FileAppeared`/`Timer` na aplicação real com histórico SQLite em
-`docs/evidence/p10-automation-triggers.md`; conflito e persistência reais de `KGlobalAccel` com
-confirmação pelo diálogo em `docs/evidence/p10t8-global-shortcuts.md`; e matriz de temas, AT-SPI
-das remoções e bloqueio do QuickTest em `docs/evidence/p10-theme-a11y.md`. `ctest` passou a
-**22/22** em dev e release; `qmllint` executou com 0 erros. **`verified`**: combinações de tema
-amostradas em Wayland live, nomes/descrições/estados/foco dos botões de remoção (em KWin
-isolado com AT-SPI), persistência e limpeza de atalhos. **`unverified`**: dois monitores físicos,
-escala mista, `outputSerial` não vazio, `Weak`/`Probable`/ambiguidade em sessão real, mudança de
-atalho por kcm em execução, suíte QuickTest/pixel-diff e nova execução do CI remoto. A run
-`https://github.com/NyaPuma/linux-context/actions/runs/46283717225` terminou com 19/19 passos
-`success`, mas **precede os commits desta fase** e não é prova do código actual. Versão,
-identidade, tag e publicação mantêm-se inalterados.
+Phase 10 (2026-11-29) closed integration gaps with no new features: `listDisplays` inventory with
+two **virtual** outputs and multi-output restore (auto and by ID, including negative cases) in
+`docs/evidence/p10-two-output-kwin-virtual.md`; `SessionStart`/`FileAppeared`/`Timer` triggers in
+the real app with SQLite history in `docs/evidence/p10-automation-triggers.md`; real
+`KGlobalAccel` conflict and persistence with confirmation through the dialog in
+`docs/evidence/p10t8-global-shortcuts.md`; and the theme matrix, removal-button AT-SPI, and
+QuickTest blocker in `docs/evidence/p10-theme-a11y.md`. `ctest` became **22/22** in dev and
+release; `qmllint` ran with 0 errors. **`verified`**: sampled theme combinations on live Wayland,
+names/descriptions/states/focus of removal buttons (on isolated KWin with AT-SPI), shortcut
+persistence and cleanup. **`unverified`**: two physical monitors, mixed scaling, non-empty
+`outputSerial`, `Weak`/`Probable`/ambiguity in a real session, shortcut change through kcm while
+running, QuickTest/pixel-diff suite, and a new remote CI run. Run
+`https://github.com/NyaPuma/linux-context/actions/runs/46283717225` finished with 19/19 `success`
+steps, but it **predates the commits from this phase** and is not proof of the current code.
+Version, identity, tag, and publication remain unchanged.
 
-A Fase 11 (2026-11-30) fechou as três lacunas da Fase 10. Os atalhos passaram a espelhar
-alterações externas em runtime pelos sinais D-Bus do `KGlobalAccel`, **sem polling e sem
-escrever no daemon** (ADR-0013); o espelho foi observado com `setForeignShortcut` num KWin
-isolado (`virtual`, `docs/evidence/p11-shortcut-external-change.md`), enquanto o estado dentro
-do processo GUI e o `setShortcut` sem sinal permanecem `unverified`. O QuickTest entrou no
-CTest como `qml-layout-editor` (3 casos, suíte **23/23** em dev e release; sem pixel-diff).
-A árvore AT-SPI foi lida com `pyatspi` em KWin virtual (`virtual`, 193 nós = soma de dois
-snapshots, `docs/evidence/p11-atspi.md`); diálogo de confirmação e «Remover regra» de janela
-não foram exercitados. `kscreen-doctor -o` e `wayland-info` na sessão real confirmam **um**
-ecrã físico `eDP-1`, `1920x1080@60`, escala 1 (`docs/evidence/p11-hardware.md`); nenhuma saída
-virtual foi criada para fingir hardware. **`unverified`/`blocked`**: dois monitores físicos,
-escala mista, `outputSerial` não vazio, topologia dinâmica e AT-SPI na sessão live. Verificação
-final: dev **23/23** (18,06 s) e release **23/23** (17,55 s), `qmllint` 0 erros/786 avisos,
-`git diff --check` e `git clang-format --diff` limpos. As runs
-`https://github.com/NyaPuma/linux-context/actions/runs/46283717225` e
-`https://github.com/NyaPuma/linux-context/actions/runs/46306674576` (19/19 `success` cada)
-**precedem esta fase**; o CI deste branch ainda não correu. Nenhuma versão, identidade, tag,
-assinatura ou publicação foi alterada.
+Phase 11 (2026-11-30) closed the three Phase 10 gaps. Shortcuts now mirror external runtime changes
+through `KGlobalAccel` D-Bus signals, **with no polling and no writes to the daemon** (ADR-0013);
+the mirror was observed with `setForeignShortcut` on isolated KWin (`virtual`,
+`docs/evidence/p11-shortcut-external-change.md`), while state inside the GUI process and
+`setShortcut` without a signal remain `unverified`. QuickTest entered CTest as `qml-layout-editor`
+(3 cases, **23/23** suite in dev and release; no pixel-diff). The AT-SPI tree was read with
+`pyatspi` on virtual KWin (`virtual`, 193 nodes = sum of two snapshots,
+`docs/evidence/p11-atspi.md`); the confirmation dialog and window "Remove rule" were not exercised.
+`kscreen-doctor -o` and `wayland-info` on the real session confirm **one** physical `eDP-1` screen,
+`1920x1080@60`, scale 1 (`docs/evidence/p11-hardware.md`); no virtual output was created to fake
+hardware. **`unverified`/`blocked`**: two physical monitors, mixed scaling, non-empty
+`outputSerial`, dynamic topology, and AT-SPI in the live session. Final verification: dev **23/23**
+(18.06 s) and release **23/23** (17.55 s), `qmllint` 0 errors/786 warnings, `git diff --check` and
+`git clang-format --diff` clean. Runs
+`https://github.com/NyaPuma/linux-context/actions/runs/46283717225` and
+`https://github.com/NyaPuma/linux-context/actions/runs/46306674576` (19/19 `success` each)
+**predate this phase**; CI for this branch has not run yet. No version, identity, tag, signature,
+or publication was changed.
 
-A Fase 16 (2026-12-03) tornou os perfis de disposição multi-monitor topologia-completa: protocolo
-KWin v3 com origem lógica, `DisplaySnapshot`/`LayoutProfile.displays`, migração SQLite 8, schema 5,
-compatibilidade estrita/fail-closed, captura transaccional A/B, remap por delta de origem lógica
-(legado sem origem mantém coordenadas absolutas) e UI com todos os monitores/razões. Evidência
-`unit-tested` (dev/release 26/26). Multi-monitor físico, escala mista, `outputSerial` não vazio em
-hardware real e topologia dinâmica continuam `unverified` neste host (1 saída `eDP-1`); Sway/Hyprland
-permanecem POC-gated sem capacidades anunciadas.
+Phase 16 (2026-12-03) made multi-monitor layout profiles topology-complete: KWin v3 protocol with
+logical origin, `DisplaySnapshot`/`LayoutProfile.displays`, SQLite migration 8, schema 5,
+strict/fail-closed compatibility, transactional A/B capture, origin-delta remap (legacy profiles
+without origin keep absolute coordinates), and a UI showing all monitors/reasons. `unit-tested`
+evidence (dev/release 26/26). Physical multi-monitor, mixed scaling, non-empty `outputSerial` on
+real hardware, and dynamic topology remain `unverified` on this host (1 `eDP-1` output);
+Sway/Hyprland remain POC-gated with no advertised capabilities.
 
-A revisão 0.1.0 corrigiu a utilização de `signals`/`slots`/`emit` incompatível com `QT_NO_KEYWORDS`
-(usar `Q_SIGNALS`, `Q_SLOTS` e `Q_EMIT`) e a inclusão explícita de `QQmlContext`. Ver `docs/BUILD_FIXES.md`.
+Revision 0.1.0 fixed the use of `signals`/`slots`/`emit` that was incompatible with
+`QT_NO_KEYWORDS` (use `Q_SIGNALS`, `Q_SLOTS`, and `Q_EMIT`) and the explicit `QQmlContext`
+include. See `docs/BUILD_FIXES.md`.
 
-## Princípio de desenvolvimento
+## Development principle
 
-Não assumir que Wayland fornece uma API universal para mover, redimensionar ou enumerar janelas de outras aplicações. Cada ambiente/compositor deve ter um adaptador com capacidades explícitas. A aplicação deve continuar utilizável mesmo quando uma capacidade não está disponível.
+Do not assume Wayland provides a universal API to move, resize, or list windows from other apps. Each environment/compositor should have an adapter with explicit capabilities. The app should still be usable even when a capability is not available.
 
-## Licença
+## License
 
-MIT. Ver `LICENSE`. As dependências (Qt, KDE Frameworks, Kirigami) mantêm as suas próprias licenças; este projeto não as redistribui.
+MIT. See `LICENSE`. Dependencies (Qt, KDE Frameworks, Kirigami) keep their own licenses; this project does not redistribute them.
 
-## Nome e identidade
+## Name and identity
 
-`Linux Context` é um nome de trabalho. Antes de publicar o repositório, verificar colisões de nomes, domínio, identificador reverse-DNS e disponibilidade de marca. O identificador da aplicação incluído é igualmente provisório.
+`Linux Context` is a working name. Before publishing the repository, check for name collisions, domain, reverse-DNS identifier, and trademark availability. The app identifier included here is also temporary.
