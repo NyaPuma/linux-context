@@ -1,10 +1,10 @@
-# Fase 3.1 — Restauro fiável de janelas — Implementation Plan
+# Phase 3.1 — Reliable window restore — Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: superpowers:subagent-driven-development. Steps use checkbox (`- [ ]`) syntax.
 
-**Goal:** Substituir a identidade volátil `windowId` por selectores persistentes com matching determinístico e espera limitada por janelas após arranque, sem sucesso simulado.
+**Goal:** Replace the volatile `windowId` identity with persistent selectors, using deterministic matching and a bounded wait for windows after startup, with no fake success.
 
-**Architecture:** Domínio puro (`WindowSelector`, `WindowMatcher`) → Application (`WindowStartupTracker`, `ActivationService`) → Ports (`WindowManagerBackend`) → Infrastructure (KWin v2 script + SQLite migração 4). QML apenas apresenta estado.
+**Architecture:** Pure domain (`WindowSelector`, `WindowMatcher`) → Application (`WindowStartupTracker`, `ActivationService`) → Ports (`WindowManagerBackend`) → Infrastructure (KWin v2 script + SQLite migration 4). QML only shows state.
 
 **Tech Stack:** C++20, Qt 6.12, Kirigami/KF6, SQLite, CMake/Ninja, Qt Test/CTest, KWin Scripting API 6.
 
@@ -12,28 +12,28 @@
 
 ## Global Constraints
 
-- C++20/Qt6/KF6; `QT_NO_KEYWORDS` (`Q_EMIT`, `Q_SIGNALS`, `Q_SLOTS`); QML sem lógica de negócio.
-- Usar apenas propriedades documentadas da API KWin 6: `desktopFileName`, `resourceClass`, `resourceName`, `windowRole`, `caption`, `normalWindow`, `transient`, `pid`, `output.name`, `output.serialNumber`, `windowAdded`, `windowRemoved`.
-- `internalId` e PID **nunca** podem ser a única chave persistida; `windowId` legado é apenas pista Exact na sessão corrente.
-- Confiança: `None`/`Weak`/`Probable` não autorizam movimento; ambiguidade bloqueia tudo; restauro é tudo-ou-nada.
-- Protocolo `org.linuxcontext.kwin.v2`, `kVersion = 2`; validação estrita nos dois sentidos; `PushState` separado de resultados.
-- Export `schemaVersion: 2`; importação aceita 1 e 2 com migração; versões futuras rejeitadas com explicação.
-- SQLite: migração 4 transaccional com rollback; preserve todos os dados antigos.
-- Sem shell, sudo, root, telemetria, rede, plugins executados; D-Bus apenas na sessão local.
-- `cmake --build --preset dev` + `ctest --preset dev`, build/release, clang-format, clang-tidy/clazy, validadores de metadados; sessão Plasma Wayland real para verificação visual.
-- Worktree isolado; uma alteração por tarefa; TDD; documentação e roadmap apenas com evidência real.
+- C++20/Qt6/KF6; `QT_NO_KEYWORDS` (`Q_EMIT`, `Q_SIGNALS`, `Q_SLOTS`); no business logic in QML.
+- Use only documented KWin 6 API properties: `desktopFileName`, `resourceClass`, `resourceName`, `windowRole`, `caption`, `normalWindow`, `transient`, `pid`, `output.name`, `output.serialNumber`, `windowAdded`, `windowRemoved`.
+- `internalId` and PID can **never** be the only persisted key; the legacy `windowId` is only an Exact hint in the current session.
+- Confidence: `None`/`Weak`/`Probable` do not allow movement; ambiguity blocks everything; restore is all-or-nothing.
+- Protocol `org.linuxcontext.kwin.v2`, `kVersion = 2`; strict validation in both directions; `PushState` is separate from results.
+- Export `schemaVersion: 2`; import accepts 1 and 2 with migration; future versions are rejected with an explanation.
+- SQLite: migration 4 is transactional with rollback; keep all old data.
+- No shell, sudo, root, telemetry, network, or executed plugins; D-Bus only on the local session.
+- `cmake --build --preset dev` + `ctest --preset dev`, release build, clang-format, clang-tidy/clazy, metadata validators; real Plasma Wayland session for visual verification.
+- Isolated worktree; one change per task; TDD; docs and roadmap updated only with real evidence.
 
 ## Review Focus
 
-- Título dinâmico muda entre captura e restauro → usar `titleKey` como sinal `Probable`, nunca mover sozinho (Task 2).
-- Duas janelas da mesma app com o mesmo `resourceClass` → ambiguidade detectada, nenhuma movida (Task 2).
-- Janela esperada aparece tarde → tracker espera por eventos com timeout/cancel, sem bloquear GUI (Task 4).
-- Monitor alvo desapareceu → `unavailable` com nome/serial, nenhuma janela movida (Tasks 3 e 6).
-- Export antigo esquema 1 → migrate para selectores sem perder geometria (Task 5).
+- Dynamic title changes between capture and restore → use `titleKey` as a `Probable` signal, never move on it alone (Task 2).
+- Two windows from the same app with the same `resourceClass` → ambiguity detected, none moved (Task 2).
+- An expected window appears late → the tracker waits for events with timeout/cancel, without blocking the GUI (Task 4).
+- Target monitor disappears → `unavailable` with name/serial, no window moved (Tasks 3 and 6).
+- Old schema 1 export → migrate to selectors without losing geometry (Task 5).
 
 ---
 
-### Task 1: Modelo de identidade persistente
+### Task 1: Persistent identity model
 
 **Files:**
 - Create `src/domain/window_identity.h`
@@ -41,17 +41,17 @@
 - Test `tests/tst_window_identity.cpp`
 
 **Interfaces:**
-- Produces `struct WindowSelector {QString desktopFileName, resourceClass, resourceName, windowRole, normalizedTitle, titleKey, outputName, outputSerial, legacyWindowId, userRuleId; bool normalWindow=true; bool transient=false; int ordinal=-1;}` — `userRuleId` fica reservado para regras definidas pelo utilizador (sem lógica nesta fase).
-- Produces `enum class MatchConfidence {None, Weak, Probable, High, Exact}`, `struct WindowMatch {int ruleIndex=-1; int windowIndex=-1; QString matchedWindowId; MatchConfidence confidence=MatchConfidence::None; QString reason;}` — `matchedWindowId` é atribuído após correspondência bem-sucedida (identidade de sessão, não persistida como chave), `QString normalizeTitle(const QString&)`.
+- Produces `struct WindowSelector {QString desktopFileName, resourceClass, resourceName, windowRole, normalizedTitle, titleKey, outputName, outputSerial, legacyWindowId, userRuleId; bool normalWindow=true; bool transient=false; int ordinal=-1;}` — `userRuleId` is reserved for user-defined rules (no logic in this phase).
+- Produces `enum class MatchConfidence {None, Weak, Probable, High, Exact}`, `struct WindowMatch {int ruleIndex=-1; int windowIndex=-1; QString matchedWindowId; MatchConfidence confidence=MatchConfidence::None; QString reason;}` — `matchedWindowId` is assigned after a successful match (session identity, not persisted as a key), `QString normalizeTitle(const QString&)`.
 - Consumes/extends `WindowInfo` with `desktopFileName, resourceClass, resourceName, windowRole, normalWindow=true, transient=false, pid=-1, outputName, outputSerial` (all with safe defaults).
 
-- [ ] **Step 1:** Escrever `tst_window_identity.cpp`: `normalizeTitle` faz NFKC + casefold + trim + colapso de whitespace; `titleKey` obtém prefixo antes de `" — "` e `" - "`; selectores com `legacyWindowId` vazio não são inválidos.
-- [ ] **Step 2:** Rodar o novo target (ainda sem código) e confirmar falha de compilação.
-- [ ] **Step 3:** Implementar `window_identity.h` e alargar `WindowInfo` com os campos documentados e defaults.
-- [ ] **Step 4:** Ligar o target em `tests/CMakeLists.txt`; build + ctest: todos os testes passam.
+- [ ] **Step 1:** Write `tst_window_identity.cpp`: `normalizeTitle` does NFKC + casefold + trim + whitespace collapse; `titleKey` gets the prefix before `" — "` and `" - "`; selectors with an empty `legacyWindowId` are not invalid.
+- [ ] **Step 2:** Run the new target (no code yet) and confirm the compile failure.
+- [ ] **Step 3:** Implement `window_identity.h` and extend `WindowInfo` with the documented fields and defaults.
+- [ ] **Step 4:** Wire the target in `tests/CMakeLists.txt`; build + ctest: all tests pass.
 - [ ] **Step 5:** clang-format; commit `feat: persistent window identity model`.
 
-### Task 2: Motor de correspondência determinístico
+### Task 2: Deterministic matching engine
 
 **Files:** Create `src/application/window_matcher.h/.cpp`; Test `tests/tst_window_matcher.cpp`.
 
@@ -59,73 +59,73 @@
 - Consumes `WindowSelector`, `WindowInfo`, `MatchConfidence`, `WindowMatch` (Task 1).
 - Produces `namespace WindowMatcher { QList<WindowMatch> match(const QList<WindowSelector>& selectors, const QList<WindowInfo>& windows); }`.
 
-- [ ] **Step 1:** Escrever testes cobrindo: (1) `legacyWindowId` igual → Exact; (2) `desktopFileName`+`windowRole`+classe → High; (3) título normalizado igual, par único → High; (4) `titleKey` igual com título diferente → Probable; (5) duas janelas com a mesma melhor pontuação → `None`/`Ambiguous`, nenhuma movida; (6) `transient`/`!normalWindow` excluídas; (7) ordinal em falta/duplicado não promove a High; (8) aplicação em falta → `None` com reason; (9) várias janelas da mesma app com papéis distintos → matches distintos determinísticos.
-- [ ] **Step 2:** Rodar o teste e confirmar falha.
-- [ ] **Step 3:** Implementar scoring puro com ordem: Exact → High → Probable → Weak; candidatos empatados no melhor nível produzem `None` com reason `ambiguous`; nunca usar PID como chave.
-- [ ] **Step 4:** build + ctest: todos passam.
+- [ ] **Step 1:** Write tests covering: (1) same `legacyWindowId` → Exact; (2) `desktopFileName`+`windowRole`+class → High; (3) same normalized title, single pair → High; (4) same `titleKey` with a different title → Probable; (5) two windows with the same best score → `None`/`Ambiguous`, none moved; (6) `transient`/`!normalWindow` excluded; (7) missing/duplicate ordinal does not promote to High; (8) missing app → `None` with reason; (9) several windows of the same app with different roles → distinct deterministic matches.
+- [ ] **Step 2:** Run the test and confirm it fails.
+- [ ] **Step 3:** Implement pure scoring in order: Exact → High → Probable → Weak; candidates tied at the best level produce `None` with reason `ambiguous`; never use PID as a key.
+- [ ] **Step 4:** build + ctest: all pass.
 - [ ] **Step 5:** clang-format; commit `feat: deterministic window matching engine`.
 
-### Task 3: Protocolo KWin v2 e eventos de ciclo de vida
+### Task 3: KWin v2 protocol and lifecycle events
 
 **Files:** Modify `src/infrastructure/window_protocol.h/.cpp`, `src/infrastructure/kwin/kwin_window_backend.h/.cpp`, `src/infrastructure/kwin/script/contents/code/main.js`; Test `tests/tst_window_protocol.cpp`.
 
 **Interfaces:**
-- Consumes `WindowInfo` alargado; `WindowTarget`.
-- Produces `WindowProtocol::kVersion = 2`, `kName = "org.linuxcontext.kwin.v2"`; `WindowTarget` com `outputName`/`outputSerial`; `WindowProtocolSession::windowEvents` signal com `(WindowInfo info, bool added)`; `PushState` roteado para eventos, não para `complete()`.
+- Consumes the extended `WindowInfo`; `WindowTarget`.
+- Produces `WindowProtocol::kVersion = 2`, `kName = "org.linuxcontext.kwin.v2"`; `WindowTarget` with `outputName`/`outputSerial`; `WindowProtocolSession::windowEvents` signal with `(WindowInfo info, bool added)`; `PushState` routed to events, not to `complete()`.
 
-- [ ] **Step 1:** Escrever testes: serialização v2 de comandos/resultados com novos campos; v1 rejeitado; `PushState` com `windowAdded` emite `windowEvents` e **não** completa pedido pendente; `resultFromJson` com campos novos; limites de tamanho/caracteres mantidos.
-- [ ] **Step 2:** Rodar e confirmar falha.
-- [ ] **Step 3:** Implementar v2 no protocolo e no script: `snapshot()` inclui todas as propriedades documentadas; `windowAdded`/`windowRemoved` publicam `PushState`; `applyTargets` resolve monitor por `outputSerial`/`outputName` antes do índice e devolve `unavailable` quando o alvo não existe; nenhum comando externo.
-- [ ] **Step 4:** build + ctest + `node --check` no script: tudo passa.
+- [ ] **Step 1:** Write tests: v2 serialization of commands/results with the new fields; v1 rejected; `PushState` with `windowAdded` emits `windowEvents` and does **not** complete a pending request; `resultFromJson` with the new fields; size/character limits kept.
+- [ ] **Step 2:** Run and confirm failure.
+- [ ] **Step 3:** Implement v2 in the protocol and the script: `snapshot()` includes all documented properties; `windowAdded`/`windowRemoved` publish `PushState`; `applyTargets` resolves the monitor by `outputSerial`/`outputName` before the index and returns `unavailable` when the target does not exist; no external commands.
+- [ ] **Step 4:** build + ctest + `node --check` on the script: all pass.
 - [ ] **Step 5:** clang-format; commit `feat: KWin protocol v2 with lifecycle events`.
 
-### Task 4: Acompanhamento de arranque
+### Task 4: Startup tracking
 
 **Files:** Create `src/application/window_startup_tracker.h/.cpp`; Test `tests/tst_window_startup_tracker.cpp`; Modify `src/domain/ports/window_manager_backend.h`, `src/infrastructure/kwin/kwin_window_backend.cpp`.
 
 **Interfaces:**
-- Consumes `WindowManagerBackend` (com `virtual void subscribeWindowEvents(std::function<void(WindowInfo,bool)>) {}` por omissão), `WindowMatcher`.
-- Produces `class WindowStartupTracker : QObject` com `start(const QList<WindowSelector>&, int timeoutMs=20000)`, `cancel()`, sinais `progress(int matched,int total)`, `finished(bool success, QString message, QList<WindowMatch> matches)`.
+- Consumes `WindowManagerBackend` (with `virtual void subscribeWindowEvents(std::function<void(WindowInfo,bool)>) {}` by default), `WindowMatcher`.
+- Produces `class WindowStartupTracker : QObject` with `start(const QList<WindowSelector>&, int timeoutMs=20000)`, `cancel()`, signals `progress(int matched,int total)`, `finished(bool success, QString message, QList<WindowMatch> matches)`.
 
-- [ ] **Step 1:** Escrever testes com backend falso: janela existe já (sucesso imediato), janela chega depois de delay (evento), timeout com reason, cancelamento sem callbacks tardios, progresso monotonicamente crescente, tudo-ou-nada quando falta um selector.
-- [ ] **Step 2:** Rodar e confirmar falha.
-- [ ] **Step 3:** Implementar tracker assíncrono com subscrição de eventos + `listWindows` inicial; sem sleeps na GUI; timeout central e cancelamento; expor matches apenas quando todos têm `High`/`Exact`.
-- [ ] **Step 4:** build + ctest: todos passam.
+- [ ] **Step 1:** Write tests with a fake backend: window already exists (immediate success), window arrives after a delay (event), timeout with reason, cancellation with no late callbacks, monotonically increasing progress, all-or-nothing when one selector is missing.
+- [ ] **Step 2:** Run and confirm failure.
+- [ ] **Step 3:** Implement an async tracker with event subscription + initial `listWindows`; no sleeps in the GUI; central timeout and cancellation; expose matches only when all are `High`/`Exact`.
+- [ ] **Step 4:** build + ctest: all pass.
 - [ ] **Step 5:** clang-format; commit `feat: bounded startup tracking with cancellation`.
 
-### Task 5: Persistência v4 e export esquema 2
+### Task 5: v4 persistence and schema 2 export
 
 **Files:** Modify `src/infrastructure/database.cpp`, `src/infrastructure/workspace_repository.cpp`, `src/application/workspace_serializer.cpp`, `tests/tst_schema_migrations.cpp`, `tests/tst_workspace_serializer.cpp`.
 
 **Interfaces:**
-- Consumes `WindowSelector`, `WindowLayout`, migrações v1-v3.
-- Produces migração 4 (`identity_version` em `window_layouts`, reescrita segura de JSON antigo), export `schemaVersion: 2` com `selector` por janela, import v1/v2.
+- Consumes `WindowSelector`, `WindowLayout`, migrations v1-v3.
+- Produces migration 4 (`identity_version` in `window_layouts`, safe rewrite of old JSON), export `schemaVersion: 2` with a `selector` per window, import v1/v2.
 
-- [ ] **Step 1:** Escrever testes: BD v3 com layout antigo migra para v4 sem perda; rollback em falha; export v2 round-trip com selectores; import v1 antigo migrate; `schemaVersion: 3` rejeitado com mensagem accionável; `windowId` legado preservado.
-- [ ] **Step 2:** Rodar e confirmar falha.
-- [ ] **Step 3:** Implementar migração 4 transaccional e validação/serialização v2 simétrica.
-- [ ] **Step 4:** build + ctest: todos passam.
+- [ ] **Step 1:** Write tests: a v3 database with an old layout migrates to v4 without loss; rollback on failure; v2 export round trip with selectors; old v1 import migrates; `schemaVersion: 3` rejected with an actionable message; legacy `windowId` preserved.
+- [ ] **Step 2:** Run and confirm failure.
+- [ ] **Step 3:** Implement transactional migration 4 and symmetric v2 validation/serialization.
+- [ ] **Step 4:** build + ctest: all pass.
 - [ ] **Step 5:** clang-format; commit `feat: layout identity migration and export schema 2`.
 
-### Task 6: Integração no ActivationService
+### Task 6: Integration in ActivationService
 
-**Files:** Modify `src/application/activation_service.h/.cpp`, `src/presentation/workspace_list_model.*` (apenas propriedade de progresso), `src/qml/Main.qml` (rótulo de progresso), `tests/tst_activation_service.cpp`.
+**Files:** Modify `src/application/activation_service.h/.cpp`, `src/presentation/workspace_list_model.*` (progress property only), `src/qml/Main.qml` (progress label), `tests/tst_activation_service.cpp`.
 
 **Interfaces:**
-- Consumes `WindowStartupTracker`, `WindowMatcher`, migração 4, protocolo v2.
-- Produces `layoutProgress` (QString) e restauro que aplica selectores, não apenas `windowId`.
+- Consumes `WindowStartupTracker`, `WindowMatcher`, migration 4, protocol v2.
+- Produces `layoutProgress` (QString) and restore that applies selectors, not just `windowId`.
 
-- [ ] **Step 1:** Escrever os 14 casos de aceitação com backend falso/eventos simulados, incluindo: instância original ainda existe, app relançada, várias janelas, título dinâmico, ambiguidade, app/janela em falta, arranque tardio, cancelamento, monitor inexistente, import v1, migração, sucesso só se tudo correspondido.
-- [ ] **Step 2:** Rodar e confirmar falha.
-- [ ] **Step 3:** Implementar captura de selectores e restauro pelo tracker com progresso/cancelamento e resultado tudo-ou-nada; manter fallback legado seguro.
-- [ ] **Step 4:** build + ctest; validar QML por qmlcache e sessão Wayland real, capturas claro/escuro e 100%/150%.
+- [ ] **Step 1:** Write the 14 acceptance cases with a fake backend/simulated events, including: original instance still exists, relaunched app, several windows, dynamic title, ambiguity, missing app/window, late startup, cancellation, missing monitor, v1 import, migration, success only if all matched.
+- [ ] **Step 2:** Run and confirm failure.
+- [ ] **Step 3:** Implement selector capture and restore through the tracker with progress/cancellation and an all-or-nothing result; keep a safe legacy fallback.
+- [ ] **Step 4:** build + ctest; validate QML through qmlcache and a real Wayland session, light/dark screenshots and 100%/150%.
 - [ ] **Step 5:** clang-format; commit `feat: reliable workspace window restoration`.
 
-### Task 7: Documentação e verificação final
+### Task 7: Docs and final verification
 
 **Files:** Modify `README.md`, `docs/ROADMAP.md`, `docs/ARCHITECTURE.md`, `docs/capability-matrix.md`, `docs/PLATFORM_SUPPORT.md`, `docs/SECURITY_AUDIT.md`, `docs/TESTING.md`; Create `docs/decisions/ADR-0006-window-identity.md`.
 
-- [ ] **Step 1:** Documentar identidade persistente, confiança, protocolo v2, esquema 2, migração 4 e limitações reais (multi-monitor por validar, transient/GTK/XWayland por validar).
-- [ ] **Step 2:** Marcar apenas itens da Fase 3/4 com evidência real; não iniciar editor visual de layouts.
-- [ ] **Step 3:** Rodar dev + release, ctest, clang-format/tidy/clazy, qmlcachegen, appstreamcli/desktop-file-validate; repetir teste real em Plasma Wayland e guardar capturas.
-- [ ] **Step 4:** Revisão final de todo o branch e relatório com decisões, ficheiros, resultados, limitações e próxima fase recomendada.
+- [ ] **Step 1:** Document persistent identity, confidence, protocol v2, schema 2, migration 4, and real limitations (multi-monitor to be validated, transient/GTK/XWayland to be validated).
+- [ ] **Step 2:** Mark only Phase 3/4 items with real evidence; do not start the visual layout editor.
+- [ ] **Step 3:** Run dev + release, ctest, clang-format/tidy/clazy, qmlcachegen, appstreamcli/desktop-file-validate; repeat the real test on Plasma Wayland and save screenshots.
+- [ ] **Step 4:** Final review of the whole branch and a report with decisions, files, results, limitations, and the recommended next phase.

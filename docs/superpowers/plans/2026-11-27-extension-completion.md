@@ -1,10 +1,10 @@
-# Fase 6 — Conclusão da extensibilidade — Implementation Plan
+# Phase 6 — Extensibility completion — Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: superpowers:subagent-driven-development. Steps use checkbox (`- [ ]`) syntax.
 
-**Goal:** Completar atalhos globais configuráveis, acções rápidas e ferramentas/exemplos de plugins sem executar código de plugin.
+**Goal:** Finish configurable global shortcuts, quick actions, and plugin tools/examples without running plugin code.
 
-**Architecture:** Application (`GlobalShortcutManager`) → QML (confirmação/menu) → Infrastructure (KF6 GlobalAccel, CLI de plugins). API de plugins permanece declarativa.
+**Architecture:** Application (`GlobalShortcutManager`) → QML (confirmation/menu) → Infrastructure (KF6 GlobalAccel, plugin CLI). The plugin API stays declarative.
 
 **Tech Stack:** C++20, Qt 6.12, Kirigami/KF6 (`KF6::GlobalAccel`), CMake/Ninja, Qt Test/CTest.
 
@@ -12,53 +12,53 @@
 
 ## Global Constraints
 
-- C++20/Qt6/KF6; `QT_NO_KEYWORDS`; QML sem lógica de negócio; sem novas dependências.
-- `KGlobalAccel` com objectName estável por contexto; `isGlobalShortcutAvailable` antes de gravar; sem conflitos silenciosos nem "roubo" de atalho.
-- Atalho global passa pelo mesmo fluxo de pré-visualização/confirmação da activação normal.
-- Nenhum atalho global por omissão; `sync()` remove registos de contextos apagados/arquivados.
-- Plugin API `apiVersion: 1` declarativa; **nenhum código de plugin é carregado/executado**.
-- 17 alvos CTest existentes continuam verdes em dev/release; clang-format/tidy/clazy/qmllint/validadores.
-- Sem Fase 7, sem plugin execution, sem root/rede/shell/telemetria.
+- C++20/Qt6/KF6; `QT_NO_KEYWORDS`; no business logic in QML; no new dependencies.
+- `KGlobalAccel` with a stable objectName per context; `isGlobalShortcutAvailable` before saving; no silent conflicts and no "stealing" a shortcut.
+- A global shortcut goes through the same preview/confirmation flow as normal activation.
+- No global shortcut by default; `sync()` removes entries for deleted/archived contexts.
+- Plugin API `apiVersion: 1` declarative; **no plugin code is loaded or run**.
+- The 17 existing CTest targets stay green in dev/release; clang-format/tidy/clazy/qmllint/validators.
+- No Phase 7, no plugin execution, no root/network/shell/telemetry.
 
 ## Review Focus
 
-- Global shortcut contorna confirmação → sinal para QML, nunca `activateWorkspace()` directo (Task 1).
-- Conflito de atalho com outra app → `isGlobalShortcutAvailable`, recusa sem roubo (Task 1).
-- Contexto removido deixa atalho órfão → `sync(workspaceIds)` (Task 1).
-- Menu contextual com acção destrutiva sem confirmação → reutilizar diálogos existentes (Task 2).
-- `--template` gera manifesto inválido → usar `PluginManifest::parse` no teste da CLI (Task 3).
+- Global shortcut bypasses confirmation → signal to QML, never call `activateWorkspace()` directly (Task 1).
+- Shortcut conflict with another app → `isGlobalShortcutAvailable`, refuse without stealing (Task 1).
+- Removed context leaves an orphan shortcut → `sync(workspaceIds)` (Task 1).
+- Context menu with a destructive action and no confirmation → reuse the existing dialogs (Task 2).
+- `--template` generates an invalid manifest → use `PluginManifest::parse` in the CLI test (Task 3).
 
 ---
 
-### Task 1: Atalhos globais
+### Task 1: Global shortcuts
 
 **Files:** Create `src/application/global_shortcut_manager.h/.cpp`; Modify `src/main.cpp`, `src/CMakeLists.txt`, `src/presentation/settings_model.*`, `src/qml/Preferences.qml`, `src/qml/Main.qml`; Test `tests/tst_global_shortcuts.cpp`.
 
-- [ ] **Step 1:** Testes com objectName único: registar/ler/alterar/remover sequência; duplicado interno recusado; `isGlobalShortcutAvailable` falso → recusa sem registo; `globalActivationRequested(workspaceId)` emitido; `sync()` remove contextos ausentes/arquivados; confirmação não é chamada em C++. Confirmar falha.
-- [ ] **Step 2:** Implementar manager com `QAction` por contexto, ligação ao sinal e integração no main/configuração; QML liga o sinal ao mesmo fluxo de pré-visualização.
-- [ ] **Step 3:** build + ctest até 18 alvos verdes; clang-format limpo.
+- [ ] **Step 1:** Tests with a unique objectName: register/read/change/remove a sequence; internal duplicate refused; `isGlobalShortcutAvailable` false → refuse without registering; `globalActivationRequested(workspaceId)` emitted; `sync()` removes missing/archived contexts; confirmation is not called in C++. Confirm failure.
+- [ ] **Step 2:** Implement the manager with one `QAction` per context, wire the signal and integrate it in main/configuration; QML connects the signal to the same preview flow.
+- [ ] **Step 3:** build + ctest up to 18 green targets; clang-format clean.
 - [ ] **Step 4:** Commit `feat: configurable global shortcuts with confirmation`.
 
-### Task 2: Acções rápidas e menu contextual
+### Task 2: Quick actions and context menu
 
-**Files:** Modify `src/qml/Main.qml`, `src/presentation/workspace_list_model.*` (se necessário); Test via qmlcachegen + sessão Wayland com capturas.
+**Files:** Modify `src/qml/Main.qml`, `src/presentation/workspace_list_model.*` (if needed); Test via qmlcachegen + real Wayland session with screenshots.
 
-- [ ] **Step 1:** Definir ordem das acções rápidas e reutilizar invokables existentes; nenhuma lógica nova em QML; acções destrutivas apontam para os diálogos já existentes.
-- [ ] **Step 2:** Menu contextual na delegação com activar/capturar/repor/favorito/duplicar/arquivar/remover; `Accessible.name`, foco, temas, texto longo.
-- [ ] **Step 3:** qmllint/qmlcachegen + sessão Plasma Wayland real com capturas em `docs/screenshots/`; commit `feat: quick actions and context menu`.
+- [ ] **Step 1:** Define the quick action order and reuse existing invokables; no new logic in QML; destructive actions point to the dialogs that already exist.
+- [ ] **Step 2:** Context menu on the delegate with activate/capture/restore/favorite/duplicate/archive/remove; `Accessible.name`, focus, themes, long text.
+- [ ] **Step 3:** qmllint/qmlcachegen + real Plasma Wayland session with screenshots in `docs/screenshots/`; commit `feat: quick actions and context menu`.
 
-### Task 3: Ferramentas e exemplos de plugins
+### Task 3: Plugin tools and examples
 
 **Files:** Create `tools/plugin_tool.cpp`, `examples/plugins/*.json`, `docs/PLUGIN_DEVELOPMENT.md`; Modify `CMakeLists.txt`, `tests/CMakeLists.txt`; Test `tests/tst_plugin_tool.cpp`.
 
-- [ ] **Step 1:** Testes da CLI: `--validate` com manifesto válido (exit 0) e inválido (exit 1 + mensagem); `--template org.exemplo.exemplo "Exemplo"` produz JSON que `PluginManifest::parse` aceita; ID inválido falha. Confirmar falha.
-- [ ] **Step 2:** Implementar CLI reutilizando `PluginManifest::parse`, exemplos e documentação. Nenhum carregamento de código.
-- [ ] **Step 3:** build + ctest verde + validação dos exemplos pela CLI; commit `feat: plugin development tools and examples`.
+- [ ] **Step 1:** CLI tests: `--validate` with a valid manifest (exit 0) and an invalid one (exit 1 + message); `--template org.example.example "Example"` produces JSON that `PluginManifest::parse` accepts; invalid ID fails. Confirm failure.
+- [ ] **Step 2:** Implement the CLI by reusing `PluginManifest::parse`, add examples and documentation. No code loading.
+- [ ] **Step 3:** build + ctest green + validate the examples with the CLI; commit `feat: plugin development tools and examples`.
 
-### Task 4: Documentação e QA final
+### Task 4: Docs and final QA
 
 **Files:** Modify `README.md`, `docs/ROADMAP.md`, `docs/ARCHITECTURE.md`, `docs/SECURITY_AUDIT.md`, `docs/TESTING.md`, `docs/CUSTOMIZATION.md`, `docs/PLATFORM_SUPPORT.md`; Create `docs/decisions/ADR-0010-extensibility.md`.
 
-- [ ] **Step 1:** Documentar atalhos globais, acções rápidas, ferramentas/exemplos e decisão de não executar plugins; marcar Fase 6 apenas com evidência.
-- [ ] **Step 2:** Rodar dev/release, clang-format/tidy/clazy/qmllint/validadores; verificação visual real; registar limitações.
-- [ ] **Step 3:** Revisão final de todo o branch e relatório com decisões, ficheiros, comandos, capturas, limitações e próxima fase (Fase 7 — outros ambientes, mediante POCs).
+- [ ] **Step 1:** Document global shortcuts, quick actions, tools/examples, and the decision not to run plugins; mark Phase 6 only with evidence.
+- [ ] **Step 2:** Run dev/release, clang-format/tidy/clazy/qmllint/validators; real visual check; record limitations.
+- [ ] **Step 3:** Final review of the whole branch and a report with decisions, files, commands, screenshots, limitations, and the next phase (Phase 7 — other environments, only after POCs).
