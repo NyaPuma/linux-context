@@ -41,7 +41,7 @@ Controls.GroupBox {
                 Controls.TextField {
                     Layout.fillWidth: true
                     text: value
-                    placeholderText: i18n("Valor")
+                    placeholderText: i18n("Value")
                     onTextEdited: root.editor.variableModel.setProperty(index, "value", text)
                     activeFocusOnTab: true
                     Accessible.name: i18n("Variable value")

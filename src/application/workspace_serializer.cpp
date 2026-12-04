@@ -56,8 +56,8 @@ bool knownKeysOnly(const QJsonObject& object, const QStringList& keys, const QSt
                    QString* error) {
     for (auto it = object.constBegin(); it != object.constEnd(); ++it) {
         if (!keys.contains(it.key())) {
-            return invalid(
-                error, fieldError(where, QStringLiteral("unknown key '%1'").arg(it.key())));
+            return invalid(error,
+                           fieldError(where, QStringLiteral("unknown key '%1'").arg(it.key())));
         }
     }
     return true;
@@ -80,14 +80,14 @@ bool exactKeys(const QJsonObject& object, const QStringList& keys, const QString
 
 bool isString(const QJsonObject& object, const QString& key, const QString& where, QString* error) {
     if (!object.value(key).isString()) {
-        return invalid(error, fieldError(where, QStringLiteral("'%1' deve ser texto").arg(key)));
+        return invalid(error, fieldError(where, QStringLiteral("'%1' must be text").arg(key)));
     }
     return true;
 }
 
 bool isBool(const QJsonObject& object, const QString& key, const QString& where, QString* error) {
     if (!object.value(key).isBool()) {
-        return invalid(error, fieldError(where, QStringLiteral("'%1' deve ser booleano").arg(key)));
+        return invalid(error, fieldError(where, QStringLiteral("'%1' must be a boolean").arg(key)));
     }
     return true;
 }
@@ -96,21 +96,22 @@ bool isInteger(const QJsonObject& object, const QString& key, const QString& whe
                QString* error) {
     const QJsonValue value = object.value(key);
     if (!value.isDouble()) {
-        return invalid(error, fieldError(where, QStringLiteral("'%1' deve ser inteiro").arg(key)));
+        return invalid(error,
+                       fieldError(where, QStringLiteral("'%1' must be an integer").arg(key)));
     }
     const double number = value.toDouble();
     if (!std::isfinite(number) || number != std::floor(number) ||
         number < static_cast<double>(std::numeric_limits<int>::min()) ||
         number > static_cast<double>(std::numeric_limits<int>::max())) {
-        return invalid(error, fieldError(where, QStringLiteral("'%1' deve ser inteiro").arg(key)));
+        return invalid(error,
+                       fieldError(where, QStringLiteral("'%1' must be an integer").arg(key)));
     }
     return true;
 }
 
 bool isArray(const QJsonObject& object, const QString& key, const QString& where, QString* error) {
     if (!object.value(key).isArray()) {
-        return invalid(error,
-                       fieldError(where, QStringLiteral("'%1' deve ser uma lista").arg(key)));
+        return invalid(error, fieldError(where, QStringLiteral("'%1' must be a list").arg(key)));
     }
     return true;
 }
@@ -163,8 +164,7 @@ bool safeArgument(const QString& argument) {
 bool validateEntry(const QJsonValue& value, QString* error) {
     const QString where = QStringLiteral("launchEntries");
     if (!value.isObject()) {
-        return invalid(error,
-                       fieldError(where, QStringLiteral("cada entrada deve ser um objecto")));
+        return invalid(error, fieldError(where, QStringLiteral("each entry must be an object")));
     }
     const QJsonObject entry = value.toObject();
     static const QStringList keys{
@@ -200,7 +200,7 @@ bool validateEntry(const QJsonValue& value, QString* error) {
 
 bool validSelector(const QJsonValue& value, const QString& where, QString* error) {
     if (!value.isObject()) {
-        return invalid(error, fieldError(where, QStringLiteral("'selector' deve ser um objecto")));
+        return invalid(error, fieldError(where, QStringLiteral("'selector' must be an object")));
     }
     const QJsonObject selector = value.toObject();
     static const QStringList stringKeys{
@@ -273,7 +273,7 @@ bool validateLayout(const QJsonValue& value, bool allowSelector, QString* error)
     }
     const QString where = QStringLiteral("windowLayout");
     if (!value.isObject()) {
-        return invalid(error, fieldError(where, QStringLiteral("deve ser um objecto ou null")));
+        return invalid(error, fieldError(where, QStringLiteral("must be an object or null")));
     }
     const QJsonObject layout = value.toObject();
     static const QStringList keys{QStringLiteral("id"), QStringLiteral("name"),
@@ -336,8 +336,7 @@ bool validAutomationType(const QString& type) {
 bool validateVariable(const QJsonValue& value, QString* error) {
     const QString where = QStringLiteral("variables");
     if (!value.isObject()) {
-        return invalid(error, fieldError(where, QStringLiteral("each variable must be a "
-                                                               "objecto")));
+        return invalid(error, fieldError(where, QStringLiteral("each variable must be an object")));
     }
     const QJsonObject variable = value.toObject();
     static const QStringList keys{QStringLiteral("id"), QStringLiteral("name"),
@@ -408,7 +407,7 @@ bool validateTriggerConfig(const QJsonValue& value, const QSet<QString>& variabl
                            QString* error) {
     const QString where = QStringLiteral("triggerConfig");
     if (!value.isObject()) {
-        return invalid(error, fieldError(where, QStringLiteral("deve ser um objecto")));
+        return invalid(error, fieldError(where, QStringLiteral("must be an object")));
     }
     const QJsonObject config = value.toObject();
     static const QStringList keys{QStringLiteral("path"), QStringLiteral("intervalMs"),
@@ -438,10 +437,10 @@ bool validateTriggerConfig(const QJsonValue& value, const QSet<QString>& variabl
     while (matches.hasNext()) {
         const QString name = matches.next().captured(1);
         if (!variableNames.contains(name)) {
-            return invalid(
-                error, fieldError(where, QStringLiteral("the trigger path refers to a variable "
-                                                        "inexistente: %1")
-                                             .arg(name)));
+            return invalid(error,
+                           fieldError(where, QStringLiteral("the trigger path refers to a variable "
+                                                            "inexistente: %1")
+                                                 .arg(name)));
         }
     }
     return true;
@@ -450,7 +449,7 @@ bool validateTriggerConfig(const QJsonValue& value, const QSet<QString>& variabl
 bool validatePermissions(const QJsonValue& value, QString* error) {
     const QString where = QStringLiteral("permissions");
     if (!value.isObject()) {
-        return invalid(error, fieldError(where, QStringLiteral("deve ser um objecto")));
+        return invalid(error, fieldError(where, QStringLiteral("must be an object")));
     }
     const QJsonObject permissions = value.toObject();
     static const QStringList keys{QStringLiteral("grantedPermissions"),
@@ -480,8 +479,8 @@ bool validateAutomation(const QJsonValue& value, int schemaVersion, QSet<QString
                         QString* error) {
     const QString where = QStringLiteral("automations");
     if (!value.isObject()) {
-        return invalid(error, fieldError(where, QStringLiteral("each automation must be a "
-                                                               "objecto")));
+        return invalid(error,
+                       fieldError(where, QStringLiteral("each automation must be an object")));
     }
     const QJsonObject automation = value.toObject();
     static const QStringList keys{QStringLiteral("id"), QStringLiteral("name"),
@@ -540,13 +539,14 @@ bool validateAutomation(const QJsonValue& value, int schemaVersion, QSet<QString
             if (object.value(QStringLiteral("automationId")).toString() !=
                 automation.value(QStringLiteral("id")).toString()) {
                 return invalid(
-                    error,
-                    fieldError(where, QStringLiteral("the condition belongs to another automation")));
+                    error, fieldError(where, QStringLiteral(
+                                                 "the condition belongs to another automation")));
             }
             if (!variableNames.contains(object.value(QStringLiteral("variableName")).toString())) {
                 return invalid(
-                    error, fieldError(where, QStringLiteral(
-                                                 "the condition refers to a non-existent variable")));
+                    error,
+                    fieldError(where,
+                               QStringLiteral("the condition refers to a non-existent variable")));
             }
             localConditionIds.insert(object.value(QStringLiteral("id")).toString());
         }
@@ -585,8 +585,9 @@ bool validateAutomation(const QJsonValue& value, int schemaVersion, QSet<QString
                 }
                 if (!localConditionIds.contains(id.toString())) {
                     return invalid(
-                        error, fieldError(where, QStringLiteral(
-                                                     "the action refers to a non-existent condition")));
+                        error,
+                        fieldError(where, QStringLiteral(
+                                              "the action refers to a non-existent condition")));
                 }
             }
             for (const QJsonValue& item :
@@ -666,7 +667,7 @@ bool validateDisplay(const QJsonValue& value, QString* error) {
 bool validateProfile(const QJsonValue& value, int schemaVersion, QString* error) {
     const QString where = QStringLiteral("profiles");
     if (!value.isObject()) {
-        return invalid(error, fieldError(where, QStringLiteral("cada perfil deve ser um objecto")));
+        return invalid(error, fieldError(where, QStringLiteral("each profile must be an object")));
     }
     const QJsonObject profile = value.toObject();
     static const QStringList baseKeys{
@@ -690,7 +691,7 @@ bool validateProfile(const QJsonValue& value, int schemaVersion, QString* error)
     }
     if (profile.value(QStringLiteral("id")).toString().isEmpty() ||
         profile.value(QStringLiteral("workspaceId")).toString().isEmpty()) {
-        return invalid(error, fieldError(where, QStringLiteral("falta o identificador")));
+        return invalid(error, fieldError(where, QStringLiteral("missing identifier")));
     }
     for (const QString& key : {QStringLiteral("width"), QStringLiteral("height")}) {
         if (!isInteger(profile, key, where, error) || profile.value(key).toInt() < 0) {
@@ -717,8 +718,7 @@ bool validateProfile(const QJsonValue& value, int schemaVersion, QString* error)
         }
         const QJsonArray displays = profile.value(QStringLiteral("displays")).toArray();
         if (displays.isEmpty()) {
-            return invalid(error,
-                           fieldError(where, QStringLiteral("'displays' cannot be empty")));
+            return invalid(error, fieldError(where, QStringLiteral("'displays' cannot be empty")));
         }
         for (const QJsonValue& display : displays) {
             if (!validateDisplay(display, error)) {
@@ -732,7 +732,7 @@ bool validateProfile(const QJsonValue& value, int schemaVersion, QString* error)
 bool validateUserRule(const QJsonValue& value, QString* error) {
     const QString where = QStringLiteral("matchRules");
     if (!value.isObject()) {
-        return invalid(error, fieldError(where, QStringLiteral("cada regra deve ser um objecto")));
+        return invalid(error, fieldError(where, QStringLiteral("each rule must be an object")));
     }
     const QJsonObject rule = value.toObject();
     static const QStringList keys{QStringLiteral("id"),
@@ -756,7 +756,7 @@ bool validateUserRule(const QJsonValue& value, QString* error) {
     }
     if (rule.value(QStringLiteral("id")).toString().isEmpty() ||
         rule.value(QStringLiteral("workspaceId")).toString().isEmpty()) {
-        return invalid(error, fieldError(where, QStringLiteral("falta o identificador")));
+        return invalid(error, fieldError(where, QStringLiteral("missing identifier")));
     }
     return isBool(rule, QStringLiteral("enabled"), where, error);
 }
@@ -1148,16 +1148,16 @@ bool WorkspaceSerializer::validate(const QByteArray& data, QString* error) {
     }
     const int schemaVersion = static_cast<int>(version.toInteger());
     if (schemaVersion < 1 || schemaVersion > 5) {
-        return invalid(error,
-                       QStringLiteral("Schema version %1 is not supported. This application supports "
-                                      "only versions 1, 2, 3, 4 and 5; update the application or "
-                                      "re-export the file with a supported version.")
-                           .arg(schemaVersion));
+        return invalid(
+            error, QStringLiteral("Schema version %1 is not supported. This application supports "
+                                  "only versions 1, 2, 3, 4 and 5; update the application or "
+                                  "re-export the file with a supported version.")
+                       .arg(schemaVersion));
     }
 
     const QJsonValue workspaceValue = root.value(QStringLiteral("workspace"));
     if (!workspaceValue.isObject()) {
-        return invalid(error, QStringLiteral("O campo 'workspace' deve ser um objecto."));
+        return invalid(error, QStringLiteral("The 'workspace' field must be an object."));
     }
     const QJsonObject workspace = workspaceValue.toObject();
     QStringList keys{QStringLiteral("id"),           QStringLiteral("name"),
@@ -1183,7 +1183,7 @@ bool WorkspaceSerializer::validate(const QByteArray& data, QString* error) {
     }
     if (workspace.value(QStringLiteral("id")).toString().isEmpty() ||
         workspace.value(QStringLiteral("name")).toString().trimmed().isEmpty()) {
-        return invalid(error, QStringLiteral("O contexto tem de ter identificador e nome."));
+        return invalid(error, QStringLiteral("The context must have an identifier and a name."));
     }
     if (!WorkspaceSerializer::validIconName(
             workspace.value(QStringLiteral("iconName")).toString()) ||

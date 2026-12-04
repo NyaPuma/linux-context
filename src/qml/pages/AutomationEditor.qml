@@ -12,7 +12,7 @@ Kirigami.Page {
                                i18n("Desktop")]
     property var typeIds: ["delay", "launch", "openUrl", "setDesktop"]
     property var triggerTypes: [i18n("Manual"), i18n("Session start"),
-                                i18n("Ficheiro criado"), i18n("Temporizador")]
+                                i18n("File created"), i18n("Timer")]
     property var triggerIds: ["manual", "sessionStart", "fileAppeared", "timer"]
     property var variableKinds: ["Text", "Number", "Path"]
     property var conditionOps: ["Equals", "NotEquals", "IsSet", "IsUnset"]
@@ -197,14 +197,14 @@ Kirigami.Page {
         if (id.length > 0) {
             editor.savedId = id
             // The engine revokes consent on any configuration change: show the
-            // estado gravado e exige um segundo guardar para voltar a consentir.
+            // saved state and require a second save to consent again.
             const consentOk = automationEngine.consentValid(editor.selectedWorkspaceId(), id)
             editor.automationConsentChecked = consentOk
             editor.statusMessage = consentOk || !automationEngine.triggerRequiresConsent(editor.triggerValue())
                                    ? i18n("Automation saved.")
-                                   : i18n("Configuration alterada: consentimento revogado. Autoriza e guarda novamente.")
+                                   : i18n("Configuration changed: consent revoked. Authorize and save again.")
             editor.refreshSaved()
-            // Alterar gatilho/caminho/intervalo exige voltar a registar os observadores,
+            // Changing trigger/path/interval requires re-registering observers,
             // without re-triggering SessionStart for already consented automations.
             automationTriggers.registerTriggers(false)
         } else {

@@ -46,7 +46,7 @@ int main(int argc, char* argv[]) {
     }
 
     // Guard before any backend initialization: the second instance raises the first
-    // e sai sem registar org.linuxcontext.Agent.
+    // and exits without registering org.linuxcontext.Agent.
     InstanceController instanceController(QStringLiteral("org.linuxcontext.App"), &app);
     if (!instanceController.tryAcquire()) {
         instanceController.requestRaise();
@@ -133,7 +133,7 @@ int main(int argc, char* argv[]) {
         [&settingsModel](const QString&) { return settingsModel.confirmBeforeActivate(); });
 
     AutomationTriggerDispatcher triggerDispatcher(&repository, &automationEngine);
-    triggerDispatcher.registerTriggers(true); // arranque: dispara SessionStart uma vez
+    triggerDispatcher.registerTriggers(true); // startup: fire SessionStart once
 
     QQmlApplicationEngine engine;
     KLocalization::setupLocalizedContext(&engine);

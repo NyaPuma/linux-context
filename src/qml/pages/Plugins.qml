@@ -131,7 +131,7 @@ Kirigami.ScrollablePage {
 
                     Controls.Label {
                         Layout.fillWidth: true
-                        text: i18n("Origem: %1", modelData.origin)
+                        text: i18n("Source: %1", modelData.origin)
                         color: AppTheme.textSecondary
                         elide: Text.ElideMiddle
                         Accessible.name: text
@@ -160,7 +160,7 @@ Kirigami.ScrollablePage {
 
                     Controls.Label {
                         Layout.fillWidth: true
-                        text: i18n("Capacidades declaradas: %1", modelData.capabilities.join(", "))
+                        text: i18n("Declared capabilities: %1", modelData.capabilities.join(", "))
                         wrapMode: Text.WordWrap
                         Accessible.name: text
                     }

@@ -7,7 +7,7 @@ Controls.GroupBox {
     id: root
     required property var editor
 
-    title: i18n("Permissions concedidas")
+    title: i18n("Granted permissions")
 
     ColumnLayout {
         anchors.fill: parent

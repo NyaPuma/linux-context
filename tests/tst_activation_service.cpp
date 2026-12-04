@@ -511,7 +511,7 @@ void ActivationServiceTest::previewListsActionsInOrder() {
     QVERIFY2(preview.at(0).contains(QStringLiteral("Fake App")), qPrintable(preview.at(0)));
     QVERIFY2(preview.at(1).contains(QStringLiteral("Executable: myapp")),
              qPrintable(preview.at(1)));
-    QVERIFY2(preview.at(4).contains(QStringLiteral("em falta")), qPrintable(preview.at(4)));
+    QVERIFY2(preview.at(4).contains(QStringLiteral("[missing]")), qPrintable(preview.at(4)));
     QVERIFY2(preview.at(5).contains(QStringLiteral("https://example.org")),
              qPrintable(preview.at(5)));
 
@@ -548,8 +548,8 @@ void ActivationServiceTest::previewShowsResolvedCommand() {
     const QStringList lines = service.preview(QStringLiteral("ws-1"));
     const QString joined = lines.join(u'\n');
     QVERIFY2(lines.contains(QStringLiteral("Executable: myapp")), qPrintable(joined));
-    QVERIFY2(lines.contains(QStringLiteral("Arguments: --name=Preview App --file=") +
-                            document + QStringLiteral(" --extra")),
+    QVERIFY2(lines.contains(QStringLiteral("Arguments: --name=Preview App --file=") + document +
+                            QStringLiteral(" --extra")),
              qPrintable(joined));
     QVERIFY2(lines.contains(QStringLiteral("Working directory: ") + temporaryDirectory.path()),
              qPrintable(joined));
@@ -643,7 +643,7 @@ void ActivationServiceTest::backendStatusReflectsRealProbe() {
     QCOMPARE(noBackend.backendStatus(), QStringLiteral("unavailable"));
     QVERIFY(!noBackend.backendMessage().isEmpty());
 
-    // Compositor sem backend validado: nunca sondar janelas e dizer explicitamente "por validar".
+    // Compositor without a validated backend: never probe windows and state "to verify" explicitly.
     FakeWindowBackend unvalidatedBackend;
     ActivationService unproven(&repository, &fake, &unvalidatedBackend);
     unproven.setCompositor(Compositor::GnomeWayland);
@@ -651,7 +651,7 @@ void ActivationServiceTest::backendStatusReflectsRealProbe() {
     QCOMPARE(unproven.backendStatus(), QStringLiteral("unsupported"));
     QCOMPARE(unproven.compositor(), QStringLiteral("GNOME / Wayland"));
     QVERIFY(unproven.backendCapabilities().isEmpty());
-    QVERIFY(unproven.backendMessage().contains(QStringLiteral("por validar")));
+    QVERIFY(unproven.backendMessage().contains(QStringLiteral("capabilities to verify")));
     QCOMPARE(unvalidatedBackend.initializeCount, 0);
 }
 
@@ -672,10 +672,11 @@ void ActivationServiceTest::swayBackendCapabilitiesNotAnnouncedWithoutA1Evidence
     service.setCompositor(Compositor::Sway);
     service.refreshBackendStatus();
 
-    // A1: Sway without a real validated POC does not announce capabilities, even if the backend reports them.
+    // A1: Sway without a real validated POC does not announce capabilities, even if the backend
+    // reports them.
     QCOMPARE(service.backendStatus(), QStringLiteral("unsupported"));
     QVERIFY(service.backendCapabilities().isEmpty());
-    QVERIFY2(service.backendMessage().contains(QStringLiteral("por validar")),
+    QVERIFY2(service.backendMessage().contains(QStringLiteral("capabilities to verify")),
              qPrintable(service.backendMessage()));
     QCOMPARE(backend.initializeCount, 0);
 
@@ -725,10 +726,9 @@ void ActivationServiceTest::fieldCodesPreservePathsAndArguments() {
     QTemporaryDir temporaryDirectory;
     QVERIFY(temporaryDirectory.isValid());
     ScopedXdg xdg(temporaryDirectory);
-    const QString location =
-        xdg.writeDesktop(QStringLiteral("app.desktop"),
-                         "[Desktop Entry]\nName=Test App\nIcon=utilities-terminal\n"
-                         "Exec=myapp --file=%f \"dois argumentos\" %i %c %k\n");
+    const QString location = xdg.writeDesktop(
+        QStringLiteral("app.desktop"), "[Desktop Entry]\nName=Test App\nIcon=utilities-terminal\n"
+                                       "Exec=myapp --file=%f \"dois argumentos\" %i %c %k\n");
     QVERIFY(!location.isEmpty());
 
     const QString document =
@@ -820,10 +820,10 @@ void ActivationServiceTest::embeddedFieldCodesExpandInToken() {
                                  QStringLiteral("application"), document),
                            &error);
     QVERIFY2(command.has_value(), qPrintable(error));
-    QCOMPARE(command->arguments, QStringList({QStringLiteral("--name=Test App"),
-                                              QStringLiteral("--icon=utilities-terminal"),
-                                              QStringLiteral("--where=") + location,
-                                              QStringLiteral("--file=") + document}));
+    QCOMPARE(
+        command->arguments,
+        QStringList({QStringLiteral("--name=Test App"), QStringLiteral("--icon=utilities-terminal"),
+                     QStringLiteral("--where=") + location, QStringLiteral("--file=") + document}));
 }
 
 void ActivationServiceTest::shellWrappersAndCommandArgumentRejected() {
@@ -861,11 +861,12 @@ void ActivationServiceTest::missingFileFailsBeforeLauncher() {
     WorkspaceRepository repository(temporaryDirectory.filePath(QStringLiteral("test.sqlite3")));
     QString error;
     QVERIFY2(repository.initialize(&error), qPrintable(error));
-    QVERIFY2(seed(repository,
-                  {entry(QStringLiteral("a"), QStringLiteral("file.desktop"),
-                         QStringLiteral("file"), QStringLiteral("/tmp/does-not-exist-activation.txt"))},
-                  &error),
-             qPrintable(error));
+    QVERIFY2(
+        seed(repository,
+             {entry(QStringLiteral("a"), QStringLiteral("file.desktop"), QStringLiteral("file"),
+                    QStringLiteral("/tmp/does-not-exist-activation.txt"))},
+             &error),
+        qPrintable(error));
 
     FakeLauncher fake;
     ActivationService service(&repository, &fake);
@@ -1559,14 +1560,14 @@ void ActivationServiceTest::cancelWhileWaitingClearsReasonAndProgress() {
     fixture.service.cancelActivation();
 
     QCOMPARE(fixture.service.layoutProgress(), QString());
-    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("cancelado")),
+    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("cancelled")),
              qPrintable(fixture.service.layoutStatus()));
     fixture.backend.emitAdded(liveWindow(QStringLiteral("w-late"), kTestApp,
                                          QStringLiteral("mainWindow"),
                                          QStringLiteral("Late — Kate")));
     QTest::qWait(80); // The cancelled timeout must not fire again.
     QCOMPARE(fixture.backend.restoreCount, 0);
-    QVERIFY(fixture.service.layoutStatus().contains(QStringLiteral("cancelado")));
+    QVERIFY(fixture.service.layoutStatus().contains(QStringLiteral("cancelled")));
 }
 
 void ActivationServiceTest::missingMonitorIsReportedExplicitly() {
@@ -1608,7 +1609,8 @@ void ActivationServiceTest::missingMonitorIsReportedExplicitly() {
 
     QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("unavailable")),
              qPrintable(fixture.service.layoutStatus()));
-    QVERIFY(fixture.service.layoutStatus().contains(QStringLiteral("target monitor does not exist")));
+    QVERIFY(
+        fixture.service.layoutStatus().contains(QStringLiteral("target monitor does not exist")));
     QVERIFY(fixture.service.layoutStatus().contains(QStringLiteral("serial-2")));
     QVERIFY(!fixture.service.layoutStatus().startsWith(QStringLiteral("Layout restored")));
 }
@@ -1630,7 +1632,7 @@ void ActivationServiceTest::reentrantRestoreDoesNotReportPreviousCancellation() 
 
     // The previous tracker's 'finished(false, "cancelled")' must not reach the new request.
     fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
-    QVERIFY2(!fixture.service.layoutStatus().contains(QStringLiteral("cancelado")),
+    QVERIFY2(!fixture.service.layoutStatus().contains(QStringLiteral("cancelled")),
              qPrintable(fixture.service.layoutStatus()));
     QVERIFY2(!fixture.service.layoutStatus().contains(QStringLiteral("Falha ao repor")),
              qPrintable(fixture.service.layoutStatus()));
@@ -2016,7 +2018,7 @@ void ActivationServiceTest::ruleWithMissingMonitorRefusesRestore() {
     QCOMPARE(fixture.backend.restoreCount, 0);
     const QString status = fixture.service.layoutStatus();
     QVERIFY2(status.contains(QStringLiteral("serial-ausente")), qPrintable(status));
-    QVERIFY2(status.contains(QStringLiteral("ausente")), qPrintable(status));
+    QVERIFY2(status.contains(QStringLiteral("missing")), qPrintable(status));
 }
 
 void ActivationServiceTest::desktopCountIsAuthoritativeAtRestore() {
@@ -2061,7 +2063,7 @@ void ActivationServiceTest::zeroRuleProfileIsANoOp() {
     fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
     QCOMPARE(fixture.backend.restoreCount, 0);
     QCOMPARE(fixture.backend.listCount, 0);
-    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("sem regras")),
+    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("no rules")),
              qPrintable(fixture.service.layoutStatus()));
 }
 
@@ -2322,9 +2324,8 @@ void ActivationServiceTest::captureFailsWhenNoNormalWindowsAndPersistsNothing() 
     fixture.backend.completeCapture({CapabilityStatus::Supported, {}, {transient}});
     fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
 
-    QVERIFY2(
-        fixture.service.layoutStatus().contains(QStringLiteral("no normal window observed")),
-        qPrintable(fixture.service.layoutStatus()));
+    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("no normal window observed")),
+             qPrintable(fixture.service.layoutStatus()));
     QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("persisted")),
              qPrintable(fixture.service.layoutStatus()));
     QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("Failed to capture windows")),
@@ -2373,9 +2374,8 @@ void ActivationServiceTest::captureFailsWhenInventoryChangesAndPersistsNothing()
     fixture.backend.completeCapture({CapabilityStatus::Supported, {}, {captured}});
     fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {hdmiDisplay()}});
 
-    QVERIFY2(
-        fixture.service.layoutStatus().contains(QStringLiteral("display inventory")),
-        qPrintable(fixture.service.layoutStatus()));
+    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("display inventory")),
+             qPrintable(fixture.service.layoutStatus()));
     QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("persisted")),
              qPrintable(fixture.service.layoutStatus()));
 
@@ -2500,9 +2500,8 @@ void ActivationServiceTest::capturePersistenceFailureLeavesNoPartialSuccess() {
     fixture.backend.completeCapture({CapabilityStatus::Supported, {}, {captured}});
     fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, displays});
 
-    QVERIFY2(
-        fixture.service.layoutStatus().contains(QStringLiteral("Failed to save layout")),
-        qPrintable(fixture.service.layoutStatus()));
+    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("Failed to save layout")),
+             qPrintable(fixture.service.layoutStatus()));
 
     error.clear();
     const auto storedLayout = fixture.repository.windowLayout(fixture.workspaceId, &error);
@@ -2722,7 +2721,7 @@ void ActivationServiceTest::
         fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
         QCOMPARE(fixture.backend.restoreCount, before);
         QVERIFY2(
-            fixture.service.layoutStatus().contains(QStringLiteral("ausente"), Qt::CaseInsensitive),
+            fixture.service.layoutStatus().contains(QStringLiteral("missing"), Qt::CaseInsensitive),
             qPrintable(fixture.service.layoutStatus()));
     }
 
@@ -2763,7 +2762,7 @@ void ActivationServiceTest::
         fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {different}});
         QCOMPARE(fixture.backend.restoreCount, before);
         QVERIFY2(
-            fixture.service.layoutStatus().contains(QStringLiteral("escala"), Qt::CaseInsensitive),
+            fixture.service.layoutStatus().contains(QStringLiteral("scale"), Qt::CaseInsensitive),
             qPrintable(fixture.service.layoutStatus()));
     }
 

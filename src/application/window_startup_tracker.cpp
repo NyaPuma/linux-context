@@ -126,7 +126,7 @@ void WindowStartupTracker::cancel() {
     if (!m_active) {
         return;
     }
-    finish(false, QStringLiteral("cancelado"), {});
+    finish(false, QStringLiteral("cancelled"), {});
 }
 
 void WindowStartupTracker::evaluate() {

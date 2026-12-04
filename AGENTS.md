@@ -49,6 +49,15 @@ For UI changes, check empty, loading, error, and long-content states, plus scali
 - Separate permissions by capability. Do not give plugins broad system access.
 - Do not add telemetry, external services, or remote sync without an explicit, documented decision.
 
+## Language policy
+
+- English is the required language for all maintained project content.
+- English is the source language for QML `i18n()` messages and the `po/linux-context.pot` template.
+- Do not add Portuguese or mixed-language UI strings, validation/status/error/log messages, docs, or examples.
+- Keep future localization possible through proper translation catalogs; do not change the source language.
+- Do not translate stable machine-readable identifiers/contracts (JSON keys, schema fields, enum IDs, DB columns, protocol names, app IDs) unless an explicit architectural decision requires it.
+- Do not falsify generated or historical raw evidence. If a historical log is in another language, keep it intact and add an English explanation.
+
 ## Workflow
 
 - One change per goal; avoid unrelated refactors.

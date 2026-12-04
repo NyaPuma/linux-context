@@ -10,7 +10,7 @@ A "context" is a set of things you use together: apps, files/folders, URLs, wind
 
 - Create and manage local work contexts (save, edit, duplicate, search, favorite, delete).
 - Add launch actions (`.desktop` apps, files/folders, URLs) with a command preview before running.
-- Import/export contexts as versioned JSON (schema 4, accepts 1–4).
+- Import/export contexts as versioned JSON (schema 5, accepts 1–5).
 - Capture and restore window layouts on supported environments, with preview/confirmation and fail-closed matching (it does not move ambiguous windows).
 - Run local automations (manual/session/file/timer triggers, conditions, variables, permissions, run history).
 - Load declarative plugin manifests (no plugin code is executed).

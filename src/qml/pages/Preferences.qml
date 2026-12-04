@@ -205,13 +205,13 @@ Kirigami.ScrollablePage {
                         }
 
                         Controls.Button {
-                            text: i18n("Limpar")
+                            text: i18n("Clear")
                             icon.name: "edit-clear"
                             display: Controls.AbstractButton.IconOnly
                             enabled: modelData.shortcut.length > 0
                             activeFocusOnTab: true
                             onClicked: settingsModel.clearGlobalShortcut(modelData.id)
-                            Accessible.name: i18n("Limpar atalho global de %1", modelData.name)
+                            Accessible.name: i18n("Clear global shortcut for %1", modelData.name)
                             Accessible.description: enabled ? i18n("Remove o atalho global definido")
                                                             : i18n("No global shortcut to clear")
                         }

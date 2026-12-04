@@ -246,11 +246,11 @@ void WindowStartupTrackerTest::cancelIgnoresLateCallbacks() {
     tracker.cancel();
     QCOMPARE(observer.finishCount, 1);
     QVERIFY(!observer.success);
-    QVERIFY(observer.message.contains(QStringLiteral("cancelado")));
+    QVERIFY(observer.message.contains(QStringLiteral("cancelled")));
     tracker.cancel();
     QCOMPARE(observer.finishCount, 1);
 
-    // Nem o timer, nem um evento, nem a resposta antiga de listWindows podem reviver a espera.
+    // Neither the timer, nor an event, nor an old listWindows response may revive the wait.
     QTest::qWait(80);
     backend.emitAdded(windowFor(QStringLiteral("w-late"), kApp, QStringLiteral("main"),
                                 QStringLiteral("Untitled — Kate")));

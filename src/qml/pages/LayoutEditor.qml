@@ -334,7 +334,7 @@ Kirigami.Page {
                     Controls.Label {
                         Layout.fillWidth: true
                         text: (typeof activationService !== "undefined" && activationService.backendStatus !== undefined)
-                              ? i18n("Estado do backend: %1 (%2)", activationService.backendStatus, activationService.backendId || "")
+                              ? i18n("Backend state: %1 (%2)", activationService.backendStatus, activationService.backendId || "")
                               : i18n("Backend status unavailable in this context.")
                         color: AppTheme.textSecondary
                         wrapMode: Text.WordWrap
@@ -347,7 +347,7 @@ Kirigami.Page {
                                  && activationService.profileCompatibilityError !== undefined
                                  && activationService.profileCompatibilityError.length > 0
                         text: typeof activationService !== "undefined"
-                              ? i18n("Error de compatibilidade: %1", activationService.profileCompatibilityError)
+                              ? i18n("Compatibility error: %1", activationService.profileCompatibilityError)
                               : ""
                         color: AppTheme.negative
                         wrapMode: Text.WordWrap
@@ -406,7 +406,7 @@ Kirigami.Page {
                 Accessible.name: text
             }
             Controls.Button {
-                text: i18n("Validar")
+                text: i18n("Validate")
                 icon.name: "document-check"
                 activeFocusOnTab: true
                 enabled: !editor.loading && editor.workspaceId.length > 0

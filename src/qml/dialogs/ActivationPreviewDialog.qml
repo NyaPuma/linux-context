@@ -37,7 +37,7 @@ Controls.Dialog {
         Controls.Label {
             Layout.fillWidth: true
             visible: activationService.previewStatus === "empty"
-            text: i18n("Este context not tem actions para preview.")
+            text: i18n("This context has no actions to preview.")
             color: Kirigami.Theme.disabledTextColor
             wrapMode: Text.WordWrap
             Accessible.name: text

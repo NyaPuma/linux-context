@@ -13,7 +13,7 @@ Kirigami.Page {
     property string workspaceId: ""
 
     property var typeIds: ["application", "file", "url"]
-    property var typeNames: [i18n("Application (.desktop)"), i18n("Ficheiro ou pasta"), i18n("URL")]
+    property var typeNames: [i18n("Application (.desktop)"), i18n("File or folder"), i18n("URL")]
 
     readonly property bool contextMode: editor.workspaceId.length > 0
     readonly property bool hasUsableContext: editor.contextMode
@@ -152,7 +152,7 @@ Kirigami.Page {
             Layout.fillWidth: true
             visible: !editor.hasUsableContext
             text: workspaceModel.totalCount === 0
-                  ? i18n("Cria primeiro um context para definir as suas actions.")
+                  ? i18n("Create a context first to define its actions.")
                   : i18n("No context is visible. Clear the search or show archived in Contexts.")
             color: AppTheme.textSecondary
             wrapMode: Text.WordWrap
@@ -228,9 +228,9 @@ Kirigami.Page {
                                     visible: editor.typeIds[typeCombo.currentIndex] !== "application"
                                     placeholderText: editor.typeIds[typeCombo.currentIndex] === "url"
                                                      ? i18n("URL http, https, mailto ou file")
-                                                     : i18n("Caminho local do ficheiro ou pasta")
+                                                     : i18n("Local file or folder path")
                                     enabled: editor.hasUsableContext
-                                    Accessible.name: i18n("Caminho ou URL da action")
+                                    Accessible.name: i18n("Action path or URL")
                                 }
 
                                 Controls.Label {
@@ -249,16 +249,16 @@ Kirigami.Page {
 
                                 Controls.Label {
                                     visible: editor.typeIds[typeCombo.currentIndex] === "application"
-                                    text: i18n("Pasta de trabalho")
+                                    text: i18n("Working directory")
                                     font.weight: Font.DemiBold
                                 }
                                 Controls.TextField {
                                     id: workdirField
                                     Layout.fillWidth: true
                                     visible: editor.typeIds[typeCombo.currentIndex] === "application"
-                                    placeholderText: i18n("Pasta de trabalho (opcional)")
+                                    placeholderText: i18n("Working directory (optional)")
                                     enabled: editor.hasUsableContext
-                                    Accessible.name: i18n("Pasta de trabalho")
+                                    Accessible.name: i18n("Working directory")
                                 }
 
                                 Controls.Label {
@@ -409,7 +409,7 @@ Kirigami.Page {
                     Controls.Label {
                         Layout.fillWidth: true
                         visible: activationService.previewStatus === "empty"
-                        text: i18n("Este context not tem actions para preview.")
+                        text: i18n("This context has no actions to preview.")
                         color: AppTheme.textSecondary
                         wrapMode: Text.WordWrap
                     }

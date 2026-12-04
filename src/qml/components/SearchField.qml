@@ -57,7 +57,7 @@ Controls.Frame {
             icon.name: "edit-clear"
             display: Controls.AbstractButton.IconOnly
             activeFocusOnTab: true
-            Accessible.name: i18n("Limpar pesquisa")
+            Accessible.name: i18n("Clear search")
             onClicked: root.clear()
         }
     }
