@@ -100,7 +100,7 @@ void AutomationTriggerDispatcher::registerTriggers(bool fireSessionStart) {
     for (const Workspace& workspace : workspaces) {
         const QList<Automation> automations = m_repository->automations(workspace.id, &error);
         if (!error.isEmpty()) {
-            qCWarning(automationTriggers) << "Erro ao ler automatizações:" << error;
+            qCWarning(automationTriggers) << "Error reading automations:" << error;
             continue;
         }
         for (const Automation& automation : automations) {
@@ -169,7 +169,7 @@ void AutomationTriggerDispatcher::registerFileAppeared(const QString& workspaceI
                 m_seenPaths[automation.id].insert(resolved);
             }
         } else {
-            qCWarning(automationTriggers) << "Falha ao observar a pasta do gatilho:" << parent;
+            qCWarning(automationTriggers) << "Failed to watch trigger folder:" << parent;
             delete watcher;
             status = QStringLiteral("trigger path unavailable");
         }
@@ -204,7 +204,7 @@ void AutomationTriggerDispatcher::onDirectoryChanged(const QString& automationId
         return;
     }
     const QString canonicalParent = QDir(QFileInfo(path).absolutePath()).canonicalPath();
-    // A pasta pode ter sido substituída por um symlink depois do registo.
+    // The folder may have been replaced by a symlink after registration.
     if (!safeTriggerPath(path) || canonicalParent.isEmpty() || !safeTriggerPath(canonicalParent)) {
         for (Registration& registration : m_registrations) {
             if (registration.id == automationId) {
@@ -235,7 +235,7 @@ void AutomationTriggerDispatcher::fire(const QString& automationId) {
     if (!allowedNow(automationId, &current)) {
         return;
     }
-    // A chave de guarda é o id: o motor impede reentrância e cooldown para a mesma automatização.
+    // The guard key is the id: the engine prevents re-entry and enforces cooldown for the same automation.
     (void)m_engine->run(current, automationId, {}, true);
 }
 

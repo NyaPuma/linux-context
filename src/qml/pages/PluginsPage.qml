@@ -20,10 +20,10 @@ Kirigami.Page {
         AppHeader {
             Layout.fillWidth: true
             title: root.title
-            subtitle: i18n("Metadados declarativos; nenhum código de plugin é executado")
+            subtitle: i18n("Declarative metadata; no plugin code is executed")
 
             Controls.ToolButton {
-                text: i18n("Voltar")
+                text: i18n("Back")
                 icon.name: "go-previous"
                 activeFocusOnTab: true
                 onClicked: root.navigateBackRequested()

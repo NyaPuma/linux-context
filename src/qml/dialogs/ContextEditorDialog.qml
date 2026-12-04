@@ -6,11 +6,11 @@ import org.kde.kirigami as Kirigami
 Controls.Dialog {
     id: root
 
-    // workspaceId vazio identifica a criação; openFor() configura a edição.
+    // An empty workspaceId means creation; openFor() configures editing.
     property string workspaceId: ""
     property bool editing: false
 
-    title: root.editing ? i18n("Editar contexto") : i18n("Criar contexto")
+    title: root.editing ? i18n("Edit context") : i18n("Create context")
     modal: true
     standardButtons: Controls.Dialog.NoButton
     width: Math.min(parent.width - Kirigami.Units.largeSpacing * 4, 520)
@@ -20,7 +20,7 @@ Controls.Dialog {
         spacing: Kirigami.Units.mediumSpacing
 
         Controls.Label {
-            text: i18n("Nome")
+            text: i18n("Name")
         }
 
         Controls.TextField {
@@ -28,25 +28,25 @@ Controls.Dialog {
             Layout.fillWidth: true
             placeholderText: i18n("Ex.: Desenvolvimento")
             onAccepted: root.save()
-            Accessible.name: i18n("Nome do contexto")
+            Accessible.name: i18n("Name do context")
         }
 
         Controls.Label {
-            text: i18n("Descrição (opcional)")
+            text: i18n("Description (opcional)")
         }
 
         Controls.TextArea {
             id: descriptionField
             Layout.fillWidth: true
             Layout.preferredHeight: Kirigami.Units.gridUnit * 5
-            placeholderText: i18n("Aplicações, projectos e tarefas deste contexto")
+            placeholderText: i18n("Applications, projectos e tarefas deste context")
             wrapMode: TextEdit.Wrap
-            Accessible.name: i18n("Descrição do contexto")
+            Accessible.name: i18n("Description do context")
         }
 
         Controls.Label {
             visible: root.editing
-            text: i18n("Ícone (nome do tema, ex.: folder)")
+            text: i18n("Icon (nome do tema, ex.: folder)")
         }
 
         Controls.TextField {
@@ -55,12 +55,12 @@ Controls.Dialog {
             Layout.fillWidth: true
             placeholderText: i18n("Ex.: applications-games")
             onAccepted: root.save()
-            Accessible.name: i18n("Ícone do contexto")
+            Accessible.name: i18n("Icon do context")
         }
 
         Controls.Label {
             visible: root.editing
-            text: i18n("Cor de destaque (#RRGGBB ou #RRGGBBAA)")
+            text: i18n("Color de destaque (#RRGGBB ou #RRGGBBAA)")
         }
 
         Controls.TextField {
@@ -69,22 +69,22 @@ Controls.Dialog {
             Layout.fillWidth: true
             placeholderText: i18n("Ex.: #3daee9")
             onAccepted: root.save()
-            Accessible.name: i18n("Cor de destaque do contexto")
-            Accessible.description: i18n("Hexadecimal com seis ou oito dígitos")
+            Accessible.name: i18n("Color de destaque do context")
+            Accessible.description: i18n("Hexadecimal with six or eight digits")
         }
 
         Controls.Label {
             visible: root.editing
-            text: i18n("Etiquetas (separadas por vírgula)")
+            text: i18n("Tags (comma-separated)")
         }
 
         Controls.TextField {
             id: tagsField
             visible: root.editing
             Layout.fillWidth: true
-            placeholderText: i18n("Ex.: foco, código")
+            placeholderText: i18n("E.g.: focus, code")
             onAccepted: root.save()
-            Accessible.name: i18n("Etiquetas do contexto")
+            Accessible.name: i18n("Tags do context")
         }
 
         Controls.Label {
@@ -101,13 +101,13 @@ Controls.Dialog {
             Item { Layout.fillWidth: true }
 
             Controls.Button {
-                text: i18n("Cancelar")
+                text: i18n("Cancel")
                 onClicked: root.close()
                 Accessible.name: text
             }
 
             Controls.Button {
-                text: root.editing ? i18n("Guardar") : i18n("Criar")
+                text: root.editing ? i18n("Save") : i18n("Create")
                 icon.name: root.editing ? "document-save" : "dialog-ok-apply"
                 enabled: nameField.text.trim().length > 0
                 onClicked: root.save()

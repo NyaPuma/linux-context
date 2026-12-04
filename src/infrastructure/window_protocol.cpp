@@ -508,7 +508,7 @@ std::optional<Result> resultFromJson(const QJsonObject& json, QString* error) {
         result.windows.append(*window);
     }
 
-    // Scripts anteriores ao inventário omitem "displays": nenhum ecrã é inventado.
+    // Scripts older than the inventory omit "displays": no display is invented.
     const QJsonValue displaysValue = json.value(QStringLiteral("displays"));
     if (!displaysValue.isUndefined() && !displaysValue.isNull()) {
         if (!displaysValue.isArray() || displaysValue.toArray().size() > kMaxItems) {
@@ -531,7 +531,7 @@ BackendResult toBackendResult(const Result& result) {
     backend.status = result.status;
     backend.message = result.message;
     backend.windows = result.windows;
-    // Um inventário só é credível quando o comando foi aceite pelo script.
+    // An inventory is only credible when the command was accepted by the script.
     if (result.status == CapabilityStatus::Supported) {
         backend.displays = result.displays;
     }
@@ -540,12 +540,12 @@ BackendResult toBackendResult(const Result& result) {
         backend.status = CapabilityStatus::Failed;
         if (!result.missingWindows.isEmpty()) {
             backend.message += (backend.message.isEmpty() ? QString{} : QStringLiteral("; ")) +
-                               QStringLiteral("janela desaparecida: ") +
+                               QStringLiteral("window disappeared: ") +
                                result.missingWindows.join(QStringLiteral(", "));
         }
         if (!result.immutableWindows.isEmpty()) {
             backend.message += (backend.message.isEmpty() ? QString{} : QStringLiteral("; ")) +
-                               QStringLiteral("janela não movível: ") +
+                               QStringLiteral("window not movable: ") +
                                result.immutableWindows.join(QStringLiteral(", "));
         }
     }
@@ -558,7 +558,7 @@ BackendResult toBackendResult(const Result& result) {
             }
         }
         if (!unnamed.isEmpty()) {
-            const QString detail = QStringLiteral("monitor alvo não existe: %1")
+            const QString detail = QStringLiteral("target monitor does not exist: %1")
                                        .arg(unnamed.join(QStringLiteral(", ")));
             backend.message = backend.message.isEmpty()
                                   ? detail
@@ -580,8 +580,8 @@ WindowTarget targetFromRule(const WindowRule& rule) {
                         .outputSerial = rule.selector.outputSerial};
 }
 
-// Sem chamador em produção: o script KWin resolve saídas em applyTargets(); aqui serve
-// apenas para verificar a regra de precedência serial/nome > índice nos testes.
+// No caller in production: the KWin script resolves outputs in applyTargets(); here it only serves
+// only to verify the serial/name > index precedence rule in tests.
 int resolveOutputIndex(const QList<WindowInfo>& outputs, const WindowTarget& target) {
     if (!target.outputSerial.isEmpty()) {
         for (int i = 0; i < outputs.size(); ++i) {
@@ -618,7 +618,7 @@ void WindowProtocolSession::execute(const WindowProtocol::Command& command,
     if (!WindowProtocol::commandFromJson(json, &error).has_value()) {
         if (callback) {
             callback(
-                {CapabilityStatus::Failed, QStringLiteral("comando inválido: %1").arg(error), {}});
+                {CapabilityStatus::Failed, QStringLiteral("invalid command: %1").arg(error), {}});
         }
         return;
     }
@@ -629,7 +629,7 @@ void WindowProtocolSession::execute(const WindowProtocol::Command& command,
     timer->setSingleShot(true);
     connect(timer, &QTimer::timeout, this, [this, id = command.id] {
         complete(id, {CapabilityStatus::Failed,
-                      QStringLiteral("timeout: sem resposta do script KWin para %1").arg(id),
+                      QStringLiteral("timeout: no response from KWin script for %1").arg(id),
                       {}});
     });
     timer->start(m_timeoutMs);
@@ -645,7 +645,7 @@ void WindowProtocolSession::handleMessage(const QJsonObject& message) {
         const QString id = message.value(QStringLiteral("id")).toString();
         if (!id.isEmpty()) {
             complete(id, {CapabilityStatus::Failed,
-                          QStringLiteral("resposta inválida (%1)").arg(error),
+                          QStringLiteral("invalid response (%1)").arg(error),
                           {}});
         }
         return;
@@ -659,7 +659,7 @@ void WindowProtocolSession::handleMessage(const QJsonObject& message) {
     if (retryable && pending->attempts < WindowProtocol::kMaxRestoreRetries) {
         ++pending->attempts;
         qInfo() << "window protocol: tentativa" << pending->attempts << "de"
-                << WindowProtocol::kMaxRestoreRetries << "para janelas ausentes em" << result->id
+                << WindowProtocol::kMaxRestoreRetries << "for missing windows in" << result->id
                 << result->missingWindows;
         const QString id = result->id;
         const QString encoded = pending->commandJson;

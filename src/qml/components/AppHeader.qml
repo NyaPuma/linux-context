@@ -39,7 +39,7 @@ RowLayout {
         }
     }
 
-    // As acções injectadas são Controlos e mantêm a navegação por tabulação.
+    // Injected actions are Controls and keep tab navigation.
     RowLayout {
         id: actionsRow
         spacing: AppTheme.tightSpacing

@@ -27,7 +27,7 @@ void waitFor(bool& done) {
 
 class FakeHyprServer;
 
-// Uma ligação por comando, como no hyprctl real: resposta crua e fecho imediato.
+// One connection per command, like real hyprctl: raw response and immediate close.
 class FakeConnection final : public QObject {
   public:
     FakeConnection(QLocalSocket* socket, FakeHyprServer* server, QObject* parent = nullptr);
@@ -36,7 +36,7 @@ class FakeConnection final : public QObject {
         m_socket->write(data);
         m_socket->flush();
         if (keepOpen) {
-            return; // só o cliente pode fechar: marcação de fecho iniciado pelo cliente.
+            return; // only the client may close: marks client-initiated close.
         }
         m_closedByServer = true;
         m_socket->disconnectFromServer();
@@ -53,7 +53,7 @@ class FakeConnection final : public QObject {
     bool m_closedByServer = false;
 };
 
-// Servidor IPC Hyprland falso: não é evidência de um compositor real.
+// Fake Hyprland IPC server: not evidence of a real compositor.
 class FakeHyprServer final : public QObject {
   public:
     FakeHyprServer() {
@@ -260,7 +260,7 @@ QJsonObject workspaceObject() {
             {QStringLiteral("monitor"), QJsonValue(QStringLiteral("eDP-1"))}};
 }
 
-// Tokens como NaN/Infinity não sobrevivem a QJsonDocument::toJson: vão em JSON cru.
+// Tokens like NaN/Infinity do not survive QJsonDocument::toJson: they go as raw JSON.
 QByteArray rawGeometryClients(const QByteArray& at, const QByteArray& size) {
     return QByteArrayLiteral("[{\"address\":\"0x1\",\"mapped\":true,\"hidden\":false,\"at\":") +
            at + QByteArrayLiteral(",\"size\":") + size +
@@ -471,7 +471,7 @@ void HyprlandBackendTest::mapsWindowsFromClients() {
     QCOMPARE(result.windows.size(), 2);
 
     const WindowInfo& first = result.windows.first();
-    QCOMPARE(first.id, QStringLiteral("0x1234abcd")); // apenas da sessão
+    QCOMPARE(first.id, QStringLiteral("0x1234abcd")); // session only
     QCOMPARE(first.title, QStringLiteral("Firefox — Linux Context"));
     QCOMPARE(first.resourceClass, QStringLiteral("firefox"));
     QCOMPARE(first.resourceName, QStringLiteral("firefox"));
@@ -526,7 +526,7 @@ void HyprlandBackendTest::rejectsErrorPrefix() {
     QVERIFY(versionError.contains(QStringLiteral("compositor ausente")));
 
     m_server.clearRawResponse(kVersionCommand);
-    m_server.setRawResponse(kClientsCommand, QByteArrayLiteral("error: clients indisponíveis"));
+    m_server.setRawResponse(kClientsCommand, QByteArrayLiteral("error: clients unavailable"));
     QCOMPARE(initialize(backend), CapabilityStatus::Supported);
     const BackendResult result = listWindows(backend);
     QCOMPARE(result.status, CapabilityStatus::Failed);
@@ -553,10 +553,10 @@ void HyprlandBackendTest::rejectsInvalidJson() {
     QVERIFY(windows.windows.isEmpty());
 
     m_server.setResponse(kClientsCommand,
-                         QByteArrayLiteral("[{\"class\":\"firefox\",\"title\":\"sem endereço\"}]"));
+                         QByteArrayLiteral("[{\"class\":\"firefox\",\"title\":\"no address\"}]"));
     windows = listWindows(backend);
     QCOMPARE(windows.status, CapabilityStatus::Failed);
-    QVERIFY(windows.message.contains(QStringLiteral("endereço")));
+    QVERIFY(windows.message.contains(QStringLiteral("address")));
 
     m_server.setResponse(kMonitorsCommand, QByteArrayLiteral("{}"));
     const BackendResult displays = listDisplays(backend);
@@ -565,12 +565,12 @@ void HyprlandBackendTest::rejectsInvalidJson() {
 }
 
 void HyprlandBackendTest::rejectsOversizedPayload() {
-    // Acima do limite de 4 MiB, não apenas um payload grande e válido.
+    // Above the 4 MiB limit, not just a large valid payload.
     m_server.setRawResponse(kVersionCommand, QByteArray(4 * 1024 * 1024 + 1, 'x'));
     HyprlandBackend backend;
     QCOMPARE(initialize(backend), CapabilityStatus::Unavailable);
     QVERIFY(backend.backendVersion().isEmpty());
-    QVERIFY(backend.lastError().contains(QStringLiteral("demasiado grande")));
+    QVERIFY(backend.lastError().contains(QStringLiteral("too large")));
 }
 
 void HyprlandBackendTest::rejectsInvalidWorkspaces() {
@@ -596,7 +596,7 @@ void HyprlandBackendTest::rejectsInvalidWorkspaces() {
     result = listDisplays(backend);
     QCOMPARE(result.status, CapabilityStatus::Failed);
     QVERIFY(result.displays.isEmpty());
-    QVERIFY(result.message.contains(QStringLiteral("demasiadas workspaces")));
+    QVERIFY(result.message.contains(QStringLiteral("too many")));
 }
 
 void HyprlandBackendTest::reportsTimeout() {
@@ -614,7 +614,7 @@ void HyprlandBackendTest::reportsTimeout() {
 }
 
 void HyprlandBackendTest::surfacesConnectionFailures() {
-    m_server.reset(socketPath()); // socket removido: a ligação falha antes de connected()
+    m_server.reset(socketPath()); // socket removed: connection fails before connected()
     HyprlandBackend backend;
     QCOMPARE(initialize(backend), CapabilityStatus::Unavailable);
     const QString error = backend.lastError();
@@ -701,7 +701,7 @@ void HyprlandBackendTest::rejectsInvalidRuntimeDir() {
 }
 
 void HyprlandBackendTest::closesConnectionAfterEachRequest() {
-    // O servidor não fecha após responder: o disconnected observado só pode vir do cliente.
+    // The server does not close after responding: observed disconnected can only come from the client.
     m_server.setKeepOpenAfterResponse(true);
     HyprlandBackend backend;
     QCOMPARE(initialize(backend), CapabilityStatus::Unavailable);
@@ -808,7 +808,7 @@ void HyprlandBackendTest::rejectsMissingRequiredClientFields() {
         QVERIFY(!result.message.isEmpty());
     }
 
-    // address só pode viver em id: nunca é promovido a identidade persistente.
+    // address may only live in id: never promoted to persistent identity.
     m_server.setResponse(kClientsCommand, QByteArray(kClients));
     const BackendResult valid = listWindows(backend);
     QCOMPARE(valid.status, CapabilityStatus::Supported);
@@ -881,7 +881,7 @@ void HyprlandBackendTest::rejectsDuplicateAddresses() {
     const BackendResult result = listWindows(backend);
     QCOMPARE(result.status, CapabilityStatus::Failed);
     QVERIFY(result.windows.isEmpty());
-    QVERIFY(result.message.contains(QStringLiteral("duplicad")));
+    QVERIFY(result.message.contains(QStringLiteral("duplicate")));
 }
 
 void HyprlandBackendTest::excludesUnmappedHiddenAndTransientWindows() {
@@ -955,7 +955,7 @@ void HyprlandBackendTest::rejectsDuplicateMonitorNames() {
     const BackendResult result = listDisplays(backend);
     QCOMPARE(result.status, CapabilityStatus::Failed);
     QVERIFY(result.displays.isEmpty());
-    QVERIFY(result.message.contains(QStringLiteral("duplicad")));
+    QVERIFY(result.message.contains(QStringLiteral("duplicate")));
 }
 
 void HyprlandBackendTest::rejectsWorkspacesWithoutKnownMonitor() {
@@ -1002,7 +1002,7 @@ void HyprlandBackendTest::rejectsDuplicateWorkspaceIds() {
     const BackendResult result = listDisplays(backend);
     QCOMPARE(result.status, CapabilityStatus::Failed);
     QVERIFY(result.displays.isEmpty());
-    QVERIFY(result.message.contains(QStringLiteral("duplicad")));
+    QVERIFY(result.message.contains(QStringLiteral("duplicate")));
 }
 
 void HyprlandBackendTest::rejectsUnusableVersion() {
@@ -1028,7 +1028,7 @@ void HyprlandBackendTest::rejectsUnusableVersion() {
         QVERIFY(!backend.lastError().isEmpty());
     }
 
-    // patch é opcional; os números ficam guardados para o gate de versão.
+    // patch is optional; numbers are kept for the version gate.
     m_server.setResponse(kVersionCommand, QByteArrayLiteral("{\"major\":0,\"minor\":57}"));
     HyprlandBackend backend;
     QCOMPARE(initialize(backend), CapabilityStatus::Supported);
@@ -1050,8 +1050,8 @@ const QStringList kInvalidAddresses = {
     QStringLiteral("0x1234abcd\n"),
 };
 
-// Nomes fora da allowlist [A-Za-z0-9_.:-]: espaços (ASCII e Unicode), aspas, barras,
-// controlo, UTF-8 e pontuação de Lua/IPC.
+// Names outside allowlist [A-Za-z0-9_.:-]: spaces (ASCII and Unicode), quotes, slashes,
+// control chars, UTF-8 and Lua/IPC punctuation.
 const QStringList kInvalidNames = {
     QString(),
     QString(256, QLatin1Char('a')),
@@ -1077,7 +1077,7 @@ const QStringList kInvalidNames = {
 
 void HyprlandBackendTest::buildsMoveAbsolutePayload() {
     static_assert(!std::is_base_of_v<QObject, HyprlandCommandBuilder>,
-                  "o construtor de comandos não é um QObject");
+                  "command builder is not a QObject");
 
     QString error;
     const auto move = HyprlandCommandBuilder::moveAbsolute(kValidAddress, -10, 20, &error);
@@ -1201,7 +1201,7 @@ void HyprlandBackendTest::rejectsInjectionAndUnknownDispatcher() {
         QVERIFY(!workspaceError.isEmpty());
     }
 
-    // A API só produz as quatro formas tipadas: nunca dispatchers arbitrários nem Lua.
+    // The API only produces the four typed forms: never arbitrary dispatchers nor Lua.
     QString error;
     const QList<QByteArray> produced = {
         *HyprlandCommandBuilder::moveAbsolute(kValidAddress, 1, 2, &error),
@@ -1234,7 +1234,7 @@ void HyprlandBackendTest::dispatchAcceptsOkResponse() {
     QVERIFY(result.message.isEmpty());
     QCOMPARE(m_server.requestCount(command), 1);
 
-    // "ok" é insensível a maiúsculas e aceita espaços à volta da resposta.
+    // "ok" is case-insensitive and accepts spaces around the response.
     m_server.setRawResponse(command, QByteArrayLiteral("  OK\r\n"));
     result = dispatch(backend, payload);
     QCOMPARE(result.status, CapabilityStatus::Supported);
@@ -1248,12 +1248,12 @@ void HyprlandBackendTest::dispatchRejectsErrorResponse() {
 
     const QByteArray payload = movePayload();
     const QString command = QString::fromUtf8(payload);
-    m_server.setRawResponse(command, QByteArrayLiteral("error: permissão negada"));
+    m_server.setRawResponse(command, QByteArrayLiteral("error: permission denied"));
     const DispatchResult error = dispatch(backend, payload);
     QCOMPARE(error.status, CapabilityStatus::Failed);
-    QVERIFY(error.message.contains(QStringLiteral("permissão negada")));
+    QVERIFY(error.message.contains(QStringLiteral("permission denied")));
 
-    // Com espaços à frente, "error:" não é "ok" e também não pode ser aceite.
+    // With leading spaces, "error:" is not "ok" and also cannot be accepted.
     m_server.setRawResponse(command, QByteArrayLiteral("  error: ainda negado"));
     const DispatchResult padded = dispatch(backend, payload);
     QCOMPARE(padded.status, CapabilityStatus::Failed);
@@ -1327,7 +1327,7 @@ void HyprlandBackendTest::dispatchUsesSingleConnectionPerCommand() {
 }
 
 void HyprlandBackendTest::captureProductionIsUnsupportedAndSendsNoDispatch() {
-    HyprlandBackend backend; // seam desligado por omissão: produção nunca promove captura.
+    HyprlandBackend backend; // seam disabled by default: production never promotes capture.
     QCOMPARE(initialize(backend), CapabilityStatus::Supported);
 
     const BackendResult captured = capture(backend);
@@ -1335,14 +1335,14 @@ void HyprlandBackendTest::captureProductionIsUnsupportedAndSendsNoDispatch() {
     QVERIFY2(captured.message.contains(QStringLiteral("sem POC real comprovado")),
              qPrintable(captured.message));
     QVERIFY(!m_server.issuedDispatch());
-    QCOMPARE(m_server.requestCount(kClientsCommand), 1); // apenas leitura diagnosticável.
+    QCOMPARE(m_server.requestCount(kClientsCommand), 1); // only diagnosable read.
 }
 
 void HyprlandBackendTest::captureForTestsUsesValidatedInventory() {
     m_server.setResponse(kVersionCommand, QByteArray(kVersion57));
     HyprlandBackend backend;
     QCOMPARE(initialize(backend), CapabilityStatus::Supported);
-    backend.setWritePocEnabledForTests(true); // TEST-ONLY: fake IPC não prova compositor real.
+    backend.setWritePocEnabledForTests(true); // TEST-ONLY: fake IPC does not prove a real compositor.
 
     const BackendResult captured = capture(backend);
     QCOMPARE(captured.status, CapabilityStatus::Supported);
@@ -1392,7 +1392,7 @@ void HyprlandBackendTest::captureNeverPersistsAddressAsIdentity() {
     QCOMPARE(captured.status, CapabilityStatus::Supported);
     QCOMPARE(captured.windows.size(), 2);
     for (const WindowInfo& window : captured.windows) {
-        const QString address = window.id; // identificador de sessão, nunca persistido.
+        const QString address = window.id; // session identifier, never persisted.
         QVERIFY(address.startsWith(QStringLiteral("0x")));
         for (const QString& selector :
              {window.resourceClass, window.resourceName, window.appId, window.title,
@@ -1400,7 +1400,7 @@ void HyprlandBackendTest::captureNeverPersistsAddressAsIdentity() {
             QVERIFY2(!selector.contains(address), qPrintable(selector));
             QVERIFY2(!selector.contains(QStringLiteral("0x")), qPrintable(selector));
         }
-        // PID e índice de monitor são dados de sessão: não são identidade persistida.
+        // PID and monitor index are session data: not persisted identity.
         QCOMPARE(window.pid, -1);
         QCOMPARE(window.screen, -1);
     }
@@ -1434,7 +1434,7 @@ void HyprlandBackendTest::captureRequiresVersionGate() {
 }
 
 void HyprlandBackendTest::restoreProductionIsUnsupportedAndSendsNoDispatch() {
-    HyprlandBackend backend; // seam desligado por omissão.
+    HyprlandBackend backend; // seam disabled by default.
     QCOMPARE(initialize(backend), CapabilityStatus::Supported);
 
     WindowLayout layout;
@@ -1491,7 +1491,7 @@ void HyprlandBackendTest::restorePreflightRejectsUnresolvedWindow() {
 
     WindowLayout layout;
     WindowRule rule;
-    rule.windowId = QStringLiteral("0xdeadbeef"); // não existe no inventário atual
+    rule.windowId = QStringLiteral("0xdeadbeef"); // not in current inventory
     rule.x = 10;
     rule.y = 20;
     rule.width = 800;
@@ -1543,7 +1543,7 @@ void HyprlandBackendTest::restorePreflightRejectsInvalidWorkspace() {
     rule.y = 20;
     rule.width = 800;
     rule.height = 600;
-    rule.desktop = 99; // workspace inexistente no inventário
+    rule.desktop = 99; // workspace missing from inventory
     layout.windows.append(rule);
 
     const BackendResult restored = restore(backend, layout);
@@ -1564,7 +1564,7 @@ void HyprlandBackendTest::restorePreflightRejectsInvalidGeometry() {
     rule.windowId = QStringLiteral("0x1234abcd");
     rule.x = 10;
     rule.y = 20;
-    rule.width = 0; // inválido
+    rule.width = 0; // invalid
     rule.height = 600;
     layout.windows.append(rule);
 
@@ -1592,11 +1592,11 @@ void HyprlandBackendTest::restorePreflightRejectsDuplicateTargets() {
     layout.windows.append(first);
     WindowRule second = first;
     second.x = 30;
-    layout.windows.append(second); // mesmo alvo de inventário
+    layout.windows.append(second); // same inventory target
 
     const BackendResult restored = restore(backend, layout);
     QCOMPARE(restored.status, CapabilityStatus::Failed);
-    QVERIFY2(restored.message.contains(QStringLiteral("duplicad"), Qt::CaseInsensitive) ||
+    QVERIFY2(restored.message.contains(QStringLiteral("duplicate"), Qt::CaseInsensitive) ||
                  restored.message.contains(QStringLiteral("alvo"), Qt::CaseInsensitive),
              qPrintable(restored.message));
     QVERIFY(!m_server.issuedDispatch());
@@ -1659,7 +1659,7 @@ void HyprlandBackendTest::restoreStopsOnFirstDispatchFailure() {
 
     m_server.setResponse(QString::fromUtf8(move1.value()), QByteArrayLiteral("ok"));
     m_server.setRawResponse(QString::fromUtf8(resize1.value()),
-                            QByteArrayLiteral("error: permissão negada")); // falha no 2º
+                            QByteArrayLiteral("error: permission denied")); // fails on 2nd
     m_server.setResponse(QString::fromUtf8(move2.value()), QByteArrayLiteral("ok"));
     m_server.setResponse(QString::fromUtf8(resize2.value()), QByteArrayLiteral("ok"));
 
@@ -1681,7 +1681,7 @@ void HyprlandBackendTest::restoreStopsOnFirstDispatchFailure() {
 
     const BackendResult restored = restore(backend, layout);
     QCOMPARE(restored.status, CapabilityStatus::Failed);
-    QVERIFY2(restored.message.contains(QStringLiteral("sem rollback"), Qt::CaseInsensitive),
+    QVERIFY2(restored.message.contains(QStringLiteral("no rollback"), Qt::CaseInsensitive),
              qPrintable(restored.message));
     QVERIFY2(restored.message.contains(QStringLiteral("1")), qPrintable(restored.message));
     QCOMPARE(m_server.requestCount(QString::fromUtf8(move1.value())), 1);
@@ -1708,7 +1708,7 @@ void HyprlandBackendTest::restoreMovesOnlyResolvedInventoryAddresses() {
 
     WindowLayout layout;
     WindowRule rule;
-    rule.windowId = QStringLiteral("0x1234abcd"); // presente no inventário atual
+    rule.windowId = QStringLiteral("0x1234abcd"); // present in current inventory
     rule.x = 10;
     rule.y = 20;
     rule.width = 800;
@@ -1720,8 +1720,8 @@ void HyprlandBackendTest::restoreMovesOnlyResolvedInventoryAddresses() {
     QVERIFY(!m_server.issuedDispatch() ||
             m_server.requestCount(QString::fromUtf8(move.value())) == 1);
 
-    // Confirma que nenhum comando foi emitido para um endereço não resolvido/inventariado.
-    // 0xdeadbeef não está na fixture kClients.
+    // Confirms no command was emitted for an unresolved/uninventoried address.
+    // 0xdeadbeef is not in the kClients fixture.
     QVERIFY(!m_server.issuedDispatch() ||
             m_server.requestCount(QStringLiteral("dispatch hl.dsp.window.move({ window = "
                                                  "\"address:0xdeadbeef\", x = 10, y = 20, "

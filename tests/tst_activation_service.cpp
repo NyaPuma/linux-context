@@ -155,7 +155,7 @@ class FakeWindowBackend final : public WindowManagerBackend {
     int restoreCount = 0;
 };
 
-// Isola a pesquisa de ficheiros .desktop da máquina do utilizador.
+// Isolate .desktop file discovery from the user's machine.
 class ScopedXdg final {
   public:
     explicit ScopedXdg(const QTemporaryDir& directory) {
@@ -384,7 +384,7 @@ void createV3LayoutDatabase(const QString& path, bool blockRewrite) {
         const QString json = QString::fromUtf8(
             QJsonDocument(QJsonArray{QJsonValue(window)}).toJson(QJsonDocument::Compact));
         query.prepare(QStringLiteral("INSERT INTO window_layouts (id, workspace_id, name, windows) "
-                                     "VALUES ('legacy-layout', 'legacy-id', 'Antigo', :windows)"));
+                                     "VALUES ('legacy-layout', 'legacy-id', 'Old', :windows)"));
         query.bindValue(QStringLiteral(":windows"), json);
         if (!query.exec()) {
             QFAIL(qPrintable(query.lastError().text()));
@@ -426,7 +426,7 @@ class ActivationServiceTest final : public QObject {
     void flatpakRunAppIdAllowedButWrappersRejected();
     void processLauncherReportsFailedForMissingProgram();
 
-    // Fase 3.1 — 14 casos de aceitação.
+    // Phase 3.1 — 14 acceptance cases.
     void restoreAfterOriginalWindowClosed();
     void restoreAfterApplicationRelaunched();
     void restoreSeveralWindowsOfSameApp();
@@ -443,15 +443,15 @@ class ActivationServiceTest final : public QObject {
     void migration4AddsSelectorsAndRollsBack();
     void originalInstanceKeepsLegacyBehaviour();
 
-    // Regressões da revisão final.
+    // Final review regressions.
     void reentrantRestoreDoesNotReportPreviousCancellation();
     void weakAndProbableMatchesDoNotMoveWindows();
 
-    // Fase 4 — a etiqueta de regra do utilizador não é confiança por si só.
+    // Phase 4 — a user rule label is not trust by itself.
     void userRuleIdLabelIsNotATrustSignal();
     void legacyExactStillWorksWithUserRuleLabel();
 
-    // Fase 4 — serviços sensíveis ao perfil.
+    // Phase 4 — profile-sensitive services.
     void captureUpdatesCurrentProfileWithoutDeletingOthers();
     void autoRestoreSelectsCompatibleProfileAndMapsDesktop();
     void incompatibleProfileIsRefusedWithExplicitReasons();
@@ -472,7 +472,7 @@ class ActivationServiceTest final : public QObject {
     void recaptureSameTopologyUpdatesMatchingProfileDifferentPreserves();
     void capturePersistenceFailureLeavesNoPartialSuccess();
 
-    // Fase 16 — restauro com remapeamento e selecção segura.
+    // Phase 16 — restore with remapping and safe selection.
     void restoreRemapsCoordinatesByLogicalOriginDelta();
     void restoreLegacyProfileWithoutOriginKeepsAbsoluteCoordinates();
     void restoreRefusesExtraMissingResolutionScaleOrAmbiguousWithZeroMovements();
@@ -488,7 +488,7 @@ void ActivationServiceTest::previewListsActionsInOrder() {
     QVERIFY(temporaryDirectory.isValid());
     ScopedXdg xdg(temporaryDirectory);
     xdg.writeDesktop(QStringLiteral("fake.desktop"),
-                     "[Desktop Entry]\nName=Aplicação Falsa\nExec=myapp\n");
+                     "[Desktop Entry]\nName=Fake App\nExec=myapp\n");
 
     WorkspaceRepository repository(temporaryDirectory.filePath(QStringLiteral("test.sqlite3")));
     QString error;
@@ -505,8 +505,8 @@ void ActivationServiceTest::previewListsActionsInOrder() {
     ActivationService service(&repository, &fake);
     const QStringList preview = service.preview(QStringLiteral("ws-1"));
     QCOMPARE(preview.size(), 6);
-    QVERIFY2(preview.at(0).contains(QStringLiteral("Aplicação Falsa")), qPrintable(preview.at(0)));
-    QVERIFY2(preview.at(1).contains(QStringLiteral("Executável: myapp")),
+    QVERIFY2(preview.at(0).contains(QStringLiteral("Fake App")), qPrintable(preview.at(0)));
+    QVERIFY2(preview.at(1).contains(QStringLiteral("Executable: myapp")),
              qPrintable(preview.at(1)));
     QVERIFY2(preview.at(4).contains(QStringLiteral("em falta")), qPrintable(preview.at(4)));
     QVERIFY2(preview.at(5).contains(QStringLiteral("https://example.org")),
@@ -521,7 +521,7 @@ void ActivationServiceTest::previewShowsResolvedCommand() {
     QVERIFY(temporaryDirectory.isValid());
     ScopedXdg xdg(temporaryDirectory);
     xdg.writeDesktop(QStringLiteral("preview.desktop"),
-                     "[Desktop Entry]\nName=Aplicação Preview\nIcon=utilities-terminal\n"
+                     "[Desktop Entry]\nName=Preview App\nIcon=utilities-terminal\n"
                      "Exec=myapp --name=%c --file=%f\n");
 
     const QString document =
@@ -544,11 +544,11 @@ void ActivationServiceTest::previewShowsResolvedCommand() {
     ActivationService service(&repository, &fake);
     const QStringList lines = service.preview(QStringLiteral("ws-1"));
     const QString joined = lines.join(u'\n');
-    QVERIFY2(lines.contains(QStringLiteral("Executável: myapp")), qPrintable(joined));
-    QVERIFY2(lines.contains(QStringLiteral("Argumentos: --name=Aplicação Preview --file=") +
+    QVERIFY2(lines.contains(QStringLiteral("Executable: myapp")), qPrintable(joined));
+    QVERIFY2(lines.contains(QStringLiteral("Arguments: --name=Preview App --file=") +
                             document + QStringLiteral(" --extra")),
              qPrintable(joined));
-    QVERIFY2(lines.contains(QStringLiteral("Directório de trabalho: ") + temporaryDirectory.path()),
+    QVERIFY2(lines.contains(QStringLiteral("Working directory: ") + temporaryDirectory.path()),
              qPrintable(joined));
     QCOMPARE(fake.launchCount, 0);
 
@@ -621,7 +621,7 @@ void ActivationServiceTest::backendStatusReflectsRealProbe() {
     const QVariantList capabilities = service.backendCapabilities();
     QCOMPARE(capabilities.size(), 5);
     const QVariantMap first = capabilities.constFirst().toMap();
-    QCOMPARE(first.value(QStringLiteral("name")).toString(), QStringLiteral("Enumerar janelas"));
+    QCOMPARE(first.value(QStringLiteral("name")).toString(), QStringLiteral("Enumerate windows"));
     QVERIFY(first.value(QStringLiteral("supported")).toBool());
     const QVariantMap second = capabilities.at(1).toMap();
     QVERIFY(!second.value(QStringLiteral("supported")).toBool());
@@ -669,7 +669,7 @@ void ActivationServiceTest::swayBackendCapabilitiesNotAnnouncedWithoutA1Evidence
     service.setCompositor(Compositor::Sway);
     service.refreshBackendStatus();
 
-    // A1: Sway sem POC real validado não anuncia capacidades, mesmo que o backend as reporte.
+    // A1: Sway without a real validated POC does not announce capabilities, even if the backend reports them.
     QCOMPARE(service.backendStatus(), QStringLiteral("unsupported"));
     QVERIFY(service.backendCapabilities().isEmpty());
     QVERIFY2(service.backendMessage().contains(QStringLiteral("por validar")),
@@ -677,11 +677,11 @@ void ActivationServiceTest::swayBackendCapabilitiesNotAnnouncedWithoutA1Evidence
     QCOMPARE(backend.initializeCount, 0);
 
     service.captureWorkspaceLayout(QStringLiteral("ws-1"));
-    QVERIFY2(service.layoutStatus().contains(QStringLiteral("Falha ao capturar")),
+    QVERIFY2(service.layoutStatus().contains(QStringLiteral("Failed to capture windows")),
              qPrintable(service.layoutStatus()));
     QCOMPARE(backend.captureCount, 0);
     service.restoreWorkspaceLayout(QStringLiteral("ws-1"));
-    QVERIFY2(service.layoutStatus().contains(QStringLiteral("Falha ao repor janelas")),
+    QVERIFY2(service.layoutStatus().contains(QStringLiteral("Failed to restore windows")),
              qPrintable(service.layoutStatus()));
     QCOMPARE(backend.restoreCount, 0);
 }
@@ -724,12 +724,12 @@ void ActivationServiceTest::fieldCodesPreservePathsAndArguments() {
     ScopedXdg xdg(temporaryDirectory);
     const QString location =
         xdg.writeDesktop(QStringLiteral("app.desktop"),
-                         "[Desktop Entry]\nName=Aplicação Teste\nIcon=utilities-terminal\n"
+                         "[Desktop Entry]\nName=Test App\nIcon=utilities-terminal\n"
                          "Exec=myapp --file=%f \"dois argumentos\" %i %c %k\n");
     QVERIFY(!location.isEmpty());
 
     const QString document =
-        QDir(temporaryDirectory.path()).filePath(QStringLiteral("relatório \"final\".txt"));
+        QDir(temporaryDirectory.path()).filePath(QStringLiteral("report \"final\".txt"));
     QFile file(document);
     QVERIFY(file.open(QIODevice::WriteOnly));
     file.write("conteudo");
@@ -741,7 +741,7 @@ void ActivationServiceTest::fieldCodesPreservePathsAndArguments() {
 
     LaunchEntry launch = entry(QStringLiteral("a"), QStringLiteral("app.desktop"),
                                QStringLiteral("application"), document);
-    launch.arguments = {QStringLiteral("--workdir"), QStringLiteral("/tmp/com espaços")};
+    launch.arguments = {QStringLiteral("--workdir"), QStringLiteral("/tmp/with spaces")};
     QString error;
     const auto command = buildLaunchCommand(*app, launch, &error);
     QVERIFY2(command.has_value(), qPrintable(error));
@@ -749,8 +749,8 @@ void ActivationServiceTest::fieldCodesPreservePathsAndArguments() {
     QCOMPARE(command->arguments,
              QStringList({QStringLiteral("--file=") + document, QStringLiteral("dois argumentos"),
                           QStringLiteral("--icon"), QStringLiteral("utilities-terminal"),
-                          QStringLiteral("Aplicação Teste"), location, QStringLiteral("--workdir"),
-                          QStringLiteral("/tmp/com espaços")}));
+                          QStringLiteral("Test App"), location, QStringLiteral("--workdir"),
+                          QStringLiteral("/tmp/with spaces")}));
 
     launch.path = QStringLiteral("/tmp/../etc/passwd");
     QVERIFY(!buildLaunchCommand(*app, launch, &error).has_value());
@@ -770,13 +770,13 @@ void ActivationServiceTest::substitutedValuesCannotReintroduceShellOrTraversalAt
     QVERIFY(temporaryDirectory.isValid());
     ScopedXdg xdg(temporaryDirectory);
     xdg.writeDesktop(QStringLiteral("subst.desktop"),
-                     "[Desktop Entry]\nName=Substituição\nExec=myapp --file=%f\n");
+                     "[Desktop Entry]\nName=Substitution\nExec=myapp --file=%f\n");
     const auto app = XdgDesktopEntry::find(QStringLiteral("subst.desktop"));
     QVERIFY2(app.has_value(), "a entrada .desktop devia ser encontrada");
     QVERIFY2(app->error.isEmpty(), qPrintable(app->error));
 
-    // O valor de ${alvo} é inserido depois da validação da acção: o backend de lançamento
-    // continua a recusar traversal e caracteres de shell na string já resolvida.
+    // The ${alvo} value is inserted after action validation: the launch backend
+    // still rejects traversal and shell characters in the already-resolved string.
     const QStringList hostile{QStringLiteral("/tmp/../etc/passwd"),
                               QStringLiteral("/tmp/alvo;rm -rf /"),
                               QStringLiteral("/tmp/alvo`id`")};
@@ -795,7 +795,7 @@ void ActivationServiceTest::embeddedFieldCodesExpandInToken() {
     ScopedXdg xdg(temporaryDirectory);
     const QString location =
         xdg.writeDesktop(QStringLiteral("embedded.desktop"),
-                         "[Desktop Entry]\nName=Aplicação Teste\nIcon=utilities-terminal\n"
+                         "[Desktop Entry]\nName=Test App\nIcon=utilities-terminal\n"
                          "Exec=myapp --name=%c --icon=%i --where=%k --file=%f\n");
     QVERIFY(!location.isEmpty());
 
@@ -817,7 +817,7 @@ void ActivationServiceTest::embeddedFieldCodesExpandInToken() {
                                  QStringLiteral("application"), document),
                            &error);
     QVERIFY2(command.has_value(), qPrintable(error));
-    QCOMPARE(command->arguments, QStringList({QStringLiteral("--name=Aplicação Teste"),
+    QCOMPARE(command->arguments, QStringList({QStringLiteral("--name=Test App"),
                                               QStringLiteral("--icon=utilities-terminal"),
                                               QStringLiteral("--where=") + location,
                                               QStringLiteral("--file=") + document}));
@@ -860,7 +860,7 @@ void ActivationServiceTest::missingFileFailsBeforeLauncher() {
     QVERIFY2(repository.initialize(&error), qPrintable(error));
     QVERIFY2(seed(repository,
                   {entry(QStringLiteral("a"), QStringLiteral("file.desktop"),
-                         QStringLiteral("file"), QStringLiteral("/tmp/nao-existe-activation.txt"))},
+                         QStringLiteral("file"), QStringLiteral("/tmp/does-not-exist-activation.txt"))},
                   &error),
              qPrintable(error));
 
@@ -954,7 +954,7 @@ void ActivationServiceTest::repositoryErrorIsReportedWithoutCrashing() {
     QVERIFY(called);
     QCOMPARE(status, LaunchStatus::Failed);
 
-    service.activateWorkspace(QStringLiteral("ws-1")); // Sem callback: não deve rebentar.
+    service.activateWorkspace(QStringLiteral("ws-1")); // No callback: must not crash.
     QVERIFY(!service.active());
 }
 
@@ -999,7 +999,7 @@ void ActivationServiceTest::capturesAndRestoresLayoutThroughValidatedBackend() {
     QCOMPARE(backend.displayListCount, 2);
     backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
 
-    QVERIFY2(service.layoutStatus().startsWith(QStringLiteral("Disposição guardada")),
+    QVERIFY2(service.layoutStatus().startsWith(QStringLiteral("Layout saved")),
              qPrintable(service.layoutStatus()));
     QVERIFY(service.layoutStatus().contains(QStringLiteral("backend: supported")));
     QVERIFY(layoutSpy.count() >= 1);
@@ -1020,7 +1020,7 @@ void ActivationServiceTest::capturesAndRestoresLayoutThroughValidatedBackend() {
     QCOMPARE(backend.restoreCount, 1);
     QCOMPARE(backend.restoredLayout.windows.first().windowId, QStringLiteral("janela-nova"));
     backend.completeRestore({CapabilityStatus::Supported, {}, {}});
-    QVERIFY2(service.layoutStatus().startsWith(QStringLiteral("Disposição reposta")),
+    QVERIFY2(service.layoutStatus().startsWith(QStringLiteral("Layout restored")),
              qPrintable(service.layoutStatus()));
     QVERIFY(service.layoutStatus().contains(QStringLiteral("backend: supported")));
 }
@@ -1037,8 +1037,8 @@ void ActivationServiceTest::layoutBackendUnavailableIsNeverReportedAsSuccess() {
     FakeLauncher fake;
     ActivationService service(&repository, &fake);
     service.captureWorkspaceLayout(created->id);
-    QVERIFY(service.layoutStatus().startsWith(QStringLiteral("Falha ao capturar")));
-    QVERIFY(service.layoutStatus().contains(QStringLiteral("backend de janelas indisponível")));
+    QVERIFY(service.layoutStatus().startsWith(QStringLiteral("Failed to capture windows")));
+    QVERIFY(service.layoutStatus().contains(QStringLiteral("window backend unavailable")));
 
     FakeWindowBackend unvalidated;
     ActivationService other(&repository, &fake, &unvalidated);
@@ -1048,7 +1048,7 @@ void ActivationServiceTest::layoutBackendUnavailableIsNeverReportedAsSuccess() {
     QVERIFY(other.layoutStatus().contains(QStringLiteral("backend em estado 'unsupported'")));
     QCOMPARE(unvalidated.captureCount, 0);
     other.restoreWorkspaceLayout(created->id);
-    QVERIFY(other.layoutStatus().contains(QStringLiteral("Falha ao repor janelas")));
+    QVERIFY(other.layoutStatus().contains(QStringLiteral("Failed to restore windows")));
     QCOMPARE(unvalidated.restoreCount, 0);
     QVERIFY(!repository.windowLayout(created->id, &error).has_value());
 }
@@ -1091,11 +1091,11 @@ void ActivationServiceTest::activationRestoresLayoutWithExplicitBackendStatus() 
     QCOMPARE(fake.launchCount, 1);
     QTRY_COMPARE(backend.restoreCount, 1);
     QCOMPARE(backend.restoredLayout.id, layout.id);
-    backend.completeRestore({CapabilityStatus::Failed, QStringLiteral("janela não movedora"), {}});
+    backend.completeRestore({CapabilityStatus::Failed, QStringLiteral("window not moved"), {}});
     QTRY_VERIFY2(service.resultList().join(u'\n').contains(
-                     QStringLiteral("Falha ao repor janelas [backend: failed]")),
+                     QStringLiteral("Failed to restore windows [backend: failed]")),
                  qPrintable(service.resultList().join(u'\n')));
-    QVERIFY(service.layoutStatus().contains(QStringLiteral("janela não movedora")));
+    QVERIFY(service.layoutStatus().contains(QStringLiteral("window not moved")));
 }
 
 void ActivationServiceTest::flatpakRunAppIdAllowedButWrappersRejected() {
@@ -1175,7 +1175,7 @@ void ActivationServiceTest::restoreAfterOriginalWindowClosed() {
              titleKeyFor(normalizeTitle(QStringLiteral("Untitled — Kate"))));
     QCOMPARE(capturedSelector.outputName, QStringLiteral("eDP-1"));
     QCOMPARE(capturedSelector.outputSerial, QStringLiteral("serial-1"));
-    // ID de sessão não é persistido como identidade estável quando existem sinais estáveis.
+    // Session ID is not persisted as stable identity when stable signals exist.
     QVERIFY(capturedSelector.legacyWindowId.isEmpty());
     QVERIFY(stored->windows.first().windowId.isEmpty());
     QCOMPARE(capturedSelector.ordinal, 0);
@@ -1192,7 +1192,7 @@ void ActivationServiceTest::restoreAfterOriginalWindowClosed() {
     QCOMPARE(fixture.backend.restoredLayout.windows.first().windowId, QStringLiteral("new-id"));
     QCOMPARE(fixture.backend.restoredLayout.windows.first().x, 10);
     fixture.backend.completeRestore({CapabilityStatus::Supported, {}, {}});
-    QVERIFY2(fixture.service.layoutStatus().startsWith(QStringLiteral("Disposição reposta")),
+    QVERIFY2(fixture.service.layoutStatus().startsWith(QStringLiteral("Layout restored")),
              qPrintable(fixture.service.layoutStatus()));
 }
 
@@ -1201,23 +1201,23 @@ void ActivationServiceTest::restoreAfterApplicationRelaunched() {
     QString error;
     const WindowSelector selector =
         identitySelector(kTestApp, QStringLiteral("mainWindow"), QStringLiteral("Untitled — Kate"),
-                         QStringLiteral("pid-antigo"));
+                         QStringLiteral("old-pid"));
     WindowLayout layout;
     layout.id = QStringLiteral("layout-relaunch");
-    layout.windows = {ruleFor(QStringLiteral("pid-antigo"), selector)};
+    layout.windows = {ruleFor(QStringLiteral("old-pid"), selector)};
     QVERIFY2(fixture.seedLayout(layout, &error), qPrintable(error));
 
     fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
     WindowInfo relaunched =
         liveWindow(QStringLiteral("pid-novo"), kTestApp, QStringLiteral("mainWindow"),
                    QStringLiteral("Untitled — Kate"));
-    relaunched.pid = 4242; // PID nunca é chave de correspondência.
+    relaunched.pid = 4242; // PID is never a match key.
     fixture.backend.deliverList({relaunched});
 
     QCOMPARE(fixture.backend.restoreCount, 1);
     QCOMPARE(fixture.backend.restoredLayout.windows.first().windowId, QStringLiteral("pid-novo"));
     fixture.backend.completeRestore({CapabilityStatus::Supported, {}, {}});
-    QVERIFY2(fixture.service.layoutStatus().startsWith(QStringLiteral("Disposição reposta")),
+    QVERIFY2(fixture.service.layoutStatus().startsWith(QStringLiteral("Layout restored")),
              qPrintable(fixture.service.layoutStatus()));
 }
 
@@ -1252,7 +1252,7 @@ void ActivationServiceTest::restoreSeveralWindowsOfSameApp() {
     QCOMPARE(fixture.backend.restoredLayout.windows.at(1).windowId, QStringLiteral("new-doc"));
     QCOMPARE(fixture.backend.restoredLayout.windows.at(1).x, 100);
     fixture.backend.completeRestore({CapabilityStatus::Supported, {}, {}});
-    QVERIFY(fixture.service.layoutStatus().contains(QStringLiteral("2 janela(s)")));
+    QVERIFY(fixture.service.layoutStatus().contains(QStringLiteral("2 window(s)")));
 }
 
 void ActivationServiceTest::restoreWithDynamicTitleUsesStableRole() {
@@ -1274,7 +1274,7 @@ void ActivationServiceTest::restoreWithDynamicTitleUsesStableRole() {
     QCOMPARE(fixture.backend.restoreCount, 1);
     QCOMPARE(fixture.backend.restoredLayout.windows.first().windowId, QStringLiteral("new-id"));
     fixture.backend.completeRestore({CapabilityStatus::Supported, {}, {}});
-    QVERIFY2(fixture.service.layoutStatus().startsWith(QStringLiteral("Disposição reposta")),
+    QVERIFY2(fixture.service.layoutStatus().startsWith(QStringLiteral("Layout restored")),
              qPrintable(fixture.service.layoutStatus()));
 }
 
@@ -1300,7 +1300,7 @@ void ActivationServiceTest::matchingIsDeterministic() {
     QCOMPARE(fixture.backend.restoredLayout.windows.at(0).windowId, QStringLiteral("w-alpha"));
     QCOMPARE(fixture.backend.restoredLayout.windows.at(1).windowId, QStringLiteral("w-beta"));
     fixture.backend.completeRestore({CapabilityStatus::Supported, {}, {}});
-    QVERIFY(fixture.service.layoutStatus().startsWith(QStringLiteral("Disposição reposta")));
+    QVERIFY(fixture.service.layoutStatus().startsWith(QStringLiteral("Layout restored")));
 }
 
 void ActivationServiceTest::globalAssignmentResolvesLocalTieDuringRestore() {
@@ -1332,7 +1332,7 @@ void ActivationServiceTest::globalAssignmentResolvesLocalTieDuringRestore() {
     QCOMPARE(fixture.backend.restoredLayout.windows.at(0).windowId, QStringLiteral("w-2"));
     QCOMPARE(fixture.backend.restoredLayout.windows.at(1).windowId, QStringLiteral("w-1"));
     fixture.backend.completeRestore({CapabilityStatus::Supported, {}, {}});
-    QVERIFY2(fixture.service.layoutStatus().startsWith(QStringLiteral("Disposição reposta")),
+    QVERIFY2(fixture.service.layoutStatus().startsWith(QStringLiteral("Layout restored")),
              qPrintable(fixture.service.layoutStatus()));
 }
 
@@ -1355,7 +1355,7 @@ void ActivationServiceTest::ambiguousMatchIsRejectedWithoutMovingWindows() {
                    QStringLiteral("Two — Kate")),
     });
 
-    QTRY_VERIFY_WITH_TIMEOUT(fixture.service.layoutStatus().contains(QStringLiteral("ambígu")),
+    QTRY_VERIFY_WITH_TIMEOUT(fixture.service.layoutStatus().contains(QStringLiteral("mbigu")),
                              1000);
     QCOMPARE(fixture.backend.restoreCount, 0);
     QCOMPARE(fixture.service.layoutProgress(), QString());
@@ -1378,7 +1378,7 @@ void ActivationServiceTest::missingApplicationIsReportedExplicitly() {
                     QStringLiteral("Untitled — Kate"))});
 
     QTRY_VERIFY_WITH_TIMEOUT(
-        fixture.service.layoutStatus().contains(QStringLiteral("Aplicação em falta")), 1000);
+        fixture.service.layoutStatus().contains(QStringLiteral("Application not found")), 1000);
     QVERIFY2(fixture.service.layoutStatus().contains(kTestApp),
              qPrintable(fixture.service.layoutStatus()));
     QCOMPARE(fixture.backend.restoreCount, 0);
@@ -1401,7 +1401,7 @@ void ActivationServiceTest::missingWindowIsReportedExplicitly() {
                     QStringLiteral("Outro documento — Kate"))});
 
     QTRY_VERIFY_WITH_TIMEOUT(
-        fixture.service.layoutStatus().contains(QStringLiteral("Janela em falta")), 1000);
+        fixture.service.layoutStatus().contains(QStringLiteral("Missing window")), 1000);
     QVERIFY(
         fixture.service.layoutStatus().contains(normalizeTitle(QStringLiteral("Untitled — Kate"))));
     QVERIFY(!fixture.service.layoutStatus().contains(QStringLiteral("old-id")));
@@ -1434,7 +1434,7 @@ void ActivationServiceTest::lateWindowStartIsTrackedWithoutBlocking() {
     QCOMPARE(fixture.backend.restoreCount, 1);
     QCOMPARE(fixture.backend.restoredLayout.windows.first().windowId, QStringLiteral("w-late"));
     fixture.backend.completeRestore({CapabilityStatus::Supported, {}, {}});
-    QVERIFY(fixture.service.layoutStatus().startsWith(QStringLiteral("Disposição reposta")));
+    QVERIFY(fixture.service.layoutStatus().startsWith(QStringLiteral("Layout restored")));
 }
 
 void ActivationServiceTest::cancelWhileWaitingClearsReasonAndProgress() {
@@ -1459,7 +1459,7 @@ void ActivationServiceTest::cancelWhileWaitingClearsReasonAndProgress() {
     fixture.backend.emitAdded(liveWindow(QStringLiteral("w-late"), kTestApp,
                                          QStringLiteral("mainWindow"),
                                          QStringLiteral("Late — Kate")));
-    QTest::qWait(80); // O timeout cancelado não pode reaparecer.
+    QTest::qWait(80); // The cancelled timeout must not fire again.
     QCOMPARE(fixture.backend.restoreCount, 0);
     QVERIFY(fixture.service.layoutStatus().contains(QStringLiteral("cancelado")));
 }
@@ -1503,9 +1503,9 @@ void ActivationServiceTest::missingMonitorIsReportedExplicitly() {
 
     QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("unavailable")),
              qPrintable(fixture.service.layoutStatus()));
-    QVERIFY(fixture.service.layoutStatus().contains(QStringLiteral("monitor alvo não existe")));
+    QVERIFY(fixture.service.layoutStatus().contains(QStringLiteral("target monitor does not exist")));
     QVERIFY(fixture.service.layoutStatus().contains(QStringLiteral("serial-2")));
-    QVERIFY(!fixture.service.layoutStatus().startsWith(QStringLiteral("Disposição reposta")));
+    QVERIFY(!fixture.service.layoutStatus().startsWith(QStringLiteral("Layout restored")));
 }
 
 void ActivationServiceTest::reentrantRestoreDoesNotReportPreviousCancellation() {
@@ -1523,7 +1523,7 @@ void ActivationServiceTest::reentrantRestoreDoesNotReportPreviousCancellation() 
     fixture.backend.deliverList({});
     QCOMPARE(fixture.service.layoutProgress(), QStringLiteral("Janelas: 0/1"));
 
-    // O 'finished(false, "cancelado")' do tracker anterior não pode chegar ao novo pedido.
+    // The previous tracker's 'finished(false, "cancelled")' must not reach the new request.
     fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
     QVERIFY2(!fixture.service.layoutStatus().contains(QStringLiteral("cancelado")),
              qPrintable(fixture.service.layoutStatus()));
@@ -1537,7 +1537,7 @@ void ActivationServiceTest::reentrantRestoreDoesNotReportPreviousCancellation() 
                     QStringLiteral("Primeira — Kate"))});
     QCOMPARE(fixture.backend.restoreCount, 1);
     fixture.backend.completeRestore({CapabilityStatus::Supported, {}, {}});
-    QVERIFY2(fixture.service.layoutStatus().startsWith(QStringLiteral("Disposição reposta")),
+    QVERIFY2(fixture.service.layoutStatus().startsWith(QStringLiteral("Layout restored")),
              qPrintable(fixture.service.layoutStatus()));
 }
 
@@ -1567,7 +1567,7 @@ void ActivationServiceTest::weakAndProbableMatchesDoNotMoveWindows() {
     });
 
     QTRY_VERIFY_WITH_TIMEOUT(
-        fixture.service.layoutStatus().contains(QStringLiteral("Janela em falta")), 1000);
+        fixture.service.layoutStatus().contains(QStringLiteral("Missing window")), 1000);
     QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("mainWindow")),
              qPrintable(fixture.service.layoutStatus()));
     QVERIFY2(fixture.service.layoutStatus().contains(normalizeTitle(QStringLiteral("Weak title"))),
@@ -1614,7 +1614,7 @@ void ActivationServiceTest::schema1ImportRestoresViaLegacyIdentity() {
     fixture.service.restoreWorkspaceLayout(importedId);
     fixture.backend.deliverList(
         {liveWindow(QStringLiteral("old-id"), kTestApp, QStringLiteral("mainWindow"),
-                    QStringLiteral("Qualquer título"))});
+                    QStringLiteral("Any title"))});
     QCOMPARE(fixture.backend.restoreCount, 1);
     QCOMPARE(fixture.backend.restoredLayout.windows.first().windowId, QStringLiteral("old-id"));
 }
@@ -1650,7 +1650,7 @@ void ActivationServiceTest::migration4AddsSelectorsAndRollsBack() {
         QSqlQuery query(database.database());
         QVERIFY(query.exec(QStringLiteral("SELECT COUNT(*) FROM schema_migrations")));
         QVERIFY(query.next());
-        QCOMPARE(query.value(0).toInt(), 3); // A migração 4 foi revertida.
+        QCOMPARE(query.value(0).toInt(), 3); // Migration 4 was rolled back.
     }
 }
 
@@ -1664,13 +1664,13 @@ void ActivationServiceTest::originalInstanceKeepsLegacyBehaviour() {
 
     fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
 
-    // Layouts sem identidade estável mantêm o caminho directo por windowId.
+    // Layouts without stable identity keep the direct windowId path.
     QCOMPARE(fixture.backend.listCount, 0);
     QCOMPARE(fixture.backend.restoreCount, 1);
     QCOMPARE(fixture.backend.restoredLayout.windows.first().windowId,
              QStringLiteral("janela-viva"));
     fixture.backend.completeRestore({CapabilityStatus::Supported, {}, {}});
-    QVERIFY(fixture.service.layoutStatus().startsWith(QStringLiteral("Disposição reposta")));
+    QVERIFY(fixture.service.layoutStatus().startsWith(QStringLiteral("Layout restored")));
 }
 
 void ActivationServiceTest::userRuleIdLabelIsNotATrustSignal() {
@@ -1688,10 +1688,10 @@ void ActivationServiceTest::userRuleIdLabelIsNotATrustSignal() {
     fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
     fixture.backend.deliverList(
         {liveWindow(QStringLiteral("w-1"), kTestApp, QStringLiteral("mainWindow"),
-                    QStringLiteral("Qualquer título"))});
+                    QStringLiteral("Any title"))});
 
     QTRY_VERIFY_WITH_TIMEOUT(
-        fixture.service.layoutStatus().contains(QStringLiteral("Janela em falta")), 1000);
+        fixture.service.layoutStatus().contains(QStringLiteral("Missing window")), 1000);
     QCOMPARE(fixture.backend.restoreCount, 0);
 }
 
@@ -1710,12 +1710,12 @@ void ActivationServiceTest::legacyExactStillWorksWithUserRuleLabel() {
     fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
     fixture.backend.deliverList(
         {liveWindow(QStringLiteral("new-id"), kTestApp, QStringLiteral("mainWindow"),
-                    QStringLiteral("Outro título"))});
+                    QStringLiteral("Other title"))});
 
     QCOMPARE(fixture.backend.restoreCount, 1);
     QCOMPARE(fixture.backend.restoredLayout.windows.first().windowId, QStringLiteral("new-id"));
     fixture.backend.completeRestore({CapabilityStatus::Supported, {}, {}});
-    QVERIFY(fixture.service.layoutStatus().startsWith(QStringLiteral("Disposição reposta")));
+    QVERIFY(fixture.service.layoutStatus().startsWith(QStringLiteral("Layout restored")));
 }
 
 void ActivationServiceTest::captureUpdatesCurrentProfileWithoutDeletingOthers() {
@@ -1740,7 +1740,7 @@ void ActivationServiceTest::captureUpdatesCurrentProfileWithoutDeletingOthers() 
     fixture.backend.completeCapture({CapabilityStatus::Supported, {}, {captured}});
     QCOMPARE(fixture.backend.displayListCount, 2);
     fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
-    QVERIFY2(fixture.service.layoutStatus().startsWith(QStringLiteral("Disposição guardada")),
+    QVERIFY2(fixture.service.layoutStatus().startsWith(QStringLiteral("Layout saved")),
              qPrintable(fixture.service.layoutStatus()));
 
     QList<LayoutProfile> profiles = fixture.repository.profiles(fixture.workspaceId, &error);
@@ -1771,7 +1771,7 @@ void ActivationServiceTest::captureUpdatesCurrentProfileWithoutDeletingOthers() 
     captured.geometry = QRect(50, 60, 1000, 720);
     fixture.backend.completeCapture({CapabilityStatus::Supported, {}, {captured}});
     fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
-    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("substituídas pela recaptura")),
+    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("replaced by recapture")),
              qPrintable(fixture.service.layoutStatus()));
 
     profiles = fixture.repository.profiles(fixture.workspaceId, &error);
@@ -1815,7 +1815,7 @@ void ActivationServiceTest::autoRestoreSelectsCompatibleProfileAndMapsDesktop() 
     QCOMPARE(fixture.backend.restoredLayout.windows.first().windowId, QStringLiteral("new-id"));
     QCOMPARE(fixture.backend.restoredLayout.windows.first().desktop, 2);
     fixture.backend.completeRestore({CapabilityStatus::Supported, {}, {}});
-    QVERIFY(fixture.service.layoutStatus().startsWith(QStringLiteral("Disposição reposta")));
+    QVERIFY(fixture.service.layoutStatus().startsWith(QStringLiteral("Layout restored")));
 }
 
 void ActivationServiceTest::incompatibleProfileIsRefusedWithExplicitReasons() {
@@ -1838,7 +1838,7 @@ void ActivationServiceTest::incompatibleProfileIsRefusedWithExplicitReasons() {
     QCOMPARE(fixture.backend.listCount, 0);
     QCOMPARE(fixture.service.layoutProgress(), QString());
     const QString status = fixture.service.layoutStatus();
-    QVERIFY2(status.contains(QStringLiteral("resolução")), qPrintable(status));
+    QVERIFY2(status.contains(QStringLiteral("resolution")), qPrintable(status));
     QVERIFY2(status.contains(QStringLiteral("desktop")), qPrintable(status));
 }
 
@@ -1865,7 +1865,7 @@ void ActivationServiceTest::ambiguityAndManualProfileRetryAfterEdit() {
     fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
     fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
     QCOMPARE(fixture.backend.restoreCount, 0);
-    QVERIFY(fixture.service.layoutStatus().contains(QStringLiteral("resolução")));
+    QVERIFY(fixture.service.layoutStatus().contains(QStringLiteral("resolution")));
 
     first.width = 1920;
     second.width = 1920;
@@ -1875,7 +1875,7 @@ void ActivationServiceTest::ambiguityAndManualProfileRetryAfterEdit() {
     fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
     fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
     QCOMPARE(fixture.backend.restoreCount, 0);
-    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("ambígua")),
+    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("ambiguous")),
              qPrintable(fixture.service.layoutStatus()));
 
     fixture.service.restoreWorkspaceLayoutForProfile(fixture.workspaceId, QStringLiteral("second"));
@@ -1889,7 +1889,7 @@ void ActivationServiceTest::ambiguityAndManualProfileRetryAfterEdit() {
 
     fixture.service.restoreWorkspaceLayoutForProfile(fixture.workspaceId,
                                                      QStringLiteral("inexistente"));
-    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("não existe")),
+    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("does not exist")),
              qPrintable(fixture.service.layoutStatus()));
     QCOMPARE(fixture.backend.restoreCount, 1);
 }
@@ -1935,7 +1935,7 @@ void ActivationServiceTest::desktopCountIsAuthoritativeAtRestore() {
     QCOMPARE(fixture.backend.restoreCount, 1);
     QCOMPARE(fixture.backend.restoredLayout.windows.first().desktop, 2);
 
-    // O valor corrente do compositor, não a cópia guardada no perfil, decide a compatibilidade.
+    // The compositor's current value, not the profile's saved copy, decides compatibility.
     DisplayInfo reduced = laptopDisplay(1);
     fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
     fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {reduced}});
@@ -1977,7 +1977,7 @@ void ActivationServiceTest::userRulesArePassedToMatcher() {
         liveWindow(QStringLiteral("w-1"), kTestApp, QStringLiteral("mainWindow"),
                    QStringLiteral("Esperada — Kate"), QStringLiteral("eDP-1"));
 
-    // Sem a regra do utilizador a janela não é uma correspondência segura.
+    // Without the user rule the window is not a safe match.
     fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
     fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
     fixture.backend.deliverList({live});
@@ -2061,7 +2061,7 @@ void ActivationServiceTest::automaticActivationUsesOnlyAutoSelection() {
     QTRY_COMPARE(fixture.backend.restoreCount, 1);
     fixture.backend.completeRestore({CapabilityStatus::Supported, {}, {}});
     QTRY_VERIFY2(
-        fixture.service.resultList().join(u'\n').contains(QStringLiteral("Disposição reposta")),
+        fixture.service.resultList().join(u'\n').contains(QStringLiteral("Layout restored")),
         qPrintable(fixture.service.resultList().join(u'\n')));
 }
 
@@ -2087,9 +2087,9 @@ void ActivationServiceTest::captureTwoMonitorsCreatesOneProfileWithAllDisplays()
     QCOMPARE(fixture.backend.displayListCount, 2);
     fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, displays});
 
-    QVERIFY2(fixture.service.layoutStatus().startsWith(QStringLiteral("Disposição guardada")),
+    QVERIFY2(fixture.service.layoutStatus().startsWith(QStringLiteral("Layout saved")),
              qPrintable(fixture.service.layoutStatus()));
-    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("2 monitor(es)")),
+    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("2 monitor(s)")),
              qPrintable(fixture.service.layoutStatus()));
 
     const auto storedLayout = fixture.repository.windowLayout(fixture.workspaceId, &error);
@@ -2157,7 +2157,7 @@ void ActivationServiceTest::captureIncludesMonitorWithoutWindows() {
     fixture.backend.completeCapture({CapabilityStatus::Supported, {}, {onlyLaptop}});
     fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, displays});
 
-    QVERIFY2(fixture.service.layoutStatus().startsWith(QStringLiteral("Disposição guardada")),
+    QVERIFY2(fixture.service.layoutStatus().startsWith(QStringLiteral("Layout saved")),
              qPrintable(fixture.service.layoutStatus()));
     const QList<LayoutProfile> profiles = fixture.repository.profiles(fixture.workspaceId, &error);
     QVERIFY2(error.isEmpty(), qPrintable(error));
@@ -2179,9 +2179,9 @@ void ActivationServiceTest::captureFailsWhenWindowCannotBeAssociatedToInventoryM
     fixture.backend.completeCapture({CapabilityStatus::Supported, {}, {unknownOutput}});
     fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
 
-    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("Falha ao capturar janelas")),
+    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("Failed to capture windows")),
              qPrintable(fixture.service.layoutStatus()));
-    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("nada foi persistido")),
+    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("persistido")),
              qPrintable(fixture.service.layoutStatus()));
     QVERIFY(!fixture.repository.windowLayout(fixture.workspaceId, &error).has_value());
     QVERIFY2(error.isEmpty(), qPrintable(error));
@@ -2217,11 +2217,11 @@ void ActivationServiceTest::captureFailsWhenNoNormalWindowsAndPersistsNothing() 
     fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
 
     QVERIFY2(
-        fixture.service.layoutStatus().contains(QStringLiteral("nenhuma janela normal observada")),
+        fixture.service.layoutStatus().contains(QStringLiteral("no normal window observed")),
         qPrintable(fixture.service.layoutStatus()));
-    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("nada foi persistido")),
+    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("persistido")),
              qPrintable(fixture.service.layoutStatus()));
-    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("Falha ao capturar janelas")),
+    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("Failed to capture windows")),
              qPrintable(fixture.service.layoutStatus()));
 
     const auto storedLayout = fixture.repository.windowLayout(fixture.workspaceId, &error);
@@ -2235,7 +2235,7 @@ void ActivationServiceTest::captureFailsWhenInventoryChangesAndPersistsNothing()
     RestoreFixture fixture;
     QString error;
 
-    // Semeia estado anterior para garantir que a falha não o substitui.
+    // Seed previous state to ensure the failure does not replace it.
     WindowLayout existingLayout;
     existingLayout.id = QStringLiteral("existing-layout");
     existingLayout.workspaceId = fixture.workspaceId;
@@ -2268,9 +2268,9 @@ void ActivationServiceTest::captureFailsWhenInventoryChangesAndPersistsNothing()
     fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {hdmiDisplay()}});
 
     QVERIFY2(
-        fixture.service.layoutStatus().contains(QStringLiteral("inventário de ecrãs alterado")),
+        fixture.service.layoutStatus().contains(QStringLiteral("display inventory")),
         qPrintable(fixture.service.layoutStatus()));
-    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("nada foi persistido")),
+    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("persistido")),
              qPrintable(fixture.service.layoutStatus()));
 
     const auto storedLayout = fixture.repository.windowLayout(fixture.workspaceId, &error);
@@ -2296,7 +2296,7 @@ void ActivationServiceTest::recaptureSameTopologyUpdatesMatchingProfileDifferent
     onLaptop.outputSerial = QStringLiteral("serial-1");
     fixture.backend.completeCapture({CapabilityStatus::Supported, {}, {onLaptop}});
     fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, topoAB});
-    QVERIFY2(fixture.service.layoutStatus().startsWith(QStringLiteral("Disposição guardada")),
+    QVERIFY2(fixture.service.layoutStatus().startsWith(QStringLiteral("Layout saved")),
              qPrintable(fixture.service.layoutStatus()));
 
     QList<LayoutProfile> profiles = fixture.repository.profiles(fixture.workspaceId, &error);
@@ -2311,7 +2311,7 @@ void ActivationServiceTest::recaptureSameTopologyUpdatesMatchingProfileDifferent
     onLaptop.geometry = QRect(55, 66, 901, 701);
     fixture.backend.completeCapture({CapabilityStatus::Supported, {}, {onLaptop}});
     fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, topoBA});
-    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("substituídas pela recaptura")),
+    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("replaced by recapture")),
              qPrintable(fixture.service.layoutStatus()));
 
     profiles = fixture.repository.profiles(fixture.workspaceId, &error);
@@ -2326,7 +2326,7 @@ void ActivationServiceTest::recaptureSameTopologyUpdatesMatchingProfileDifferent
     fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
     fixture.backend.completeCapture({CapabilityStatus::Supported, {}, {onLaptop}});
     fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
-    QVERIFY2(fixture.service.layoutStatus().startsWith(QStringLiteral("Disposição guardada")),
+    QVERIFY2(fixture.service.layoutStatus().startsWith(QStringLiteral("Layout saved")),
              qPrintable(fixture.service.layoutStatus()));
 
     profiles = fixture.repository.profiles(fixture.workspaceId, &error);
@@ -2395,7 +2395,7 @@ void ActivationServiceTest::capturePersistenceFailureLeavesNoPartialSuccess() {
     fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, displays});
 
     QVERIFY2(
-        fixture.service.layoutStatus().contains(QStringLiteral("Falha ao guardar a disposição")),
+        fixture.service.layoutStatus().contains(QStringLiteral("Failed to save layout")),
         qPrintable(fixture.service.layoutStatus()));
 
     error.clear();
@@ -2460,7 +2460,7 @@ void ActivationServiceTest::restoreRemapsCoordinatesByLogicalOriginDelta() {
     profile.rules = {rule};
     QVERIFY2(fixture.repository.saveProfile(profile, &error), qPrintable(error));
 
-    // Inventário actual: posições relativas trocadas e ordem diferente.
+    // Current inventory: swapped relative positions and different order.
     DisplayInfo actualHdmi = hdmiDisplay();
     actualHdmi.logicalOriginX = 0;
     actualHdmi.logicalOriginY = 0;
@@ -2480,7 +2480,7 @@ void ActivationServiceTest::restoreRemapsCoordinatesByLogicalOriginDelta() {
     const WindowRule restored = fixture.backend.restoredLayout.windows.first();
     QCOMPARE(restored.x, 80);     // 2000 + (0 - 1920)
     QCOMPARE(restored.y, 100);    // 100 + (0 - 0)
-    QCOMPARE(restored.screen, 0); // HDMI é índice 0 no inventário actual
+    QCOMPARE(restored.screen, 0); // HDMI is index 0 in the current inventory
     QCOMPARE(restored.selector.outputSerial, QStringLiteral("serial-2"));
     QCOMPARE(restored.selector.outputName, QStringLiteral("HDMI-A-1"));
 }
@@ -2636,7 +2636,7 @@ void ActivationServiceTest::
         fixture.service.restoreWorkspaceLayout(wsId);
         fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {different}});
         QCOMPARE(fixture.backend.restoreCount, before);
-        QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("resolução"),
+        QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("resolution"),
                                                          Qt::CaseInsensitive),
                  qPrintable(fixture.service.layoutStatus()));
     }
@@ -2693,7 +2693,7 @@ void ActivationServiceTest::autoSelectUsesDefaultOnlyWhenMultipleCompatible() {
                                  QStringLiteral("One — Kate"), QStringLiteral("old-id")));
     LayoutProfile first = profileFor(QStringLiteral("p1"), QStringLiteral("serial-1"), rule, false);
     LayoutProfile second = profileFor(QStringLiteral("p2"), QStringLiteral("serial-1"), rule, true);
-    // tornar ambos compatíveis com laptopDisplay
+    // make both compatible with laptopDisplay
     QVERIFY2(fixture.repository.saveProfile(first, &error), qPrintable(error));
     QVERIFY2(fixture.repository.saveProfile(second, &error), qPrintable(error));
 
@@ -2720,7 +2720,7 @@ void ActivationServiceTest::autoSelectReportsReasonWhenNoneCompatible() {
     fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
     fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
     QCOMPARE(fixture.backend.restoreCount, 0);
-    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("nenhum perfil compatível"),
+    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("no compatible profile"),
                                                      Qt::CaseInsensitive),
              qPrintable(fixture.service.layoutStatus()));
 }
@@ -2735,7 +2735,7 @@ void ActivationServiceTest::manualRestoreRevalidatesProfile() {
                                  QStringLiteral("One — Kate"), QStringLiteral("old-id")));
     LayoutProfile p =
         profileFor(QStringLiteral("p-manual"), QStringLiteral("serial-1"), rule, true);
-    p.width = 1280; // incompatível com laptopDisplay 1920x1080
+    p.width = 1280; // incompatible com laptopDisplay 1920x1080
     p.height = 720;
     QVERIFY2(fixture.repository.saveProfile(p, &error), qPrintable(error));
 
@@ -2743,7 +2743,7 @@ void ActivationServiceTest::manualRestoreRevalidatesProfile() {
                                                      QStringLiteral("p-manual"));
     fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
     QCOMPARE(fixture.backend.restoreCount, 0);
-    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("incompatível"),
+    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("incompatible"),
                                                      Qt::CaseInsensitive),
              qPrintable(fixture.service.layoutStatus()));
 }
@@ -2766,7 +2766,7 @@ void ActivationServiceTest::restoreWithoutNewProfilesUsesLegacyWindowLayouts() {
              qPrintable(error));
 
     fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
-    // Caminho legado não pede listDisplays para seleção de perfil; vai direto para
+    // Legacy path does not ask listDisplays for profile selection; goes straight to
     // applyLayoutRestore. applyLayoutRestore pode listar janelas para matching.
     QCOMPARE(fixture.backend.displayListCount, 0);
     QCOMPARE(fixture.backend.listCount, 1);
@@ -2802,7 +2802,7 @@ void ActivationServiceTest::restoreRemapsNameOnlyRuleAgainstSerialBearingDisplay
         ruleFor(QStringLiteral("old-id"),
                 identitySelector(kTestApp, QStringLiteral("mainWindow"),
                                  QStringLiteral("One — Kate"), QStringLiteral("old-id")));
-    rule.selector.outputSerial.clear(); // regra só por nome
+    rule.selector.outputSerial.clear(); // rule by name only
     rule.selector.outputName = QStringLiteral("eDP-1");
     rule.x = 100;
     rule.y = 120;

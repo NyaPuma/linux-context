@@ -29,14 +29,14 @@ struct Edge final {
 struct SolveResult final {
     bool valid = false;
     QList<int> profile; // Exact=2, High=1, sem aresta=0, na ordem ordenada dos selectores.
-    QList<int> choice;  // janela por posição ordenada, -1 quando não atribuída.
-    // (posição ordenada, janela) observados em todas as atribuições óptimas deste estado.
+    QList<int> choice;  // window by sorted position, -1 when unassigned.
+    // (sorted position, window) observed in all optimal assignments for this state.
     QSet<QPair<int, int>> possible;
 };
 
-// Guardas determinísticas: limite de estados e de trabalho na poda. Não garantem
-// cobertura de qualquer grafo — apenas limitam tempo e memória. Em caso de
-// esgotamento, nada é promovido e as arestas fortes ficam "ambiguous".
+// Deterministic guards: state and work limits in pruning. They do not guarantee
+// coverage of any graph — they only limit time and memory. In case of
+// exhaustion, nothing is promoted and strong edges remain "ambiguous".
 constexpr int kSearchBudget = 100000;
 constexpr int kWorkBudget = 1000000;
 
@@ -143,7 +143,7 @@ constexpr int kWorkBudget = 1000000;
     return left.size() == right.size() ? 0 : (left.size() < right.size() ? -1 : 1);
 }
 
-// Poda: cardinalidade máxima alcançável a partir desta posição com as janelas livres.
+// Pruning: maximum cardinality reachable from this position with free windows.
 [[nodiscard]] int matchingBound(int pos, const QList<int>& used, int windowCount,
                                 const QList<QList<Edge>>& edgesByPosition, int& workUsed) {
     QList<int> owner(windowCount, -1);
@@ -263,7 +263,7 @@ QList<WindowMatch> match(const QList<WindowSelector>& selectors, const QList<Win
         appPresentByRule.append(appPresent);
     }
 
-    // Apenas arestas Exact/High entram no grafo; Weak/Probable nunca são promovidas.
+    // Only Exact/High edges enter the graph; Weak/Probable are never promoted.
     QList<QList<Edge>> edgesByRule;
     edgesByRule.reserve(selectors.size());
     for (const QList<Candidate>& candidates : candidatesByRule) {
@@ -291,7 +291,7 @@ QList<WindowMatch> match(const QList<WindowSelector>& selectors, const QList<Win
         edgesByPosition.append(edgesByRule.at(ruleIndex));
     }
 
-    // Cardinalidade máxima por caminhos aumentantes, determinística na ordem dos selectores.
+    // Maximum cardinality by augmenting paths, deterministic in selector order.
     QList<int> owner(windows.size(), -1);
     const auto assign = [&](const auto& self, int rulePos, QSet<int>& seen) -> bool {
         for (const Edge& edge : edgesByPosition.at(rulePos)) {
@@ -365,7 +365,7 @@ QList<WindowMatch> match(const QList<WindowSelector>& selectors, const QList<Win
         for (const QPair<int, int>& option : options) {
             const int rank = option.first;
             const int windowIndex = option.second;
-            // Um rank inferior nesta posição nunca pode igualar o melhor perfil encontrado.
+            // A lower rank at this position can never match the best profile found.
             if (best.valid && rank < best.profile.constFirst()) {
                 break;
             }
@@ -459,7 +459,7 @@ QList<WindowMatch> match(const QList<WindowSelector>& selectors, const QList<Win
         }
     }
 
-    // Weak/Probable mantêm-se não resolvidas para movimentação, com os mesmos motivos de antes.
+    // Weak/Probable remain unresolved for movement, with the same reasons as before.
     for (int ruleIndex = 0; ruleIndex < selectors.size(); ++ruleIndex) {
         WindowMatch& result = matches[ruleIndex];
         if (!result.reason.isEmpty()) {

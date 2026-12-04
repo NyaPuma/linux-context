@@ -27,7 +27,7 @@ std::optional<QString> addLegacySelectors(const QString& json, QString* error) {
     const QJsonDocument document = QJsonDocument::fromJson(json.toUtf8(), &parseError);
     if (parseError.error != QJsonParseError::NoError || !document.isArray()) {
         if (error != nullptr) {
-            *error = QStringLiteral("Migração 4: JSON inválido numa disposição guardada.");
+            *error = QStringLiteral("Migration 4: invalid JSON in a saved layout.");
         }
         return std::nullopt;
     }
@@ -36,7 +36,7 @@ std::optional<QString> addLegacySelectors(const QString& json, QString* error) {
     for (qsizetype index = 0; index < windows.size(); ++index) {
         if (!windows.at(index).isObject()) {
             if (error != nullptr) {
-                *error = QStringLiteral("Migração 4: janela guardada inválida.");
+                *error = QStringLiteral("Migration 4: invalid saved window.");
             }
             return std::nullopt;
         }
@@ -81,7 +81,7 @@ bool Database::open(QString* error) {
         QFile sidecarFile(sidecar);
         if (!sidecarFile.open(QIODevice::WriteOnly | QIODevice::Append)) {
             qWarning().noquote()
-                << QStringLiteral("Não foi possível criar o ficheiro SQLite: %1").arg(sidecar);
+                << QStringLiteral("Could not create SQLite file: %1").arg(sidecar);
             continue;
         }
         sidecarFile.close();
@@ -140,7 +140,7 @@ bool Database::initialize(QString* error) {
 bool Database::applyMigrations(QString* error) {
     if (!m_database.isOpen()) {
         if (error != nullptr) {
-            *error = QStringLiteral("A base de dados não está aberta.");
+            *error = QStringLiteral("The database is not open.");
         }
         return false;
     }
@@ -196,7 +196,7 @@ bool Database::applyMigrations(QString* error) {
         return false;
     }
 
-    // As migrações criam os ficheiros -wal/-shm; reaplicar 0600 depois.
+    // Migrations create the -wal/-shm files; reapply 0600 afterwards.
     restrictFilePermissions();
     return true;
 }
@@ -207,7 +207,7 @@ bool Database::runMigration(int version, QString* error) {
         if (error != nullptr) {
             const QString message = query.lastError().text();
             *error = message.isEmpty()
-                         ? QStringLiteral("Falha na migração %1 sem motivo reportado.").arg(version)
+                         ? QStringLiteral("Migration %1 failed with no reported reason.").arg(version)
                          : message;
         }
         return false;
@@ -231,7 +231,7 @@ bool Database::runMigration(int version, QString* error) {
     }
 
     if (version == 7) {
-        // Bases declaradas na versão 6 podem não ter a tabela: criá-la vazia preserva a migração.
+        // Databases declared at version 6 may not have the table: creating it empty preserves migration.
         if (!run(QStringLiteral("CREATE TABLE IF NOT EXISTS automation_history ("
                                 "id TEXT PRIMARY KEY NOT NULL,"
                                 "started_at TEXT NOT NULL,"
@@ -240,7 +240,7 @@ bool Database::runMigration(int version, QString* error) {
                                 "log TEXT NOT NULL DEFAULT '[]')"))) {
             return false;
         }
-        // Linhas antigas ficam sem origem (DEFAULT '') e, por isso, não repetíveis.
+        // Old rows remain without a source (DEFAULT '') and therefore not repeatable.
         return run(QStringLiteral("ALTER TABLE automation_history ADD COLUMN "
                                   "source_workspace_id TEXT NOT NULL DEFAULT ''")) &&
                run(QStringLiteral("ALTER TABLE automation_history ADD COLUMN "
@@ -307,7 +307,7 @@ bool Database::runMigration(int version, QString* error) {
                         const QString message = update.lastError().text();
                         *error =
                             message.isEmpty()
-                                ? QStringLiteral("Falha na migração 8 ao converter perfis legados.")
+                                ? QStringLiteral("Migration 8 failed while converting legacy profiles.")
                                 : message;
                     }
                     return false;
@@ -398,7 +398,7 @@ bool Database::runMigration(int version, QString* error) {
     }
 
     if (version == 5) {
-        // Perfis e regras pertencem ao workspace, não à linha volátil de window_layouts.
+        // Profiles and rules belong to the workspace, not to the volatile window_layouts row.
         return run(QStringLiteral("CREATE TABLE IF NOT EXISTS layout_profiles ("
                                   "id TEXT PRIMARY KEY NOT NULL,"
                                   "workspace_id TEXT NOT NULL,"
@@ -453,9 +453,9 @@ bool Database::runMigration(int version, QString* error) {
         update.prepare(QStringLiteral("UPDATE window_layouts "
                                       "SET windows = :windows, identity_version = 1 "
                                       "WHERE id = :id"));
-        // Uma única disposição corrompida aborta a migração 4 inteira e a transacção
+        // A single corrupted layout aborts the entire migration 4 and the transaction
         // reverte tudo: preferimos falhar a descartar linhas parcialmente reescritas.
-        // Recuperar por linha exigiria uma nova decisão sobre dados parcialmente recuperados.
+        // Recovering line by line would require a new decision about partially recovered data.
         for (const LegacyRow& row : rows) {
             const std::optional<QString> rewritten = addLegacySelectors(row.windows, error);
             if (!rewritten.has_value()) {
@@ -467,7 +467,7 @@ bool Database::runMigration(int version, QString* error) {
                 if (error != nullptr) {
                     const QString message = update.lastError().text();
                     *error = message.isEmpty()
-                                 ? QStringLiteral("Falha na migração 4 ao reescrever disposições.")
+                                 ? QStringLiteral("Migration 4 failed while rewriting layouts.")
                                  : message;
                 }
                 return false;

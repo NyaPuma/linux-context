@@ -57,7 +57,7 @@ bool knownKeysOnly(const QJsonObject& object, const QStringList& keys, const QSt
     for (auto it = object.constBegin(); it != object.constEnd(); ++it) {
         if (!keys.contains(it.key())) {
             return invalid(
-                error, fieldError(where, QStringLiteral("chave desconhecida '%1'").arg(it.key())));
+                error, fieldError(where, QStringLiteral("unknown key '%1'").arg(it.key())));
         }
     }
     return true;
@@ -67,7 +67,7 @@ bool hasKeys(const QJsonObject& object, const QStringList& keys, const QString& 
              QString* error) {
     for (const QString& key : keys) {
         if (!object.contains(key)) {
-            return invalid(error, fieldError(where, QStringLiteral("falta a chave '%1'").arg(key)));
+            return invalid(error, fieldError(where, QStringLiteral("missing key '%1'").arg(key)));
         }
     }
     return true;
@@ -123,8 +123,8 @@ bool isTextArray(const QJsonObject& object, const QString& key, const QString& w
     const QJsonArray array = object.value(key).toArray();
     for (const QJsonValue& value : array) {
         if (!value.isString()) {
-            return invalid(error, fieldError(where, QStringLiteral("'%1' contém um valor que "
-                                                                   "não é texto")
+            return invalid(error, fieldError(where, QStringLiteral("'%1' contains a value that "
+                                                                   "is not text")
                                                         .arg(key)));
         }
     }
@@ -138,7 +138,7 @@ bool isValidTimestamp(const QJsonObject& object, const QString& key, const QStri
     }
     if (!QDateTime::fromString(object.value(key).toString(), Qt::ISODateWithMs).isValid()) {
         return invalid(error,
-                       fieldError(where, QStringLiteral("'%1' não é uma data ISO 8601").arg(key)));
+                       fieldError(where, QStringLiteral("'%1' is not an ISO 8601 date").arg(key)));
     }
     return true;
 }
@@ -187,11 +187,11 @@ bool validateEntry(const QJsonValue& value, QString* error) {
     }
     if (!safePath(entry.value(QStringLiteral("path")).toString()) ||
         !safePath(entry.value(QStringLiteral("workingDirectory")).toString())) {
-        return invalid(error, fieldError(where, QStringLiteral("caminho contém '..'")));
+        return invalid(error, fieldError(where, QStringLiteral("path contains '..'")));
     }
     for (const QJsonValue& argument : entry.value(QStringLiteral("arguments")).toArray()) {
         if (!safeArgument(argument.toString())) {
-            return invalid(error, fieldError(where, QStringLiteral("argumento contém um "
+            return invalid(error, fieldError(where, QStringLiteral("argument contains a "
                                                                    "caracter de shell")));
         }
     }
@@ -231,7 +231,7 @@ bool validSelector(const QJsonValue& value, const QString& where, QString* error
 bool validateWindowRule(const QJsonValue& value, const QString& where, bool allowSelector,
                         QString* error) {
     if (!value.isObject()) {
-        return invalid(error, fieldError(where, QStringLiteral("cada janela deve ser um objecto")));
+        return invalid(error, fieldError(where, QStringLiteral("each window must be an object")));
     }
     const QJsonObject rule = value.toObject();
     static const QStringList ruleKeys{QStringLiteral("windowId"), QStringLiteral("x"),
@@ -292,10 +292,10 @@ bool validateLayout(const QJsonValue& value, bool allowSelector, QString* error)
     return true;
 }
 
-bool safeRuleText(const QString& value); // Definida abaixo, usada também pelas novas secções.
+bool safeRuleText(const QString& value); // Defined below, also used by the new sections.
 
-// Caminhos guardados podem começar por ${nome}: substitui o placeholder por uma raiz permitida
-// antes de exigir caminho absoluto, tal como o motor faz com o valor real da variável.
+// Saved paths may start with ${name}: replace the placeholder with an allowed root
+// before requiring an absolute path, just like the engine does with the real variable value.
 bool validStoredPath(const QString& value) {
     if (value.isEmpty() || value.size() > maxRuleTextLength || !safeRuleText(value)) {
         return false;
@@ -336,7 +336,7 @@ bool validAutomationType(const QString& type) {
 bool validateVariable(const QJsonValue& value, QString* error) {
     const QString where = QStringLiteral("variables");
     if (!value.isObject()) {
-        return invalid(error, fieldError(where, QStringLiteral("cada variável deve ser um "
+        return invalid(error, fieldError(where, QStringLiteral("each variable must be a "
                                                                "objecto")));
     }
     const QJsonObject variable = value.toObject();
@@ -355,16 +355,16 @@ bool validateVariable(const QJsonValue& value, QString* error) {
     const QString kind = variable.value(QStringLiteral("kind")).toString();
     if (variable.value(QStringLiteral("id")).toString().isEmpty() || !validVariableName(name) ||
         !safeRuleText(text) || !automationVariableKindFromName(kind).has_value()) {
-        return invalid(error, fieldError(where, QStringLiteral("variável inválida")));
+        return invalid(error, fieldError(where, QStringLiteral("invalid variable")));
     }
     if (kind == QStringLiteral("Number")) {
         bool ok = false;
         const double number = text.toDouble(&ok);
         if (!ok || !std::isfinite(number)) {
-            return invalid(error, fieldError(where, QStringLiteral("Number não é numérico")));
+            return invalid(error, fieldError(where, QStringLiteral("Number is not numeric")));
         }
     } else if (kind == QStringLiteral("Path") && !validStoredPath(text)) {
-        return invalid(error, fieldError(where, QStringLiteral("Path fora das raízes permitidas")));
+        return invalid(error, fieldError(where, QStringLiteral("Path outside allowed roots")));
     }
     return true;
 }
@@ -373,7 +373,7 @@ bool validateCondition(const QJsonValue& value, QSet<QString>* conditionIds, QSt
     const QString where = QStringLiteral("conditions");
     if (!value.isObject()) {
         return invalid(error,
-                       fieldError(where, QStringLiteral("cada condição deve ser um objecto")));
+                       fieldError(where, QStringLiteral("each condition must be an object")));
     }
     const QJsonObject condition = value.toObject();
     static const QStringList keys{QStringLiteral("id"), QStringLiteral("automationId"),
@@ -393,11 +393,11 @@ bool validateCondition(const QJsonValue& value, QSet<QString>* conditionIds, QSt
         !automationConditionOpFromName(condition.value(QStringLiteral("op")).toString())
              .has_value() ||
         !safeRuleText(condition.value(QStringLiteral("value")).toString())) {
-        return invalid(error, fieldError(where, QStringLiteral("condição inválida")));
+        return invalid(error, fieldError(where, QStringLiteral("invalid condition")));
     }
     if (conditionIds != nullptr) {
         if (conditionIds->contains(id)) {
-            return invalid(error, fieldError(where, QStringLiteral("id de condição repetido")));
+            return invalid(error, fieldError(where, QStringLiteral("duplicate condition id")));
         }
         conditionIds->insert(id);
     }
@@ -430,7 +430,7 @@ bool validateTriggerConfig(const QJsonValue& value, const QSet<QString>& variabl
         (interval != 0 &&
          (interval < kMinAutomationIntervalMs || interval > kMaxAutomationIntervalMs)) ||
         revision < 0 || revisionAtGrant < -1) {
-        return invalid(error, fieldError(where, QStringLiteral("configuração inválida")));
+        return invalid(error, fieldError(where, QStringLiteral("invalid configuration")));
     }
     static const QRegularExpression placeholder(
         QStringLiteral(R"(\$\{([A-Za-z_][A-Za-z0-9_]*)\})"));
@@ -439,7 +439,7 @@ bool validateTriggerConfig(const QJsonValue& value, const QSet<QString>& variabl
         const QString name = matches.next().captured(1);
         if (!variableNames.contains(name)) {
             return invalid(
-                error, fieldError(where, QStringLiteral("o caminho do gatilho refere uma variável "
+                error, fieldError(where, QStringLiteral("the trigger path refers to a variable "
                                                         "inexistente: %1")
                                              .arg(name)));
         }
@@ -462,14 +462,14 @@ bool validatePermissions(const QJsonValue& value, QString* error) {
     }
     const int version = permissions.value(QStringLiteral("permissionsVersion")).toInt();
     if (version != 0 && version != 1) {
-        return invalid(error, fieldError(where, QStringLiteral("versão de permissões inválida")));
+        return invalid(error, fieldError(where, QStringLiteral("invalid permissions version")));
     }
     QSet<QString> granted;
     for (const QJsonValue& item :
          permissions.value(QStringLiteral("grantedPermissions")).toArray()) {
         const QString name = item.toString();
         if (!automationPermissionFromName(name).has_value() || granted.contains(name)) {
-            return invalid(error, fieldError(where, QStringLiteral("permissão inválida")));
+            return invalid(error, fieldError(where, QStringLiteral("invalid permission")));
         }
         granted.insert(name);
     }
@@ -480,7 +480,7 @@ bool validateAutomation(const QJsonValue& value, int schemaVersion, QSet<QString
                         QString* error) {
     const QString where = QStringLiteral("automations");
     if (!value.isObject()) {
-        return invalid(error, fieldError(where, QStringLiteral("cada automatização deve ser um "
+        return invalid(error, fieldError(where, QStringLiteral("each automation must be a "
                                                                "objecto")));
     }
     const QJsonObject automation = value.toObject();
@@ -522,7 +522,7 @@ bool validateAutomation(const QJsonValue& value, int schemaVersion, QSet<QString
             const QString id = object.value(QStringLiteral("id")).toString();
             const QString name = object.value(QStringLiteral("name")).toString();
             if (variableIds.contains(id) || variableNames.contains(name)) {
-                return invalid(error, fieldError(where, QStringLiteral("variável repetida")));
+                return invalid(error, fieldError(where, QStringLiteral("duplicate variable")));
             }
             variableIds.insert(id);
             variableNames.insert(name);
@@ -541,12 +541,12 @@ bool validateAutomation(const QJsonValue& value, int schemaVersion, QSet<QString
                 automation.value(QStringLiteral("id")).toString()) {
                 return invalid(
                     error,
-                    fieldError(where, QStringLiteral("a condição pertence a outra automatização")));
+                    fieldError(where, QStringLiteral("the condition belongs to another automation")));
             }
             if (!variableNames.contains(object.value(QStringLiteral("variableName")).toString())) {
                 return invalid(
                     error, fieldError(where, QStringLiteral(
-                                                 "a condição refere uma variável inexistente")));
+                                                 "the condition refers to a non-existent variable")));
             }
             localConditionIds.insert(object.value(QStringLiteral("id")).toString());
         }
@@ -581,22 +581,22 @@ bool validateAutomation(const QJsonValue& value, int schemaVersion, QSet<QString
             for (const QJsonValue& id : object.value(QStringLiteral("conditions")).toArray()) {
                 if (id.toString().isEmpty() || !safeRuleText(id.toString())) {
                     return invalid(error,
-                                   fieldError(where, QStringLiteral("id de condição inválido")));
+                                   fieldError(where, QStringLiteral("invalid condition id")));
                 }
                 if (!localConditionIds.contains(id.toString())) {
                     return invalid(
                         error, fieldError(where, QStringLiteral(
-                                                     "a acção refere uma condição inexistente")));
+                                                     "the action refers to a non-existent condition")));
                 }
             }
             for (const QJsonValue& item :
                  object.value(QStringLiteral("requiredPermissions")).toArray()) {
                 if (!automationPermissionFromName(item.toString()).has_value()) {
-                    return invalid(error, fieldError(where, QStringLiteral("permissão inválida")));
+                    return invalid(error, fieldError(where, QStringLiteral("invalid permission")));
                 }
             }
         }
-        // Esquema 1 aceita acções antigas sem target/delayMs; exportações novas escrevem ambos.
+        // Schema 1 accepts old actions without target/delayMs; new exports write both.
         const bool extended =
             object.contains(QStringLiteral("target")) || object.contains(QStringLiteral("delayMs"));
         if (schemaVersion < 4 && extended &&
@@ -612,7 +612,7 @@ bool validateAutomation(const QJsonValue& value, int schemaVersion, QSet<QString
                 object.value(QStringLiteral("type")).toString() == QStringLiteral("delay");
             if (delay < 0 || delay > kMaxAutomationDelayMs ||
                 (typeIsDelay ? !target.isEmpty() : !safeAutomationTarget(target))) {
-                return invalid(error, fieldError(where, QStringLiteral("acção inválida")));
+                return invalid(error, fieldError(where, QStringLiteral("invalid action")));
             }
         }
     }
@@ -628,7 +628,7 @@ bool safeRuleText(const QString& value) {
 bool validateDisplay(const QJsonValue& value, QString* error) {
     const QString where = QStringLiteral("profiles.displays");
     if (!value.isObject()) {
-        return invalid(error, fieldError(where, QStringLiteral("cada ecrã deve ser um objecto")));
+        return invalid(error, fieldError(where, QStringLiteral("each display must be an object")));
     }
     const QJsonObject display = value.toObject();
     static const QStringList keys{
@@ -641,18 +641,18 @@ bool validateDisplay(const QJsonValue& value, QString* error) {
     }
     for (const QString& key : {QStringLiteral("name"), QStringLiteral("serialNumber")}) {
         if (!isString(display, key, where, error) || !safeRuleText(display.value(key).toString())) {
-            return invalid(error, fieldError(where, QStringLiteral("'%1' inválido").arg(key)));
+            return invalid(error, fieldError(where, QStringLiteral("'%1' is invalid").arg(key)));
         }
     }
     for (const QString& key : {QStringLiteral("width"), QStringLiteral("height")}) {
         if (!isInteger(display, key, where, error) || display.value(key).toInt() < 0) {
-            return invalid(error, fieldError(where, QStringLiteral("'%1' inválido").arg(key)));
+            return invalid(error, fieldError(where, QStringLiteral("'%1' is invalid").arg(key)));
         }
     }
     if (!isInteger(display, QStringLiteral("scalePercent"), where, error) ||
         display.value(QStringLiteral("scalePercent")).toInt() < 1 ||
         display.value(QStringLiteral("scalePercent")).toInt() > 1000) {
-        return invalid(error, fieldError(where, QStringLiteral("'scalePercent' inválido")));
+        return invalid(error, fieldError(where, QStringLiteral("'scalePercent' is invalid")));
     }
     for (const QString& key :
          {QStringLiteral("logicalOriginX"), QStringLiteral("logicalOriginY")}) {
@@ -685,7 +685,7 @@ bool validateProfile(const QJsonValue& value, int schemaVersion, QString* error)
          {QStringLiteral("id"), QStringLiteral("workspaceId"), QStringLiteral("name"),
           QStringLiteral("outputKey"), QStringLiteral("outputSerial")}) {
         if (!isString(profile, key, where, error) || !safeRuleText(profile.value(key).toString())) {
-            return invalid(error, fieldError(where, QStringLiteral("'%1' inválido").arg(key)));
+            return invalid(error, fieldError(where, QStringLiteral("'%1' is invalid").arg(key)));
         }
     }
     if (profile.value(QStringLiteral("id")).toString().isEmpty() ||
@@ -694,13 +694,13 @@ bool validateProfile(const QJsonValue& value, int schemaVersion, QString* error)
     }
     for (const QString& key : {QStringLiteral("width"), QStringLiteral("height")}) {
         if (!isInteger(profile, key, where, error) || profile.value(key).toInt() < 0) {
-            return invalid(error, fieldError(where, QStringLiteral("'%1' inválido").arg(key)));
+            return invalid(error, fieldError(where, QStringLiteral("'%1' is invalid").arg(key)));
         }
     }
     if (!isInteger(profile, QStringLiteral("scalePercent"), where, error) ||
         profile.value(QStringLiteral("scalePercent")).toInt() < 1 ||
         profile.value(QStringLiteral("scalePercent")).toInt() > 1000) {
-        return invalid(error, fieldError(where, QStringLiteral("'scalePercent' inválido")));
+        return invalid(error, fieldError(where, QStringLiteral("'scalePercent' is invalid")));
     }
     if (!isBool(profile, QStringLiteral("isDefault"), where, error) ||
         !isArray(profile, QStringLiteral("rules"), where, error)) {
@@ -718,7 +718,7 @@ bool validateProfile(const QJsonValue& value, int schemaVersion, QString* error)
         const QJsonArray displays = profile.value(QStringLiteral("displays")).toArray();
         if (displays.isEmpty()) {
             return invalid(error,
-                           fieldError(where, QStringLiteral("'displays' não pode estar vazio")));
+                           fieldError(where, QStringLiteral("'displays' cannot be empty")));
         }
         for (const QJsonValue& display : displays) {
             if (!validateDisplay(display, error)) {
@@ -751,7 +751,7 @@ bool validateUserRule(const QJsonValue& value, QString* error) {
             continue;
         }
         if (!isString(rule, key, where, error) || !safeRuleText(rule.value(key).toString())) {
-            return invalid(error, fieldError(where, QStringLiteral("'%1' inválido").arg(key)));
+            return invalid(error, fieldError(where, QStringLiteral("'%1' is invalid").arg(key)));
         }
     }
     if (rule.value(QStringLiteral("id")).toString().isEmpty() ||
@@ -1023,7 +1023,7 @@ Automation readAutomation(const QJsonObject& object, int schemaVersion) {
         item.confirmBeforeRun = action.value(QStringLiteral("confirmBeforeRun")).toBool();
         automation.actions.append(item);
     }
-    // Esquemas anteriores ao 4 não tinham variáveis, condições, permissões nem consentimento.
+    // Schemas before 4 had no variables, conditions, permissions, or consent.
     if (schemaVersion < 4) {
         automation.permissionsVersion = 0;
         return automation;
@@ -1124,13 +1124,13 @@ QJsonObject WorkspaceSerializer::exportWorkspace(const Workspace& workspace,
 
 bool WorkspaceSerializer::validate(const QByteArray& data, QString* error) {
     if (data.size() > maxImportBytes) {
-        return invalid(error, QStringLiteral("O ficheiro é demasiado grande (máximo 1 MiB)."));
+        return invalid(error, QStringLiteral("The file is too large (maximum 1 MiB)."));
     }
 
     QJsonParseError parseError;
     const QJsonDocument document = QJsonDocument::fromJson(data, &parseError);
     if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
-        return invalid(error, QStringLiteral("O ficheiro não contém JSON válido."));
+        return invalid(error, QStringLiteral("The file does not contain valid JSON."));
     }
     const QJsonObject root = document.object();
     if (!exactKeys(root,
@@ -1140,7 +1140,7 @@ bool WorkspaceSerializer::validate(const QByteArray& data, QString* error) {
         return false;
     }
     if (root.value(QStringLiteral("format")).toString() != QString::fromLatin1(formatIdentifier)) {
-        return invalid(error, QStringLiteral("Formato de ficheiro desconhecido."));
+        return invalid(error, QStringLiteral("Unknown file format."));
     }
     const QJsonValue version = root.value(QStringLiteral("schemaVersion"));
     if (!isInteger(root, QStringLiteral("schemaVersion"), QStringLiteral("raiz"), error)) {
@@ -1149,9 +1149,9 @@ bool WorkspaceSerializer::validate(const QByteArray& data, QString* error) {
     const int schemaVersion = static_cast<int>(version.toInteger());
     if (schemaVersion < 1 || schemaVersion > 5) {
         return invalid(error,
-                       QStringLiteral("Versão de esquema %1 não suportada. Esta aplicação suporta "
-                                      "apenas as versões 1, 2, 3, 4 e 5; atualize a aplicação ou "
-                                      "reexporte o ficheiro com uma versão suportada.")
+                       QStringLiteral("Schema version %1 is not supported. This application supports "
+                                      "only versions 1, 2, 3, 4 and 5; update the application or "
+                                      "re-export the file with a supported version.")
                            .arg(schemaVersion));
     }
 
@@ -1190,7 +1190,7 @@ bool WorkspaceSerializer::validate(const QByteArray& data, QString* error) {
         !WorkspaceSerializer::validAccentColor(
             workspace.value(QStringLiteral("accentColor")).toString())) {
         return invalid(error,
-                       QStringLiteral("Ícone ou cor de destaque inválidos no contexto importado."));
+                       QStringLiteral("Invalid icon or accent color in imported workspace."));
     }
     if (!isValidTimestamp(workspace, QStringLiteral("createdAt"), QStringLiteral("workspace"),
                           error) ||
@@ -1240,7 +1240,7 @@ std::optional<Workspace> WorkspaceSerializer::importWorkspace(const QByteArray& 
                                                               WorkspaceRepository* repository,
                                                               QString* error) {
     if (repository == nullptr) {
-        invalid(error, QStringLiteral("Não foi possível aceder à base de dados."));
+        invalid(error, QStringLiteral("Could not access the database."));
         return std::nullopt;
     }
     if (!validate(data, error)) {

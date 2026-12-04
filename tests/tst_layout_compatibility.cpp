@@ -34,7 +34,7 @@ WindowRule appRule() {
 LayoutProfile laptopProfile() {
     return LayoutProfile{.id = QStringLiteral("profile-1"),
                          .workspaceId = QStringLiteral("workspace-1"),
-                         .name = QStringLiteral("Portátil"),
+                         .name = QStringLiteral("Laptop"),
                          .outputKey = QStringLiteral("eDP-1"),
                          .outputSerial = QStringLiteral("serial-1"),
                          .width = 1920,
@@ -241,7 +241,7 @@ void LayoutCompatibilityTest::serialEmptyUsesName() {
 
 void LayoutCompatibilityTest::legacyScalarProfileNormalizesForCompatibility() {
     LayoutProfile profile = laptopProfile();
-    profile.displays.clear(); // força normalização escalar
+    profile.displays.clear(); // forces scalar normalization
 
     const LayoutCompatibilityResult result =
         LayoutCompatibility::check(profile, {laptopDisplay()}, 2);

@@ -40,7 +40,7 @@ bool AutomationRepository::initialize(QString* error) {
     }
     if (m_database == nullptr || !m_database->initialize(error)) {
         if (m_database == nullptr) {
-            setError(error, QStringLiteral("Serviço de dados indisponível."));
+            setError(error, QStringLiteral("Data service unavailable."));
         }
         return false;
     }
@@ -50,7 +50,7 @@ bool AutomationRepository::initialize(QString* error) {
 
 bool AutomationRepository::saveRun(const AutomationRun& run, QString* error) {
     if (!m_initialized) {
-        setError(error, QStringLiteral("Histórico ainda não inicializado."));
+        setError(error, QStringLiteral("History not initialized yet."));
         return false;
     }
 
@@ -100,7 +100,7 @@ bool AutomationRepository::saveRun(const AutomationRun& run, QString* error) {
 QList<AutomationRun> AutomationRepository::history(QString* error) const {
     QList<AutomationRun> runs;
     if (!m_initialized) {
-        setError(error, QStringLiteral("Histórico ainda não inicializado."));
+        setError(error, QStringLiteral("History not initialized yet."));
         return runs;
     }
 

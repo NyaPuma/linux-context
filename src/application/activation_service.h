@@ -55,7 +55,7 @@ class ActivationService final : public QObject {
     [[nodiscard]] QVariantMap profileCompatibilities() const;
     [[nodiscard]] QString profileCompatibilityError() const;
 
-    // Test seam deliberado: encurta a espera nos testes sem alterar o valor de produção (20 s).
+    // Deliberate test seam: shortens the wait in tests without changing the production value (20 s).
     void setRestoreTimeoutMs(int timeoutMs);
 
     Q_INVOKABLE void showPreview(const QString& workspaceId);

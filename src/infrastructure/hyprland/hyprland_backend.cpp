@@ -76,7 +76,7 @@ QString optionalText(const QJsonValue& value) {
     return text.size() > kMaxTextBytes ? QString{} : text;
 }
 
-// Endereço Hyprland: "0x" seguido de 1 a 16 dígitos hexadecimais.
+// Hyprland address: "0x" followed by 1 to 16 hexadecimal digits.
 bool validAddress(const QString& address) {
     if (!address.startsWith(QStringLiteral("0x")) || address.size() < 3 || address.size() > 18) {
         return false;
@@ -127,31 +127,31 @@ QList<WindowInfo> parseWindows(const QByteArray& payload, QString* error) {
     QJsonParseError parseError;
     const QJsonDocument document = QJsonDocument::fromJson(payload, &parseError);
     if (parseError.error != QJsonParseError::NoError || !document.isArray()) {
-        setError(error, QStringLiteral("lista de clientes Hyprland inválida"));
+        setError(error, QStringLiteral("invalid Hyprland clients list"));
         return {};
     }
     const QJsonArray clients = document.array();
     if (clients.size() > kMaxItems) {
-        setError(error, QStringLiteral("demasiados clientes Hyprland"));
+        setError(error, QStringLiteral("too many Hyprland clients"));
         return {};
     }
     QSet<QString> addresses;
     QList<WindowInfo> windows;
     for (const QJsonValue value : clients) {
         if (!value.isObject()) {
-            setError(error, QStringLiteral("cliente Hyprland inválido"));
+            setError(error, QStringLiteral("invalid Hyprland client"));
             return {};
         }
         const QJsonObject client = value.toObject();
         WindowInfo info;
-        // O endereço identifica a janela apenas nesta sessão; nunca é persistido como chave.
+        // The address identifies the window only in this session; never persisted as a key.
         if (!readText(client.value(QStringLiteral("address")), &info.id) ||
             !validAddress(info.id)) {
-            setError(error, QStringLiteral("endereço de janela Hyprland inválido"));
+            setError(error, QStringLiteral("invalid Hyprland window address"));
             return {};
         }
         if (addresses.contains(info.id)) {
-            setError(error, QStringLiteral("endereço de janela Hyprland duplicado"));
+            setError(error, QStringLiteral("duplicate Hyprland window address"));
             return {};
         }
         addresses.insert(info.id);
@@ -159,10 +159,10 @@ QList<WindowInfo> parseWindows(const QByteArray& payload, QString* error) {
         QString className;
         if (!readText(client.value(QStringLiteral("class")), &className) ||
             !readText(client.value(QStringLiteral("title")), &info.title)) {
-            setError(error, QStringLiteral("identidade de janela Hyprland inválida"));
+            setError(error, QStringLiteral("invalid Hyprland window identity"));
             return {};
         }
-        // Hyprland expõe apenas "class": não inventar instance nem desktopFileName.
+        // Hyprland exposes only "class": do not invent instance or desktopFileName.
         info.resourceClass = className;
         info.resourceName = className;
         info.appId = className;
@@ -170,35 +170,35 @@ QList<WindowInfo> parseWindows(const QByteArray& payload, QString* error) {
         const QJsonValue workspace = client.value(QStringLiteral("workspace"));
         if (!workspace.isObject() || !readInt(workspace.toObject().value(QStringLiteral("id")), 0,
                                               kMaxCoordinate, &info.desktop)) {
-            setError(error, QStringLiteral("workspace de janela Hyprland inválida"));
+            setError(error, QStringLiteral("invalid Hyprland window workspace"));
             return {};
         }
         if (!readText(client.value(QStringLiteral("monitorName")), &info.outputName)) {
-            setError(error, QStringLiteral("monitor de janela Hyprland inválido"));
+            setError(error, QStringLiteral("invalid Hyprland window monitor"));
             return {};
         }
         const QJsonValue mapped = client.value(QStringLiteral("mapped"));
         const QJsonValue hidden = client.value(QStringLiteral("hidden"));
         if (!mapped.isBool() || !hidden.isBool()) {
-            setError(error, QStringLiteral("estado de janela Hyprland inválido"));
+            setError(error, QStringLiteral("invalid Hyprland window state"));
             return {};
         }
         if (!readGeometry(client, &info.geometry)) {
-            setError(error, QStringLiteral("geometria de janela Hyprland inválida"));
+            setError(error, QStringLiteral("invalid Hyprland window geometry"));
             return {};
         }
         const QJsonValue monitor = client.value(QStringLiteral("monitor"));
         if (!monitor.isUndefined() && !monitor.isNull() &&
             !readInt(monitor, 0, kMaxCoordinate, &info.screen)) {
-            setError(error, QStringLiteral("índice de monitor Hyprland inválido"));
+            setError(error, QStringLiteral("invalid Hyprland monitor index"));
             return {};
         }
         const QJsonValue pid = client.value(QStringLiteral("pid"));
         if (!pid.isUndefined() && !pid.isNull() && !readInt(pid, 0, 100000000, &info.pid)) {
-            setError(error, QStringLiteral("PID de janela Hyprland inválido"));
+            setError(error, QStringLiteral("invalid Hyprland window PID"));
             return {};
         }
-        // Janelas não mapeadas/escondidas não são elegíveis para captura.
+        // Unmapped/hidden windows are not eligible for capture.
         info.normalWindow = mapped.toBool() && !hidden.toBool();
         info.transient = !info.normalWindow;
         windows.append(info);
@@ -210,46 +210,46 @@ QList<DisplayInfo> parseDisplays(const QByteArray& payload, QString* error) {
     QJsonParseError parseError;
     const QJsonDocument document = QJsonDocument::fromJson(payload, &parseError);
     if (parseError.error != QJsonParseError::NoError || !document.isArray()) {
-        setError(error, QStringLiteral("inventário de monitores Hyprland inválido"));
+        setError(error, QStringLiteral("invalid Hyprland monitors inventory"));
         return {};
     }
     const QJsonArray monitors = document.array();
     if (monitors.size() > kMaxItems) {
-        setError(error, QStringLiteral("demasiados monitores Hyprland"));
+        setError(error, QStringLiteral("too many Hyprland monitors"));
         return {};
     }
     QSet<QString> names;
     QList<DisplayInfo> displays;
     for (const QJsonValue value : monitors) {
         if (!value.isObject()) {
-            setError(error, QStringLiteral("monitor Hyprland inválido"));
+            setError(error, QStringLiteral("invalid Hyprland monitor"));
             return {};
         }
         const QJsonObject monitor = value.toObject();
         DisplayInfo display;
         if (!readText(monitor.value(QStringLiteral("name")), &display.name)) {
-            setError(error, QStringLiteral("nome de monitor Hyprland inválido"));
+            setError(error, QStringLiteral("invalid Hyprland monitor name"));
             return {};
         }
         if (names.contains(display.name)) {
-            setError(error, QStringLiteral("nome de monitor Hyprland duplicado"));
+            setError(error, QStringLiteral("duplicate Hyprland monitor name"));
             return {};
         }
         names.insert(display.name);
-        // Sem prova de identidade do monitor, serial fica vazio.
+        // Without proof of monitor identity, serial stays empty.
         if (!readInt(monitor.value(QStringLiteral("width")), 1, kMaxCoordinate, &display.width) ||
             !readInt(monitor.value(QStringLiteral("height")), 1, kMaxCoordinate, &display.height)) {
-            setError(error, QStringLiteral("dimensões de monitor Hyprland inválidas"));
+            setError(error, QStringLiteral("invalid Hyprland monitor dimensions"));
             return {};
         }
         const QJsonValue scale = monitor.value(QStringLiteral("scale"));
         if (!scale.isDouble()) {
-            setError(error, QStringLiteral("escala de monitor Hyprland inválida"));
+            setError(error, QStringLiteral("invalid Hyprland monitor scale"));
             return {};
         }
         display.scale = scale.toDouble();
         if (!std::isfinite(display.scale) || display.scale <= 0.0 || display.scale > 100.0) {
-            setError(error, QStringLiteral("escala de monitor Hyprland inválida"));
+            setError(error, QStringLiteral("invalid Hyprland monitor scale"));
             return {};
         }
         displays.append(display);
@@ -261,7 +261,7 @@ std::optional<std::array<int, 3>> parseVersion(const QByteArray& payload, QStrin
     QJsonParseError parseError;
     const QJsonDocument document = QJsonDocument::fromJson(payload, &parseError);
     if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
-        setError(error, QStringLiteral("versão Hyprland ilegível"));
+        setError(error, QStringLiteral("unreadable Hyprland version"));
         return std::nullopt;
     }
     const QJsonObject object = document.object();
@@ -270,13 +270,13 @@ std::optional<std::array<int, 3>> parseVersion(const QByteArray& payload, QStrin
     int patch = 0;
     if (!readInt(object.value(QStringLiteral("major")), 0, kMaxVersionPart, &major) ||
         !readInt(object.value(QStringLiteral("minor")), 0, kMaxVersionPart, &minor)) {
-        setError(error, QStringLiteral("versão Hyprland ilegível"));
+        setError(error, QStringLiteral("unreadable Hyprland version"));
         return std::nullopt;
     }
     const QJsonValue patchValue = object.value(QStringLiteral("patch"));
     if (!patchValue.isUndefined() && !patchValue.isNull() &&
         !readInt(patchValue, 0, kMaxVersionPart, &patch)) {
-        setError(error, QStringLiteral("versão Hyprland ilegível"));
+        setError(error, QStringLiteral("unreadable Hyprland version"));
         return std::nullopt;
     }
     return std::array<int, 3>{major, minor, patch};
@@ -287,28 +287,28 @@ bool countWorkspaces(const QByteArray& payload, QList<DisplayInfo>& displays, QS
     QJsonParseError parseError;
     const QJsonDocument document = QJsonDocument::fromJson(payload, &parseError);
     if (parseError.error != QJsonParseError::NoError || !document.isArray()) {
-        setError(error, QStringLiteral("lista de workspaces Hyprland inválida"));
+        setError(error, QStringLiteral("invalid Hyprland workspaces list"));
         return false;
     }
     const QJsonArray workspaces = document.array();
     if (workspaces.size() > kMaxItems) {
-        setError(error, QStringLiteral("demasiadas workspaces Hyprland"));
+        setError(error, QStringLiteral("too many Hyprland workspaces"));
         return false;
     }
     QSet<int> ids;
     for (const QJsonValue value : workspaces) {
         if (!value.isObject()) {
-            setError(error, QStringLiteral("workspace Hyprland inválida"));
+            setError(error, QStringLiteral("invalid Hyprland workspace"));
             return false;
         }
         const QJsonObject workspace = value.toObject();
         int id = -1;
         if (!readInt(workspace.value(QStringLiteral("id")), 0, kMaxCoordinate, &id)) {
-            setError(error, QStringLiteral("id de workspace Hyprland inválido"));
+            setError(error, QStringLiteral("invalid Hyprland workspace id"));
             return false;
         }
         if (ids.contains(id)) {
-            setError(error, QStringLiteral("id de workspace Hyprland duplicado"));
+            setError(error, QStringLiteral("duplicate Hyprland workspace id"));
             return false;
         }
         ids.insert(id);
@@ -316,7 +316,7 @@ bool countWorkspaces(const QByteArray& payload, QList<DisplayInfo>& displays, QS
         QString output;
         if (!readText(workspace.value(QStringLiteral("name")), &name) ||
             !readText(workspace.value(QStringLiteral("monitor")), &output)) {
-            setError(error, QStringLiteral("workspace Hyprland inválida"));
+            setError(error, QStringLiteral("invalid Hyprland workspace"));
             return false;
         }
         bool known = false;
@@ -327,7 +327,7 @@ bool countWorkspaces(const QByteArray& payload, QList<DisplayInfo>& displays, QS
             }
         }
         if (!known) {
-            setError(error, QStringLiteral("workspace Hyprland sem monitor conhecido"));
+            setError(error, QStringLiteral("Hyprland workspace has no known monitor"));
             return false;
         }
         if (workspaceNames != nullptr) {
@@ -342,7 +342,7 @@ bool countWorkspaces(const QByteArray& payload, QList<DisplayInfo>& displays, QS
 
 bool HyprlandBackend::validInstanceSignature(const QString& signature) {
     if (signature.isEmpty() || signature.size() > 128 || signature.contains(QChar(0)) ||
-        signature.contains(QStringLiteral(".."))) { // '.' é permitido, mas '..' traversa o caminho.
+        signature.contains(QStringLiteral(".."))) { // '.' is allowed, but '..' traverses the path.
         return false;
     }
     for (const QChar ch : signature) {
@@ -370,11 +370,11 @@ HyprlandBackend::HyprlandBackend(QObject* parent) : QObject(parent) {
     m_timeout = new QTimer(this);
     m_timeout->setSingleShot(true);
     connect(m_timeout, &QTimer::timeout, this,
-            [this] { failAll(QStringLiteral("Hyprland IPC: tempo limite")); });
+            [this] { failAll(QStringLiteral("Hyprland IPC: timeout")); });
 }
 
 HyprlandBackend::~HyprlandBackend() {
-    cancelAll(QStringLiteral("Hyprland IPC: backend destruído"));
+    cancelAll(QStringLiteral("Hyprland IPC: backend destroyed"));
 }
 
 QString HyprlandBackend::backendId() const {
@@ -398,7 +398,7 @@ void HyprlandBackend::closeSocket() {
     if (socket == nullptr) {
         return;
     }
-    // abort() pode emitir sinais síncronos: desligá-los antes evita reentrada em failAll().
+    // abort() may emit synchronous signals: disconnect them first to avoid re-entering failAll().
     m_socket = nullptr;
     disconnect(socket, nullptr, this, nullptr);
     socket->abort();
@@ -436,7 +436,7 @@ void HyprlandBackend::complete() {
     Request current = std::move(*m_current);
     m_current.reset();
     m_timeout->stop();
-    // O payload pode ser a própria m_buffer: move antes de limpar para não o esvaziar.
+    // The payload may be m_buffer itself: move before clearing so it is not emptied.
     QByteArray response = std::move(m_buffer);
     m_buffer.clear();
     closeSocket();
@@ -450,7 +450,7 @@ void HyprlandBackend::readResponse() {
     }
     const QByteArray chunk = m_socket->readAll();
     if (m_buffer.size() + chunk.size() > kMaxPayloadBytes) {
-        failAll(QStringLiteral("Hyprland IPC: resposta demasiado grande"));
+        failAll(QStringLiteral("Hyprland IPC: response too large"));
         return;
     }
     m_buffer.append(chunk);
@@ -461,10 +461,10 @@ void HyprlandBackend::finishResponse() {
         return;
     }
     if (m_buffer.isEmpty()) {
-        failAll(QStringLiteral("Hyprland IPC: ligação fechada sem resposta"));
+        failAll(QStringLiteral("Hyprland IPC: connection closed without response"));
         return;
     }
-    // hyprctl trata qualquer resposta que começa por "error:" como falha.
+    // hyprctl treats any response starting with "error:" as a failure.
     if (m_buffer.startsWith("error:")) {
         const QByteArray detail = m_buffer.mid(6).trimmed();
         failAll(QStringLiteral("Hyprland IPC: %1")
@@ -483,7 +483,7 @@ void HyprlandBackend::writeRequest() {
         return;
     }
     if (m_socket->write(m_current->command) != m_current->command.size() || !m_socket->flush()) {
-        failAll(QStringLiteral("Hyprland IPC: falha ao escrever pedido"));
+        failAll(QStringLiteral("Hyprland IPC: failed to write request"));
         return;
     }
     m_timeout->start(kTimeoutMs);
@@ -500,7 +500,7 @@ void HyprlandBackend::openSocket() {
                 if (error == QLocalSocket::PeerClosedError) {
                     return; // fim de fluxo normal: tratado em disconnected()
                 }
-                // A ligação pode falhar antes de connected(): m_current ainda está vazio.
+                // The connection may fail before connected(): m_current is still empty.
                 if (m_current.has_value() || !m_queue.isEmpty()) {
                     failAll(QStringLiteral("Hyprland IPC: %1").arg(m_socket->errorString()));
                 }
@@ -520,7 +520,7 @@ void HyprlandBackend::pump() {
         return;
     }
     if (m_socketPath.isEmpty()) {
-        failAll(QStringLiteral("Hyprland IPC: socket inválido ou ausente"));
+        failAll(QStringLiteral("Hyprland IPC: socket invalid ou ausente"));
         return;
     }
     if (m_socket == nullptr || m_socket->state() != QLocalSocket::ConnectedState) {
@@ -536,7 +536,7 @@ void HyprlandBackend::request(QByteArray command, ResponseCallback callback) {
 }
 
 bool HyprlandBackend::supportsDispatch() const {
-    // Política documentada e conservadora: >= 0.57, sem afirmar a primeira versão real.
+    // Documented and conservative policy: >= 0.57, without claiming the first real version.
     const int major = m_versionNumbers[0];
     const int minor = m_versionNumbers[1];
     return major > 0 || (major == 0 && minor >= kMinDispatchMinor);
@@ -548,14 +548,14 @@ void HyprlandBackend::dispatch(const QByteArray& payload, DispatchCallback callb
     }
     if (!supportsDispatch()) {
         callback(CapabilityStatus::Unsupported,
-                 QStringLiteral("Hyprland IPC: dispatch exige versão >= 0.57"));
+                 QStringLiteral("Hyprland IPC: dispatch requires version >= 0.57"));
         return;
     }
-    // Caminho interno: só aceita a forma do builder, nunca Lua ou dispatcher arbitrário.
+    // Internal path: accepts only the builder form, never Lua or an arbitrary dispatcher.
     if (payload.isEmpty() || !payload.startsWith(kDispatchPrefix) || payload.contains(';') ||
         payload.contains('\n') || payload.contains('\r')) {
         callback(CapabilityStatus::Failed,
-                 QStringLiteral("Hyprland IPC: comando de dispatch inválido"));
+                 QStringLiteral("Hyprland IPC: invalid dispatch command"));
         return;
     }
     request(payload, [this, callback = std::move(callback)](bool ok, const QByteArray& response) {
@@ -574,8 +574,8 @@ void HyprlandBackend::dispatch(const QByteArray& payload, DispatchCallback callb
         callback(
             CapabilityStatus::Failed,
             detail.isEmpty()
-                ? QStringLiteral("Hyprland IPC: resposta de dispatch vazia")
-                : QStringLiteral("Hyprland IPC: resposta de dispatch inesperada: %1").arg(detail));
+                ? QStringLiteral("Hyprland IPC: empty dispatch response")
+                : QStringLiteral("Hyprland IPC: unexpected dispatch response: %1").arg(detail));
     });
 }
 
@@ -586,7 +586,7 @@ void HyprlandBackend::initialize(std::function<void(CapabilityStatus)> callback)
     m_lastError.clear();
     m_socketPath = socketPath();
     if (m_socketPath.isEmpty()) {
-        failAll(QStringLiteral("HYPRLAND_INSTANCE_SIGNATURE/XDG_RUNTIME_DIR ausente ou inválido"));
+        failAll(QStringLiteral("HYPRLAND_INSTANCE_SIGNATURE/XDG_RUNTIME_DIR missing or invalid"));
         callback(CapabilityStatus::Unavailable);
         return;
     }
@@ -619,7 +619,7 @@ void HyprlandBackend::initialize(std::function<void(CapabilityStatus)> callback)
 void HyprlandBackend::listWindows(std::function<void(BackendResult)> callback) {
     if (!m_capabilities.contains(Capability::EnumerateWindows)) {
         callback({CapabilityStatus::Unavailable,
-                  QStringLiteral("backend Hyprland não inicializado"),
+                  QStringLiteral("Hyprland backend not initialized"),
                   {}});
         return;
     }
@@ -627,7 +627,7 @@ void HyprlandBackend::listWindows(std::function<void(BackendResult)> callback) {
             [callback = std::move(callback)](bool ok, const QByteArray& payload) {
                 if (!ok) {
                     callback({CapabilityStatus::Failed,
-                              QStringLiteral("Hyprland IPC: não foi possível ler clientes"),
+                              QStringLiteral("Hyprland IPC: could not ler clientes"),
                               {}});
                     return;
                 }
@@ -644,7 +644,7 @@ void HyprlandBackend::listWindows(std::function<void(BackendResult)> callback) {
 void HyprlandBackend::listDisplays(std::function<void(BackendResult)> callback) {
     if (!m_capabilities.contains(Capability::IdentifyDisplays)) {
         callback({CapabilityStatus::Unavailable,
-                  QStringLiteral("backend Hyprland não inicializado"),
+                  QStringLiteral("Hyprland backend not initialized"),
                   {}});
         return;
     }
@@ -652,7 +652,7 @@ void HyprlandBackend::listDisplays(std::function<void(BackendResult)> callback) 
                                                  bool ok, const QByteArray& payload) {
         if (!ok) {
             callback({CapabilityStatus::Failed,
-                      QStringLiteral("Hyprland IPC: não foi possível ler monitores"),
+                      QStringLiteral("Hyprland IPC: could not ler monitores"),
                       {}});
             return;
         }
@@ -662,13 +662,13 @@ void HyprlandBackend::listDisplays(std::function<void(BackendResult)> callback) 
             callback({CapabilityStatus::Failed, error, {}});
             return;
         }
-        // Um pedido de cada vez: as workspaces só são pedidas depois dos monitores.
+        // One request at a time: workspaces are only requested after monitors.
         request(QByteArrayLiteral("j/workspaces"),
                 [callback = std::move(callback), displays](bool workspacesOk,
                                                            const QByteArray& workspaces) mutable {
                     if (!workspacesOk) {
                         callback({CapabilityStatus::Failed,
-                                  QStringLiteral("Hyprland IPC: não foi possível ler workspaces"),
+                                  QStringLiteral("Hyprland IPC: could not ler workspaces"),
                                   {}});
                         return;
                     }
@@ -710,10 +710,10 @@ void HyprlandBackend::captureLayout(std::function<void(BackendResult)> callback)
                     std::move(callback));
         return;
     }
-    // Mesmo com o seam de teste, a captura exige a versão documentada (>= 0.57).
+    // Even with the test seam, capture requires the documented version (>= 0.57).
     if (!supportsDispatch()) {
         callback({CapabilityStatus::Unsupported,
-                  QStringLiteral("Hyprland IPC: captura POC exige versão >= 0.57"),
+                  QStringLiteral("Hyprland IPC: POC capture requires version >= 0.57"),
                   {}});
         return;
     }
@@ -732,7 +732,7 @@ void HyprlandBackend::captureValidated(std::function<void(BackendResult)> callba
                 continue;
             }
             WindowInfo mapped = window;
-            // PID e índice de monitor são dados de sessão: não são identidade persistível.
+            // PID and monitor index are session data: not persistent identity.
             mapped.pid = -1;
             mapped.screen = -1;
             eligible.append(std::move(mapped));
@@ -759,7 +759,7 @@ void HyprlandBackend::restoreLayout(const WindowLayout& layout,
     }
     if (!supportsDispatch()) {
         callback({CapabilityStatus::Unsupported,
-                  QStringLiteral("Hyprland IPC: restauro POC exige versão >= 0.57"),
+                  QStringLiteral("Hyprland IPC: POC restore requires version >= 0.57"),
                   {}});
         return;
     }
@@ -770,12 +770,12 @@ void HyprlandBackend::restoreValidated(const WindowLayout& layout,
                                        std::function<void(BackendResult)> callback) {
     if (!m_capabilities.contains(Capability::EnumerateWindows)) {
         callback({CapabilityStatus::Unavailable,
-                  QStringLiteral("Hyprland IPC: backend não inicializado para restauro POC"),
+                  QStringLiteral("Hyprland IPC: backend not initialized for POC restore"),
                   {}});
         return;
     }
 
-    // C1: preflight completo antes do primeiro envio - inventário atual.
+    // C1: full preflight before the first send - current inventory.
     request(QByteArrayLiteral("j/clients"), [this, layout, callback = std::move(callback)](
                                                 bool clientsOk,
                                                 const QByteArray& clientsPayload) mutable {
@@ -861,7 +861,7 @@ void HyprlandBackend::restoreValidated(const WindowLayout& layout,
                 commands.reserve(layout.windows.size() * 4);
                 QSet<QString> targetedAddresses;
 
-                // C1: valida tudo e constrói todos os comandos antes do primeiro
+                // C1: validate everything and build all commands before the first
                 // envio. Qualquer falha => zero dispatch.
                 for (int i = 0; i < layout.windows.size(); ++i) {
                     const WindowRule& rule = layout.windows.at(i);
@@ -869,7 +869,7 @@ void HyprlandBackend::restoreValidated(const WindowLayout& layout,
                         callback(
                             {CapabilityStatus::Failed,
                              QStringLiteral("Hyprland IPC: preflight de restauro rejeitou regra "
-                                            "%1: janela não resolvida no inventário")
+                                            "%1: window not resolved in inventory")
                                  .arg(i),
                              {}});
                         return;
@@ -879,13 +879,13 @@ void HyprlandBackend::restoreValidated(const WindowLayout& layout,
                         callback(
                             {CapabilityStatus::Failed,
                              QStringLiteral("Hyprland IPC: preflight de restauro rejeitou regra "
-                                            "%1: janela resolvida %2 ausente do inventário")
+                                            "%1: resolved window %2 missing from inventory")
                                  .arg(i)
                                  .arg(rule.windowId),
                              {}});
                         return;
                     }
-                    const QString address = (*windowIt)->id; // endereço do inventário atual
+                    const QString address = (*windowIt)->id; // address from current inventory
                     if (targetedAddresses.contains(address)) {
                         callback(
                             {CapabilityStatus::Failed,
@@ -903,7 +903,7 @@ void HyprlandBackend::restoreValidated(const WindowLayout& layout,
                         callback(
                             {CapabilityStatus::Failed,
                              QStringLiteral("Hyprland IPC: preflight de restauro rejeitou regra "
-                                            "%1: monitor %2 ausente do inventário")
+                                            "%1: monitor %2 missing from inventory")
                                  .arg(i)
                                  .arg(rule.selector.outputName),
                              {}});
@@ -915,7 +915,7 @@ void HyprlandBackend::restoreValidated(const WindowLayout& layout,
                         if (!knownWorkspaces.contains(workspace)) {
                             callback({CapabilityStatus::Failed,
                                       QStringLiteral("Hyprland IPC: preflight de restauro rejeitou "
-                                                     "regra %1: workspace %2 ausente do inventário")
+                                                     "rule %1: workspace %2 missing from inventory")
                                           .arg(i)
                                           .arg(workspace),
                                       {}});
@@ -930,7 +930,7 @@ void HyprlandBackend::restoreValidated(const WindowLayout& layout,
                         callback(
                             {CapabilityStatus::Failed,
                              QStringLiteral("Hyprland IPC: preflight de restauro rejeitou regra "
-                                            "%1: geometria/comando inválido (%2)")
+                                            "%1: invalid geometry/command (%2)")
                                  .arg(i)
                                  .arg(commandError),
                              {}});
@@ -945,7 +945,7 @@ void HyprlandBackend::restoreValidated(const WindowLayout& layout,
                         callback(
                             {CapabilityStatus::Failed,
                              QStringLiteral("Hyprland IPC: preflight de restauro rejeitou regra "
-                                            "%1: geometria/comando inválido (%2)")
+                                            "%1: invalid geometry/command (%2)")
                                  .arg(i)
                                  .arg(commandError),
                              {}});
@@ -960,7 +960,7 @@ void HyprlandBackend::restoreValidated(const WindowLayout& layout,
                         if (!monitorCmd.has_value()) {
                             callback({CapabilityStatus::Failed,
                                       QStringLiteral("Hyprland IPC: preflight de restauro rejeitou "
-                                                     "regra %1: monitor inválido (%2)")
+                                                     "regra %1: monitor invalid (%2)")
                                           .arg(i)
                                           .arg(commandError),
                                       {}});
@@ -978,7 +978,7 @@ void HyprlandBackend::restoreValidated(const WindowLayout& layout,
                         if (!workspaceCmd.has_value()) {
                             callback({CapabilityStatus::Failed,
                                       QStringLiteral("Hyprland IPC: preflight de restauro rejeitou "
-                                                     "regra %1: workspace inválida (%2)")
+                                                     "regra %1: workspace invalid (%2)")
                                           .arg(i)
                                           .arg(commandError),
                                       {}});
@@ -995,7 +995,7 @@ void HyprlandBackend::restoreValidated(const WindowLayout& layout,
                     return;
                 }
 
-                // C1: execução sequencial após preflight completo. Falha após
+                // C1: sequential execution after full preflight. Failed after
                 // primeiro envio => parar, reportar parcial, sem rollback.
                 auto completed = std::make_shared<int>(0);
                 auto commandsPtr = std::make_shared<QList<PlannedCommand>>(std::move(commands));
@@ -1012,13 +1012,13 @@ void HyprlandBackend::restoreValidated(const WindowLayout& layout,
                         if (status != CapabilityStatus::Supported) {
                             callback({CapabilityStatus::Failed,
                                       QStringLiteral("Hyprland IPC: restauro POC falha parcial, "
-                                                     "sem rollback: %1 de %2 comandos concluídos; "
+                                                     "no rollback: %1 of %2 commands completed; "
                                                      "falhou %3 (%4): %5")
                                           .arg(*completed)
                                           .arg(commandsPtr->size())
                                           .arg(index + 1)
                                           .arg(planned.description)
-                                          .arg(error.isEmpty() ? QStringLiteral("erro desconhecido")
+                                          .arg(error.isEmpty() ? QStringLiteral("unknown error")
                                                                : error),
                                       {}});
                             return;

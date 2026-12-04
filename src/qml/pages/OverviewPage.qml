@@ -6,7 +6,7 @@ import org.linuxcontext.app
 
 Kirigami.Page {
     id: root
-    title: i18n("Visão geral")
+    title: i18n("Overview")
 
     property string workspaceId: ""
 
@@ -22,13 +22,13 @@ Kirigami.Page {
         case "supported":
             return i18n("Backend %1 pronto", activationService.backendId)
         case "unavailable":
-            return i18n("Backend indisponível")
+            return i18n("Backend unavailable")
         case "unsupported":
-            return i18n("Backend não suportado")
+            return i18n("Backend not supported")
         case "permission-required":
-            return i18n("Permissão necessária")
+            return i18n("Permission required")
         default:
-            return i18n("Falha no backend")
+            return i18n("Backend failure")
         }
     }
 
@@ -44,7 +44,7 @@ Kirigami.Page {
 
         Controls.Label {
             Layout.fillWidth: true
-            text: i18n("Cria contextos para actividades, projectos e rotinas diferentes.")
+            text: i18n("Cria contexts para actividades, projectos e rotinas diferentes.")
             color: AppTheme.textSecondary
             wrapMode: Text.WordWrap
             Accessible.name: text
@@ -59,7 +59,7 @@ Kirigami.Page {
 
                 SectionHeader {
                     Layout.fillWidth: true
-                    title: i18n("Acesso rápido")
+                    title: i18n("Quick access")
                 }
 
                 Flow {
@@ -69,7 +69,7 @@ Kirigami.Page {
 
                     Controls.Button {
                         width: Kirigami.Units.gridUnit * 11
-                        text: i18n("Os teus contextos")
+                        text: i18n("Os teus contexts")
                         icon.name: "folder"
                         activeFocusOnTab: true
                         onClicked: root.openContexts()
@@ -78,7 +78,7 @@ Kirigami.Page {
 
                     Controls.Button {
                         width: Kirigami.Units.gridUnit * 11
-                        text: i18n("Acções do contexto")
+                        text: i18n("Context actions")
                         icon.name: "view-list-details"
                         activeFocusOnTab: true
                         onClicked: root.openSection("launch", root.workspaceId)
@@ -87,7 +87,7 @@ Kirigami.Page {
 
                     Controls.Button {
                         width: Kirigami.Units.gridUnit * 11
-                        text: i18n("Disposição de janelas")
+                        text: i18n("Window layout")
                         icon.name: "window-new"
                         activeFocusOnTab: true
                         onClicked: root.openSection("layout", root.workspaceId)
@@ -96,7 +96,7 @@ Kirigami.Page {
 
                     Controls.Button {
                         width: Kirigami.Units.gridUnit * 11
-                        text: i18n("Automatizações")
+                        text: i18n("Automations")
                         icon.name: "system-run"
                         activeFocusOnTab: true
                         onClicked: root.openSection("automations", root.workspaceId)
@@ -114,7 +114,7 @@ Kirigami.Page {
 
                     Controls.Button {
                         width: Kirigami.Units.gridUnit * 11
-                        text: i18n("Preferências")
+                        text: i18n("Preferences")
                         icon.name: "configure"
                         activeFocusOnTab: true
                         onClicked: root.openSection("preferences", "")
@@ -126,8 +126,8 @@ Kirigami.Page {
 
         SectionHeader {
             Layout.fillWidth: true
-            title: i18n("Favoritos")
-            description: i18n("Mostra favoritos visíveis; inclui arquivados em Contextos.")
+            title: i18n("Favorites")
+            description: i18n("Shows visible favorites; includes archived ones in Contexts.")
 
             Controls.ToolButton {
                 text: i18n("Ver todos")
@@ -159,7 +159,7 @@ Kirigami.Page {
                         objectName: "overviewFavoriteCard"
                         Layout.fillWidth: true
                         interactive: true
-                        Accessible.name: i18n("Contexto favorito %1", modelData.name)
+                        Accessible.name: i18n("Context favorito %1", modelData.name)
                         onClicked: root.openContext(modelData.workspaceId)
 
                         RowLayout {
@@ -170,7 +170,7 @@ Kirigami.Page {
                                 source: modelData.iconName.length > 0 ? modelData.iconName : "folder"
                                 Layout.preferredWidth: Kirigami.Units.iconSizes.medium
                                 Layout.preferredHeight: Kirigami.Units.iconSizes.medium
-                                Accessible.name: i18n("Ícone do contexto")
+                                Accessible.name: i18n("Icon do context")
                             }
 
                             Controls.Label {
@@ -191,9 +191,9 @@ Kirigami.Page {
             Layout.fillWidth: true
             visible: workspaceModel.errorMessage.length === 0 && workspaceModel.totalCount > 0
                      && workspaceModel.favoriteWorkspaces.length === 0
-            title: i18n("Ainda não tens favoritos visíveis")
-            message: i18n("Marca um contexto como favorito ou activa Arquivados em Contextos.")
-            actionText: i18n("Ver contextos")
+            title: i18n("You don't have visible favorites yet")
+            message: i18n("Marca um context como favorito ou activa Archiveds em Contexts.")
+            actionText: i18n("Ver contexts")
             onActionTriggered: root.openContexts()
         }
 
@@ -201,8 +201,8 @@ Kirigami.Page {
             objectName: "overviewNoContextsState"
             Layout.fillWidth: true
             visible: workspaceModel.errorMessage.length === 0 && workspaceModel.totalCount === 0
-            title: i18n("Ainda não existem contextos")
-            message: i18n("Cria o primeiro contexto para começares a organizar o teu trabalho.")
+            title: i18n("No contexts yet")
+            message: i18n("Create your first context to start organizing your work.")
             actionText: i18n("Ver todos")
             onActionTriggered: root.openContexts()
         }
@@ -212,9 +212,9 @@ Kirigami.Page {
             Layout.fillWidth: true
             visible: workspaceModel.errorMessage.length > 0
             mode: "error"
-            title: i18n("Não foi possível apresentar os contextos")
+            title: i18n("Could not display contexts")
             message: workspaceModel.errorMessage
-            actionText: i18n("Abrir contextos")
+            actionText: i18n("Open contexts")
             onActionTriggered: root.openContexts()
         }
 

@@ -88,7 +88,7 @@ WindowInfo richWindow() {
     WindowInfo window;
     window.id = QStringLiteral("{window-1}");
     window.appId = QStringLiteral("org.kde.dolphin");
-    window.title = QStringLiteral("Ficheiros");
+    window.title = QStringLiteral("Files");
     window.desktopFileName = QStringLiteral("org.kde.dolphin.desktop");
     window.resourceClass = QStringLiteral("dolphin");
     window.resourceName = QStringLiteral("dolphin");
@@ -291,7 +291,7 @@ void WindowProtocolTest::resultRoundTrip() {
     WindowInfo window;
     window.id = QStringLiteral("{window-1}");
     window.appId = QStringLiteral("org.kde.dolphin");
-    window.title = QStringLiteral("Ficheiros");
+    window.title = QStringLiteral("Files");
     window.geometry = QRect(12, 34, 560, 789);
     window.desktop = 1;
     window.screen = 0;
@@ -299,7 +299,7 @@ void WindowProtocolTest::resultRoundTrip() {
     Result result;
     result.id = QStringLiteral("req-2");
     result.status = CapabilityStatus::PermissionRequired;
-    result.message = QStringLiteral("pedir permissão");
+    result.message = QStringLiteral("ask permission");
     result.windows = {window};
     result.missingWindows = {QStringLiteral("{window-2}")};
     result.immutableWindows = {QStringLiteral("{window-3}")};
@@ -506,7 +506,7 @@ void WindowProtocolTest::scriptInstallsWithoutRoot() {
     QVERIFY(source.contains("transient"));
     QVERIFY(source.contains("pid"));
     QVERIFY(source.contains("unavailable"));
-    QVERIFY(source.contains("unavailableMonitors"));
+    QVERIFY(source.contains("unavailableDisplays"));
 
     qputenv("XDG_DATA_HOME", oldDataHome);
 }
@@ -524,7 +524,7 @@ void WindowProtocolTest::outgoingCommandsAreValidated() {
     });
     QVERIFY(done);
     QCOMPARE(result.status, CapabilityStatus::Failed);
-    QVERIFY(result.message.contains(QStringLiteral("comando inválido")));
+    QVERIFY(result.message.contains(QStringLiteral("invalid command")));
     QVERIFY(result.message.contains(QStringLiteral("geometry")));
     QCOMPARE(protocol.pendingCount(), 0);
     QVERIFY(protocol.nextCommand().isEmpty());
@@ -662,7 +662,7 @@ void WindowProtocolTest::scriptInstallRefusesSymlink() {
     QVERIFY(QFile::link(sentinel, linkPath));
     error.clear();
     QVERIFY(!backend.installScript(&error));
-    QVERIFY(error.contains(QStringLiteral("ligação")));
+    QVERIFY(error.contains(QStringLiteral("symbolic link")));
     QVERIFY(protectedFile.open(QIODevice::ReadOnly));
     QCOMPARE(protectedFile.readAll(), QByteArray("keep"));
 
@@ -979,7 +979,7 @@ void WindowProtocolTest::oversizedPushPayloadsAreRejected() {
     adaptor.PushState(QStringLiteral("event-1"), paddedJson(event, kMaxPayloadBytes + 1));
     QCOMPARE(events.size(), 0);
 
-    // Limite exacto: o payload ainda é aceite e processado.
+    // Exact limit: the payload is still accepted and processed.
     adaptor.PushResult(QStringLiteral("req-1"), paddedJson(response, kMaxPayloadBytes));
     QVERIFY(completed);
     QCOMPARE(result.status, CapabilityStatus::Supported);
@@ -992,10 +992,10 @@ void WindowProtocolTest::oversizedPushPayloadsAreRejected() {
 void WindowProtocolTest::dbusPushFromOwnUidIsAccepted() {
     auto bus = QDBusConnection::sessionBus();
     if (!bus.isConnected()) {
-        QSKIP("session bus indisponível");
+        QSKIP("session bus unavailable");
     }
 
-    // Elementos D-Bus não podem começar por dígito: prefixar o UUID com letra.
+    // D-Bus elements cannot start with a digit: prefix the UUID with a letter.
     const QString suffix = QUuid::createUuid().toString(QUuid::WithoutBraces);
     const QString service = QStringLiteral("org.linuxcontext.test.Agent.a") + suffix;
     const QString path = QStringLiteral("/linuxcontext/test");
@@ -1042,7 +1042,7 @@ void WindowProtocolTest::peerUidIsComparedWithProcessUid() {
 void WindowProtocolTest::nextCommandChecksPeerUid() {
     auto bus = QDBusConnection::sessionBus();
     if (!bus.isConnected()) {
-        QSKIP("session bus indisponível");
+        QSKIP("session bus unavailable");
     }
 
     const QString suffix = QUuid::createUuid().toString(QUuid::WithoutBraces);
@@ -1063,7 +1063,7 @@ void WindowProtocolTest::nextCommandChecksPeerUid() {
     QCOMPARE(reply.type(), QDBusMessage::ErrorMessage);
     QCOMPARE(reply.errorName(), QStringLiteral("org.freedesktop.DBus.Error.AccessDenied"));
 
-    // Directo em processo: sem contexto D-Bus, a fila é consumida normalmente.
+    // Direct in-process: without D-Bus context, the queue is consumed normally.
     KWinAgentAdaptor direct(&protocol, nullptr);
     QVERIFY(!direct.NextCommand().isEmpty());
     QVERIFY(direct.NextCommand().isEmpty());
@@ -1159,7 +1159,7 @@ void WindowProtocolTest::unavailableMonitorIsNeverSuccess() {
     protocol.handleMessage(response);
     QVERIFY(done);
     QCOMPARE(received.status, CapabilityStatus::Unavailable);
-    QVERIFY(received.message.contains(QStringLiteral("monitor alvo não existe")));
+    QVERIFY(received.message.contains(QStringLiteral("target monitor does not exist")));
     QVERIFY(received.message.contains(QStringLiteral("serial-2")));
     QCOMPARE(protocol.pendingCount(), 0);
 }
@@ -1174,21 +1174,21 @@ void WindowProtocolTest::allUnavailableMonitorsAreReported() {
     QCOMPARE(backend.status, CapabilityStatus::Unavailable);
     QVERIFY2(backend.message.contains(QStringLiteral("serial-1")), qPrintable(backend.message));
     QVERIFY2(backend.message.contains(QStringLiteral("HDMI-2")), qPrintable(backend.message));
-    QCOMPARE(backend.message.count(QStringLiteral("monitor alvo não existe")), 1);
+    QCOMPARE(backend.message.count(QStringLiteral("target monitor does not exist")), 1);
 
-    // Um monitor já nomeado na mensagem não é duplicado, mas o segundo continua visível.
+    // A monitor already named in the message is not duplicated, but the second remains visible.
     result.message = QStringLiteral("serial-1 desligado");
     backend = toBackendResult(result);
     QCOMPARE(backend.status, CapabilityStatus::Unavailable);
     QCOMPARE(backend.message.count(QStringLiteral("serial-1")), 1);
     QVERIFY2(backend.message.contains(QStringLiteral("HDMI-2")), qPrintable(backend.message));
-    QCOMPARE(backend.message.count(QStringLiteral("monitor alvo não existe")), 1);
+    QCOMPARE(backend.message.count(QStringLiteral("target monitor does not exist")), 1);
 }
 
 void WindowProtocolTest::unloadUsesLoadedScriptPath() {
     auto bus = QDBusConnection::sessionBus();
     if (!bus.isConnected()) {
-        QSKIP("session bus indisponível");
+        QSKIP("session bus unavailable");
     }
 
     const QString suffix = QUuid::createUuid().toString(QUuid::WithoutBraces);
@@ -1319,7 +1319,7 @@ void WindowProtocolTest::displayPayloadsAreValidated() {
     }
     QVERIFY(!resultFromJson(withDisplays(tooMany), &error));
 
-    // Scripts anteriores ao inventário não enviam o campo; nenhum ecrã é inventado.
+    // Scripts older than inventory do not send the field; no screen is invented.
     QJsonObject oldResponse = response;
     oldResponse.remove(QStringLiteral("displays"));
     const std::optional<Result> old = resultFromJson(oldResponse, &error);
@@ -1412,7 +1412,7 @@ void WindowProtocolTest::staleScriptNeverInventsDisplays() {
     stale.id = command.id;
     stale.status = CapabilityStatus::Unsupported;
     stale.message = QStringLiteral("unknown command");
-    stale.displays = {sampleDisplay()}; // resposta incoerente não é promovida a inventário
+    stale.displays = {sampleDisplay()}; // inconsistent response is not promoted to inventory
     protocol.handleMessage(toJson(stale));
 
     QVERIFY(done);
@@ -1489,15 +1489,15 @@ void WindowProtocolTest::liveListDisplaysReturnsNonInventedInventory() {
         QVERIFY(display.height > 0);
         QVERIFY(display.scale > 0);
         QVERIFY(display.desktopCount > 0);
-        QVERIFY2(!names.contains(display.name), "nome de ecrã inventado ou duplicado");
+        QVERIFY2(!names.contains(display.name), "invented or duplicated screen name");
         names.insert(display.name);
         if (!display.serialNumber.isEmpty()) {
-            QVERIFY2(!serials.contains(display.serialNumber), "serial de ecrã duplicado");
+            QVERIFY2(!serials.contains(display.serialNumber), "duplicated screen serial");
             serials.insert(display.serialNumber);
         }
     }
 
-    // Inventário cruzado com as saídas que o compositor atribui às janelas; só leitura.
+    // Inventory cross-checked with outputs the compositor assigns to windows; read-only.
     bool windowsListed = false;
     BackendResult windows;
     backend.listWindows([&windowsListed, &windows](BackendResult value) {
@@ -1509,12 +1509,12 @@ void WindowProtocolTest::liveListDisplaysReturnsNonInventedInventory() {
     for (const WindowInfo& window : windows.windows) {
         if (!window.outputName.isEmpty()) {
             QVERIFY2(names.contains(window.outputName),
-                     qPrintable(QStringLiteral("ecrã %1 da janela %2 ausente do inventário")
+                     qPrintable(QStringLiteral("screen %1 of window %2 missing from inventory")
                                     .arg(window.outputName, window.id)));
         }
         if (!window.outputSerial.isEmpty() && !serials.isEmpty()) {
             QVERIFY2(serials.contains(window.outputSerial),
-                     qPrintable(QStringLiteral("serial %1 da janela %2 ausente do inventário")
+                     qPrintable(QStringLiteral("serial %1 of window %2 missing from inventory")
                                     .arg(window.outputSerial, window.id)));
         }
     }
@@ -1524,10 +1524,10 @@ void WindowProtocolTest::liveListDisplaysReturnsNonInventedInventory() {
     if (!count.isEmpty()) {
         bool ok = false;
         const int expected = count.toInt(&ok);
-        QVERIFY2(ok && expected > 0, "LINUXCONTEXT_LIVE_DISPLAY_COUNT inválido");
+        QVERIFY2(ok && expected > 0, "invalid LINUXCONTEXT_LIVE_DISPLAY_COUNT");
         QCOMPARE(inventory.displays.size(), static_cast<qsizetype>(expected));
     } else {
-        qInfo() << "contagem do compositor não fornecida; comparação de quantidade omitida";
+        qInfo() << "compositor count not provided; quantity comparison omitted";
     }
 }
 
@@ -1542,7 +1542,7 @@ void WindowProtocolTest::displayInventoryRejectsPartialEntries() {
     QJsonObject invalid = valid;
     invalid[QStringLiteral("name")] = QStringLiteral("HDMI-1");
     invalid[QStringLiteral("serialNumber")] = QStringLiteral("serial-2");
-    invalid[QStringLiteral("width")] = 0; // saída inválida entre duas válidas
+    invalid[QStringLiteral("width")] = 0; // invalid output between two valid ones
     QJsonObject last = valid;
     last[QStringLiteral("name")] = QStringLiteral("DP-1");
     last[QStringLiteral("serialNumber")] = QStringLiteral("serial-3");

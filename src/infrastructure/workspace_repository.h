@@ -59,7 +59,7 @@ class WorkspaceRepository final {
     bool saveAutomation(const Automation& automation, QString* error = nullptr);
     [[nodiscard]] QList<AutomationVariable> variables(const QString& automationId,
                                                       QString* error = nullptr) const;
-    // Devolve o id gravado (gerado quando a variável não traz um).
+    // Returns the saved id (generated when the variable does not carry one).
     [[nodiscard]] QString saveVariable(const QString& automationId,
                                        const AutomationVariable& variable,
                                        QString* error = nullptr);

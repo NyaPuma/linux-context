@@ -47,7 +47,7 @@ Controls.Control {
     function selectedWorkspaceAccentColor() { return root._wsInfo.accentColor }
 
     padding: AppTheme.tightSpacing
-    Accessible.name: i18n("Navegação lateral")
+    Accessible.name: i18n("Side navigation")
 
     background: Rectangle {
         color: AppTheme.surface
@@ -96,7 +96,7 @@ Controls.Control {
         NavButton {
             Layout.fillWidth: true
             compact: root.compact
-            text: i18n("Visão geral")
+            text: i18n("Overview")
             icon.name: "go-home"
             selected: root.activeSection === "overview"
             onClicked: root.sectionRequested("overview")
@@ -105,7 +105,7 @@ Controls.Control {
         NavButton {
             Layout.fillWidth: true
             compact: root.compact
-            text: i18n("Contextos")
+            text: i18n("Contexts")
             icon.name: "folder"
             selected: root.activeSection === "contexts"
             onClicked: root.sectionRequested("contexts")
@@ -123,7 +123,7 @@ Controls.Control {
         NavButton {
             Layout.fillWidth: true
             compact: root.compact
-            text: i18n("Preferências")
+            text: i18n("Preferences")
             icon.name: "settings-configure"
             selected: root.activeSection === "preferences"
             onClicked: root.sectionRequested("preferences")
@@ -157,15 +157,15 @@ Controls.Control {
                 Layout.preferredHeight: Kirigami.Units.gridUnit / 2
                 radius: width / 2
                 color: root.selectedWorkspaceAccentColor()
-                Accessible.name: i18n("Cor do contexto")
+                Accessible.name: i18n("Color do context")
             }
 
             Controls.Label {
                 visible: !root.compact
                 Layout.fillWidth: true
                 text: root.selectedWorkspaceName().length > 0
-                      ? i18n("Contexto: %1", root.selectedWorkspaceName())
-                      : i18n("Contexto")
+                      ? i18n("Context: %1", root.selectedWorkspaceName())
+                      : i18n("Context")
                 font.pixelSize: AppTheme.captionFontSize
                 color: AppTheme.textSecondary
                 elide: Text.ElideRight
@@ -186,7 +186,7 @@ Controls.Control {
             Layout.fillWidth: true
             visible: root.showContextSections
             compact: root.compact
-            text: i18n("Aplicações")
+            text: i18n("Applications")
             icon.name: "system-run"
             selected: root.activeSection === "context" && root.activeContextSection === "launch"
             onClicked: root.contextSectionRequested("launch")
@@ -196,7 +196,7 @@ Controls.Control {
             Layout.fillWidth: true
             visible: root.showContextSections
             compact: root.compact
-            text: i18n("Disposição")
+            text: i18n("Layout")
             icon.name: "window-new"
             selected: root.activeSection === "context" && root.activeContextSection === "layout"
             onClicked: root.contextSectionRequested("layout")
@@ -206,7 +206,7 @@ Controls.Control {
             Layout.fillWidth: true
             visible: root.showContextSections
             compact: root.compact
-            text: i18n("Automatizações")
+            text: i18n("Automations")
             icon.name: "media-playlist-repeat"
             selected: root.activeSection === "context" && root.activeContextSection === "automations"
             onClicked: root.contextSectionRequested("automations")

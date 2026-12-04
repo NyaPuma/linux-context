@@ -36,8 +36,8 @@ struct WindowInfo final {
     QString outputSerial;
 };
 
-// Inventário passivo de saídas: scale é o devicePixelRatio reportado pelo compositor;
-// logicalOriginX/Y refletem a origem lógica reportada pelo compositor; hasLogicalOrigin
+// Passive output inventory: scale is the devicePixelRatio reported by the compositor;
+// logicalOriginX/Y reflect the logical origin reported by the compositor; hasLogicalOrigin
 // indica se a origem foi reportada explicitamente e validada.
 struct DisplayInfo final {
     QString name;
@@ -64,12 +64,12 @@ class WindowManagerBackend {
 
     [[nodiscard]] virtual QString backendId() const = 0;
     [[nodiscard]] virtual QSet<Capability> capabilities() const = 0;
-    // Versão observada pelo backend; vazia quando ainda não foi sondada ou não é verificável.
+    // Version observed by the backend; empty when not probed yet or not verifiable.
     [[nodiscard]] virtual QString backendVersion() const {
         return {};
     }
 
-    // Um backend sem sondagem própria é reportado como indisponível, nunca como suportado.
+    // A backend with no probe of its own is reported as unavailable, never as supported.
     virtual void initialize(std::function<void(CapabilityStatus)> callback) {
         if (callback) {
             callback(CapabilityStatus::Unavailable);
@@ -81,15 +81,15 @@ class WindowManagerBackend {
     }
 
     virtual void listWindows(std::function<void(BackendResult)> callback) = 0;
-    // Sem sondagem própria o inventário é indisponível, nunca uma lista inferida.
+    // Without a probe of its own the inventory is unavailable, never an inferred list.
     virtual void listDisplays(std::function<void(BackendResult)> callback) {
         if (callback) {
             callback({CapabilityStatus::Unavailable,
-                      QStringLiteral("inventário de ecrãs indisponível"),
+                      QStringLiteral("display inventory unavailable"),
                       {}});
         }
     }
-    // Ciclo de vida de janelas: por omissão o backend não publica eventos.
+    // Window lifecycle: by default the backend does not publish events.
     virtual void subscribeWindowEvents(std::function<void(WindowInfo, bool)>) {}
     virtual void captureLayout(std::function<void(BackendResult)> callback) = 0;
     virtual void restoreLayout(const WindowLayout& layout,

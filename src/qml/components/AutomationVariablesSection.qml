@@ -7,7 +7,7 @@ Controls.GroupBox {
     id: root
     required property var editor
 
-    title: i18n("Variáveis")
+    title: i18n("Variables")
 
     ColumnLayout {
         anchors.fill: parent
@@ -25,10 +25,10 @@ Controls.GroupBox {
                 Controls.TextField {
                     Layout.fillWidth: true
                     text: name
-                    placeholderText: i18n("Nome")
+                    placeholderText: i18n("Name")
                     onTextEdited: root.editor.variableModel.setProperty(index, "name", text)
                     activeFocusOnTab: true
-                    Accessible.name: i18n("Nome da variável")
+                    Accessible.name: i18n("Variable name")
                 }
                 Controls.ComboBox {
                     Layout.preferredWidth: Kirigami.Units.gridUnit * 9
@@ -36,7 +36,7 @@ Controls.GroupBox {
                     currentIndex: root.editor.indexOf(root.editor.variableKinds, kind)
                     onActivated: root.editor.variableModel.setProperty(index, "kind", currentValue)
                     activeFocusOnTab: true
-                    Accessible.name: i18n("Tipo da variável")
+                    Accessible.name: i18n("Variable type")
                 }
                 Controls.TextField {
                     Layout.fillWidth: true
@@ -44,10 +44,10 @@ Controls.GroupBox {
                     placeholderText: i18n("Valor")
                     onTextEdited: root.editor.variableModel.setProperty(index, "value", text)
                     activeFocusOnTab: true
-                    Accessible.name: i18n("Valor da variável")
+                    Accessible.name: i18n("Variable value")
                 }
                 Controls.ToolButton {
-                    text: i18n("Remover variável")
+                    text: i18n("Remove variable")
                     icon.name: "list-remove"
                     display: Controls.AbstractButton.IconOnly
                     onClicked: root.editor.variableModel.remove(index)
@@ -60,14 +60,14 @@ Controls.GroupBox {
         Controls.Label {
             Layout.fillWidth: true
             visible: root.editor.variableModel.count === 0
-            text: i18n("Sem variáveis. Usa ${nome} nos destinos das acções.")
+            text: i18n("No variables. Use ${name} in action destinations.")
             color: AppTheme.textSecondary
             wrapMode: Text.WordWrap
             Accessible.name: text
         }
 
         Controls.Button {
-            text: i18n("Adicionar variável")
+            text: i18n("Add variable")
             icon.name: "list-add"
             onClicked: root.editor.variableModel.append({name: "", kind: "Text", value: ""})
             enabled: root.editor.hasUsableContext

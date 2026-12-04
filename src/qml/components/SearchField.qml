@@ -8,7 +8,7 @@ Controls.Frame {
     id: root
 
     property alias text: field.text
-    property string placeholderText: i18n("Pesquisar...")
+    property string placeholderText: i18n("Search...")
 
     signal cleared()
 
@@ -21,7 +21,7 @@ Controls.Frame {
         border.width: 1
     }
 
-    Accessible.name: i18n("Pesquisar")
+    Accessible.name: i18n("Search")
     Accessible.description: root.placeholderText
 
     RowLayout {
@@ -32,7 +32,7 @@ Controls.Frame {
             source: "search"
             Layout.preferredWidth: Kirigami.Units.iconSizes.small
             Layout.preferredHeight: Kirigami.Units.iconSizes.small
-            Accessible.name: i18n("Pesquisar")
+            Accessible.name: i18n("Search")
         }
 
         Controls.TextField {
@@ -41,7 +41,7 @@ Controls.Frame {
             placeholderText: root.placeholderText
             font.pixelSize: AppTheme.fontSize
             background: null
-            Accessible.name: i18n("Pesquisar")
+            Accessible.name: i18n("Search")
             Accessible.description: root.placeholderText
 
             Keys.onEscapePressed: function(event) {

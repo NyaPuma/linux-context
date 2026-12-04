@@ -14,7 +14,7 @@ class QFileSystemWatcher;
 class QTimer;
 class WorkspaceRepository;
 
-// Regista os gatilhos automáticos gravados e mantém os respectivos observadores.
+// Registers saved automatic triggers and keeps their watchers.
 class AutomationTriggerDispatcher final : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantList registeredTriggers READ registeredTriggers NOTIFY registrationsChanged)
@@ -24,8 +24,8 @@ class AutomationTriggerDispatcher final : public QObject {
                                          QObject* parent = nullptr);
     ~AutomationTriggerDispatcher() override;
 
-    // false reconstrói apenas os observadores: o editor usa-o ao gravar para não relançar
-    // SessionStart em todos os workspaces. A inicialização da app chama com true.
+    // false rebuilds only the watchers: the editor uses it on save to avoid relaunching
+    // SessionStart across all workspaces. App initialization calls this with true.
     Q_INVOKABLE void registerTriggers(bool fireSessionStart = true);
     [[nodiscard]] QVariantList registeredTriggers() const;
     void shutdown();

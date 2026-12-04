@@ -3,7 +3,7 @@
 
 Run inside the isolated dbus-run-session / KWin virtual session, with a 60 s
 external timeout. The only action taken is Press on the app's own
-"Editar disposição" button, to reach the remove buttons; no other window is
+"Edit layout" button, to reach the remove buttons; no other window is
 touched. Output is the raw accessible tree on stdout.
 """
 
@@ -21,7 +21,7 @@ INTERACTIVE = {
     "button", "check box", "combo box", "dialog", "entry", "menu item",
     "spin button", "text", "toggle button", "slider", "link",
 }
-TARGET_NAMES = ("Remover perfil", "Remover regra", "Remover contexto")
+TARGET_NAMES = ("Remove profile", "Remove regra", "Remove context")
 
 
 def states(obj):
@@ -117,12 +117,12 @@ def main():
 
     # Reach the editor of our own isolated app so the remove buttons are in the
     # tree; nothing outside this application is invoked.
-    if not any("Remover perfil" in (n.name or "") for n in matches):
-        edit = find_all(app, lambda n: n.name == "Editar disposição"
+    if not any("Remove profile" in (n.name or "") for n in matches):
+        edit = find_all(app, lambda n: n.name == "Edit layout"
                         and "Press" in actions(n))
         if edit:
             print(f"# ACTION Press on own app button {edit[0].name!r} "
-                  "('Editar disposição')", flush=True)
+                  "('Edit layout')", flush=True)
             edit[0].queryAction().doAction(0)
             time.sleep(2)
             app = next((c for c in pyatspi.Registry.getDesktop(0)

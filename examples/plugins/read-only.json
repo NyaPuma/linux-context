@@ -1,12 +1,12 @@
 {
   "id": "org.linuxcontext.exemplo.leitura",
-  "name": "Leitura de contexto (exemplo)",
+  "name": "Context read-only (example)",
   "version": "0.1.0",
-  "author": "Comunidade Linux Context",
+  "author": "Linux Context Community",
   "license": "MIT",
   "apiVersion": 1,
   "capabilities": [
     "workspace.read"
   ],
-  "description": "Exemplo declarativo: lê metadados do contexto. Não contém nem executa código."
+  "description": "Declarative example: reads workspace metadata. It does not contain or execute code."
 }

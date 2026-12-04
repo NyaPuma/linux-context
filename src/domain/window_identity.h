@@ -2,12 +2,12 @@
 
 #include <QString>
 
-// NFKC -> casefold -> trim -> colapso de whitespace; o texto não é removido.
+// NFKC -> casefold -> trim -> collapse whitespace; text is not removed.
 [[nodiscard]] inline QString normalizeTitle(const QString& title) {
     return title.normalized(QString::NormalizationForm_KC).toCaseFolded().simplified();
 }
 
-// Segmento antes de " — " ou " - " (o que aparecer primeiro); sem separador, o título inteiro.
+// Segment before " — " or " - " (whichever comes first); without a separator, the whole title.
 [[nodiscard]] inline QString titleKeyFor(const QString& normalizedTitle) {
     const qsizetype emDash = normalizedTitle.indexOf(QStringLiteral(" — "));
     const qsizetype hyphen = normalizedTitle.indexOf(QStringLiteral(" - "));
@@ -42,7 +42,7 @@ enum class MatchConfidence { None, Weak, Probable, High, Exact };
 struct WindowMatch final {
     int ruleIndex = -1;
     int windowIndex = -1;
-    QString matchedWindowId; // identidade de sessão, atribuída após correspondência.
+    QString matchedWindowId; // session identity, assigned after matching.
     MatchConfidence confidence = MatchConfidence::None;
     QString reason;
 };

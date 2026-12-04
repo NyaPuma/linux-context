@@ -44,32 +44,32 @@ bool validLaunchEntryData(const QString& desktopId, const QString& path,
     };
     const QString cleanType = type.trimmed().toLower();
     if (!validEntryType(cleanType)) {
-        return reject(QStringLiteral("Tipo de acção inválido (application, file ou url)."));
+        return reject(QStringLiteral("Invalid action type (application, file, or url)."));
     }
     if (sortOrder < 0) {
-        return reject(QStringLiteral("A ordem da acção não pode ser negativa."));
+        return reject(QStringLiteral("Action order cannot be negative."));
     }
     if (cleanType == QStringLiteral("application") && !validDesktopId(desktopId.trimmed())) {
-        return reject(QStringLiteral("ID .desktop inválido."));
+        return reject(QStringLiteral("Invalid .desktop ID."));
     }
     if (cleanType != QStringLiteral("application") &&
         (path.trimmed().isEmpty() || path.contains(QStringLiteral("..")) || !safeEntryText(path))) {
-        return reject(QStringLiteral("Caminho ou URL inválido."));
+        return reject(QStringLiteral("Invalid path or URL."));
     }
     if (cleanType == QStringLiteral("url")) {
         const QUrl url(path, QUrl::TolerantMode);
         static const QStringList schemes{QStringLiteral("http"), QStringLiteral("https"),
                                          QStringLiteral("mailto"), QStringLiteral("file")};
         if (!url.isValid() || !schemes.contains(url.scheme())) {
-            return reject(QStringLiteral("O URL indicado não é suportado."));
+            return reject(QStringLiteral("The specified URL is not supported."));
         }
     }
     if (workingDirectory.contains(QStringLiteral("..")) || !safeEntryText(workingDirectory)) {
-        return reject(QStringLiteral("Pasta de trabalho inválida."));
+        return reject(QStringLiteral("Invalid working directory."));
     }
     for (const QString& argument : arguments) {
         if (!safeEntryText(argument)) {
-            return reject(QStringLiteral("Um argumento contém um carácter de shell."));
+            return reject(QStringLiteral("An argument contains a shell character."));
         }
     }
     return true;
@@ -89,11 +89,11 @@ bool safeRuleText(const QString& value) {
 bool safeRuleFields(const QVariantMap& object, const QStringList& keys, QString* error) {
     for (const QString& key : keys) {
         if (object.contains(key) && object.value(key).typeId() != QMetaType::QString) {
-            return rejectRule(error, QStringLiteral("Campo '%1' inválido.").arg(key));
+            return rejectRule(error, QStringLiteral("Invalid '%1' field.").arg(key));
         }
         if (!safeRuleText(object.value(key).toString())) {
             return rejectRule(error,
-                              QStringLiteral("Campo '%1' contém texto não seguro.").arg(key));
+                              QStringLiteral("Field '%1' contains unsafe text.").arg(key));
         }
     }
     return true;
@@ -104,7 +104,7 @@ bool readIntField(const QVariantMap& object, const QString& key, int minimum, in
     bool ok = false;
     const int value = object.value(key).toInt(&ok);
     if (!ok || value < minimum) {
-        return rejectRule(error, QStringLiteral("Campo '%1' inválido.").arg(key));
+        return rejectRule(error, QStringLiteral("Invalid '%1' field.").arg(key));
     }
     *target = value;
     return true;
@@ -116,7 +116,7 @@ bool readBoolField(const QVariantMap& object, const QString& key, bool* target, 
         return true;
     }
     if (value.typeId() != QMetaType::Bool) {
-        return rejectRule(error, QStringLiteral("Campo '%1' inválido.").arg(key));
+        return rejectRule(error, QStringLiteral("Invalid '%1' field.").arg(key));
     }
     *target = value.toBool();
     return true;
@@ -179,7 +179,7 @@ QVariantMap windowRuleToMap(const WindowRule& rule) {
 bool readWindowRule(const QVariant& value, WindowRule* rule, QString* error) {
     const QVariantMap object = value.toMap();
     if (!value.isValid() || value.typeId() != QMetaType::QVariantMap) {
-        return rejectRule(error, QStringLiteral("Cada regra tem de ser um objecto."));
+        return rejectRule(error, QStringLiteral("Each rule must be an object."));
     }
     if (!safeRuleFields(object, {QStringLiteral("windowId")}, error)) {
         return false;
@@ -188,7 +188,7 @@ bool readWindowRule(const QVariant& value, WindowRule* rule, QString* error) {
     const QVariant selector = object.value(QStringLiteral("selector"));
     if (selector.isValid()) {
         if (selector.typeId() != QMetaType::QVariantMap) {
-            return rejectRule(error, QStringLiteral("O selector da regra tem de ser um objecto."));
+            return rejectRule(error, QStringLiteral("The rule selector must be an object."));
         }
         if (!readSelector(selector.toMap(), &rule->selector, error)) {
             return false;
@@ -217,7 +217,7 @@ QVariantMap displayToMap(const DisplaySnapshot& display) {
 
 bool readDisplay(const QVariant& value, DisplaySnapshot* display, QString* error) {
     if (!value.isValid() || value.typeId() != QMetaType::QVariantMap) {
-        return rejectRule(error, QStringLiteral("Cada monitor tem de ser um objecto."));
+        return rejectRule(error, QStringLiteral("Each display must be an object."));
     }
     const QVariantMap object = value.toMap();
     if (!safeRuleFields(object, {QStringLiteral("name"), QStringLiteral("serialNumber")}, error)) {
@@ -247,7 +247,7 @@ bool readDisplay(const QVariant& value, DisplaySnapshot* display, QString* error
     }
     if (!display->serialNumber.isEmpty() || !display->name.isEmpty()) {
         if (display->width <= 0 || display->height <= 0 || display->scalePercent <= 0) {
-            return rejectRule(error, QStringLiteral("Geometria do monitor inválida."));
+            return rejectRule(error, QStringLiteral("Invalid display geometry."));
         }
     }
     return true;
@@ -413,7 +413,7 @@ bool WorkspaceListModel::updateWorkspace(const QString& id, const QString& name,
                                          const QString& iconName, const QString& accentColor) {
     const qsizetype row = rowOf(id);
     if (row < 0) {
-        setErrorMessage(QStringLiteral("O contexto indicado não foi encontrado."));
+        setErrorMessage(QStringLiteral("The selected context was not found."));
         return false;
     }
     const QString cleanIcon = iconName.trimmed();
@@ -421,7 +421,7 @@ bool WorkspaceListModel::updateWorkspace(const QString& id, const QString& name,
     if (!WorkspaceSerializer::validIconName(cleanIcon) ||
         !WorkspaceSerializer::validAccentColor(cleanColor)) {
         setErrorMessage(QStringLiteral(
-            "Ícone ou cor inválidos. Usa um nome de ícone simples e uma cor como #3daee9."));
+            "Invalid icon or color. Use a simple icon name and a color like #3daee9."));
         return false;
     }
 
@@ -463,7 +463,7 @@ bool WorkspaceListModel::duplicateWorkspace(const QString& id) {
 
 bool WorkspaceListModel::removeWorkspace(const QString& id) {
     if (rowOf(id) < 0) {
-        setErrorMessage(QStringLiteral("O contexto indicado não foi encontrado."));
+        setErrorMessage(QStringLiteral("The selected context was not found."));
         return false;
     }
 
@@ -494,7 +494,7 @@ bool WorkspaceListModel::archiveWorkspace(const QString& id, bool archived) {
 bool WorkspaceListModel::toggleFavorite(const QString& id) {
     const qsizetype row = rowOf(id);
     if (row < 0) {
-        setErrorMessage(QStringLiteral("O contexto indicado não foi encontrado."));
+        setErrorMessage(QStringLiteral("The selected context was not found."));
         return false;
     }
 
@@ -514,7 +514,7 @@ bool WorkspaceListModel::moveWorkspace(const QString& id, int direction) {
     const qsizetype target = row + direction;
     if (row < 0 || (direction != -1 && direction != 1) || target < 0 ||
         target >= m_workspaces.size()) {
-        setErrorMessage(QStringLiteral("O contexto não pode ser movido nessa direcção."));
+        setErrorMessage(QStringLiteral("The context cannot be moved in that direction."));
         return false;
     }
 
@@ -624,7 +624,7 @@ namespace {
 bool readProfile(const QVariantMap& value, LayoutProfile* profile, QString* error) {
     const QString name = value.value(QStringLiteral("name")).toString().trimmed();
     if (name.isEmpty() || name.size() > 128 || !safeRuleText(name)) {
-        return rejectRule(error, QStringLiteral("Nome do perfil inválido."));
+        return rejectRule(error, QStringLiteral("Invalid profile name."));
     }
     profile->name = name;
     if (!safeRuleFields(value, {QStringLiteral("outputKey"), QStringLiteral("outputSerial")},
@@ -639,17 +639,17 @@ bool readProfile(const QVariantMap& value, LayoutProfile* profile, QString* erro
         return false;
     }
     if (profile->scalePercent > 1000) {
-        return rejectRule(error, QStringLiteral("Escala do perfil inválida."));
+        return rejectRule(error, QStringLiteral("Invalid profile scale."));
     }
     const QVariant isDefault = value.value(QStringLiteral("isDefault"));
     if (!isDefault.isValid() || isDefault.typeId() != QMetaType::Bool) {
-        return rejectRule(error, QStringLiteral("Campo 'isDefault' inválido."));
+        return rejectRule(error, QStringLiteral("Invalid 'isDefault' field."));
     }
     profile->isDefault = isDefault.toBool();
 
     const QVariant rules = value.value(QStringLiteral("rules"));
     if (rules.isValid() && rules.typeId() != QMetaType::QVariantList) {
-        return rejectRule(error, QStringLiteral("As regras do perfil têm de ser uma lista."));
+        return rejectRule(error, QStringLiteral("Profile rules must be a list."));
     }
     profile->rules.clear();
     for (const QVariant& entry : rules.toList()) {
@@ -662,7 +662,7 @@ bool readProfile(const QVariantMap& value, LayoutProfile* profile, QString* erro
 
     const QVariant displays = value.value(QStringLiteral("displays"));
     if (displays.isValid() && displays.typeId() != QMetaType::QVariantList) {
-        return rejectRule(error, QStringLiteral("Os monitores do perfil têm de ser uma lista."));
+        return rejectRule(error, QStringLiteral("Profile displays must be a list."));
     }
     profile->displays.clear();
     for (const QVariant& entry : displays.toList()) {
@@ -675,8 +675,8 @@ bool readProfile(const QVariantMap& value, LayoutProfile* profile, QString* erro
     return true;
 }
 
-// Identificadores vindos da interface só são reutilizados se forem UUIDs já pertencentes ao
-// contexto; qualquer outro valor é substituído por um UUID novo.
+// IDs coming from the UI are only reused if they are UUIDs already belonging to the
+// context; any other value is replaced with a new UUID.
 QString resolvedRecordId(const QVariant& rawId, const QStringList& existingIds) {
     const QString candidate = rawId.toString();
     if (QUuid::fromString(candidate).isNull()) {
@@ -695,7 +695,7 @@ bool readUserRule(const QVariantMap& value, UserMatchRule* rule, QString* error)
         return false;
     }
     if (!value.contains(QStringLiteral("enabled"))) {
-        return rejectRule(error, QStringLiteral("Campo 'enabled' em falta."));
+        return rejectRule(error, QStringLiteral("Missing 'enabled' field."));
     }
     if (!readBoolField(value, QStringLiteral("enabled"), &rule->enabled, error)) {
         return false;
@@ -707,7 +707,7 @@ bool readUserRule(const QVariantMap& value, UserMatchRule* rule, QString* error)
     rule->outputName = value.value(QStringLiteral("outputName")).toString();
     const QVariant id = value.value(QStringLiteral("id"));
     if (id.isValid() && id.typeId() != QMetaType::QString) {
-        return rejectRule(error, QStringLiteral("Identificador da regra inválido."));
+        return rejectRule(error, QStringLiteral("Invalid rule identifier."));
     }
     rule->id = id.toString();
     return true;
@@ -732,7 +732,7 @@ QVariantList WorkspaceListModel::profiles(const QString& workspaceId) {
 
 bool WorkspaceListModel::saveProfile(const QString& workspaceId, const QVariantMap& value) {
     if (m_repository == nullptr) {
-        setErrorMessage(QStringLiteral("Serviço de dados indisponível."));
+        setErrorMessage(QStringLiteral("Data service unavailable."));
         return false;
     }
     QString error;
@@ -750,7 +750,7 @@ bool WorkspaceListModel::saveProfile(const QString& workspaceId, const QVariantM
         return false;
     }
     profile.id = resolvedRecordId(value.value(QStringLiteral("id")), existingIds);
-    // O workspace é sempre o da chamada: o cliente não pode guardar perfis noutro contexto.
+    // The workspace is always the one from the call: the client cannot save profiles to another context.
     profile.workspaceId = workspaceId;
     if (!m_repository->saveProfile(profile, &error)) {
         setErrorMessage(error);
@@ -787,7 +787,7 @@ QVariantList WorkspaceListModel::userRules(const QString& workspaceId) {
 
 bool WorkspaceListModel::saveUserRule(const QString& workspaceId, const QVariantMap& value) {
     if (m_repository == nullptr) {
-        setErrorMessage(QStringLiteral("Serviço de dados indisponível."));
+        setErrorMessage(QStringLiteral("Data service unavailable."));
         return false;
     }
     QString error;
@@ -842,7 +842,7 @@ bool WorkspaceListModel::validateLayoutDraft(const QVariantList& profiles,
         }
     }
     setErrorMessage({});
-    setStatusMessage(QStringLiteral("Rascunho válido."));
+    setStatusMessage(QStringLiteral("Draft is valid."));
     return true;
 }
 
@@ -852,7 +852,7 @@ bool WorkspaceListModel::saveLayoutDraft(const QString& workspaceId, const QVari
         return false;
     }
     if (m_repository == nullptr) {
-        setErrorMessage(QStringLiteral("Serviço de dados indisponível."));
+        setErrorMessage(QStringLiteral("Data service unavailable."));
         return false;
     }
 
@@ -895,8 +895,8 @@ bool WorkspaceListModel::saveLayoutDraft(const QString& workspaceId, const QVari
         draftRules.append(rule);
     }
 
-    // Um selector só pode nomear regras presentes no rascunho: uma referência pendente faz o
-    // WindowMatcher recair numa correspondência mais fraca sem aviso.
+    // A selector may only name rules present in the draft: a dangling reference makes
+    // WindowMatcher fall back to a weaker match without warning.
     QStringList draftRuleIds;
     for (const UserMatchRule& rule : draftRules) {
         draftRuleIds.append(rule.id);
@@ -906,7 +906,7 @@ bool WorkspaceListModel::saveLayoutDraft(const QString& workspaceId, const QVari
             const QString& userRuleId = rule.selector.userRuleId;
             if (!userRuleId.isEmpty() && !draftRuleIds.contains(userRuleId)) {
                 setErrorMessage(QStringLiteral(
-                    "A regra de utilizador referenciada por um perfil não existe neste contexto."));
+                    "A user rule referenced by a profile does not exist in this context."));
                 return false;
             }
         }
@@ -917,7 +917,7 @@ bool WorkspaceListModel::saveLayoutDraft(const QString& workspaceId, const QVari
         return false;
     }
     setErrorMessage({});
-    setStatusMessage(QStringLiteral("Disposição guardada."));
+    setStatusMessage(QStringLiteral("Layout saved."));
     return true;
 }
 
@@ -952,12 +952,12 @@ QString WorkspaceListModel::statusMessage() const {
 bool WorkspaceListModel::exportWorkspaceToFile(const QString& id, const QUrl& fileUrl) {
     const qsizetype row = rowOf(id);
     if (row < 0) {
-        setErrorMessage(QStringLiteral("O contexto indicado não foi encontrado."));
+        setErrorMessage(QStringLiteral("The selected context was not found."));
         return false;
     }
     const QString path = fileUrl.toLocalFile();
     if (path.isEmpty()) {
-        setErrorMessage(QStringLiteral("O ficheiro de destino tem de ser local."));
+        setErrorMessage(QStringLiteral("The destination file must be local."));
         return false;
     }
 
@@ -987,14 +987,14 @@ bool WorkspaceListModel::exportWorkspaceToFile(const QString& id, const QUrl& fi
     }
 
     setErrorMessage({});
-    setStatusMessage(QStringLiteral("Contexto exportado com sucesso."));
+    setStatusMessage(QStringLiteral("Context exported successfully."));
     return true;
 }
 
 bool WorkspaceListModel::importWorkspaceFromFile(const QUrl& fileUrl) {
     const QString path = fileUrl.toLocalFile();
     if (path.isEmpty()) {
-        setErrorMessage(QStringLiteral("O ficheiro de importação tem de ser local."));
+        setErrorMessage(QStringLiteral("The import file must be local."));
         return false;
     }
 
@@ -1004,7 +1004,7 @@ bool WorkspaceListModel::importWorkspaceFromFile(const QUrl& fileUrl) {
         return false;
     }
     if (file.size() > 1'048'576) {
-        setErrorMessage(QStringLiteral("O ficheiro é demasiado grande (máximo 1 MiB)."));
+        setErrorMessage(QStringLiteral("The file is too large (maximum 1 MiB)."));
         return false;
     }
     const QByteArray data = file.readAll();
@@ -1012,14 +1012,14 @@ bool WorkspaceListModel::importWorkspaceFromFile(const QUrl& fileUrl) {
     QString error;
     const auto imported = WorkspaceSerializer::importWorkspace(data, m_repository, &error);
     if (!imported.has_value()) {
-        setErrorMessage(error.isEmpty() ? QStringLiteral("Ficheiro de importação inválido.")
+        setErrorMessage(error.isEmpty() ? QStringLiteral("Invalid import file.")
                                         : error);
         return false;
     }
 
     refresh();
     setErrorMessage({});
-    setStatusMessage(QStringLiteral("Contexto '%1' importado com sucesso.").arg(imported->name));
+    setStatusMessage(QStringLiteral("Context '%1' imported successfully.").arg(imported->name));
     return true;
 }
 

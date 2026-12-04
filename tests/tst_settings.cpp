@@ -186,7 +186,7 @@ void SettingsTest::configFilesArePrivateAfterSync() {
     QVERIFY(QFileInfo::exists(absolutePath));
     QCOMPARE(QFileInfo(absolutePath).permissions(), ownerOnly);
 
-    // O agente usa um nome relativo resolvido por QStandardPaths; cobrimos também esse caso.
+    // The agent uses a relative name resolved by QStandardPaths; we cover that case too.
     const QByteArray oldConfigHome = qgetenv("XDG_CONFIG_HOME");
     const auto restoreConfigHome =
         qScopeGuard([oldConfigHome] { qputenv("XDG_CONFIG_HOME", oldConfigHome); });

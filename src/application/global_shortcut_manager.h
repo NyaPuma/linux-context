@@ -31,8 +31,8 @@ class GlobalShortcutManager : public QObject {
     bool clearShortcut(const QString& workspaceId);
     void sync(const QStringList& workspaceIds);
     void refreshShortcuts();
-    // Remove as sequências de todos os contextos, mas mantém os QAction. Só para testes:
-    // remoção/arquivação em produção usa sync()/removeAction().
+    // Remove shortcuts from all workspaces, but keep the QAction objects. For tests only:
+    // production removal/archive uses sync()/removeAction().
     void unregisterAll();
 
   Q_SIGNALS:
@@ -42,11 +42,11 @@ class GlobalShortcutManager : public QObject {
     void contextsChanged();
 
   protected:
-    // Testes substituem esta verificação sem registar atalhos de outros processos.
+    // Tests replace this check without registering shortcuts from other processes.
     [[nodiscard]] virtual bool isGlobalShortcutAvailable(const QKeySequence& sequence,
                                                          const QString& component) const;
     virtual bool registerShortcut(QAction* action, const QKeySequence& sequence);
-    // Costuras para testes sem daemon: leitura, restauro e remoção no KGlobalAccel.
+    // Seams for tests without a daemon: read, restore, and remove in KGlobalAccel.
     [[nodiscard]] virtual QList<QKeySequence> storedShortcut(QAction* action) const;
     virtual void autoloadShortcut(QAction* action);
     virtual void removeStoredShortcuts(QAction* action);

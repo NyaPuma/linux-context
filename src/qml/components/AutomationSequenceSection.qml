@@ -14,8 +14,8 @@ ColumnLayout {
 
     SectionHeader {
         Layout.fillWidth: true
-        title: i18n("Sequência de acções")
-        description: i18n("Define a ordem e os parâmetros das acções a executar.")
+        title: i18n("Action sequence")
+        description: i18n("Define the order and parameters of the actions to run.")
     }
 
     Repeater {
@@ -30,7 +30,7 @@ ColumnLayout {
             required property bool confirmBeforeRun
             property int actionIndex: index
             Layout.fillWidth: true
-            title: i18n("Acção %1", actionIndex + 1)
+            title: i18n("Action %1", actionIndex + 1)
 
             ColumnLayout {
                 anchors.fill: parent
@@ -48,7 +48,7 @@ ColumnLayout {
                         currentIndex: Math.max(0, root.editor.indexOf(root.editor.typeIds, type))
                         onActivated: root.editor.actionModel.setProperty(actionIndex, "type", root.editor.typeIds[currentIndex])
                         activeFocusOnTab: true
-                        Accessible.name: i18n("Tipo de acção")
+                        Accessible.name: i18n("Action type")
                     }
                     Controls.TextField {
                         visible: type !== "delay"
@@ -56,10 +56,10 @@ ColumnLayout {
                         text: target
                         placeholderText: type === "launch" ? i18n("ID .desktop")
                                          : type === "openUrl" ? i18n("URL")
-                                                              : i18n("Área de trabalho")
+                                                              : i18n("Desktop")
                         onTextEdited: root.editor.actionModel.setProperty(index, "target", text)
                         activeFocusOnTab: true
-                        Accessible.name: i18n("Destino da acção")
+                        Accessible.name: i18n("Action destination")
                     }
                     Controls.SpinBox {
                         visible: type === "delay"
@@ -79,33 +79,33 @@ ColumnLayout {
                     spacing: AppTheme.tightSpacing
 
                     Controls.ToolButton {
-                        text: i18n("Mover acção para cima")
+                        text: i18n("Move action up")
                         icon.name: "go-up"
                         display: Controls.AbstractButton.IconOnly
                         enabled: index > 0
                         onClicked: root.editor.actionModel.move(index, index - 1, 1)
                         activeFocusOnTab: true
-                        Accessible.name: i18n("Mover acção %1 para cima", index + 1)
-                        Accessible.description: i18n("Move esta acção uma posição para cima na sequência.")
+                        Accessible.name: i18n("Move action %1 up", index + 1)
+                        Accessible.description: i18n("Moves this action one position up in the sequence.")
                         Controls.ToolTip.visible: hovered
                         Controls.ToolTip.text: text
                     }
 
                     Controls.ToolButton {
-                        text: i18n("Mover acção para baixo")
+                        text: i18n("Move action down")
                         icon.name: "go-down"
                         display: Controls.AbstractButton.IconOnly
                         enabled: index < root.editor.actionModel.count - 1
                         onClicked: root.editor.actionModel.move(index, index + 1, 1)
                         activeFocusOnTab: true
-                        Accessible.name: i18n("Mover acção %1 para baixo", index + 1)
-                        Accessible.description: i18n("Move esta acção uma posição para baixo na sequência.")
+                        Accessible.name: i18n("Move action %1 down", index + 1)
+                        Accessible.description: i18n("Moves this action one position down in the sequence.")
                         Controls.ToolTip.visible: hovered
                         Controls.ToolTip.text: text
                     }
 
                     Controls.ToolButton {
-                        text: i18n("Remover acção")
+                        text: i18n("Remove action")
                         icon.name: "list-remove"
                         display: Controls.AbstractButton.IconOnly
                         onClicked: root.editor.actionModel.remove(index)
@@ -119,17 +119,17 @@ ColumnLayout {
                     spacing: AppTheme.tightSpacing
 
                     Controls.Label {
-                        text: i18n("Condições (IDs)")
+                        text: i18n("Conditions (IDs)")
                         Accessible.name: text
                     }
 
                     Controls.TextField {
                         Layout.fillWidth: true
                         text: conditions
-                        placeholderText: i18n("IDs separados por vírgulas")
+                        placeholderText: i18n("Comma-separated IDs")
                         onTextEdited: root.editor.actionModel.setProperty(actionIndex, "conditions", text)
                         activeFocusOnTab: true
-                        Accessible.name: i18n("Identificadores das condições da acção")
+                        Accessible.name: i18n("Action condition identifiers")
                     }
                 }
 
@@ -140,7 +140,7 @@ ColumnLayout {
                     columnSpacing: AppTheme.tightSpacing
 
                     Controls.Label {
-                        text: i18n("Permissões exigidas")
+                        text: i18n("Permissions exigidas")
                         Accessible.name: text
                     }
 
@@ -154,13 +154,13 @@ ColumnLayout {
                                 actionIndex, "requiredPermissions",
                                 root.editor.toggleId(requiredPermissions, modelData, checked))
                             activeFocusOnTab: true
-                            Accessible.name: i18n("Exigir permissão %1", modelData)
+                            Accessible.name: i18n("Require permission %1", modelData)
                         }
                     }
                 }
 
                 Controls.CheckBox {
-                    text: i18n("Pedir confirmação antes de executar")
+                    text: i18n("Ask for confirmation before running")
                     checked: confirmBeforeRun
                     onToggled: root.editor.actionModel.setProperty(index, "confirmBeforeRun", checked)
                     activeFocusOnTab: true
@@ -170,7 +170,7 @@ ColumnLayout {
                 Controls.Label {
                     Layout.fillWidth: true
                     visible: type === "setDesktop"
-                    text: i18n("Aviso: alterar a área de trabalho exige confirmação e modifica o ambiente.")
+                    text: i18n("Warning: changing the desktop requires confirmation and modifies the environment.")
                     color: AppTheme.negative
                     wrapMode: Text.WordWrap
                     Accessible.name: text
@@ -182,7 +182,7 @@ ColumnLayout {
     Controls.Label {
         Layout.fillWidth: true
         visible: root.editor.actionModel.count === 0
-        text: i18n("Ainda não existem acções. Adiciona um atraso ou uma acção para começar.")
+        text: i18n("No actions yet. Add a delay or an action to get started.")
         color: AppTheme.textSecondary
         wrapMode: Text.WordWrap
         Accessible.name: text
@@ -196,7 +196,7 @@ ColumnLayout {
 
         Controls.Button {
             Layout.fillWidth: root.compactLayout
-            text: i18n("Adicionar acção")
+            text: i18n("Add action")
             icon.name: "list-add"
             enabled: root.editor.hasUsableContext
             onClicked: root.editor.actionModel.append({type: "delay", target: "", delayMs: 1000,
@@ -208,7 +208,7 @@ ColumnLayout {
 
         Controls.Button {
             Layout.fillWidth: root.compactLayout
-            text: i18n("Guardar sequência")
+            text: i18n("Save sequence")
             icon.name: "document-save"
             enabled: root.editor.hasUsableContext
                      && root.editor.automationName.trim().length > 0
@@ -220,7 +220,7 @@ ColumnLayout {
 
         Controls.Button {
             Layout.fillWidth: root.compactLayout
-            text: i18n("Pré-visualizar")
+            text: i18n("Preview")
             icon.name: "view-list-details"
             enabled: root.editor.hasUsableContext
             onClicked: {
@@ -235,8 +235,8 @@ ColumnLayout {
 
         Controls.Button {
             Layout.fillWidth: root.compactLayout
-            text: root.editor.savedId.length > 0 ? i18n("Executar guardada")
-                                                 : i18n("Executar sequência")
+            text: root.editor.savedId.length > 0 ? i18n("Run guardada")
+                                                 : i18n("Run sequence")
             icon.name: "system-run"
             enabled: root.editor.hasUsableContext && !automationEngine.running
             onClicked: {
@@ -263,7 +263,7 @@ ColumnLayout {
 
         Controls.Button {
             Layout.fillWidth: root.compactLayout
-            text: i18n("Cancelar")
+            text: i18n("Cancel")
             icon.name: "dialog-cancel"
             enabled: automationEngine.running && root.editor.lastRunId.length > 0
             onClicked: automationEngine.cancelRun(root.editor.lastRunId)

@@ -20,9 +20,9 @@ void setVariable(const char* name, const QString& value) {
 
 void verifyUnsupported(const BackendResult& result) {
     QCOMPARE(int(result.status), int(CapabilityStatus::Unsupported));
-    QVERIFY2(result.message.contains(QStringLiteral("extensão do Shell")),
+    QVERIFY2(result.message.contains(QStringLiteral("Shell extension")),
              qPrintable(result.message));
-    QVERIFY2(result.message.contains(QStringLiteral("prova de conceito")),
+    QVERIFY2(result.message.contains(QStringLiteral("proof of concept")),
              qPrintable(result.message));
     QVERIFY(result.windows.isEmpty());
     QVERIFY(result.displays.isEmpty());
@@ -186,7 +186,7 @@ void DesktopEnvironmentTest::plasmaWaylandHasTheValidatedCapabilities() {
 }
 
 void DesktopEnvironmentTest::unprovenCompositorsHaveNoCapabilities() {
-    // Mesmo com os adaptadores Sway/Hyprland presentes, a matriz global não os activa.
+    // Even with Sway/Hyprland adapters present, the global matrix does not activate them.
     for (Compositor compositor : {Compositor::PlasmaX11, Compositor::GnomeWayland, Compositor::Sway,
                                   Compositor::Hyprland, Compositor::Unknown}) {
         QVERIFY2(CompositorBackends::capabilities(compositor).isEmpty(),
@@ -207,7 +207,7 @@ void DesktopEnvironmentTest::gnomeBackendIsExplicitlyUnsupported() {
         initError = backend.lastError();
     });
     QCOMPARE(int(initStatus), int(CapabilityStatus::Unsupported));
-    QVERIFY2(initError.contains(QStringLiteral("extensão do Shell")), qPrintable(initError));
+    QVERIFY2(initError.contains(QStringLiteral("Shell extension")), qPrintable(initError));
 
     bool called = false;
     const auto check = [&](const BackendResult& result) {

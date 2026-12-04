@@ -18,7 +18,7 @@ struct Automation final {
     QList<AutomationVariable> variables;
     QList<AutomationCondition> conditions;
     QStringList grantedPermissions;
-    // 0 = automação legada (comportamento anterior); 1 = lista explícita e fail-closed.
+    // 0 = legacy automation (previous behavior); 1 = explicit list and fail-closed.
     int permissionsVersion = 1;
     QString triggerPath;
     int triggerIntervalMs = 0;

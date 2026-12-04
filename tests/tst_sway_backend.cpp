@@ -57,7 +57,7 @@ class FakeConnection final : public QObject {
     QByteArray m_buffer;
 };
 
-// Servidor IPC i3 falso: apenas framing e JSON; não é evidência de um compositor real.
+// Fake i3 IPC server: only framing and JSON; not evidence of a real compositor.
 class FakeI3Server final : public QObject {
   public:
     bool listen(const QString& path) {
@@ -530,7 +530,7 @@ void SwayBackendTest::rejectsInvalidOutputsJson() {
     m_server.setResponse(kGetOutputs, QByteArrayLiteral("[{\"name\":7}]"));
     result = listDisplays(backend);
     QCOMPARE(result.status, CapabilityStatus::Failed);
-    QVERIFY(result.message.contains(QStringLiteral("nome")));
+    QVERIFY(result.message.contains(QStringLiteral("name")));
 
     const QByteArray base =
         QByteArrayLiteral("\"name\":\"DP-1\",\"active\":true,\"make\":\"D\",\"model\":\"M\","
@@ -552,7 +552,7 @@ void SwayBackendTest::rejectsInvalidOutputsJson() {
         result = listDisplays(backend);
         QCOMPARE(result.status, CapabilityStatus::Failed);
         QVERIFY(result.displays.isEmpty());
-        QVERIFY(result.message.contains(QStringLiteral("geometria")));
+        QVERIFY(result.message.contains(QStringLiteral("geometry")));
     }
 
     // Overflow-to-non-finite can be rejected by JSON parser or geometry guard; both fail-closed.
@@ -689,7 +689,7 @@ void SwayBackendTest::capturePocDisabledReturnsUnverifiedUnsupported() {
     SwayBackend backend;
     QCOMPARE(initialize(backend), CapabilityStatus::Supported);
 
-    // A1: seam desativado por omissão - sem prova real de compositor.
+    // A1: seam disabled by default - no real compositor proof.
     const BackendResult captured = capture(backend);
     QCOMPARE(captured.status, CapabilityStatus::Unsupported);
     QVERIFY(captured.message.contains(QStringLiteral("unverified"), Qt::CaseInsensitive) ||
@@ -795,7 +795,7 @@ void SwayBackendTest::restorePreflightRejectsWithoutSendingCommands() {
         runPreflightFailure(layout);
     }
 
-    // Output ausente do inventário
+    // Output missing from inventory
     {
         WindowLayout layout;
         WindowRule rule;
@@ -809,7 +809,7 @@ void SwayBackendTest::restorePreflightRejectsWithoutSendingCommands() {
         runPreflightFailure(layout);
     }
 
-    // Workspace inválido/ausente do inventário
+    // Invalid/missing workspace from inventory
     {
         WindowLayout layout;
         WindowRule rule;
@@ -823,7 +823,7 @@ void SwayBackendTest::restorePreflightRejectsWithoutSendingCommands() {
         runPreflightFailure(layout);
     }
 
-    // Comando/geometria inválida
+    // Invalid command/geometry
     {
         WindowLayout layout;
         WindowRule rule;
@@ -944,7 +944,7 @@ void SwayBackendTest::rejectsOversizedPayload() {
 }
 
 void SwayBackendTest::rejectsFractionalOrUnsafeGeometry() {
-    // Regra explícita: fração finita => qRound; dimensão inválida após conversão rejeita.
+    // Explicit rule: finite fraction => qRound; invalid dimension after conversion rejects.
     SwayBackend backend;
     QCOMPARE(initialize(backend), CapabilityStatus::Supported);
 

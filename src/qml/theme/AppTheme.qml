@@ -4,8 +4,8 @@ import QtQml
 import QtQuick
 import org.kde.kirigami as Kirigami
 
-// Fonte única de tokens visuais. Os guardas permitem carregamento isolado em
-// testes QuickTest sem settingsModel; em produção settingsModel está presente.
+// Single source of visual tokens. Guards allow isolated loading in
+// QuickTest tests without settingsModel; in production settingsModel is present.
 QtObject {
     id: root
 
@@ -30,7 +30,7 @@ QtObject {
     readonly property color highlightedText: _sm ? _sm.highlightedTextColor : (dark ? "#232629" : "#ffffff")
     readonly property color positive: _sm ? _sm.positiveTextColor : (dark ? "#27ae60" : "#1b7a43")
     readonly property color negative: _sm ? _sm.negativeTextColor : (dark ? "#e74c3c" : "#b3261e")
-    // settingsModel não tem papel de aviso/info; valores centralizados aqui.
+    // settingsModel has no warning/info role; values centralized here.
     readonly property color warning: dark ? "#F0B232" : "#8A5A00"
     readonly property color info: accent
     readonly property color success: positive

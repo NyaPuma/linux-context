@@ -5,8 +5,8 @@
 namespace {
 
 QString unsupportedMessage() {
-    return QStringLiteral("GNOME: nenhuma API documentada para enumerar ou mover janelas sem "
-                          "extensão do Shell; nenhuma prova de conceito (POC) foi realizada");
+    return QStringLiteral("GNOME: no documented API to enumerate or move windows without "
+                          "Shell extension; no proof of concept (POC) was performed");
 }
 
 } // namespace

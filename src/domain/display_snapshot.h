@@ -2,7 +2,7 @@
 
 #include <QString>
 
-// Snapshot passivo de uma saída no momento de captura do perfil.
+// Passive snapshot of an output at profile capture time.
 struct DisplaySnapshot final {
     QString name;
     QString serialNumber;

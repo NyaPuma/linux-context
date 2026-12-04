@@ -48,17 +48,17 @@ void WorkspaceRepositoryTest::createsAndListsWorkspace() {
     QVERIFY2(repository.initialize(&error), qPrintable(error));
 
     const auto created =
-        repository.create(QStringLiteral("Desenvolvimento"),
-                          QStringLiteral("Código, terminal e documentação"), &error);
+        repository.create(QStringLiteral("Development"),
+                          QStringLiteral("Code, terminal and documentation"), &error);
     QVERIFY2(created.has_value(), qPrintable(error));
 
     const QList<Workspace> workspaces = repository.listAll(&error);
     QVERIFY2(error.isEmpty(), qPrintable(error));
     QCOMPARE(workspaces.size(), 1);
     QCOMPARE(workspaces.constFirst().id, created->id);
-    QCOMPARE(workspaces.constFirst().name, QStringLiteral("Desenvolvimento"));
+    QCOMPARE(workspaces.constFirst().name, QStringLiteral("Development"));
     QCOMPARE(workspaces.constFirst().description,
-             QStringLiteral("Código, terminal e documentação"));
+             QStringLiteral("Code, terminal and documentation"));
 }
 
 void WorkspaceRepositoryTest::createsWorkspaceWithoutDescription() {
@@ -69,7 +69,7 @@ void WorkspaceRepositoryTest::createsWorkspaceWithoutDescription() {
     QString error;
     QVERIFY2(repository.initialize(&error), qPrintable(error));
 
-    const auto created = repository.create(QStringLiteral("Sem descrição"), QString(), &error);
+    const auto created = repository.create(QStringLiteral("No description"), QString(), &error);
     QVERIFY2(created.has_value(), qPrintable(error));
 
     const QList<Workspace> workspaces = repository.listAll(&error);
@@ -117,15 +117,15 @@ void WorkspaceRepositoryTest::updatesWorkspaceFields() {
     QVERIFY2(repository.initialize(&error), qPrintable(error));
 
     const auto created =
-        repository.create(QStringLiteral("Antes"), QStringLiteral("Velho"), &error);
+        repository.create(QStringLiteral("Antes"), QStringLiteral("Old"), &error);
     QVERIFY2(created.has_value(), qPrintable(error));
 
     Workspace changed = *created;
-    changed.name = QStringLiteral("  Depois  ");
-    changed.description = QStringLiteral("Novo");
+    changed.name = QStringLiteral("  After  ");
+    changed.description = QStringLiteral("New");
     changed.iconName = QStringLiteral("applications-development");
     changed.accentColor = QStringLiteral("#2980b9");
-    changed.tags = {QStringLiteral("código"), QStringLiteral("foco")};
+    changed.tags = {QStringLiteral("code"), QStringLiteral("focus")};
     changed.favorite = true;
     changed.sortOrder = 3;
     QVERIFY2(repository.update(changed, &error), qPrintable(error));
@@ -135,8 +135,8 @@ void WorkspaceRepositoryTest::updatesWorkspaceFields() {
     QCOMPARE(workspaces.size(), 1);
     const Workspace& stored = workspaces.constFirst();
     QCOMPARE(stored.id, created->id);
-    QCOMPARE(stored.name, QStringLiteral("Depois"));
-    QCOMPARE(stored.description, QStringLiteral("Novo"));
+    QCOMPARE(stored.name, QStringLiteral("After"));
+    QCOMPARE(stored.description, QStringLiteral("New"));
     QCOMPARE(stored.iconName, QStringLiteral("applications-development"));
     QCOMPARE(stored.accentColor, QStringLiteral("#2980b9"));
     QCOMPARE(stored.tags, changed.tags);
@@ -172,13 +172,13 @@ void WorkspaceRepositoryTest::duplicatesWorkspace() {
     QVERIFY2(repository.initialize(&error), qPrintable(error));
 
     const auto created =
-        repository.create(QStringLiteral("Original"), QStringLiteral("Descrição"), &error);
+        repository.create(QStringLiteral("Original"), QStringLiteral("Description"), &error);
     QVERIFY2(created.has_value(), qPrintable(error));
 
     Workspace source = *created;
     source.iconName = QStringLiteral("folder");
     source.accentColor = QStringLiteral("#123456");
-    source.tags = {QStringLiteral("um"), QStringLiteral("dois")};
+    source.tags = {QStringLiteral("one"), QStringLiteral("two")};
     source.favorite = true;
     source.sortOrder = 4;
     QVERIFY2(repository.update(source, &error), qPrintable(error));
@@ -208,7 +208,7 @@ void WorkspaceRepositoryTest::hidesArchivedWorkspacesByDefault() {
     QString error;
     QVERIFY2(repository.initialize(&error), qPrintable(error));
 
-    const auto created = repository.create(QStringLiteral("Arquivável"), QString(), &error);
+    const auto created = repository.create(QStringLiteral("Archivable"), QString(), &error);
     QVERIFY2(created.has_value(), qPrintable(error));
     QVERIFY2(repository.setArchived(created->id, true, &error), qPrintable(error));
 
@@ -218,9 +218,9 @@ void WorkspaceRepositoryTest::hidesArchivedWorkspacesByDefault() {
     QCOMPARE(included.size(), 1);
     QVERIFY(included.constFirst().archived);
 
-    const QList<Workspace> found = repository.search(QStringLiteral("Arquiv"), false, &error);
+    const QList<Workspace> found = repository.search(QStringLiteral("Archiv"), false, &error);
     QVERIFY(found.isEmpty());
-    QCOMPARE(repository.search(QStringLiteral("Arquiv"), true, &error).size(), 1);
+    QCOMPARE(repository.search(QStringLiteral("Archiv"), true, &error).size(), 1);
 
     QVERIFY2(repository.setArchived(created->id, false, &error), qPrintable(error));
     QCOMPARE(repository.listAll(&error).size(), 1);
@@ -270,7 +270,7 @@ void WorkspaceRepositoryTest::reordersWorkspaces() {
     QCOMPARE(names, QStringList({QStringLiteral("Terceiro"), QStringLiteral("Primeiro"),
                                  QStringLiteral("Segundo")}));
 
-    ids.prepend(QStringLiteral("inexistente"));
+    ids.prepend(QStringLiteral("missing"));
     QVERIFY(!repository.reorder(ids, &error));
     QVERIFY(!error.isEmpty());
     names.clear();
@@ -286,7 +286,7 @@ void WorkspaceRepositoryTest::crudLaunchEntries() {
     WorkspaceRepository repository(temporaryDirectory.filePath(QStringLiteral("test.sqlite3")));
     QString error;
     QVERIFY2(repository.initialize(&error), qPrintable(error));
-    const auto created = repository.create(QStringLiteral("Acções"), QString(), &error);
+    const auto created = repository.create(QStringLiteral("Actions"), QString(), &error);
     QVERIFY2(created.has_value(), qPrintable(error));
 
     LaunchEntry entry;
@@ -355,7 +355,7 @@ void WorkspaceRepositoryTest::savesAutomationForRoundTrip() {
     WorkspaceRepository repository(temporaryDirectory.filePath(QStringLiteral("test.sqlite3")));
     QString error;
     QVERIFY2(repository.initialize(&error), qPrintable(error));
-    const auto created = repository.create(QStringLiteral("Automatizações"), QString(), &error);
+    const auto created = repository.create(QStringLiteral("Automations"), QString(), &error);
     QVERIFY2(created.has_value(), qPrintable(error));
 
     AutomationAction action;
@@ -366,7 +366,7 @@ void WorkspaceRepositoryTest::savesAutomationForRoundTrip() {
     Automation automation;
     automation.id = QStringLiteral("auto-1");
     automation.workspaceId = created->id;
-    automation.name = QStringLiteral("Arranque");
+    automation.name = QStringLiteral("Startup");
     automation.trigger = QStringLiteral("manual");
     automation.actions = {action};
     QVERIFY2(repository.saveAutomation(automation, &error), qPrintable(error));
@@ -391,7 +391,7 @@ void WorkspaceRepositoryTest::rejectsDuplicateSortOrders() {
     WorkspaceRepository repository(temporaryDirectory.filePath(QStringLiteral("test.sqlite3")));
     QString error;
     QVERIFY2(repository.initialize(&error), qPrintable(error));
-    const auto created = repository.create(QStringLiteral("Único"), QString(), &error);
+    const auto created = repository.create(QStringLiteral("Unique"), QString(), &error);
     QVERIFY2(created.has_value(), qPrintable(error));
     QVERIFY(!repository.reorder({created->id, created->id}, &error));
     QVERIFY(!error.isEmpty());
@@ -405,12 +405,12 @@ void WorkspaceRepositoryTest::leavesDatabaseUsableAfterFailure() {
     WorkspaceRepository repository(temporaryDirectory.filePath(QStringLiteral("test.sqlite3")));
     QString error;
     QVERIFY2(repository.initialize(&error), qPrintable(error));
-    const auto created = repository.create(QStringLiteral("Transacções"), QString(), &error);
+    const auto created = repository.create(QStringLiteral("Transactions"), QString(), &error);
     QVERIFY2(created.has_value(), qPrintable(error));
 
-    QVERIFY(!repository.duplicate(QStringLiteral("inexistente"), &error));
+    QVERIFY(!repository.duplicate(QStringLiteral("missing"), &error));
     QVERIFY(!error.isEmpty());
-    QVERIFY(!repository.reorder({QStringLiteral("inexistente")}, &error));
+    QVERIFY(!repository.reorder({QStringLiteral("missing")}, &error));
     QVERIFY(!error.isEmpty());
 
     const auto copy = repository.duplicate(created->id, &error);
@@ -428,24 +428,24 @@ void WorkspaceRepositoryTest::searchesNameDescriptionAndTagsCaseInsensitive() {
     QVERIFY2(repository.initialize(&error), qPrintable(error));
 
     const auto alpha =
-        repository.create(QStringLiteral("Alfa"), QStringLiteral("Relatório"), &error);
+        repository.create(QStringLiteral("Alpha"), QStringLiteral("Report"), &error);
     QVERIFY2(alpha.has_value(), qPrintable(error));
     Workspace changed = *alpha;
-    changed.tags = {QStringLiteral("Ética"), QStringLiteral("jacaranda")};
+    changed.tags = {QStringLiteral("Ethics"), QStringLiteral("jacaranda")};
     QVERIFY2(repository.update(changed, &error), qPrintable(error));
 
-    const auto beta = repository.create(QStringLiteral("Beta"), QStringLiteral("Outro"), &error);
+    const auto beta = repository.create(QStringLiteral("Beta"), QStringLiteral("Other"), &error);
     QVERIFY2(beta.has_value(), qPrintable(error));
     changed = *beta;
-    changed.tags = {QStringLiteral("planeamento")};
+    changed.tags = {QStringLiteral("planning")};
     QVERIFY2(repository.update(changed, &error), qPrintable(error));
 
-    QCOMPARE(repository.search(QStringLiteral("ALFA"), false, &error).size(), 1);
-    QCOMPARE(repository.search(QStringLiteral("relat"), false, &error).size(), 1);
-    QCOMPARE(repository.search(QStringLiteral("ética"), false, &error).size(), 1);
+    QCOMPARE(repository.search(QStringLiteral("ALPHA"), false, &error).size(), 1);
+    QCOMPARE(repository.search(QStringLiteral("report"), false, &error).size(), 1);
+    QCOMPARE(repository.search(QStringLiteral("ethics"), false, &error).size(), 1);
     QCOMPARE(repository.search(QStringLiteral("JACARAND"), false, &error).size(), 1);
-    QCOMPARE(repository.search(QStringLiteral("planeamento"), false, &error).size(), 1);
-    QVERIFY(repository.search(QStringLiteral("inexistente"), false, &error).isEmpty());
+    QCOMPARE(repository.search(QStringLiteral("planning"), false, &error).size(), 1);
+    QVERIFY(repository.search(QStringLiteral("missing"), false, &error).isEmpty());
     QCOMPARE(repository.search(QString(), false, &error).size(), 2);
     QVERIFY2(error.isEmpty(), qPrintable(error));
 }
@@ -490,10 +490,10 @@ void WorkspaceRepositoryTest::saveLayoutDraftRollsBackWholeDraftOnFailure() {
     UserMatchRule seededRule;
     seededRule.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
     seededRule.workspaceId = created->id;
-    seededRule.resourceClass = QStringLiteral("semeado");
+    seededRule.resourceClass = QStringLiteral("seeded");
     QVERIFY2(repository.saveUserRule(seededRule, &error), qPrintable(error));
 
-    // Uma ligação separada injeta a falha na segunda escrita do rascunho.
+    // A separate connection injects the failure in the second draft write.
     const QString connectionName =
         QStringLiteral("inject-%1").arg(QUuid::createUuid().toString(QUuid::WithoutBraces));
     QSqlDatabase injector = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connectionName);
@@ -510,7 +510,7 @@ void WorkspaceRepositoryTest::saveLayoutDraftRollsBackWholeDraftOnFailure() {
         LayoutProfile profile;
         profile.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
         profile.workspaceId = created->id;
-        profile.name = QStringLiteral("Novo %1").arg(index);
+        profile.name = QStringLiteral("New %1").arg(index);
         profiles.append(profile);
     }
     QList<UserMatchRule> rules;
@@ -572,16 +572,16 @@ void WorkspaceRepositoryTest::saveMethodsDoNotOverwriteAnotherWorkspace() {
     automation.trigger = QStringLiteral("manual");
     QVERIFY2(repository.saveAutomation(automation, &error), qPrintable(error));
 
-    // Ids do primeiro contexto com o workspace do segundo não podem apagar nem substituir os
-    // registos originais.
+    // IDs from the first context with the second workspace must not delete or replace the
+    // original records.
     profile.workspaceId = second->id;
-    profile.name = QStringLiteral("Falsificado");
+    profile.name = QStringLiteral("Forged");
     repository.saveProfile(profile, &error);
     rule.workspaceId = second->id;
-    rule.resourceClass = QStringLiteral("falsificado");
+    rule.resourceClass = QStringLiteral("forged");
     repository.saveUserRule(rule, &error);
     automation.workspaceId = second->id;
-    automation.name = QStringLiteral("Falsificado");
+    automation.name = QStringLiteral("Forged");
     repository.saveAutomation(automation, &error);
 
     error.clear();
@@ -615,7 +615,7 @@ void WorkspaceRepositoryTest::savesProfileWithDisplaysRoundTrip() {
     LayoutProfile profile;
     profile.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
     profile.workspaceId = created->id;
-    profile.name = QStringLiteral("Escritório");
+    profile.name = QStringLiteral("Office");
     profile.outputKey = QStringLiteral("DP-1");
     profile.outputSerial = QStringLiteral("SER-A");
     profile.width = 1920;
@@ -725,7 +725,7 @@ void WorkspaceRepositoryTest::saveCapturedLayoutAndProfileIsAtomic() {
     WorkspaceRepository repository(path);
     QString error;
     QVERIFY2(repository.initialize(&error), qPrintable(error));
-    const auto created = repository.create(QStringLiteral("Atómico"), QString(), &error);
+    const auto created = repository.create(QStringLiteral("Atomic"), QString(), &error);
     QVERIFY2(created.has_value(), qPrintable(error));
 
     WindowLayout layout;
@@ -740,7 +740,7 @@ void WorkspaceRepositoryTest::saveCapturedLayoutAndProfileIsAtomic() {
     LayoutProfile profile;
     profile.id = QStringLiteral("profile-1");
     profile.workspaceId = created->id;
-    profile.name = QStringLiteral("Perfil");
+    profile.name = QStringLiteral("Profile");
     profile.outputKey = QStringLiteral("DP-1");
     profile.width = 1920;
     profile.height = 1080;
@@ -765,7 +765,7 @@ void WorkspaceRepositoryTest::saveCapturedLayoutAndProfileIsAtomic() {
     QCOMPARE(storedProfiles.constFirst().displays.size(), 1);
     QCOMPARE(storedProfiles.constFirst().displays.constFirst().hasLogicalOrigin, true);
 
-    // Falha ao gravar o perfil não pode deixar layout parcial.
+    // Failing to save the profile must not leave a partial layout.
     const QString connectionName =
         QStringLiteral("inject-%1").arg(QUuid::createUuid().toString(QUuid::WithoutBraces));
     QSqlDatabase injector = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connectionName);
@@ -837,7 +837,7 @@ void WorkspaceRepositoryTest::rejectsCorruptedProfileDisplaysPayload() {
 
     QList<LayoutProfile> stored = repository.profiles(created->id, &error);
     QVERIFY(stored.isEmpty());
-    QVERIFY2(error.contains(QStringLiteral("inválidos")), qPrintable(error));
+    QVERIFY2(error.contains(QStringLiteral("invalid")), qPrintable(error));
 
     // Wrong type / missing key must also fail closed.
     error.clear();
@@ -869,7 +869,7 @@ void WorkspaceRepositoryTest::rejectsCorruptedProfileDisplaysPayload() {
 
     stored = repository.profiles(created->id, &error);
     QVERIFY(stored.isEmpty());
-    QVERIFY2(error.contains(QStringLiteral("inválidos")), qPrintable(error));
+    QVERIFY2(error.contains(QStringLiteral("invalid")), qPrintable(error));
 }
 
 void WorkspaceRepositoryTest::saveCapturedLayoutAndProfileRejectsWorkspaceMismatch() {
@@ -890,11 +890,11 @@ void WorkspaceRepositoryTest::saveCapturedLayoutAndProfileRejectsWorkspaceMismat
     LayoutProfile profile;
     profile.id = QStringLiteral("profile-1");
     profile.workspaceId = second->id;
-    profile.name = QStringLiteral("Perfil");
+    profile.name = QStringLiteral("Profile");
     profile.displays.append(DisplaySnapshot{});
 
     QVERIFY(!repository.saveCapturedLayoutAndProfile(first->id, layout, profile, &error));
-    QVERIFY2(error.contains(QStringLiteral("não pertence")), qPrintable(error));
+    QVERIFY2(error.contains(QStringLiteral("does not belong")), qPrintable(error));
 
     error.clear();
     const auto storedLayout = repository.windowLayout(first->id, &error);

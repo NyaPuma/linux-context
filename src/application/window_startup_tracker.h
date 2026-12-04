@@ -11,7 +11,7 @@
 
 class QTimer;
 
-// Espera limitada por janelas esperadas, sem bloquear a thread da interface.
+// Bounded wait for expected windows, without blocking the UI thread.
 class WindowStartupTracker final : public QObject {
     Q_OBJECT
 

@@ -93,19 +93,19 @@ void CompositorBackendsTest::announcedCapabilitiesFollowA1Policy() {
     QVERIFY(plasma.contains(Capability::MoveWindowBetweenDesktops));
     QVERIFY(plasma.contains(Capability::IdentifyDisplays));
 
-    // A1 conservador: Sway sem POC real validado neste ambiente não anuncia capacidades.
+    // Conservative A1: Sway without a real validated POC in this environment announces no capabilities.
     QVERIFY(CompositorBackends::capabilities(Compositor::Sway).isEmpty());
 
     for (Compositor compositor : {Compositor::PlasmaX11, Compositor::GnomeWayland,
                                   Compositor::Hyprland, Compositor::Unknown}) {
         QVERIFY2(CompositorBackends::capabilities(compositor).isEmpty(),
-                 "compositor sem backend validado não deve anunciar capacidades");
+                 "compositor without validated backend must not announce capabilities");
     }
 }
 
 void CompositorBackendsTest::hyprlandCapabilitiesRemainEmpty() {
-    // A1: Hyprland permanece sem capacidades anunciadas em produção. Deteção, init e fake IPC
-    // nunca promovem capacidades.
+    // A1: Hyprland keeps no announced capabilities in production. Detection, init and fake IPC
+    // never promote capabilities.
     QVERIFY(CompositorBackends::capabilities(Compositor::Hyprland).isEmpty());
 }
 
@@ -134,7 +134,7 @@ void CompositorBackendsTest::hyprlandReportsAllCapsButNoCapabilityIsAnnounced() 
              qPrintable(QStringLiteral("init falhou: %1").arg(backend.lastError())));
 
     // O backend pode reportar capacidades internas de leitura, mas a policy A1 do
-    // CompositorBackends mantém Hyprland vazio: fake IPC não promove capacidades anunciadas.
+    // CompositorBackends keeps Hyprland empty: fake IPC does not promote announced capabilities.
     QVERIFY(backend.capabilities().contains(Capability::EnumerateWindows));
     QVERIFY(backend.capabilities().contains(Capability::IdentifyDisplays));
     QVERIFY(CompositorBackends::capabilities(Compositor::Hyprland).isEmpty());

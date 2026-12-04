@@ -131,7 +131,7 @@ bool tokenizeExec(const QString& exec, QStringList& tokens, QString* error) {
     for (qsizetype index = 0; index < exec.size(); ++index) {
         const QChar character = exec.at(index);
         if (shellMeta(character)) {
-            fail(error, QStringLiteral("Exec contém um carácter de shell."));
+            fail(error, QStringLiteral("Exec contains a shell character."));
             return false;
         }
         if (character == u'"') {
@@ -168,7 +168,7 @@ bool tokenizeExec(const QString& exec, QStringList& tokens, QString* error) {
     }
     for (const QString& token : tokens) {
         if (!validFieldCodes(token)) {
-            fail(error, QStringLiteral("Exec contém um código de campo desconhecido."));
+            fail(error, QStringLiteral("Exec contains an unknown field code."));
             return false;
         }
     }
@@ -199,7 +199,7 @@ std::optional<XdgDesktopEntry> XdgDesktopEntry::find(const QString& desktopId) {
         result.desktopId = desktopId;
         result.location = location;
         if (info.size() > maxDesktopFileBytes) {
-            result.error = QStringLiteral("O ficheiro .desktop é demasiado grande.");
+            result.error = QStringLiteral("The .desktop file is too large.");
             return result;
         }
 
@@ -243,11 +243,11 @@ std::optional<XdgDesktopEntry> XdgDesktopEntry::find(const QString& desktopId) {
             result.tryExecMissing = true;
         }
         if (result.error.isEmpty() && result.execTokens.isEmpty()) {
-            result.error = QStringLiteral("A entrada .desktop não tem Exec.");
+            result.error = QStringLiteral("The .desktop entry has no Exec.");
         }
         if (result.error.isEmpty() && !safeExec(result.execTokens)) {
             result.error =
-                QStringLiteral("Exec não pode executar uma shell ou passar-lhe um comando.");
+                QStringLiteral("Exec cannot run a shell or pass it a command.");
         }
         return result;
     }
@@ -261,13 +261,13 @@ std::optional<LaunchCommand> buildLaunchCommand(const XdgDesktopEntry& applicati
         return std::nullopt;
     }
     if (application.execTokens.isEmpty()) {
-        fail(error, QStringLiteral("A entrada .desktop não tem Exec."));
+        fail(error, QStringLiteral("The .desktop entry has no Exec."));
         return std::nullopt;
     }
 
     for (const QString& argument : entry.arguments) {
         if (!safeArgument(argument)) {
-            fail(error, QStringLiteral("Um argumento contém um carácter de shell."));
+            fail(error, QStringLiteral("An argument contains a shell character."));
             return std::nullopt;
         }
     }
@@ -275,23 +275,23 @@ std::optional<LaunchCommand> buildLaunchCommand(const XdgDesktopEntry& applicati
     LaunchCommand command;
     command.program = application.execTokens.constFirst();
     if (command.program.contains(u'%')) {
-        fail(error, QStringLiteral("O executável não pode conter códigos de campo."));
+        fail(error, QStringLiteral("The executable cannot contain field codes."));
         return std::nullopt;
     }
     if (!safeExec(application.execTokens)) {
-        fail(error, QStringLiteral("Exec não pode executar uma shell ou passar-lhe um comando."));
+        fail(error, QStringLiteral("Exec cannot run a shell or pass it a command."));
         return std::nullopt;
     }
 
     bool fileCodeUsed = false;
     auto fileArgument = [&](QString& value) {
         if (entry.path.isEmpty() || entry.path.contains(QStringLiteral(".."))) {
-            fail(error, QStringLiteral("O caminho do ficheiro é inválido."));
+            fail(error, QStringLiteral("The file path is invalid."));
             return false;
         }
         const QFileInfo info(entry.path);
         if (!info.exists()) {
-            fail(error, QStringLiteral("O ficheiro indicado não existe."));
+            fail(error, QStringLiteral("The specified file does not exist."));
             return false;
         }
         value = info.absoluteFilePath();
@@ -299,14 +299,14 @@ std::optional<LaunchCommand> buildLaunchCommand(const XdgDesktopEntry& applicati
     };
     auto urlArgument = [&](QString& value) {
         if (entry.path.isEmpty() || entry.path.contains(QStringLiteral(".."))) {
-            fail(error, QStringLiteral("O URL é inválido."));
+            fail(error, QStringLiteral("The URL is invalid."));
             return false;
         }
         const QUrl url(entry.path, QUrl::TolerantMode);
         const QString scheme = url.scheme();
         if (!url.isValid() ||
             (scheme != u"http" && scheme != u"https" && scheme != u"mailto" && scheme != u"file")) {
-            fail(error, QStringLiteral("O URL indicado não é suportado."));
+            fail(error, QStringLiteral("The specified URL is not supported."));
             return false;
         }
         if (scheme == u"file") {
@@ -366,15 +366,15 @@ std::optional<LaunchCommand> buildLaunchCommand(const XdgDesktopEntry& applicati
             }
             if (code == u'd' || code == u'D' || code == u'n' || code == u'N' || code == u'v' ||
                 code == u'm' || code == u'e') {
-                continue; // códigos obsoletos
+                continue; // obsolete codes
             }
             if (code == u'f' || code == u'F' || code == u'u' || code == u'U') {
                 if ((code == u'F' || code == u'U') && token.size() > 2) {
-                    fail(error, QStringLiteral("%F e %U só podem ser argumentos isolados."));
+                    fail(error, QStringLiteral("%F and %U can only be standalone arguments."));
                     return std::nullopt;
                 }
                 if (fileCodeUsed) {
-                    fail(error, QStringLiteral("Exec usa mais de um código de ficheiro ou URL."));
+                    fail(error, QStringLiteral("Exec uses more than one file or URL field code."));
                     return std::nullopt;
                 }
                 fileCodeUsed = true;
@@ -392,7 +392,7 @@ std::optional<LaunchCommand> buildLaunchCommand(const XdgDesktopEntry& applicati
                 expanded.append(value);
                 continue;
             }
-            fail(error, QStringLiteral("Exec contém um código de campo desconhecido."));
+            fail(error, QStringLiteral("Exec contains an unknown field code."));
             return std::nullopt;
         }
         if (!expanded.isEmpty()) {
@@ -404,7 +404,7 @@ std::optional<LaunchCommand> buildLaunchCommand(const XdgDesktopEntry& applicati
     if (!entry.workingDirectory.isEmpty()) {
         const QFileInfo directory(entry.workingDirectory);
         if (!directory.isDir()) {
-            fail(error, QStringLiteral("A pasta de trabalho indicada não existe."));
+            fail(error, QStringLiteral("The specified working directory does not exist."));
             return std::nullopt;
         }
         command.workingDirectory = directory.absoluteFilePath();

@@ -6,8 +6,8 @@
 #include <QString>
 #include <QStringList>
 
-// Raiz partilhada por motor, dispatcher e serialização: canonicaliza symlinks também quando o
-// ficheiro vigiado ainda não existe (usa a pasta-mãe, que já está resolvida).
+// Shared root used by engine, dispatcher, and serialization: canonicalizes symlinks also when the
+// watched file does not exist yet (uses the parent folder, which is already resolved).
 namespace AutomationPathGuard {
 
 inline QString canonicalize(const QString& path) {

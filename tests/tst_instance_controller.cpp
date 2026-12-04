@@ -20,7 +20,7 @@ class tst_InstanceController : public QObject {
 void tst_InstanceController::singleInstanceRaiseAndRelease() {
     auto bus = QDBusConnection::sessionBus();
     if (!bus.isConnected()) {
-        QSKIP("session bus indisponível");
+        QSKIP("session bus unavailable");
     }
 
     const QString service = QStringLiteral("org.linuxcontext.test.App.test") +
@@ -51,7 +51,7 @@ void tst_InstanceController::singleInstanceRaiseAndRelease() {
 void tst_InstanceController::serviceConflictCleansUpObject() {
     auto bus = QDBusConnection::sessionBus();
     if (!bus.isConnected()) {
-        QSKIP("session bus indisponível");
+        QSKIP("session bus unavailable");
     }
 
     const QString suffix = QUuid::createUuid().toString(QUuid::WithoutBraces);
@@ -75,7 +75,7 @@ void tst_InstanceController::serviceConflictCleansUpObject() {
 void tst_InstanceController::failedRaiseWarns() {
     auto bus = QDBusConnection::sessionBus();
     if (!bus.isConnected()) {
-        QSKIP("session bus indisponível");
+        QSKIP("session bus unavailable");
     }
 
     const QString service = QStringLiteral("org.linuxcontext.test.App.missing") +

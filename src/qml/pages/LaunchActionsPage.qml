@@ -6,7 +6,7 @@ import org.linuxcontext.app
 
 Kirigami.Page {
     id: root
-    title: i18n("Acções do contexto")
+    title: i18n("Context actions")
 
     property string workspaceId: ""
     property int _modelRev: 0
@@ -38,11 +38,11 @@ Kirigami.Page {
             Layout.fillWidth: true
             title: root.title
             subtitle: root.workspaceId.length > 0
-                      ? (root.workspaceName().length > 0 ? root.workspaceName() : i18n("Contexto seleccionado"))
-                      : i18n("Escolhe o contexto na caixa do editor")
+                      ? (root.workspaceName().length > 0 ? root.workspaceName() : i18n("Context seleccionado"))
+                      : i18n("Select the context in the editor box")
 
             Controls.ToolButton {
-                text: i18n("Voltar")
+                text: i18n("Back")
                 icon.name: "go-previous"
                 activeFocusOnTab: true
                 onClicked: root.navigateBackRequested()

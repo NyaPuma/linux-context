@@ -51,7 +51,7 @@ bool InstanceController::tryAcquire() {
     }
     auto bus = QDBusConnection::sessionBus();
     if (!bus.isConnected()) {
-        // Sem barramento não há como exclusivar; o arranque continua normalmente.
+        // Without a bus there is no way to claim exclusivity; startup continues normally.
         m_acquired = true;
         return true;
     }

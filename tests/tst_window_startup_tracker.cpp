@@ -165,7 +165,7 @@ void WindowStartupTrackerTest::delayedWindowArrivesViaEvent() {
     QVERIFY(observer.success);
     QCOMPARE(observer.matches.first().matchedWindowId, QStringLiteral("w-late"));
 
-    // O tracker já terminou: um evento posterior não pode emitir outro resultado.
+    // The tracker already finished: a later event must not emit another result.
     backend.emitAdded(windowFor(QStringLiteral("w-late"), kApp, QStringLiteral("main"),
                                 QStringLiteral("Untitled — Kate")));
     QCOMPARE(observer.finishCount, 1);
@@ -180,7 +180,7 @@ void WindowStartupTrackerTest::eventBeforeListSnapshotIsKept() {
         selectorFor(kApp, QStringLiteral("main"), QStringLiteral("Untitled — Kate"));
     tracker.start({selector}, 500);
 
-    // O evento chega antes da resposta de listWindows, que ainda não conhece a janela.
+    // The event arrives before the listWindows response, which does not know the window yet.
     backend.emitAdded(windowFor(QStringLiteral("w-early"), kApp, QStringLiteral("main"),
                                 QStringLiteral("Untitled — Kate")));
     backend.deliverList({});
@@ -256,7 +256,7 @@ void WindowStartupTrackerTest::cancelIgnoresLateCallbacks() {
     QCOMPARE(observer.finishCount, 1);
     QCOMPARE(observer.progress.size(), 0);
 
-    // Um novo arranque usa uma geração nova e funciona normalmente.
+    // A new startup uses a new generation and works normally.
     const WindowSelector second =
         selectorFor(kApp, QStringLiteral("dialog"), QStringLiteral("Save As"));
     tracker.start({second}, 200);
@@ -281,7 +281,7 @@ void WindowStartupTrackerTest::destroyedTrackerIgnoresWindowEvents() {
     QCOMPARE(backend.pendingListCalls(), 1);
     tracker.reset();
 
-    // O backend ainda tem o callback guardado; invocá-lo após a destruição é um no-op seguro.
+    // The backend still holds the callback; invoking it after destruction is a safe no-op.
     backend.emitAdded(windowFor(QStringLiteral("w-after"), kApp, QStringLiteral("main"),
                                 QStringLiteral("Untitled — Kate")));
     backend.deliverList({windowFor(QStringLiteral("w-after"), kApp, QStringLiteral("main"),

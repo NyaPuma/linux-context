@@ -14,7 +14,7 @@
 class QLocalSocket;
 class QTimer;
 
-// Adaptador Hyprland IPC somente leitura: um comando por conexão, sem movimentos nem fábrica.
+// Read-only Hyprland IPC adapter: one command per connection, no moves and no factory registration.
 class HyprlandBackend final : public QObject, public WindowManagerBackend {
   public:
     explicit HyprlandBackend(QObject* parent = nullptr);
@@ -56,7 +56,7 @@ class HyprlandBackend final : public QObject, public WindowManagerBackend {
     void captureValidated(std::function<void(BackendResult)> callback);
     void restoreValidated(const WindowLayout& layout, std::function<void(BackendResult)> callback);
 
-    friend class HyprlandBackendTest; // TEST-ONLY: fake IPC não prova capacidade real.
+    friend class HyprlandBackendTest; // TEST-ONLY: fake IPC does not prove real capability.
 
   public:
     [[nodiscard]] static bool validInstanceSignature(const QString& signature);
@@ -71,13 +71,13 @@ class HyprlandBackend final : public QObject, public WindowManagerBackend {
     QTimer* m_timeout = nullptr;
     QString m_socketPath;
     QString m_version;
-    // major/minor/patch validados; -1 enquanto a versão não foi sondada (gate de dispatch).
+    // major/minor/patch validated; -1 while the version has not been probed (dispatch gate).
     std::array<int, 3> m_versionNumbers = {-1, -1, 0};
     QString m_lastError;
     QSet<Capability> m_capabilities;
     QByteArray m_buffer;
     QList<Request> m_queue;
     std::optional<Request> m_current;
-    // A1: POC desativado por omissão; habilitação apenas por seam de teste explícito.
+    // A1: POC disabled by default; enabled only through an explicit test seam.
     bool m_writePocEnabledForTests = false;
 };

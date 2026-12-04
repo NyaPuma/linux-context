@@ -43,7 +43,7 @@ bool liveGlobalAccelAvailable() {
     return names.isValid() && names.value().contains(QStringLiteral("org.kde.kglobalaccel"));
 }
 
-// Costura de registo/leitura em memória: os casos que não dependem do daemon correm sem ele.
+// In-memory registration/read seam: cases that do not depend on the daemon run without it.
 class SeamManager final : public GlobalShortcutManager {
   public:
     explicit SeamManager(const QString& daemonService = QStringLiteral("org.kde.kglobalaccel"))
@@ -81,7 +81,7 @@ class SeamManager final : public GlobalShortcutManager {
     }
 
   private:
-    // Partilhado entre managers para simular a persistência do daemon entre arranques.
+    // Shared between managers to simulate daemon persistence across startups.
     static QHash<QString, QList<QKeySequence>>& store() {
         static QHash<QString, QList<QKeySequence>> sequences;
         return sequences;
@@ -146,7 +146,7 @@ void GlobalShortcutsTest::duplicateInsideAppRejected() {
     QVERIFY(manager.shortcut(second).isEmpty());
     QVERIFY(!manager.errorMessage().isEmpty());
 
-    // A sequência livre continua a poder ser atribuída ao segundo contexto.
+    // The free sequence can still be assigned to the second context.
     QVERIFY(manager.setShortcut(second, sequence(23)));
     QCOMPARE(manager.shortcut(second), canonical(sequence(23)));
 }
@@ -171,7 +171,7 @@ void GlobalShortcutsTest::unchangedSequenceIsNotAConflict() {
     manager.sync({id});
     QVERIFY(manager.setShortcut(id, sequence(29)));
 
-    // Mesmo já cacheada, a sequência volta a ser validada; com o KGlobalAccel a confirmar
+    // Even when already cached, the sequence is validated again; with KGlobalAccel confirming
     // a posse, o registo permanece idempotente.
     QSignalSpy changedSpy(&manager, &GlobalShortcutManager::shortcutChanged);
     QVERIFY(manager.setShortcut(id, sequence(29)));
@@ -188,20 +188,20 @@ void GlobalShortcutsTest::cachedSequenceStillRequiresKGlobalAccelValidation() {
     QVERIFY(manager.setShortcut(id, sequence(33)));
     QCOMPARE(manager.shortcut(id), canonical(sequence(33)));
 
-    // Mudança externa enquanto a app corre: o daemon deixa de confirmar a posse da tecla
-    // cacheada, pelo que a mesma sequência já não pode ser aceite pelo cache.
+    // External change while the app runs: the daemon stops confirming key ownership
+    // for the cached one, so the same sequence can no longer be accepted from cache.
     manager.externalConflict = true;
     manager.keepsNothing = true;
     QVERIFY(!manager.setShortcut(id, sequence(33)));
     QCOMPARE(manager.errorMessage(),
-             QStringLiteral("Essa sequência está ocupada por outra aplicação."));
+             QStringLiteral("That shortcut is already used by another application."));
 
     // Mesmo com disponibilidade confirmada, a leitura do valor gravado pode falhar.
     manager.externalConflict = false;
     manager.keepsNothing = true;
     QVERIFY(!manager.setShortcut(id, sequence(33)));
     QCOMPARE(manager.errorMessage(),
-             QStringLiteral("Não foi possível registar a sequência global."));
+             QStringLiteral("Could not register the global shortcut."));
 }
 
 void GlobalShortcutsTest::keptSequenceIsReadBack() {
@@ -233,7 +233,7 @@ void GlobalShortcutsTest::activationRequestedWithoutServiceCall() {
 
 void GlobalShortcutsTest::dbusDispatchRequestsActivation() {
     if (!liveGlobalAccelAvailable()) {
-        QSKIP("Serviço org.kde.kglobalaccel ausente: o despacho D-Bus exige o daemon do KDE.");
+        QSKIP("Service org.kde.kglobalaccel missing: D-Bus dispatch requires the KDE daemon.");
     }
     GlobalShortcutManager manager;
     const auto cleanup = qScopeGuard([&manager]() { manager.unregisterAll(); });
@@ -241,8 +241,8 @@ void GlobalShortcutsTest::dbusDispatchRequestsActivation() {
     manager.sync({id});
     QVERIFY(manager.setShortcut(id, sequence(31)));
 
-    // O daemon considera a nossa própria tecla ocupada; ainda assim, a re-registação
-    // idempotente deve confirmar a posse pelo valor gravado.
+    // The daemon considers our own key taken; even so, re-registration
+    // idempotent must confirm ownership by the stored value.
     QVERIFY(manager.setShortcut(id, sequence(31)));
     QVERIFY(manager.errorMessage().isEmpty());
 
@@ -267,7 +267,7 @@ void GlobalShortcutsTest::dbusDispatchRequestsActivation() {
 
 void GlobalShortcutsTest::restoredShortcutPersistsWithoutConflict() {
     if (!liveGlobalAccelAvailable()) {
-        QSKIP("Serviço org.kde.kglobalaccel ausente: a persistência real exige o daemon do KDE.");
+        QSKIP("Service org.kde.kglobalaccel missing: real persistence requires the KDE daemon.");
     }
     const QString id = uniqueWorkspaceId();
     const QString key = sequence(32);
@@ -280,7 +280,7 @@ void GlobalShortcutsTest::restoredShortcutPersistsWithoutConflict() {
         QCOMPARE(errors.count(), 0);
     }
 
-    // O destructor não desregista: um novo manager com o mesmo objectName deve recuperar a tecla.
+    // The destructor does not unregister: a new manager with the same objectName must recover the key.
     {
         GlobalShortcutManager manager;
         const auto cleanup = qScopeGuard([&manager]() { manager.unregisterAll(); });
@@ -376,7 +376,7 @@ void GlobalShortcutsTest::externalDuplicateIsMirroredAndReported() {
     manager.refreshShortcuts();
     QCOMPARE(manager.shortcut(first), canonical(sequence(35)));
     QCOMPARE(manager.shortcut(second), canonical(sequence(35)));
-    QVERIFY(manager.errorMessage().contains(QStringLiteral("conflito")));
+    QVERIFY(manager.errorMessage().contains(QStringLiteral("conflict")));
     QCOMPARE(changedSpy.count(), 2);
     QCOMPARE(manager.removeCalls, 0);
     QCOMPARE(manager.storedSequence(actionName(first)), canonical(sequence(35)));
@@ -388,7 +388,7 @@ void GlobalShortcutsTest::daemonSignalsDriveExternalSync() {
                             QUuid::createUuid().toString(QUuid::WithoutBraces);
     QDBusConnection bus = QDBusConnection::sessionBus();
     if (!bus.isConnected()) {
-        QSKIP("Sem barramento de sessão.");
+        QSKIP("No session bus.");
     }
     QVERIFY(bus.isConnected());
     QVERIFY(bus.registerService(service));
