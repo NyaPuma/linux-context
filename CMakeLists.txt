@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.25)
 
 project(LinuxContext
     VERSION 0.1.0
-    DESCRIPTION "Gestor de contextos e produtividade para Linux"
+    DESCRIPTION "Work context and productivity manager for Linux"
     LANGUAGES CXX
 )
 
