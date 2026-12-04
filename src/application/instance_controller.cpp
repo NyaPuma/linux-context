@@ -75,7 +75,7 @@ void InstanceController::requestRaise() {
         m_serviceName, kObjectPath, kInterface, QStringLiteral("Raise"));
     const QDBusMessage reply = bus.call(message, QDBus::BlockWithGui, kRaiseTimeoutMs);
     if (reply.type() == QDBusMessage::ErrorMessage) {
-        qWarning().noquote() << QStringLiteral("Raise falhou: %1").arg(reply.errorMessage());
+        qWarning().noquote() << QStringLiteral("Raise failed: %1").arg(reply.errorMessage());
     }
 }
 

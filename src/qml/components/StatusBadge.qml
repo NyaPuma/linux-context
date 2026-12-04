@@ -17,5 +17,5 @@ Controls.Label {
     }
 
     Accessible.name: text
-    Accessible.description: i18n("Estado: %1", root.severity)
+    Accessible.description: i18n("State: %1", root.severity)
 }

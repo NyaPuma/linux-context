@@ -1318,7 +1318,7 @@ bool WorkspaceRepository::removeProfile(const QString& workspaceId, const QStrin
         return false;
     }
     if (query.numRowsAffected() == 0) {
-        setError(error, QStringLiteral("O perfil indicado no longer exists."));
+        setError(error, QStringLiteral("The specified profile no longer exists."));
         return false;
     }
     return true;
@@ -1408,7 +1408,7 @@ bool WorkspaceRepository::removeUserRule(const QString& workspaceId, const QStri
         return false;
     }
     if (query.numRowsAffected() == 0) {
-        setError(error, QStringLiteral("A regra indicada no longer exists."));
+        setError(error, QStringLiteral("The specified rule no longer exists."));
         return false;
     }
     return true;

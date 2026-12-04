@@ -237,7 +237,7 @@ missing selectors (`allOrNothingWhenSelectorMissing`, `ambiguousMatchIsRejectedW
 (`internalId`/PID) are never stored as the primary key: `legacyWindowId` only preserves the old
 behavior when the original instance still exists (`originalInstanceKeepsLegacyBehaviour`). After
 matching, `matchedWindowId` is validated against the rule index before replacing the target
-(`correspondência incompleta` fails instead of moving the wrong window).
+(`match incomplete` fails instead of moving the wrong window).
 
 **Residual risks:** matching by normalized title still depends on a stable
 `desktopFileName`/`windowRole`; dynamic titles without a window role can drop to `Probable` and,
@@ -378,7 +378,7 @@ newline, and no unresolved `${`); `Path` variables are absolute and stay inside 
 data folder **after** substitution, and `Number` requires finite `toDouble()`. The launch backend
 validates the resolved value again (`tst_activation_service.cpp`), so a variable cannot introduce a
 shell argument. Conditions (`Equals`/`NotEquals`/`IsSet`/`IsUnset`) are evaluated by id before each
-action: a false condition records `acção ignorada: condição`; missing id/variable/value fails
+action: a false condition records `action ignored: condition`; missing id/variable/value fails
 closed. Nothing is evaluated as code; there are no expressions, regexes, or QML with business
 logic.
 
@@ -494,7 +494,7 @@ to the `unverified` grade in ADR-0007 and must not be read as success.
 | 3 | Second instance showed "Backend unavailable" | **Fixed** | `InstanceController` + `org.linuxcontext.App.Raise()`; name-conflict test and live verification with `busctl`; second instance exits with code 0. Live evidence in `docs/evidence/p32-single-instance.md`. `Raise()` does not guarantee focus and does not verify UID (decision in ADR-0007 §1.6). |
 | 3.1 | Dynamic titles without a stable role; GTK/XWayland/transient | Verified (safe failure) / Unverified (GTK…) | Cycles A/B failed explicitly without moving windows; cycle C succeeded with a stable title; screenshots and logs in `docs/screenshots/`. Real GTK/XWayland/transient windows remain `unverified`. |
 | 3.1 | Matcher cost on dense/symmetric graphs (Phase 3.2 finding) | Accepted with documented limit | 100,000 states, memoization up to 100,000 entries, and 1,000,000 edge checks; dense 16×16 and symmetric 32×32 tests (fast failure, 4 s test threshold for loaded CI). Above the limit, conservative `ambiguous`; RSS peak not measured. |
-| 3.2 | 20 s timeout is a heuristic | Verified (explicit behavior) | Cycles A and E showed `tempo esgotado (20000 ms)` and did not move windows; in cycle B the same failure was inferred from the message/state, with no timed text saved. Real startup above 20 s not exercised. |
+| 3.2 | 20 s timeout is a heuristic | Verified (explicit behavior) | Cycles A and E showed `timed out (20000 ms)` and did not move windows; in cycle B the same failure was inferred from the message/state, with no timed text saved. Real startup above 20 s not exercised. |
 | 3.2 | Tracker does not detect topology change | Partially verified | `unavailable` with a missing `outputName` exercised in virtual KWin with two screens; physical disconnect/reconnect remains `unverified`. |
 | 4 | Manifest between 256 KiB and 1 MiB still parsed; no examples/tools | **Fixed** (Phase 6) | 256 KiB limit applied in `discover()` and in the CLI via `PluginManifest::maxManifestBytes`; examples in `examples/plugins/` and guide in `docs/PLUGIN_DEVELOPMENT.md`; no code is executed. |
 | 4 | Trust tied only to ID | Accepted while declarative | No native plugin is loaded; content swap only shows wrong information in the UI. New decision required before executing plugins. |
@@ -520,11 +520,11 @@ to the `unverified` grade in ADR-0007 and must not be read as success.
 | § | Residual finding | Status | Disposition and evidence |
 |---|---|---|---|
 | 5.1 | Orphan condition ids in a legacy automation on re-save | Accepted / Documented | `validConditionReferences()` rejects the save with an actionable message; migration 6 does no data cleanup and there is no cleanup migration. Schema 4 import already checks references before writing (`rejectsDanglingAutomationReferences`). No data from a published version to measure incidence; ADR-0009. |
-| 5.1 | Consent warning inaccurate for a new automation | Accepted / Documented | The message "Configuração alterada: consentimento revogado…" (literal UI string) also appears on the first save with a trigger that requires consent. The revocation/requirement behavior is correct; only the text is misleading. ADR-0009. |
+| 5.1 | Consent warning inaccurate for a new automation | Accepted / Documented | The message "Configuration alterada: consentimento revogado…" (literal UI string) also appears on the first save with a trigger that requires consent. The revocation/requirement behavior is correct; only the text is misleading. ADR-0009. |
 | 5.1 | `consentValid()` does a synchronous SQLite read on the UI thread | Accepted / **Measured in RC** | `synchronousConsentChecksStayCheap()`: 0.115 ms/read (50 `consentValid` + 50 DB reads). Kept synchronous for immediate revocation; no network call and no long I/O; ADR-0009 and ADR-0012 §B3. |
 | 5.1 | `repeat()` did not work for runs from previous engine sessions | **Fixed in RC (Phase 9, Task 3)** | Migration 7 persists `source_workspace_id`/`source_automation_id`; `repeatWorksAfterEngineRestart()` passes with a new UUID. Consent and `enabled` are always read from the current automation in the DB; legacy history without origin fails closed (ADR-0012 §B1). |
-| 5.1 | Draft repeat refused | Security decision | With no saved record there is no way to re-evaluate consent/permissions; message "Guarde a automatização primeiro." (`draftRepeatIsRefusedInProduction`). |
-| 5.1 | `setDesktop` without backend; no plugin execution | Out of scope / Verified as explicit failure | The action asks for confirmation and fails with "troca de área de trabalho indisponível". Plugins remain declarative; the Phase 6 global shortcuts do not run automations directly — they go through the same confirmation dialog (§5.2). |
+| 5.1 | Draft repeat refused | Security decision | With no saved record there is no way to re-evaluate consent/permissions; message "Save the automation first." (`draftRepeatIsRefusedInProduction`). |
+| 5.1 | `setDesktop` without backend; no plugin execution | Out of scope / Verified as explicit failure | The action asks for confirmation and fails with "desktop switch unavailable". Plugins remain declarative; the Phase 6 global shortcuts do not run automations directly — they go through the same confirmation dialog (§5.2). |
 | 5.1 | Automatic triggers not observed on the compositor | **`verified` in Phase 10 Task 7** (the `unverified` text is historical from Task 5) | `unit-tested` (12 cases in Phase 5, 15 slots after Phase 9 Task 5) and run list visible in the UI on real Wayland (`p5-automation-*.png`); in Phase 10 `SessionStart`/`FileAppeared`/`Timer` were observed in the real app with SQLite history (`docs/evidence/p10-automation-triggers.md`). |
 | 5.1 | `clang-tidy` with original compile DB | Tooling / no code error | Exits with code 1 only because of `unknown argument: '-mno-direct-extern-access'` (GCC flag). With the filtered compile DB used in CI, 0 errors; real outputs in `docs/TESTING.md`. |
 

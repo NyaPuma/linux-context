@@ -160,7 +160,7 @@ bool tokenizeExec(const QString& exec, QStringList& tokens, QString* error) {
         hasToken = true;
     }
     if (quoted) {
-        fail(error, QStringLiteral("Exec tem aspas por fechar."));
+        fail(error, QStringLiteral("Exec has an unclosed quote."));
         return false;
     }
     if (hasToken) {

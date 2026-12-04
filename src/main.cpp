@@ -151,7 +151,7 @@ int main(int argc, char* argv[]) {
     engine.loadFromModule(QStringLiteral("org.linuxcontext.app"), QStringLiteral("Main"));
 
     if (engine.rootObjects().isEmpty()) {
-        qCritical() << "Could not carregar a interface QML.";
+        qCritical() << "Could not load the QML interface.";
         return 1;
     }
 

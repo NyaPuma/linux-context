@@ -12,7 +12,7 @@ A context groups apps, files, URLs, a window layout, and automations for an acti
 
 | Action | Where | How |
 |---|---|---|
-| Create | **Novo contexto** button | **Criar contexto** dialog: **Nome** (required), **Descrição (opcional)**, and **Criar**. |
+| Create | **New context** button | **Create context** dialog: **Nome** (required), **Description (optional)**, and **Criar**. |
 | Edit | **Edit** on the card | **Edit context** dialog: **Name**, **Description (optional)**, **Icon (theme name, e.g. folder)**, **Accent color (#RRGGBB or #RRGGBBAA)**, and **Tags (comma-separated)**; **Save**. |
 | Duplicate | **Duplicate** (card or **Quick actions** menu) | Creates a copy of the context. |
 | Archive / restore | **Archive** / **Restore** on the card or menu; **Archived** checkbox at the top | Archived contexts are hidden from the main list; turn on **Archived** to see them. |
@@ -33,7 +33,7 @@ The **Context actions** page edits launch entries:
 
 - Types: **Application (.desktop)** (`.desktop` ID, for example `org.kde.kate.desktop`), **File or folder** (local path), and **URL** (`http`, `https`, `mailto`, `file`).
 - Extra fields: **Comma-separated arguments**, **Working directory (optional)**, and **Action order**. **Add or save action**, **Edit action**, **Remove action**, and **Clear form** manage the list.
-- **Pré-visualização (comandos resolvidos)** shows what will run before activation.
+- **Preview (resolved commands)** shows what will run before activation.
 
 Security: `.desktop` entries are parsed without a shell. `Exec` values with metacharacters, explicit shells, or unknown field codes are rejected; the only exception is `flatpak run <id>` with a validated identifier. Launching uses a separate executable and arguments — never `sh -c`. Missing app, invalid path, and timeout are reported per item, without aborting the remaining actions.
 
@@ -69,9 +69,9 @@ The **Preferences** page has three sections:
 
 ## 6. Declarative plugins
 
-The **Plugins** page shows JSON manifests discovered in `$XDG_DATA_HOME/linuxcontext/plugins/*.json` (256 KiB limit): name, version, author, license, **API version: 1**, **Declared capabilities**, **Origem**, and state (**Não confiável — desactivado**, **Confiável e activo**, **Confiável, desactivado**).
+The **Plugins** page shows JSON manifests discovered in `$XDG_DATA_HOME/linuxcontext/plugins/*.json` (256 KiB limit): name, version, author, license, **API version: 1**, **Declared capabilities**, **Origem**, and state (**Not trusted — disabled**, **Trusted e active**, **Trusted, disabled**).
 
-**Confiar...** opens a warning and saves trust in the user profile; trusting does not enable the plugin, and **Retirar confiança** disables it. **Activar plugin** turns it on. **In this phase plugins are only declarative metadata in JSON files. No code is loaded or executed.** The `plugin_tool` executable validates manifests (`--validate`) and generates a template (`--template`); examples are in `examples/plugins/`. See `docs/PLUGIN_DEVELOPMENT.md` and ADR-0010.
+**Trust...** opens a warning and saves trust in the user profile; trusting does not enable the plugin, and **Revoke trust** disables it. **Enable plugin** turns it on. **In this phase plugins are only declarative metadata in JSON files. No code is loaded or executed.** The `plugin_tool` executable validates manifests (`--validate`) and generates a template (`--template`); examples are in `examples/plugins/`. See `docs/PLUGIN_DEVELOPMENT.md` and ADR-0010.
 
 ## 7. Automations
 
@@ -79,8 +79,8 @@ The **Automations** page defines automations per context:
 
 - **Sequence name**, with action types **Delay**, **Launch application**, **Open URL**, and **Desktop**. **Move action up** and **Move action down** change order; sequence limits disable the impossible direction.
 - **Trigger and consent**: trigger types **Manual**, **Session start**, **File created** (with **File path**), and **Timer** (with **Interval (ms)**). Automatic triggers require **Authorize this trigger**; changing config revokes consent — **Configuration changed: consent revoked. Authorize and save again.** The consent review panel shows the authorized revision. **Session start** registers all active automations with valid consent across all workspaces — it is **app startup, not system login**. In Phase 10 these three triggers were observed in the real app with isolated data (`docs/evidence/p10-automation-triggers.md`).
-- **Variáveis** `Text`/`Number`/`Path` with `${name}` substitution in action targets; reserved `lc.*` names are read-only. **Condições** by identifier with `Equals`/`NotEquals`/`IsSet`/`IsUnset`; with no conditions, all actions run. Each action lists **Condições (IDs)** and **Permissões exigidas**.
-- **Permissões concedidas**: each action declares what it needs; legacy records keep the old mode (`permissionsVersion` 0, *fail-closed*). **Pedir confirmação antes de executar** applies to **Área de trabalho**, which has no backend and fails explicitly after confirmation.
+- **Variables** `Text`/`Number`/`Path` with `${name}` substitution in action targets; reserved `lc.*` names are read-only. **Conditions** by identifier with `Equals`/`NotEquals`/`IsSet`/`IsUnset`; with no conditions, all actions run. Each action lists **Conditions (IDs)** and **Required permissions**.
+- **Granted permissions**: each action declares what it needs; legacy records keep the old mode (`permissionsVersion` 0, *fail-closed*). **Ask for confirmation before running** applies to **Desktop**, which has no backend and fails explicitly after confirmation.
 - **Save sequence**, **Preview**, **Run sequence** / **Run saved**, and **Cancel**. **Saved automations** offers **Edit**, **Authorize to run**, and **Run**. **Registered triggers** and **Execution history** (up to 50 runs) show state; **Repeat** only accepts `Completed` runs, creates a new UUID, and has a 5 s cooldown. Runs from saved automations with a persisted source (migration 7) are repeatable even after an engine restart: repeat reads the current automation from the DB, including current consent. Drafts are not repeatable and legacy history with no stored source is refused (ADR-0012).
 
 **Triggers observed in a real run (2026-11-29):** on Plasma Wayland, with an isolated profile and database, **Session start** ran once per app startup (not on system login, not when saving another automation, and not when opening a second instance); **File created** ran once per new file, did not duplicate on repeated folder notifications, and ran again after delete + recreate; **Timer** ran every 60 s. Changing config revoked consent and blocked later fires, although a run that had already started finished; saves and closes did not pile up timers or watchers. Evidence with times, IDs, and states is in `docs/evidence/p10-automation-triggers.md`. Still `unverified` in the real session: state labels in **Registered triggers** (the accessibility tree failed) and timer re-entry with an interval under 60 s, which is `unit-tested`. See ADR-0009.

@@ -11,7 +11,7 @@ ColumnLayout {
 
     SectionHeader {
         Layout.fillWidth: true
-        title: i18n("Automations guardadas")
+        title: i18n("Saved automations")
         description: i18n("Load, authorize, or run automations saved in this context.")
     }
 

@@ -10,7 +10,7 @@ Kirigami.ScrollablePage {
 
     Controls.Dialog {
         id: trustDialog
-        title: i18n("Confiar em %1", trustDialog.pluginName)
+        title: i18n("Trust %1", trustDialog.pluginName)
         modal: true
         standardButtons: Controls.Dialog.NoButton
         width: Math.min(pluginsPage.width - AppTheme.spacing * 4, 520)
@@ -33,7 +33,7 @@ Kirigami.ScrollablePage {
 
             Controls.Label {
                 Layout.fillWidth: true
-                text: i18n("Capacidades declaradas: %1", trustDialog.pluginCapabilities.join(", "))
+                text: i18n("Declared capabilities: %1", trustDialog.pluginCapabilities.join(", "))
                 wrapMode: Text.WordWrap
                 Accessible.name: text
             }
@@ -109,7 +109,7 @@ Kirigami.ScrollablePage {
                         text: modelData.id
                         font.weight: Font.DemiBold
                         wrapMode: Text.WordWrap
-                        Accessible.name: i18n("Identificador do plugin: %1", modelData.id)
+                        Accessible.name: i18n("Plugin identifier: %1", modelData.id)
                     }
 
                     Controls.Label {
@@ -135,7 +135,7 @@ Kirigami.ScrollablePage {
                         color: AppTheme.textSecondary
                         elide: Text.ElideMiddle
                         Accessible.name: text
-                        Accessible.description: i18n("Local do manifesto do plugin")
+                        Accessible.description: i18n("Plugin manifest location")
                     }
 
                     Controls.Label {
@@ -152,7 +152,7 @@ Kirigami.ScrollablePage {
                         Layout.fillWidth: true
                         text: i18n("Activation: %1",
                                    modelData.enabled ? i18n("Active")
-                                                     : i18n("Desactivado"))
+                                                     : i18n("Disabled"))
                         color: modelData.enabled ? AppTheme.positive : AppTheme.textSecondary
                         wrapMode: Text.WordWrap
                         Accessible.name: text
@@ -180,7 +180,7 @@ Kirigami.ScrollablePage {
 
                         Controls.Button {
                             visible: !modelData.trusted
-                            text: i18n("Confiar...")
+                            text: i18n("Trust...")
                             icon.name: "security-high"
                             activeFocusOnTab: true
                             onClicked: trustDialog.ask(modelData.id, modelData.name,

@@ -83,7 +83,7 @@ Kirigami.Page {
         if (workspaceModel.saveLayoutDraft(editor.workspaceId, editor.draftProfiles(),
                                            editor.draftUserRules())) {
             editor.load()
-            editor.notice = i18n("Layout guardada.")
+            editor.notice = i18n("Layout saved.")
         } else {
             editor.notice = ""
         }

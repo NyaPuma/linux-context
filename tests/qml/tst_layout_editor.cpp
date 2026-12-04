@@ -268,7 +268,7 @@ QQuickItem* findItem(QQuickItem* root, const std::function<bool(QQuickItem*)>& p
 
 QVariantMap validProfileDraft() {
     return {{QStringLiteral("id"), QString()},
-            {QStringLiteral("name"), QStringLiteral("Perfil A")},
+            {QStringLiteral("name"), QStringLiteral("Profile A")},
             {QStringLiteral("outputKey"), QStringLiteral("eDP-1")},
             {QStringLiteral("outputSerial"), QString()},
             {QStringLiteral("width"), 1920},
@@ -528,7 +528,7 @@ void LayoutEditorTest::legacyProfileShowsBadge() {
     QQuickItem* badge = nullptr;
     QTRY_VERIFY((badge = findItem(root, [](QQuickItem* item) {
                      return QQmlProperty::read(item, QStringLiteral("text")).toString() ==
-                            QStringLiteral("Legado");
+                            QStringLiteral("Legacy");
                  })) != nullptr);
     QVERIFY(QQmlProperty::read(badge, QStringLiteral("visible")).toBool());
 }
@@ -548,7 +548,7 @@ void LayoutEditorTest::identityByNameOnlyShowsIndicator() {
     QVERIFY(root != nullptr);
     QTRY_VERIFY(findItem(root, [](QQuickItem* item) {
                     return QQmlProperty::read(item, QStringLiteral("text")).toString() ==
-                           QStringLiteral("Identidade apenas por nome");
+                           QStringLiteral("Identity by name only");
                 }) != nullptr);
 }
 

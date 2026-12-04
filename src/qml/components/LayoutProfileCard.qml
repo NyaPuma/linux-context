@@ -42,14 +42,14 @@ Controls.Frame {
 
             Controls.Label {
                 visible: profileRow.form.legacy === true
-                text: i18n("Legado")
+                text: i18n("Legacy")
                 color: AppTheme.warning
                 font.weight: Font.DemiBold
                 Accessible.name: i18n("Legacy profile")
             }
             Controls.Label {
                 visible: profileRow.form.identityByNameOnly === true
-                text: i18n("Identidade apenas por nome")
+                text: i18n("Identity by name only")
                 color: AppTheme.textSecondary
                 wrapMode: Text.WordWrap
                 Accessible.name: text

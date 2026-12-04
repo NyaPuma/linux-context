@@ -94,7 +94,7 @@ void AutomationTriggerDispatcher::registerTriggers(bool fireSessionStart) {
     QString error;
     const QList<Workspace> workspaces = m_repository->listAll(&error);
     if (!error.isEmpty()) {
-        qCWarning(automationTriggers) << "Erro ao listar workspaces:" << error;
+        qCWarning(automationTriggers) << "Error listing workspaces:" << error;
         return;
     }
     for (const Workspace& workspace : workspaces) {
@@ -255,7 +255,7 @@ bool AutomationTriggerDispatcher::allowedNow(const QString& automationId,
     QString error;
     const QList<Automation> stored = m_repository->automations(known->workspaceId, &error);
     if (!error.isEmpty()) {
-        qCWarning(automationTriggers) << "Erro ao validar consentimento:" << error;
+        qCWarning(automationTriggers) << "Error validating consent:" << error;
         return false;
     }
     for (const Automation& candidate : stored) {

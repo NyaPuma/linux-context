@@ -19,7 +19,7 @@ Use Kirigami/Qt Quick Controls as the base. Only build custom components when th
 
 ### Current state
 
-The **Preferências** page already lets you choose:
+The **Preferences** page already lets you choose:
 
 - theme: `System`, `Light`, or `Dark` (colors read from `Breeze Light` / `Breeze Dark` schemes through `KColorScheme`);
 - density: `Comfortable` or `Compact` (spacing and title size);
@@ -28,11 +28,11 @@ The **Preferências** page already lets you choose:
 - local shortcut to activate the first context;
 - global shortcut per context (saved with `KF6::GlobalAccel`), in the "Atalhos globais por contexto" section in Preferences — no default shortcut.
 
-Each context card also has an "Acções rápidas" button and a right-click context menu with activate, capture, restore, favorite, duplicate, archive/restore, and remove. The actions use the same dialogs and invokables as the buttons, including activation and removal confirmation. See ADR-0010.
+Each context card also has an "Quick actions" button and a right-click context menu with activate, capture, restore, favorite, duplicate, archive/restore, and remove. The actions use the same dialogs and invokables as the buttons, including activation and removal confirmation. See ADR-0010.
 
 Preferences are saved only in the user file `~/.config/linuxcontextrc`, `[General]` group, with keys `theme`, `density`, `viewMode`, `confirmBeforeActivate`, and `shortcut`. Invalid values read from the file fall back to defaults (`System`, `Comfortable`, `List`, confirmation on, no shortcut). There is no global write, telemetry, or sync.
 
-**Note:** turning confirmation off also removes the resolved-command preview (executable, arguments, and working directory). In that mode, the "Activar contexto" button and the shortcut run actions directly, without opening the "Confirmar acções" window. The launcher still validates, but the user no longer sees what will run before it runs. The default is confirmation on and should not be changed without understanding this effect.
+**Note:** turning confirmation off also removes the resolved-command preview (executable, arguments, and working directory). In that mode, the "Activate context" button and the shortcut run actions directly, without opening the "Confirm actions" window. The launcher still validates, but the user no longer sees what will run before it runs. The default is confirmation on and should not be changed without understanding this effect.
 
 **Known limits:** the `shortcut` key in `~/.config/linuxcontextrc` is still the **local** shortcut (it only works while the app window has focus); global shortcuts are saved by KDE's `kglobalacceld` and appear in Preferences, not in that file. There is no default global shortcut, sequences already taken by other apps are rejected without stealing them, and activation through a global shortcut goes through the same preview/confirmation dialog. Since Phase 11, external changes announced by `KGlobalAccel` are mirrored in real time with no polling and no write to the daemon (ADR-0013); real evidence is in an isolated KWin (`virtual`), so the live-session kcm is still to validate. Each context stores **one** global sequence: `sync()` reads only the first one returned by `KGlobalAccel` and ignores the rest. Archiving or removing a context clears that context's shortcut — it is not preserved for a possible restore. The `org.kde.desktop` style uses Plasma's global palette for some controls, and modal dialogs are separate windows, so those elements do not change when the app theme changes; the app applies the chosen palette to the `QApplication` palette and to the `Kirigami.Theme` tokens on pages.
 

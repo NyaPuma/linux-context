@@ -128,7 +128,7 @@ class FakeHyprServer final : public QObject {
             connection->send(m_rawResponses.value(command), m_keepOpenAfterResponse);
             return;
         }
-        connection->send(m_responses.value(command, QByteArrayLiteral("error: resposta ausente")),
+        connection->send(m_responses.value(command, QByteArrayLiteral("error: missing response")),
                          m_keepOpenAfterResponse);
     }
 
@@ -517,13 +517,13 @@ void HyprlandBackendTest::mapsDisplaysAndWorkspaceCounts() {
 }
 
 void HyprlandBackendTest::rejectsErrorPrefix() {
-    m_server.setRawResponse(kVersionCommand, QByteArrayLiteral("error: compositor ausente"));
+    m_server.setRawResponse(kVersionCommand, QByteArrayLiteral("error: missing compositor"));
     HyprlandBackend backend;
     QCOMPARE(initialize(backend), CapabilityStatus::Unavailable);
     const QString versionError = backend.lastError();
     QVERIFY(backend.backendVersion().isEmpty());
     QVERIFY(backend.capabilities().isEmpty());
-    QVERIFY(versionError.contains(QStringLiteral("compositor ausente")));
+    QVERIFY(versionError.contains(QStringLiteral("missing compositor")));
 
     m_server.clearRawResponse(kVersionCommand);
     m_server.setRawResponse(kClientsCommand, QByteArrayLiteral("error: clients unavailable"));
@@ -640,7 +640,7 @@ void HyprlandBackendTest::captureAndRestoreAreUnsupported() {
     QCOMPARE(captured.status, CapabilityStatus::Unsupported);
     QCOMPARE(captured.windows.size(), 2);
     QVERIFY2(!captured.message.isEmpty(),
-             "sem prova de captura/restauro, a mensagem explica o motivo");
+             "without capture/restore proof, the message explains why");
 
     const BackendResult restored = restore(backend);
     QCOMPARE(restored.status, CapabilityStatus::Unsupported);
@@ -1254,10 +1254,10 @@ void HyprlandBackendTest::dispatchRejectsErrorResponse() {
     QVERIFY(error.message.contains(QStringLiteral("permission denied")));
 
     // With leading spaces, "error:" is not "ok" and also cannot be accepted.
-    m_server.setRawResponse(command, QByteArrayLiteral("  error: ainda negado"));
+    m_server.setRawResponse(command, QByteArrayLiteral("  error: still denied"));
     const DispatchResult padded = dispatch(backend, payload);
     QCOMPARE(padded.status, CapabilityStatus::Failed);
-    QVERIFY(padded.message.contains(QStringLiteral("negado")));
+    QVERIFY(padded.message.contains(QStringLiteral("denied")));
 }
 
 void HyprlandBackendTest::dispatchRejectsMalformedResponse() {
@@ -1268,7 +1268,7 @@ void HyprlandBackendTest::dispatchRejectsMalformedResponse() {
     const QByteArray payload = movePayload();
     const QString command = QString::fromUtf8(payload);
     for (const QByteArray& raw :
-         {QByteArrayLiteral(" talvez "), QByteArrayLiteral("{}"), QByteArrayLiteral("")}) {
+         {QByteArrayLiteral(" maybe "), QByteArrayLiteral("{}"), QByteArrayLiteral("")}) {
         m_server.setRawResponse(command, raw);
         const DispatchResult result = dispatch(backend, payload);
         QCOMPARE(result.status, CapabilityStatus::Failed);
@@ -1332,7 +1332,7 @@ void HyprlandBackendTest::captureProductionIsUnsupportedAndSendsNoDispatch() {
 
     const BackendResult captured = capture(backend);
     QCOMPARE(captured.status, CapabilityStatus::Unsupported);
-    QVERIFY2(captured.message.contains(QStringLiteral("sem POC real comprovado")),
+    QVERIFY2(captured.message.contains(QStringLiteral("no real POC proven")),
              qPrintable(captured.message));
     QVERIFY(!m_server.issuedDispatch());
     QCOMPARE(m_server.requestCount(kClientsCommand), 1); // only diagnosable read.
@@ -1500,8 +1500,8 @@ void HyprlandBackendTest::restorePreflightRejectsUnresolvedWindow() {
 
     const BackendResult restored = restore(backend, layout);
     QCOMPARE(restored.status, CapabilityStatus::Failed);
-    QVERIFY2(restored.message.contains(QStringLiteral("regra"), Qt::CaseInsensitive) ||
-                 restored.message.contains(QStringLiteral("janela"), Qt::CaseInsensitive),
+    QVERIFY2(restored.message.contains(QStringLiteral("rule"), Qt::CaseInsensitive) ||
+                 restored.message.contains(QStringLiteral("window"), Qt::CaseInsensitive),
              qPrintable(restored.message));
     QVERIFY(!m_server.issuedDispatch());
 }
@@ -1519,7 +1519,7 @@ void HyprlandBackendTest::restorePreflightRejectsMissingMonitor() {
     rule.y = 20;
     rule.width = 800;
     rule.height = 600;
-    rule.selector.outputName = QStringLiteral("HDMI-A-9"); // ausente
+    rule.selector.outputName = QStringLiteral("HDMI-A-9"); // missing
     layout.windows.append(rule);
 
     const BackendResult restored = restore(backend, layout);
@@ -1570,8 +1570,8 @@ void HyprlandBackendTest::restorePreflightRejectsInvalidGeometry() {
 
     const BackendResult restored = restore(backend, layout);
     QCOMPARE(restored.status, CapabilityStatus::Failed);
-    QVERIFY2(restored.message.contains(QStringLiteral("geometria"), Qt::CaseInsensitive) ||
-                 restored.message.contains(QStringLiteral("regra"), Qt::CaseInsensitive),
+    QVERIFY2(restored.message.contains(QStringLiteral("geometry"), Qt::CaseInsensitive) ||
+                 restored.message.contains(QStringLiteral("rule"), Qt::CaseInsensitive),
              qPrintable(restored.message));
     QVERIFY(!m_server.issuedDispatch());
 }
@@ -1597,7 +1597,7 @@ void HyprlandBackendTest::restorePreflightRejectsDuplicateTargets() {
     const BackendResult restored = restore(backend, layout);
     QCOMPARE(restored.status, CapabilityStatus::Failed);
     QVERIFY2(restored.message.contains(QStringLiteral("duplicate"), Qt::CaseInsensitive) ||
-                 restored.message.contains(QStringLiteral("alvo"), Qt::CaseInsensitive),
+                 restored.message.contains(QStringLiteral("target"), Qt::CaseInsensitive),
              qPrintable(restored.message));
     QVERIFY(!m_server.issuedDispatch());
 }
@@ -1608,7 +1608,7 @@ void HyprlandBackendTest::restorePreflightSendsZeroCommandsOnFailure() {
     QCOMPARE(initialize(backend), CapabilityStatus::Supported);
     backend.setWritePocEnabledForTests(true); // TEST-ONLY
 
-    // Prepara respostas ok para comandos que seriam gerados se o preflight falhasse tarde.
+    // Prepare ok responses for commands that would be generated if preflight failed late.
     QString error;
     const auto moveOk =
         HyprlandCommandBuilder::moveAbsolute(QStringLiteral("0x1234abcd"), 10, 20, &error);
@@ -1686,7 +1686,7 @@ void HyprlandBackendTest::restoreStopsOnFirstDispatchFailure() {
     QVERIFY2(restored.message.contains(QStringLiteral("1")), qPrintable(restored.message));
     QCOMPARE(m_server.requestCount(QString::fromUtf8(move1.value())), 1);
     QCOMPARE(m_server.requestCount(QString::fromUtf8(resize1.value())), 1);
-    QCOMPARE(m_server.requestCount(QString::fromUtf8(move2.value())), 0); // parou antes
+    QCOMPARE(m_server.requestCount(QString::fromUtf8(move2.value())), 0); // stopped before
     QCOMPARE(m_server.requestCount(QString::fromUtf8(resize2.value())), 0);
 }
 

@@ -554,7 +554,7 @@ bool AutomationEngine::readDraft(const QVariantMap& draft, const QStringList& en
     parsed.trigger = parsed.trigger.trimmed().toLower();
     const TriggerKind kind = triggerKindOf(parsed.trigger);
     if (kind == TriggerKind::Manual && parsed.trigger != QStringLiteral("manual")) {
-        return rejectDraft(error, QStringLiteral("Gatilho unknown."));
+        return rejectDraft(error, QStringLiteral("Unknown trigger."));
     }
 
     parsed.hasTriggerPath = draft.contains(QStringLiteral("triggerPath"));
@@ -727,7 +727,7 @@ QString AutomationEngine::saveAutomationDraft(const QString& workspaceId, const 
                                               const QVariantMap& draft,
                                               const QStringList& encodedActions) {
     if (m_repository == nullptr || workspaceId.trimmed().isEmpty()) {
-        setSaveError(QStringLiteral("Contexto ou data service unavailable."));
+        setSaveError(QStringLiteral("Context or data service unavailable."));
         return {};
     }
     DraftConfig parsed;
@@ -1251,7 +1251,7 @@ void AutomationEngine::executeNext(const QString& runId) {
             const bool opened = QDesktopServices::openUrl(url);
             recordStep(runId,
                        opened ? QStringLiteral("openUrl: %1").arg(target)
-                              : QStringLiteral("Failed: could not abrir o URL."),
+                              : QStringLiteral("Failed: could not open the URL."),
                        !opened);
         }
         continueAfter(runId, 0);

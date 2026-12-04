@@ -115,7 +115,7 @@ Kirigami.Page {
                 Layout.preferredWidth: AppTheme.iconSizeMedium
                 Layout.preferredHeight: AppTheme.iconSizeMedium
                 source: editor.workspaceIcon().length > 0 ? editor.workspaceIcon() : "folder"
-                Accessible.name: i18n("Icon do context")
+                Accessible.name: i18n("Context icon")
             }
 
             Controls.Label {
@@ -145,7 +145,7 @@ Kirigami.Page {
                 editor.clearForm()
                 editor.refresh()
             }
-            Accessible.name: i18n("Context das actions")
+            Accessible.name: i18n("Context actions")
         }
 
         Controls.Label {
@@ -175,7 +175,7 @@ Kirigami.Page {
                     SectionHeader {
                         Layout.fillWidth: true
                         title: i18n("Action")
-                        description: i18n("Define o tipo, o destino e os detalhes da action.")
+                        description: i18n("Define the action type, destination, and details.")
                     }
 
                     Controls.Frame {
@@ -324,13 +324,13 @@ Kirigami.Page {
                     SectionHeader {
                         Layout.fillWidth: true
                         title: i18n("Configured actions (%1)", entryModel.count)
-                        description: i18n("Edita, remove ou reordena as actions do context.")
+                        description: i18n("Edit, remove, or reorder the context actions.")
                     }
 
                     Controls.Label {
                         Layout.fillWidth: true
                         visible: entryModel.count === 0
-                        text: i18n("Ainda not existem actions neste context.")
+                        text: i18n("There are no actions in this context yet.")
                         color: AppTheme.textSecondary
                         wrapMode: Text.WordWrap
                     }
@@ -419,7 +419,7 @@ Kirigami.Page {
                         visible: activationService.previewStatus === "error"
                         text: i18n("Could not preview actions: %1",
                                    activationService.previewList.length > 0
-                                   ? activationService.previewList[0] : i18n("erro desconhecido"))
+                                   ? activationService.previewList[0] : i18n("unknown error"))
                         color: AppTheme.negative
                         wrapMode: Text.WordWrap
                     }

@@ -31,7 +31,7 @@ Kirigami.ScrollablePage {
                 }
 
                 Controls.Label {
-                    text: i18n("Tema")
+                    text: i18n("Theme")
                 }
 
                 Controls.ComboBox {
@@ -41,12 +41,12 @@ Kirigami.ScrollablePage {
                     currentIndex: Math.max(0, model.indexOf(settingsModel.theme))
                     activeFocusOnTab: true
                     onActivated: settingsModel.setTheme(model[index])
-                    Accessible.name: i18n("Tema")
+                    Accessible.name: i18n("Theme")
                     Accessible.description: i18n("Choose the application theme")
                 }
 
                 Controls.Label {
-                    text: i18n("Densidade")
+                    text: i18n("Density")
                 }
 
                 Controls.ComboBox {
@@ -56,7 +56,7 @@ Kirigami.ScrollablePage {
                     currentIndex: Math.max(0, model.indexOf(settingsModel.density))
                     activeFocusOnTab: true
                     onActivated: settingsModel.setDensity(model[index])
-                    Accessible.name: i18n("Densidade")
+                    Accessible.name: i18n("Density")
                     Accessible.description: i18n("Choose the interface visual density")
                 }
 
@@ -122,7 +122,7 @@ Kirigami.ScrollablePage {
                     id: shortcutField
                     Layout.fillWidth: true
                     text: settingsModel.shortcut
-                    placeholderText: i18n("Vazio desactiva o atalho")
+                    placeholderText: i18n("Empty disables the shortcut")
                     activeFocusOnTab: true
                     onEditingFinished: {
                         if (!settingsModel.setShortcut(text)) {
@@ -155,7 +155,7 @@ Kirigami.ScrollablePage {
 
         Controls.GroupBox {
             Layout.fillWidth: true
-            title: i18n("Atalhos globais por context")
+            title: i18n("Global shortcuts per context")
             visible: settingsModel.globalShortcutContexts.length > 0
 
             ColumnLayout {
@@ -189,7 +189,7 @@ Kirigami.ScrollablePage {
                             id: globalShortcutField
                             Layout.preferredWidth: Kirigami.Units.gridUnit * 14
                             text: modelData.shortcut
-                            placeholderText: i18n("Vazio desactiva")
+                            placeholderText: i18n("Empty disables")
                             activeFocusOnTab: true
                             onEditingFinished: {
                                 if (text.length === 0) {
@@ -212,7 +212,7 @@ Kirigami.ScrollablePage {
                             activeFocusOnTab: true
                             onClicked: settingsModel.clearGlobalShortcut(modelData.id)
                             Accessible.name: i18n("Clear global shortcut for %1", modelData.name)
-                            Accessible.description: enabled ? i18n("Remove o atalho global definido")
+                            Accessible.description: enabled ? i18n("Remove the defined global shortcut")
                                                             : i18n("No global shortcut to clear")
                         }
                     }

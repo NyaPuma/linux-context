@@ -21,7 +21,7 @@ INTERACTIVE = {
     "button", "check box", "combo box", "dialog", "entry", "menu item",
     "spin button", "text", "toggle button", "slider", "link",
 }
-TARGET_NAMES = ("Remove profile", "Remove regra", "Remove context")
+TARGET_NAMES = ("Remove profile", "Remove rule", "Remove context")
 
 
 def states(obj):

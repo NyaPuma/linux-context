@@ -934,7 +934,7 @@ void ActivationService::captureWorkspaceLayout(const QString& workspaceId) {
                 }
                 if (matching.size() > 1) {
                     setLayoutStatus(QStringLiteral("Failed to capture windows: ambiguous topology "
-                                                   "entre perfis existentes; nada "
+                                                   "among existing profiles; nothing "
                                                    "was persisted."));
                     return;
                 }
@@ -1109,7 +1109,7 @@ void ActivationService::stopRestoreTracking(bool reportCancellation) {
     }
     m_restoreTracker->disconnect(this);
     if (!reportCancellation) {
-        // start() cancelaria o ciclo anterior depois de ligar o novo 'finished':
+        // start() would cancel the previous cycle after connecting the new 'finished':
         // cancel now, with no handler, so we do not fake a "restore cancelled".
         m_restoreTracker->cancel();
     }

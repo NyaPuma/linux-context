@@ -18,9 +18,9 @@ Kirigami.Page {
     function backendStatusLabel() {
         switch (activationService.backendStatus) {
         case "checking":
-            return i18n("A verificar capacidades...")
+            return i18n("Checking capabilities...")
         case "supported":
-            return i18n("Backend %1 pronto", activationService.backendId)
+            return i18n("Backend %1 ready", activationService.backendId)
         case "unavailable":
             return i18n("Backend unavailable")
         case "unsupported":
@@ -69,7 +69,7 @@ Kirigami.Page {
 
                     Controls.Button {
                         width: Kirigami.Units.gridUnit * 11
-                        text: i18n("Os teus contexts")
+                        text: i18n("Your contexts")
                         icon.name: "folder"
                         activeFocusOnTab: true
                         onClicked: root.openContexts()
@@ -130,7 +130,7 @@ Kirigami.Page {
             description: i18n("Shows visible favorites; includes archived ones in Contexts.")
 
             Controls.ToolButton {
-                text: i18n("Ver todos")
+                text: i18n("See all")
                 icon.name: "view-list-details"
                 activeFocusOnTab: true
                 onClicked: root.openContexts()
@@ -170,7 +170,7 @@ Kirigami.Page {
                                 source: modelData.iconName.length > 0 ? modelData.iconName : "folder"
                                 Layout.preferredWidth: Kirigami.Units.iconSizes.medium
                                 Layout.preferredHeight: Kirigami.Units.iconSizes.medium
-                                Accessible.name: i18n("Icon do context")
+                                Accessible.name: i18n("Context icon")
                             }
 
                             Controls.Label {
@@ -192,8 +192,8 @@ Kirigami.Page {
             visible: workspaceModel.errorMessage.length === 0 && workspaceModel.totalCount > 0
                      && workspaceModel.favoriteWorkspaces.length === 0
             title: i18n("You don't have visible favorites yet")
-            message: i18n("Marca um context como favorito ou activa Archiveds em Contexts.")
-            actionText: i18n("Ver contexts")
+            message: i18n("Mark a context as a favorite or enable Archived in Contexts.")
+            actionText: i18n("See contexts")
             onActionTriggered: root.openContexts()
         }
 
@@ -203,7 +203,7 @@ Kirigami.Page {
             visible: workspaceModel.errorMessage.length === 0 && workspaceModel.totalCount === 0
             title: i18n("No contexts yet")
             message: i18n("Create your first context to start organizing your work.")
-            actionText: i18n("Ver todos")
+            actionText: i18n("See all")
             onActionTriggered: root.openContexts()
         }
 
@@ -251,7 +251,7 @@ Kirigami.Page {
                     }
 
                     Controls.Button {
-                        text: i18n("Actualizar")
+                        text: i18n("Refresh")
                         icon.name: "view-refresh"
                         activeFocusOnTab: true
                         onClicked: activationService.refreshBackendStatus()

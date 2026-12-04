@@ -6,7 +6,7 @@ import org.linuxcontext.app
 
 Kirigami.Page {
     id: root
-    title: i18n("Overview do context")
+    title: i18n("Context overview")
 
     property string workspaceId: ""
 
@@ -18,9 +18,9 @@ Kirigami.Page {
     function backendStatusLabel() {
         switch (activationService.backendStatus) {
         case "checking":
-            return i18n("A verificar capacidades...")
+            return i18n("Checking capabilities...")
         case "supported":
-            return i18n("Backend %1 pronto", activationService.backendId)
+            return i18n("Backend %1 ready", activationService.backendId)
         case "unavailable":
             return i18n("Backend unavailable")
         case "unsupported":
@@ -89,7 +89,7 @@ Kirigami.Page {
                                         source: model.iconName.length > 0 ? model.iconName : "folder"
                                         Layout.preferredWidth: Kirigami.Units.iconSizes.large
                                         Layout.preferredHeight: Kirigami.Units.iconSizes.large
-                                        Accessible.name: i18n("Icon do context")
+                                        Accessible.name: i18n("Context icon")
                                     }
 
                                     ColumnLayout {
@@ -151,14 +151,14 @@ Kirigami.Page {
                                         radius: AppTheme.radius
                                         color: model.accentColor.length > 0 ? model.accentColor
                                                                             : AppTheme.accent
-                                        Accessible.name: i18n("Color de destaque do context")
+                                        Accessible.name: i18n("Context accent color")
                                     }
 
                                     Controls.Label {
                                         Layout.fillWidth: true
                                         text: i18n("Color: %1", model.accentColor.length > 0
                                                                  ? model.accentColor
-                                                                 : i18n("Predefinida"))
+                                                                 : i18n("Default"))
                                         color: AppTheme.textSecondary
                                         wrapMode: Text.WordWrap
                                         Accessible.name: text
@@ -179,7 +179,7 @@ Kirigami.Page {
                                     }
 
                                     Controls.Button {
-                                        text: i18n("Ver todos")
+                                        text: i18n("See all")
                                         icon.name: "view-list-details"
                                         activeFocusOnTab: true
                                         onClicked: root.openContexts()
@@ -207,14 +207,14 @@ Kirigami.Page {
                                     Controls.Label {
                                         Layout.fillWidth: true
                                         visible: activationService.backendStatus !== "checking"
-                                        text: i18n("Compositor detectado: %1", activationService.compositor)
+                                        text: i18n("Detected compositor: %1", activationService.compositor)
                                         color: AppTheme.textSecondary
                                         wrapMode: Text.WordWrap
                                         Accessible.name: text
                                     }
 
                                     Controls.Button {
-                                        text: i18n("Actualizar")
+                                        text: i18n("Refresh")
                                         icon.name: "view-refresh"
                                         activeFocusOnTab: true
                                         onClicked: activationService.refreshBackendStatus()
@@ -225,7 +225,7 @@ Kirigami.Page {
                                 SectionHeader {
                                     Layout.fillWidth: true
                                     title: i18n("Configuration")
-                                    description: i18n("Contagens lidas dos modelos da application.")
+                                    description: i18n("Counts read from the application models.")
                                 }
 
                                 Controls.Label {

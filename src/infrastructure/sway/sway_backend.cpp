@@ -277,7 +277,7 @@ void collectWindows(const QJsonObject& node, int desktop, int screen, const QStr
                 resourceName = instanceValue.value_or(QString());
                 appId = appIdValue.value_or(resourceClass);
             } else {
-                // B1: Wayland nativo sem window_properties.class/instance usa app_id.
+                // B1: Native Wayland without window_properties.class/instance uses app_id.
                 appId = appIdValue.value_or(QString());
                 resourceClass = appId;
                 resourceName = appId;
@@ -777,7 +777,7 @@ void SwayBackend::setWritePocEnabledForTests(bool enabled) {
 void SwayBackend::captureLayout(std::function<void(BackendResult)> callback) {
     if (!m_writePocEnabledForTests) {
         diagnostics(QStringLiteral(
-                        "Sway IPC: captura unverified, sem POC real comprovado neste compositor"),
+                        "Sway IPC: capture unverified, no real POC proven on this compositor"),
                     std::move(callback));
         return;
     }
@@ -789,7 +789,7 @@ void SwayBackend::restoreLayout(const WindowLayout& layout,
                                 std::function<void(BackendResult)> callback) {
     if (!m_writePocEnabledForTests) {
         diagnostics(QStringLiteral(
-                        "Sway IPC: restauro unverified, sem POC real comprovado neste compositor"),
+                        "Sway IPC: restore unverified, no real POC proven on this compositor"),
                     std::move(callback));
         return;
     }
@@ -830,7 +830,7 @@ void SwayBackend::restoreLayoutValidated(const WindowLayout& layout,
                                              const QByteArray& outputsPayload) mutable {
             if (!outputsOk) {
                 callback({CapabilityStatus::Failed,
-                          QStringLiteral("Sway IPC: preflight de restauro falhou ao ler outputs"),
+                          QStringLiteral("Sway IPC: restore preflight failed to read outputs"),
                           {}});
                 return;
             }
@@ -838,7 +838,7 @@ void SwayBackend::restoreLayoutValidated(const WindowLayout& layout,
             const QList<DisplayInfo> displays = parseDisplays(outputsPayload, &outputsError);
             if (!outputsError.isEmpty()) {
                 callback({CapabilityStatus::Failed,
-                          QStringLiteral("Sway IPC: preflight de restauro rejeitou outputs: %1")
+                          QStringLiteral("Sway IPC: restore preflight rejected outputs: %1")
                               .arg(outputsError),
                           {}});
                 return;
@@ -855,7 +855,7 @@ void SwayBackend::restoreLayoutValidated(const WindowLayout& layout,
                                                     const QByteArray& workspacesPayload) mutable {
                 if (!workspacesOk) {
                     callback({CapabilityStatus::Failed,
-                              QStringLiteral("Sway IPC: preflight de restauro "
+                              QStringLiteral("Sway IPC: restore preflight "
                                              "falhou ao ler workspaces"),
                               {}});
                     return;
@@ -866,8 +866,8 @@ void SwayBackend::restoreLayoutValidated(const WindowLayout& layout,
                 if (!countWorkspaces(workspacesPayload, displayScratch, &workspacesError,
                                      &knownWorkspaces)) {
                     callback({CapabilityStatus::Failed,
-                              QStringLiteral("Sway IPC: preflight de restauro "
-                                             "rejeitou workspaces: %1")
+                              QStringLiteral("Sway IPC: restore preflight "
+                                             "rejected workspaces: %1")
                                   .arg(workspacesError),
                               {}});
                     return;
@@ -887,12 +887,12 @@ void SwayBackend::restoreLayoutValidated(const WindowLayout& layout,
                 commands.reserve(layout.windows.size() * 4);
 
                 // C1: validate everything and build all commands before the first
-                // envio. Qualquer falha => zero RUN_COMMAND.
+                // dispatch. Any failure => zero RUN_COMMAND.
                 for (int i = 0; i < layout.windows.size(); ++i) {
                     const WindowRule& rule = layout.windows.at(i);
                     if (rule.windowId.isEmpty()) {
                         callback({CapabilityStatus::Failed,
-                                  QStringLiteral("Sway IPC: preflight de restauro rejeitou regra "
+                                  QStringLiteral("Sway IPC: restore preflight rejected rule "
                                                  "%1: session target without resolved window")
                                       .arg(i),
                                   {}});
@@ -901,7 +901,7 @@ void SwayBackend::restoreLayoutValidated(const WindowLayout& layout,
                     const auto windowIt = windowsById.constFind(rule.windowId);
                     if (windowIt == windowsById.constEnd()) {
                         callback({CapabilityStatus::Failed,
-                                  QStringLiteral("Sway IPC: preflight de restauro rejeitou regra "
+                                  QStringLiteral("Sway IPC: restore preflight rejected rule "
                                                  "%1: resolved window %2 missing from inventory")
                                       .arg(i)
                                       .arg(rule.windowId),
@@ -915,7 +915,7 @@ void SwayBackend::restoreLayoutValidated(const WindowLayout& layout,
                         conId, rule.x, rule.y, &commandError);
                     if (!moveCmd.has_value()) {
                         callback({CapabilityStatus::Failed,
-                                  QStringLiteral("Sway IPC: preflight de restauro rejeitou "
+                                  QStringLiteral("Sway IPC: restore preflight rejected "
                                                  "rule %1: invalid command (%2)")
                                       .arg(i)
                                       .arg(commandError),
@@ -923,13 +923,13 @@ void SwayBackend::restoreLayoutValidated(const WindowLayout& layout,
                         return;
                     }
                     commands.append(
-                        {*moveCmd, QStringLiteral("regra %1 move %2").arg(i).arg(conId)});
+                        {*moveCmd, QStringLiteral("rule %1 move %2").arg(i).arg(conId)});
 
                     const auto resizeCmd = SwayCommandBuilder::resizeSetPx(
                         conId, rule.width, rule.height, &commandError);
                     if (!resizeCmd.has_value()) {
                         callback({CapabilityStatus::Failed,
-                                  QStringLiteral("Sway IPC: preflight de restauro rejeitou "
+                                  QStringLiteral("Sway IPC: restore preflight rejected "
                                                  "rule %1: invalid command (%2)")
                                       .arg(i)
                                       .arg(commandError),
@@ -937,21 +937,21 @@ void SwayBackend::restoreLayoutValidated(const WindowLayout& layout,
                         return;
                     }
                     commands.append(
-                        {*resizeCmd, QStringLiteral("regra %1 resize %2").arg(i).arg(conId)});
+                        {*resizeCmd, QStringLiteral("rule %1 resize %2").arg(i).arg(conId)});
 
                     if (!rule.selector.outputName.isEmpty()) {
                         const auto outputCmd = SwayCommandBuilder::moveContainerToOutput(
                             conId, rule.selector.outputName, knownOutputs, &commandError);
                         if (!outputCmd.has_value()) {
                             callback({CapabilityStatus::Failed,
-                                      QStringLiteral("Sway IPC: preflight de restauro "
-                                                     "rejeitou regra %1: %2")
+                                      QStringLiteral("Sway IPC: restore preflight "
+                                                     "rejected rule %1: %2")
                                           .arg(i)
                                           .arg(commandError),
                                       {}});
                             return;
                         }
-                        commands.append({*outputCmd, QStringLiteral("regra %1 output %2")
+                        commands.append({*outputCmd, QStringLiteral("rule %1 output %2")
                                                          .arg(i)
                                                          .arg(rule.selector.outputName)});
                     }
@@ -962,8 +962,8 @@ void SwayBackend::restoreLayoutValidated(const WindowLayout& layout,
                             conId, workspace, knownWorkspaces, &commandError);
                         if (!workspaceCmd.has_value()) {
                             callback({CapabilityStatus::Failed,
-                                      QStringLiteral("Sway IPC: preflight de restauro "
-                                                     "rejeitou regra %1: %2")
+                                      QStringLiteral("Sway IPC: restore preflight "
+                                                     "rejected rule %1: %2")
                                           .arg(i)
                                           .arg(commandError),
                                       {}});
@@ -971,7 +971,7 @@ void SwayBackend::restoreLayoutValidated(const WindowLayout& layout,
                         }
                         commands.append(
                             {*workspaceCmd,
-                             QStringLiteral("regra %1 workspace %2").arg(i).arg(workspace)});
+                             QStringLiteral("rule %1 workspace %2").arg(i).arg(workspace)});
                     }
                 }
 
@@ -981,7 +981,7 @@ void SwayBackend::restoreLayoutValidated(const WindowLayout& layout,
                 }
 
                 // C1: sequential execution after full preflight. Failed after
-                // primeiro envio => parar, reportar parcial, sem rollback.
+                // first dispatch => stop, report partial, no rollback.
                 auto completed = std::make_shared<int>(0);
                 auto commandsPtr = std::make_shared<QList<PlannedCommand>>(std::move(commands));
                 auto sendNext = std::make_shared<std::function<void(int)>>();
@@ -1101,7 +1101,7 @@ void SwayBackend::runCommand(const QByteArray& payload,
         RequestType::RunCommand,
         [callback = std::move(callback)](bool ok, const QByteArray& responsePayload) {
             if (!ok) {
-                callback(false, QStringLiteral("Sway IPC: RUN_COMMAND falhou"));
+                callback(false, QStringLiteral("Sway IPC: RUN_COMMAND failed"));
                 return;
             }
             QJsonParseError parseError;

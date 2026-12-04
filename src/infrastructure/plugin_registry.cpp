@@ -62,18 +62,18 @@ void PluginRegistry::discover() {
             continue;
         }
         if (file.size() > PluginManifest::maxManifestBytes) {
-            qWarning().noquote() << "Manifesto demasiado grande, ignorado:" << file.fileName();
+            qWarning().noquote() << "Manifest too large, ignored:" << file.fileName();
             continue;
         }
         QString error;
         const std::optional<PluginManifest> manifest =
             PluginManifest::parse(file.readAll(), &error);
         if (!manifest) {
-            qWarning().noquote() << "Manifesto rejeitado:" << file.fileName() << error;
+            qWarning().noquote() << "Manifest rejected:" << file.fileName() << error;
             continue;
         }
         if (indexOf(manifest->id) >= 0) {
-            qWarning().noquote() << "Identificador duplicado ignorado:" << manifest->id;
+            qWarning().noquote() << "Duplicate identifier ignored:" << manifest->id;
             continue;
         }
         PluginManifest accepted = *manifest;

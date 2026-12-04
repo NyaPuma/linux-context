@@ -13,7 +13,7 @@ Controls.Dialog {
     signal activationConfirmed(string workspaceId)
 
     title: root.confirmActivation ? i18n("Confirm actions")
-                                  : i18n("Preview das actions")
+                                  : i18n("Action preview")
     modal: true
     standardButtons: Controls.Dialog.NoButton
     width: Math.min(parent.width - Kirigami.Units.largeSpacing * 4, 600)
@@ -28,7 +28,7 @@ Controls.Dialog {
             visible: activationService.previewStatus === "error"
             text: i18n("Could not preview actions: %1",
                        activationService.previewList.length > 0
-                       ? activationService.previewList[0] : i18n("erro desconhecido"))
+                       ? activationService.previewList[0] : i18n("unknown error"))
             color: Kirigami.Theme.negativeTextColor
             wrapMode: Text.WordWrap
             Accessible.name: text

@@ -42,18 +42,18 @@ All temporary files from the real run were kept in `/tmp/opencode/`. Set `P32_TM
    })
    ```
 
-   In the "Compositor capabilities" panel, confirm the real label `Backend kwin-wayland pronto`. Since Phase 3.2, a second instance calls `org.linuxcontext.App.Raise()`, brings the first window to the front, and exits with code 0 without registering `org.linuxcontext.Agent`. If you see "Backend indisponível" (or no window is raised), stop and investigate before going on — see ADR-0007.
+   In the "Compositor capabilities" panel, confirm the real label `Backend kwin-wayland pronto`. Since Phase 3.2, a second instance calls `org.linuxcontext.App.Raise()`, brings the first window to the front, and exits with code 0 without registering `org.linuxcontext.Agent`. If you see "Backend inavailable" (or no window is raised), stop and investigate before going on — see ADR-0007.
 
-3. **Create the context with two real apps.** In the UI: "Novo contexto" → name → "Criar"; then "Acções do contexto" → select the context → add two "Aplicação (.desktop)" entries:
+3. **Create the context with two real apps.** In the UI: "New context" → name → "Criar"; then "Context actions" → select the context → add two "Application (.desktop)" entries:
 
    - `org.kde.konsole.desktop`, with "Pasta de trabalho" set to a stable folder;
    - `org.kde.dolphin.desktop`, with the argument set to a stable folder (for example `/tmp/opencode/linux-context-starter`).
 
-   The "Pré-visualização (comandos resolvidos)" box should show `Executável: konsole` and `Executável: dolphin`. Documented alternative when editing forms is blocked by a modal dialog: import a prepared schema 2 JSON file through the app's "Importar" button (never write to the database directly).
+   The "Preview (resolved commands)" box should show `Executable: konsole` and `Executable: dolphin`. Documented alternative when editing forms is blocked by a modal dialog: import a prepared schema 2 JSON file through the app's "Importar" button (never write to the database directly).
 
 4. **Launch the two apps used by the procedure** with `launch_app` and record their PIDs. Wait until the windows show up in `window_geometry`, then give them different, easy-to-check geometries with `window_set_geometry` (for example: Konsole `80,80 740x560`; Dolphin `1000,420 760x520`). Confirm that `observed` matches what you asked for.
 
-5. **Capture the layout**: in the app window, select the context card and press "Capturar janelas". Wait for the label `Disposição guardada: N janela(s) [backend: supported]`. The capture includes **all** visible normal windows, including the ones that already existed — which is why you recorded their IDs and geometry in step 1.
+5. **Capture the layout**: in the app window, select the context card and press "Capture windows". Wait for the label `Layout saved: N window(s) [backend: supported]`. The capture includes **all** visible normal windows, including the ones that already existed — which is why you recorded their IDs and geometry in step 1.
 
 6. **Start watching events before closing anything**:
 
@@ -63,13 +63,13 @@ All temporary files from the real run were kept in `/tmp/opencode/`. Set `P32_TM
 
    Close **only** the two PIDs from step 4 (`kill -TERM`). Confirm with `window_geometry` that only the pre-existing windows plus the app remain, and that the pre-existing windows kept their original IDs and geometry.
 
-7. **Activate the context**: press "Activar contexto" on the card, then "Executar acções" in the "Confirmar acções" box. The app relaunches the entries and, at the end, triggers the layout restore.
+7. **Activate the context**: press "Activate context" on the card, then "Run actions" in the "Confirm actions" box. The app relaunches the entries and, at the end, triggers the layout restore.
 
 8. **Observe and save evidence**:
 
    - real compositor events: `grep -A2 'member=PushState' "$P32_TMP/p32-dbus-cycleC.log"` — look for `"kind":"windowAdded"` with the new IDs, captions, PIDs, and starting geometry;
    - live windows and final geometry: `window_geometry` (compare with the geometry from step 4);
-   - UI state: the label `Disposição reposta: N janela(s) [backend: supported]` or `Falha ao repor janelas: ...` in the AT-SPI tree and in the "Resultados da activação" box;
+   - UI state: the label `Layout restored: N window(s) [backend: supported]` or `Failed to restore windows: ...` in the AT-SPI tree and in the "Activation results" box;
    - screenshots: `screenshot` before capture, after closing, and after restore.
 
 9. **Success criteria**
@@ -77,14 +77,14 @@ All temporary files from the real run were kept in `/tmp/opencode/`. Set `P32_TM
    - [x] The KWin D-Bus engine reports `windowAdded` for each relaunched window, with an ID different from the captured ID (proof that it is a new instance).
    - [x] The two apps used by the procedure exist again in `window_geometry`.
    - [x] Final geometry matches the captured geometry (allowing for compositor rounding).
-   - [x] The app shows `Disposição reposta: ... [backend: supported]`.
+   - [x] The app shows `Layout restored: ... [backend: supported]`.
    - [x] No pre-existing window changes ID, caption, or geometry.
    - [x] Screenshots and the D-Bus log are saved together with the commands used.
 
 10. **Failure criteria (be honest)**
 
-   - `Falha ao repor janelas: tempo esgotado ... janelas em falta: ...` — a selector was not matched; nothing is moved (all-or-nothing). Real example: Dolphin's dynamic title changed from `linux-context-starter — Dolphin` to `Pasta Pessoal — Dolphin`.
-   - `Correspondência ambígua` — two windows from the same app with the same identity; nothing is moved. This is a safety feature, not a regression.
+   - `Failed to restore windows: timed out ... missing windows: ...` — a selector was not matched; nothing is moved (all-or-nothing). Real example: Dolphin's dynamic title changed from `linux-context-starter — Dolphin` to `Home Folder — Dolphin`.
+   - `Ambiguous match` — two windows from the same app with the same identity; nothing is moved. This is a safety feature, not a regression.
    - No `windowAdded` in the D-Bus log, or final geometry different from the captured one while the status says success: investigate before calling it a success.
 
 11. **Cleanup**
@@ -106,9 +106,9 @@ All temporary files from the real run were kept in `/tmp/opencode/`. Set `P32_TM
 
 Full repeat run in a **live** session, with the same successful result (evidence in `docs/TESTING.md` and `docs/evidence/p7-real-kwin-*.log`). Three procedure points were made more precise:
 
-1. **Import alternative (step 3):** in a schema 2 JSON file, each entry's `type` field must be `application` — writing `desktop` (the UI label is "Aplicação (.desktop)") produces `Não foi possível pré-visualizar as acções: Acção desconhecida: desktop`. Entry `id` values must also be unique across contexts: reimporting with the same IDs returns `UNIQUE constraint failed: launch_entries.id Não foi possível obter a linha`. Always use isolated XDG directories, as in step 2, so a failed import does not touch real data.
-2. **Focus before clicking (steps 5 and 7):** `launch_app` for Konsole/Dolphin leaves those windows in front of the app; a click at the app's coordinates can land on an overlapping window. Call `focus_window` on the `org.linuxcontext.LinuxContext` window before clicking cards. Always confirm the status label through the AT-SPI tree, not just the screenshot — the "Resultados da activação" box can be partly hidden by restored windows.
-3. **Profiles (step 8):** a capture with a real `listDisplays` records `Perfil guardado: <output name>.` and creates a profile with the `outputName`/`outputSerial` from the inventory. You do not need to restart the compositor to exercise profile restore: **Repor janelas** (`restoreWorkspaceLayout`, automatic selection) and **Restaurar este perfil** in the editor (`restoreWorkspaceLayoutForProfile`, by ID) both run in the live session itself. The editor button is at the end of the profile rule list; you may need to drag the inner scroll bar until it becomes visible in the AT-SPI tree (`showing`/`visible`). This proves profile restore on **one physical screen**; two physical monitors, mixed scaling, and a non-empty `outputSerial` remain `unverified`.
+1. **Import alternative (step 3):** in a schema 2 JSON file, each entry's `type` field must be `application` — writing `desktop` (the UI label is "Application (.desktop)") produces `Could not preview the actions: Unknown action: desktop`. Entry `id` values must also be unique across contexts: reimporting with the same IDs returns `UNIQUE constraint failed: launch_entries.id Could not get the row`. Always use isolated XDG directories, as in step 2, so a failed import does not touch real data.
+2. **Focus before clicking (steps 5 and 7):** `launch_app` for Konsole/Dolphin leaves those windows in front of the app; a click at the app's coordinates can land on an overlapping window. Call `focus_window` on the `org.linuxcontext.LinuxContext` window before clicking cards. Always confirm the status label through the AT-SPI tree, not just the screenshot — the "Activation results" box can be partly hidden by restored windows.
+3. **Profiles (step 8):** a capture with a real `listDisplays` records `Perfil guardado: <output name>.` and creates a profile with the `outputName`/`outputSerial` from the inventory. You do not need to restart the compositor to exercise profile restore: **Restore windows** (`restoreWorkspaceLayout`, automatic selection) and **Restore this profile** in the editor (`restoreWorkspaceLayoutForProfile`, by ID) both run in the live session itself. The editor button is at the end of the profile rule list; you may need to drag the inner scroll bar until it becomes visible in the AT-SPI tree (`showing`/`visible`). This proves profile restore on **one physical screen**; two physical monitors, mixed scaling, and a non-empty `outputSerial` remain `unverified`.
 
 ## 6. `listDisplays()` inventory in a two-output virtual KWin (Phase 10, Task 5)
 

@@ -10,7 +10,7 @@ QSet<Capability> CompositorBackends::capabilities(Compositor compositor) {
     case Compositor::Sway:
         // Conservative A1: without a validated real POC in this environment, no capability is announced.
         // Future activation requires an explicit policy change with real evidence; detection,
-        // init ou IPC falso nunca promovem capacidades.
+        // init or fake IPC never promote capabilities.
         return {};
     case Compositor::Hyprland:
         // Conservative A1: without a validated real POC, Hyprland announces no capabilities in production.
