@@ -68,6 +68,17 @@ class WindowMatcherTest final : public QObject {
     void isolatedResourceClassNeverScoresHigh();
     void resourceClassFallbackAppPresentAvoidsMissingApplication();
     void resourceClassFallbackAmbiguityRemainsFailClosed();
+    void fallbackWhenSelectorLacksDesktopFileName();
+    void fallbackWhenWindowLacksDesktopFileName();
+    void fallbackWhenBothLackDesktopFileName();
+    void sameDesktopFileNameMatches();
+    void conflictWhenBothDesktopFileNamesDifferSameClass();
+    void emptyResourceClassOnOneSideBlocksFallback();
+    void differentResourceClassBlocksFallback();
+    void userRulePromotesWhenIdentityValid();
+    void userRuleBlockedByDesktopFileNameConflict();
+    void userRuleWithContradictoryIdentityDoesNotPromote();
+    void userRuleConflictDoesNotEnterGlobalGraph();
 };
 
 void WindowMatcherTest::legacyWindowIdWinsExactly() {
@@ -545,6 +556,7 @@ void WindowMatcherTest::symmetricHighGraphFailsFastWithoutMovingWindows() {
 
 void WindowMatcherTest::activeUserRuleProducesHighAndEchoesId() {
     WindowSelector selector;
+    selector.desktopFileName = QStringLiteral("org.kde.kate");
     selector.userRuleId = QStringLiteral("regra-1");
 
     WindowInfo target = makeWindow(QStringLiteral("w-target"), QStringLiteral("org.kde.kate"));
@@ -658,6 +670,7 @@ void WindowMatcherTest::weakAndProbableAreNeverPromotedByUserRules() {
     probableSelector.windowRole = QStringLiteral("mainwindow");
     probableSelector.ordinal = 0;
     WindowSelector ruleSelector;
+    ruleSelector.desktopFileName = QStringLiteral("org.kde.kate");
     ruleSelector.userRuleId = QStringLiteral("regra-1");
 
     const UserMatchRule rule = makeUserRule(
@@ -795,6 +808,223 @@ void WindowMatcherTest::resourceClassFallbackAmbiguityRemainsFailClosed() {
     const QList<WindowMatch> matches = WindowMatcher::match({selector}, {w1, w2});
     QCOMPARE(matches.size(), 1);
     QCOMPARE(matches.at(0).reason, QStringLiteral("ambiguous"));
+}
+
+void WindowMatcherTest::fallbackWhenSelectorLacksDesktopFileName() {
+    WindowSelector selector;
+    selector.resourceClass = QStringLiteral("org.kde.kate");
+    selector.windowRole = QStringLiteral("main-window");
+    selector.resourceName = QStringLiteral("kate");
+
+    WindowInfo window = makeWindow(QStringLiteral("w1"), QStringLiteral("org.kde.kate"));
+    window.resourceClass = QStringLiteral("org.kde.kate");
+    window.resourceName = QStringLiteral("kate");
+    window.windowRole = QStringLiteral("main-window");
+
+    const QList<WindowMatch> matches = WindowMatcher::match({selector}, {window});
+    QCOMPARE(matches.size(), 1);
+    QCOMPARE(matches.at(0).confidence, MatchConfidence::High);
+    QCOMPARE(matches.at(0).matchedWindowId, QStringLiteral("w1"));
+}
+
+void WindowMatcherTest::fallbackWhenWindowLacksDesktopFileName() {
+    WindowSelector selector = makeSelector(QStringLiteral("org.kde.kate"));
+    selector.resourceClass = QStringLiteral("org.kde.kate");
+    selector.windowRole = QStringLiteral("main-window");
+    selector.resourceName = QStringLiteral("kate");
+
+    WindowInfo window;
+    window.id = QStringLiteral("w1");
+    window.resourceClass = QStringLiteral("org.kde.kate");
+    window.resourceName = QStringLiteral("kate");
+    window.windowRole = QStringLiteral("main-window");
+
+    const QList<WindowMatch> matches = WindowMatcher::match({selector}, {window});
+    QCOMPARE(matches.size(), 1);
+    QCOMPARE(matches.at(0).confidence, MatchConfidence::High);
+    QCOMPARE(matches.at(0).matchedWindowId, QStringLiteral("w1"));
+}
+
+void WindowMatcherTest::fallbackWhenBothLackDesktopFileName() {
+    WindowSelector selector;
+    selector.resourceClass = QStringLiteral("org.kde.kate");
+    selector.normalizedTitle = normalizeTitle(QStringLiteral("Doc — Kate"));
+
+    WindowInfo window;
+    window.id = QStringLiteral("w1");
+    window.resourceClass = QStringLiteral("org.kde.kate");
+    window.title = QStringLiteral("Doc — Kate");
+
+    const QList<WindowMatch> matches = WindowMatcher::match({selector}, {window});
+    QCOMPARE(matches.size(), 1);
+    QCOMPARE(matches.at(0).confidence, MatchConfidence::High);
+    QCOMPARE(matches.at(0).matchedWindowId, QStringLiteral("w1"));
+}
+
+void WindowMatcherTest::sameDesktopFileNameMatches() {
+    WindowSelector selector = makeSelector(QStringLiteral("org.kde.kate"));
+    selector.normalizedTitle = normalizeTitle(QStringLiteral("Same"));
+    WindowInfo window = makeWindow(QStringLiteral("w1"), QStringLiteral("org.kde.kate"));
+    window.title = QStringLiteral("Same");
+
+    const QList<WindowMatch> matches = WindowMatcher::match({selector}, {window});
+    QCOMPARE(matches.size(), 1);
+    QCOMPARE(matches.at(0).confidence, MatchConfidence::High);
+}
+
+void WindowMatcherTest::conflictWhenBothDesktopFileNamesDifferSameClass() {
+    WindowSelector selector = makeSelector(QStringLiteral("org.kde.kate"));
+    selector.resourceClass = QStringLiteral("shared");
+    selector.windowRole = QStringLiteral("main");
+    selector.resourceName = QStringLiteral("shared");
+
+    WindowInfo window = makeWindow(QStringLiteral("w1"), QStringLiteral("org.gnome.gedit"));
+    window.resourceClass = QStringLiteral("shared");
+    window.windowRole = QStringLiteral("main");
+    window.resourceName = QStringLiteral("shared");
+
+    const QList<WindowMatch> matches = WindowMatcher::match({selector}, {window});
+    QCOMPARE(matches.size(), 1);
+    QVERIFY(matches.at(0).confidence != MatchConfidence::High);
+    QVERIFY(matches.at(0).confidence != MatchConfidence::Exact);
+}
+
+void WindowMatcherTest::emptyResourceClassOnOneSideBlocksFallback() {
+    WindowSelector selector;
+    selector.windowRole = QStringLiteral("main");
+    selector.resourceName = QStringLiteral("app");
+
+    WindowInfo window;
+    window.id = QStringLiteral("w1");
+    window.resourceClass = QStringLiteral("app");
+    window.windowRole = QStringLiteral("main");
+    window.resourceName = QStringLiteral("app");
+
+    const QList<WindowMatch> matches = WindowMatcher::match({selector}, {window});
+    QCOMPARE(matches.size(), 1);
+    QVERIFY(matches.at(0).confidence != MatchConfidence::High);
+    QVERIFY(matches.at(0).confidence != MatchConfidence::Exact);
+}
+
+void WindowMatcherTest::differentResourceClassBlocksFallback() {
+    WindowSelector selector;
+    selector.resourceClass = QStringLiteral("org.kde.kate");
+    selector.windowRole = QStringLiteral("main");
+    selector.resourceName = QStringLiteral("kate");
+
+    WindowInfo window;
+    window.id = QStringLiteral("w1");
+    window.resourceClass = QStringLiteral("org.gnome.gedit");
+    window.windowRole = QStringLiteral("main");
+    window.resourceName = QStringLiteral("kate");
+
+    const QList<WindowMatch> matches = WindowMatcher::match({selector}, {window});
+    QCOMPARE(matches.size(), 1);
+    QVERIFY(matches.at(0).confidence != MatchConfidence::High);
+    QVERIFY(matches.at(0).confidence != MatchConfidence::Exact);
+}
+
+void WindowMatcherTest::userRulePromotesWhenIdentityValid() {
+    WindowSelector selector;
+    selector.userRuleId = QStringLiteral("rule-1");
+    selector.resourceClass = QStringLiteral("org.kde.kate");
+
+    UserMatchRule rule;
+    rule.id = QStringLiteral("rule-1");
+    rule.enabled = true;
+    rule.resourceClass = QStringLiteral("org.kde.kate");
+    rule.windowRole = QStringLiteral("mainwindow");
+
+    WindowInfo window;
+    window.id = QStringLiteral("w1");
+    window.resourceClass = QStringLiteral("org.kde.kate");
+    window.windowRole = QStringLiteral("mainwindow");
+
+    const QList<WindowMatch> matches = WindowMatcher::match({selector}, {window}, {rule});
+    QCOMPARE(matches.size(), 1);
+    QCOMPARE(matches.at(0).confidence, MatchConfidence::High);
+    QCOMPARE(matches.at(0).matchedWindowId, QStringLiteral("w1"));
+    QCOMPARE(matches.at(0).reason, QStringLiteral("user-rule:rule-1"));
+}
+
+void WindowMatcherTest::userRuleBlockedByDesktopFileNameConflict() {
+    WindowSelector selector = makeSelector(QStringLiteral("org.kde.kate"));
+    selector.resourceClass = QStringLiteral("shared-class");
+    selector.windowRole = QStringLiteral("mainwindow");
+    selector.userRuleId = QStringLiteral("rule-1");
+
+    UserMatchRule rule;
+    rule.id = QStringLiteral("rule-1");
+    rule.enabled = true;
+    rule.resourceClass = QStringLiteral("shared-class");
+    rule.windowRole = QStringLiteral("mainwindow");
+
+    WindowInfo window = makeWindow(QStringLiteral("w1"), QStringLiteral("org.gnome.gedit"));
+    window.resourceClass = QStringLiteral("shared-class");
+    window.windowRole = QStringLiteral("mainwindow");
+
+    const QList<WindowMatch> matches = WindowMatcher::match({selector}, {window}, {rule});
+    QCOMPARE(matches.size(), 1);
+    QVERIFY(matches.at(0).confidence != MatchConfidence::High);
+    QVERIFY(matches.at(0).confidence != MatchConfidence::Exact);
+    QVERIFY(matches.at(0).reason != QStringLiteral("user-rule:rule-1"));
+}
+
+void WindowMatcherTest::userRuleWithContradictoryIdentityDoesNotPromote() {
+    WindowSelector selector = makeSelector(QStringLiteral("org.kde.kate"));
+    selector.userRuleId = QStringLiteral("rule-1");
+
+    UserMatchRule rule;
+    rule.id = QStringLiteral("rule-1");
+    rule.enabled = true;
+    rule.resourceClass = QStringLiteral("org.kde.kate");
+    rule.normalizedTitle = normalizeTitle(QStringLiteral("Same title"));
+
+    WindowInfo window = makeWindow(QStringLiteral("w1"), QStringLiteral("org.gnome.gedit"));
+    window.resourceClass = QStringLiteral("org.kde.kate");
+    window.title = QStringLiteral("Same title");
+
+    const QList<WindowMatch> matches = WindowMatcher::match({selector}, {window}, {rule});
+    QCOMPARE(matches.size(), 1);
+    QVERIFY(matches.at(0).confidence != MatchConfidence::High);
+    QVERIFY(matches.at(0).confidence != MatchConfidence::Exact);
+    QVERIFY(!matches.at(0).reason.contains(QStringLiteral("user-rule")));
+}
+
+void WindowMatcherTest::userRuleConflictDoesNotEnterGlobalGraph() {
+    WindowSelector conflicted = makeSelector(QStringLiteral("org.kde.kate"));
+    conflicted.resourceClass = QStringLiteral("shared-class");
+    conflicted.windowRole = QStringLiteral("mainwindow");
+    conflicted.userRuleId = QStringLiteral("rule-1");
+
+    WindowSelector safe = makeSelector(QStringLiteral("org.kde.dolphin"));
+    safe.resourceClass = QStringLiteral("org.kde.dolphin");
+    safe.windowRole = QStringLiteral("main");
+    safe.resourceName = QStringLiteral("dolphin");
+
+    UserMatchRule rule;
+    rule.id = QStringLiteral("rule-1");
+    rule.enabled = true;
+    rule.resourceClass = QStringLiteral("shared-class");
+    rule.windowRole = QStringLiteral("mainwindow");
+
+    WindowInfo conflictingWindow =
+        makeWindow(QStringLiteral("w-conflict"), QStringLiteral("org.gnome.gedit"));
+    conflictingWindow.resourceClass = QStringLiteral("shared-class");
+    conflictingWindow.windowRole = QStringLiteral("mainwindow");
+
+    WindowInfo safeWindow = makeWindow(QStringLiteral("w-safe"), QStringLiteral("org.kde.dolphin"));
+    safeWindow.resourceClass = QStringLiteral("org.kde.dolphin");
+    safeWindow.resourceName = QStringLiteral("dolphin");
+    safeWindow.windowRole = QStringLiteral("main");
+
+    const QList<WindowMatch> matches =
+        WindowMatcher::match({conflicted, safe}, {conflictingWindow, safeWindow}, {rule});
+    QCOMPARE(matches.size(), 2);
+    QVERIFY(matches.at(0).confidence != MatchConfidence::High);
+    QVERIFY(matches.at(0).confidence != MatchConfidence::Exact);
+    QCOMPARE(matches.at(1).confidence, MatchConfidence::High);
+    QCOMPARE(matches.at(1).matchedWindowId, QStringLiteral("w-safe"));
 }
 
 QTEST_APPLESS_MAIN(WindowMatcherTest)

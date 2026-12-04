@@ -1931,3 +1931,23 @@ Backend Hyprland implementado e unit-tested; capacidades de produção desactiva
 - **Multi-monitor físico `unverified`**: só 1 saída física (`eDP-1`) neste host. Cenários de 2+ monitores físicos, escala mista, `outputSerial` não vazio em hardware real e topologia dinâmica/desconexão real não foram exercitados.
 - **KWin virtual** não usado como prova de hardware físico.
 - Sway/Hyprland permanecem POC-gated sem capacidades anunciadas (A1) — nenhuma promoção.
+
+## Fase 17 / 17.1 — Identidade alternativa de janelas (2026-12-03 / 2026-12-04)
+
+### Verificação automatizada (unit-tested)
+
+- `cmake --build --preset dev && ctest --preset dev --output-on-failure` → **26/26 PASS**.
+- `cmake --preset release && ctest --preset release --output-on-failure` → **26/26 PASS**.
+- `clang-format -i` nos C++ alterados; `git diff --check` limpo.
+- `clang-tidy -p build/dev` nos src alterados: **inconclusivo por tooling** (`-mno-direct-extern-access` no compile_commands; GCC flag desconhecida pelo clang-tidy neste ambiente). Sem erro de compilação.
+
+### Cobertura
+
+- `tst_window_matcher`: fallback `resourceClass` nos dois sentidos (selector/janela sem `desktopFileName`), ambos sem `desktopFileName`, mesmo `desktopFileName`, conflito com `desktopFileName` diferentes, `resourceClass` vazia/diferente, classe isolada nunca `High`, `appPresent` sem falso `missing-application`, ambiguidade fail-closed. Regras do utilizador: promoção com identidade válida, bloqueio por conflito `desktopFileName`, identidade contraditória, dois candidatos, desactivada/incompleta, não referenciada, precedência `legacyWindowId`. Grafo global: candidato conflitante não entra no grafo Exact/High.
+- `tst_activation_service`: restauro com selector sem `desktopFileName` e janela nova com `resourceClass`+sinal forte (ID/PID diferentes, `desktopFileName` vazio) restaura após atribuição forte e inequívoca; conflito `desktopFileName` nunca move, mesmo com `UserMatchRule` coincidente; diagnóstico `Aplicação em falta` por `resourceClass`.
+- `tst_window_startup_tracker`: janela tardia sem `desktopFileName` resolvida por `resourceClass`, ambiguidade de identidade alternativa fail-closed, conflito `desktopFileName` não resolve, cancelamento/timeout preservados.
+
+### Não verificado
+
+- **KWin Wayland real com janela GTK/XWayland sem `desktopFileName` utilizável**: `unverified`. Nesta sessão não foi identificada/automatizada janela adequada sem instalar aplicações ou alterar o sistema. O script KWin já expõe `desktopFileName/resourceClass/resourceName/windowRole`.
+- CI remota não executada nesta iteração (validação local dev+release verde).
