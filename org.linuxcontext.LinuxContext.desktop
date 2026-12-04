@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
 Name=Linux Context
-GenericName=Gestor de contextos de trabalho
-Comment=Organiza contextos e ambientes de produtividade
+GenericName=Work context manager
+Comment=Organize work contexts and productivity environments
 Exec=linux-context
 Icon=org.linuxcontext.LinuxContext
 Terminal=false
