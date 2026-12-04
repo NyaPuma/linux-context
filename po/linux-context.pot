@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 18:11+0000\n"
+"POT-Creation-Date: 2026-12-04 19:31+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -398,7 +398,7 @@ msgid "Trigger file path"
 msgstr ""
 
 #: src/qml/components/AutomationTriggersSection.qml:47
-msgid "Intervalo (ms)"
+msgid "Interval (ms)"
 msgstr ""
 
 #: src/qml/components/AutomationTriggersSection.qml:56

@@ -44,7 +44,7 @@ Controls.GroupBox {
         RowLayout {
             Layout.fillWidth: true
             visible: root.editor.triggerValue() === "timer"
-            Controls.Label { text: i18n("Intervalo (ms)") }
+            Controls.Label { text: i18n("Interval (ms)") }
             Controls.SpinBox {
                 Layout.fillWidth: true
                 from: 60000
