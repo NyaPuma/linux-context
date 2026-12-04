@@ -1,109 +1,57 @@
-# ADR-0007 — Instância única, matching global e endurecimento local
+# ADR-0007 — Single instance, global matching, and local hardening
 
-- Estado: aceite
-- Data: 2026-11-27
-- Relacionado: ADR-0004, ADR-0006, `docs/SECURITY_AUDIT.md`, `docs/TESTING.md`,
-  `docs/capability-matrix.md`, design da Fase 3.2
-- Atualização RC (2026-11-29): decisões e desfecho da Fase 9 em `docs/decisions/ADR-0012-release-candidate.md`; o texto abaixo regista a decisão original.
+- Status: accepted
+- Date: 2026-11-27
+- Related: ADR-0004, ADR-0006, `docs/SECURITY_AUDIT.md`, `docs/TESTING.md`,
+  `docs/capability-matrix.md`, Phase 3.2 design
+- RC update (2026-11-29): decisions and outcome for Phase 9 are in `docs/decisions/ADR-0012-release-candidate.md`; the text below records the original decision.
 
-## Contexto
+## Context
 
-A Fase 3.2 validou o comportamento real em Plasma Wayland e encontrou quatro lacunas: uma segunda
-instância registava `org.linuxcontext.Agent` e mostrava «Backend indisponível»; o matcher sequencial
-declarava ambiguidade local mesmo quando existia uma atribuição global única; o agente D-Bus aceitava
-payloads e chamadores sem verificação; e os ficheiros locais dependiam do `umask`. Este ADR regista as
-decisões tomadas e, sobretudo, o que foi e não foi verificado.
+Phase 3.2 validated real behavior on Plasma Wayland and found four gaps: a second instance registered `org.linuxcontext.Agent` and showed "Backend unavailable"; the sequential matcher reported local ambiguity even when a single global assignment existed; the D-Bus agent accepted payloads and callers without checks; and local files depended on the `umask`. This ADR records the decisions made and, most importantly, what was and was not verified.
 
-## Decisão
+## Decision
 
-### 1. Instância única com `Raise()`
+### 1. Single instance with `Raise()`
 
-1. Registar `org.linuxcontext.App`, objecto `/linuxcontext/app`, interface `org.linuxcontext.App1`,
-   com o método `Raise()`, antes de qualquer inicialização do backend.
-2. Se o nome estiver ocupado, a nova instância chama `Raise()` com timeout curto e termina com
-   código 0. Não regista `org.linuxcontext.Agent`, não mostra «Backend indisponível» e não interfere
-   com a primeira instância. Sem barramento de sessão o guard não consegue exclusivar e o arranque
-   continua.
-3. `Raise()` emite `raiseRequested`; o QML liga o sinal a `root.show()`, `root.raise()` e
-   `root.requestActivate()` (apresentação apenas, sem regras de negócio no QML).
-4. **Limite de aceitação:** o efeito garantido é o sinal e a janela mostrada/elevada. O KWin pode
-   recusar a transferência de foco por prevenção de roubo de foco em Wayland; mudar a janela activa
-   **não** é uma promessa desta decisão. O teste unitário confirma a emissão; a sessão real confirmou
-   o handler, mas não a mudança de foco.
-5. A propriedade do agente e do script pertence à primeira instância. Quando o processo termina, o
-   D-Bus liberta o nome. No shutdown limpo (`aboutToQuit`) a aplicação desregista objecto/serviço e
-   descarrega **apenas** o script que ela própria carregou, usando o caminho completo devolvido por
-   `loadScript`/`isScriptLoaded` como `pluginName` em
-   `org.kde.kwin.Scripting.unloadScript`. O nome curto `linux-context` não identifica o script para
-   o compositor. Scripts de terceiros não são tocados. Um `SIGTERM`/crash não executa esse caminho.
-6. `Raise()` **não** tem verificação de UID: ao contrário do agente, só pede `show`/`raise` da janela
-   da própria aplicação, sem expor dados, completar pedidos nem executar comandos. O barramento de
-   sessão é por UID e o efeito restante é apenas uma perturbação visual; a mudança de janela activa
-   continua ao critério do KWin. Decisão registada e risco aceite, não uma omissão: um processo com
-   acesso ao mesmo barramento pode provocar esse `raise`. A evidência live está em
-   `docs/evidence/p32-single-instance.md`.
+1. Register `org.linuxcontext.App`, object `/linuxcontext/app`, interface `org.linuxcontext.App1`, with the `Raise()` method, before any backend initialization.
+2. If the name is already taken, the new instance calls `Raise()` with a short timeout and exits with code 0. It does not register `org.linuxcontext.Agent`, does not show "Backend unavailable", and does not interfere with the first instance. Without a session bus, the guard cannot enforce exclusivity and startup continues.
+3. `Raise()` emits `raiseRequested`; QML connects that signal to `root.show()`, `root.raise()`, and `root.requestActivate()` (presentation only, no business rules in QML).
+4. **Acceptance limit:** the guaranteed effect is the signal and the window being shown/raised. KWin may refuse the focus transfer because of focus-stealing prevention on Wayland; changing the active window is **not** a promise of this decision. The unit test confirms the signal is emitted; the real session confirmed the handler, but not the focus change.
+5. Ownership of the agent and script belongs to the first instance. When the process exits, D-Bus releases the name. On a clean shutdown (`aboutToQuit`), the app unregisters the object/service and unloads **only** the script it loaded itself, using the full path returned by `loadScript`/`isScriptLoaded` as `pluginName` in `org.kde.kwin.Scripting.unloadScript`. The short name `linux-context` does not identify the script to the compositor. Third-party scripts are not touched. A `SIGTERM`/crash does not run that path.
+6. `Raise()` has **no** UID check: unlike the agent, it only asks to `show`/`raise` the app's own window, without exposing data, completing requests, or running commands. The session bus is per UID and the remaining effect is only a visual disturbance; the active-window change is still up to KWin. This is a recorded decision and an accepted risk, not an omission: a process with access to the same session bus can trigger that `raise`. Live evidence is in `docs/evidence/p32-single-instance.md`.
 
-Alternativa rejeitada: `QLocalServer` — não distingue sessões e exigiria outro protocolo.
+Rejected alternative: `QLocalServer` — it does not distinguish sessions and would require another protocol.
 
-### 2. Matching global, tudo-ou-nada
+### 2. Global matching, all-or-nothing
 
-- `WindowMatcher::match()` continua a devolver um `WindowMatch` por selector, na ordem de entrada.
-- A atribuição global é construída como grafo bipartido com **apenas arestas `Exact`/`High`**.
-  Selectores são ordenados por número de arestas (menos primeiro) e depois por índice. A pesquisa
-  escolhe a atribuição com melhor perfil lexicográfico (`Exact` > `High` > ausente); dois óptimos com
-  o mesmo perfil produzem `ambiguous` e nenhuma janela é movida. `Weak`/`Probable` nunca entram no
-  grafo e apenas são reportados como não resolvidos; não é devolvido um emparelhamento parcial.
-- `legacyWindowId` continua a gerar aresta `Exact` (soberania do formato antigo), mas não
-  significa «`Exact` vence sempre»: com uma única janela contestada, o perfil lexicográfico segue a
-  ordem determinística dos selectores, pelo que um `High` anterior pode ficar com a janela
-  (teste `singleContestedWindowUsesSelectorOrderNotExactPriority`).
-- Limites determinísticos: orçamento de 100 000 estados, memoização até 100 000 entradas e
-  1 000 000 exames de aresta por chamada. Ao esgotar, a pesquisa degrada para `ambiguous`
-  conservador: falha explícita, nunca movimento de janela errada. Não há medição de RSS em sessão
-  real; o limite de trabalho é a garantia de tempo e o limite de memoização a garantia de memória.
-- Aumentar a confiança de `Probable` foi rejeitado: quebraria a regra de não mover janelas alheias.
+- `WindowMatcher::match()` still returns one `WindowMatch` per selector, in input order.
+- The global assignment is built as a bipartite graph with **only `Exact`/`High` edges**. Selectors are ordered by edge count (fewest first) and then by index. The search picks the assignment with the best lexicographic profile (`Exact` > `High` > missing); two optimal assignments with the same profile produce `ambiguous` and no window is moved. `Weak`/`Probable` never enter the graph and are only reported as unresolved; no partial matching is returned.
+- `legacyWindowId` still creates an `Exact` edge (legacy format takes precedence), but that does not mean "`Exact` always wins": with a single contested window, the lexicographic profile follows the deterministic selector order, so an earlier `High` can keep the window (test `singleContestedWindowUsesSelectorOrderNotExactPriority`).
+- Deterministic limits: a budget of 100,000 states, memoization up to 100,000 entries, and 1,000,000 edge checks per call. When the limit is reached, the search falls back to a conservative `ambiguous` result: an explicit failure, never moving the wrong window. There is no RSS measurement in a real session; the work limit is the time guarantee and the memoization limit is the memory guarantee.
+- Raising `Probable` confidence was rejected: it would break the rule of not moving unrelated windows.
 
-### 3. Endurecimento D-Bus e ficheiros
+### 3. D-Bus and file hardening
 
-- `PushState`/`PushResult`/`push` rejeitam payloads UTF-8 acima de 64 KiB **antes** de
-  `QJsonDocument::fromJson` (erro `InvalidArgs` quando vêm do barramento). `NextCommand()` passa
-  pelo mesmo controlo de peer antes de ler/esvaziar a fila.
-- A verificação de UID usa `QDBusContext::calledFromDBus()` no **objecto exportado** (não no
-  adaptador, para não herdar `QDBusContext` e `QDBusAbstractAdaptor` no mesmo tipo):
-  `serviceOwner()` → `serviceUid()` comparado com `getuid()`. Falha na consulta ou UID diferente
-  produz `AccessDenied` e aviso. Chamadas directas em processo (testes) continuam permitidas. Não
-  há polkit, segredo partilhado nem rede; processos com o **mesmo UID** continuam autorizados.
-- `0600` explícito no SQLite principal e em `-wal`/`-shm` após `open()` e migrações, e nos ficheiros
-  KConfig após `sync()`; falha ao aplicar é avisada. O script KWin é a excepção deliberada (`0644`)
-  porque o compositor precisa de o ler; a instalação recusa symlinks e limita o recurso a 64 KiB.
-- Limites conhecidos, não disfarçados: `-wal`/`-shm` recriados depois de checkpoint herdam o
-  `umask`; uma pasta de dados partilhada permite substituição de ficheiros por quem nela pode
-  escrever. Um chamador D-Bus com UID estrangeiro real não foi exercitado (o utilizador não tem
-  `CAP_SETUID`); o ramo de recusa é testado com UID sintético injectado.
+- `PushState`/`PushResult`/`push` reject UTF-8 payloads larger than 64 KiB **before** `QJsonDocument::fromJson` (`InvalidArgs` when they come from the bus). `NextCommand()` goes through the same peer check before reading/clearing the queue.
+- UID verification uses `QDBusContext::calledFromDBus()` on the **exported object** (not the adapter, to avoid inheriting both `QDBusContext` and `QDBusAbstractAdaptor` in the same type): `serviceOwner()` → `serviceUid()` compared with `getuid()`. A lookup failure or a different UID produces `AccessDenied` and a warning. Direct in-process calls (tests) are still allowed. There is no polkit, no shared secret, and no network; processes with the **same UID** are still authorized.
+- Explicit `0600` on the main SQLite file and on `-wal`/`-shm` after `open()` and migrations, and on KConfig files after `sync()`; a failure to apply is warned about. The KWin script is the deliberate exception (`0644`) because the compositor needs to read it; install rejects symlinks and limits the resource to 64 KiB.
+- Known limits, not hidden: `-wal`/`-shm` recreated after a checkpoint inherit the `umask`; a shared data folder allows file replacement by anyone who can write there. A D-Bus caller with a real foreign UID was not exercised (the user does not have `CAP_SETUID`); the rejection branch is tested with an injected synthetic UID.
 
-## Graus de evidência (usar sempre estes quatro nomes)
+## Evidence levels (always use these four names)
 
-| Grau | O que é | Exemplo nesta fase | O que **não** prova |
+| Level | What it is | Example in this phase | What it does **not** prove |
 |---|---|---|---|
-| `unit-tested` | C++ / Qt Test com backend falso e compositor simulado | `ctest` 15/15 em dev e release; testes de matching global, `Raise()`, UID sintético, 64 KiB e `0600` | Comportamento do KWin real |
-| `simulated backend` | Harness que simula o compositor/backend sem janela real | `tests/js/kwin-restore-atomicity.cjs` (`workspace`/`callDBus` falsos), adaptadores D-Bus falsos nos testes C++ | Geometria, `output.name` e D-Bus reais |
-| `actual compositor verification` | KWin 6.8.3 real, com janelas reais | Sessão live Plasma Wayland (1 ecrã físico `eDP-1`): ciclo fechar→reabrir→restaurar; KWin virtual isolado com 2 ecrãs: `output.name`, `unavailable` e reordenação espacial | Dois monitores físicos, escala mista, foco ganho por `Raise()` |
-| `unverified` | Sem execução observada | Dois monitores físicos, `outputSerial` não vazio, ordem numérica dos ecrãs, desconexão/reconexão, GTK/XWayland/transitórias, chamador com UID estrangeiro real, Flatpak/CI | Nada — não deve ser afirmado como suporte |
+| `unit-tested` | C++ / Qt Test with a fake backend and simulated compositor | `ctest` 15/15 in dev and release; tests for global matching, `Raise()`, synthetic UID, 64 KiB, and `0600` | Real KWin behavior |
+| `simulated backend` | A harness that simulates the compositor/backend with no real window | `tests/js/kwin-restore-atomicity.cjs` (fake `workspace`/`callDBus`), fake D-Bus adapters in C++ tests | Real geometry, `output.name`, and real D-Bus |
+| `actual compositor verification` | Real KWin 6.8.3, with real windows | Live Plasma Wayland session (1 physical screen `eDP-1`): close→reopen→restore cycle; isolated virtual KWin with 2 screens: `output.name`, `unavailable`, and spatial reorder | Two physical monitors, mixed scale, focus gained through `Raise()` |
+| `unverified` | No observed run | Two physical monitors, non-empty `outputSerial`, numeric screen order, disconnect/reconnect, GTK/XWayland/transient windows, real foreign-UID caller, Flatpak/CI | Nothing — must not be claimed as support |
 
-KWin virtual isolado é um **sub-grau** de `actual compositor verification`: há compositor real,
-janelas reais e `output.name` real, mas os ecrãs são virtuais e a fonte de comandos é simulada. Por
-isso não prova dois monitores físicos nem escala mista — a limitação acompanha sempre a evidência.
-Quando um resultado usa compositor real com a **fonte de comandos** simulada (caso do agente Python
-no teste de dois ecrãs), continua no grau `actual compositor verification`, com a ressalva acima.
-Nenhum resultado de backend falso é promovido a verificação real.
+Isolated virtual KWin is a **sub-grade** of `actual compositor verification`: there is a real compositor, real windows, and real `output.name`, but the screens are virtual and the command source is simulated. Because of that, it does not prove two physical monitors or mixed scale — that limitation always goes with the evidence. When a result uses a real compositor with a **simulated command source** (the Python agent case in the two-screen test), it stays at `actual compositor verification`, with the note above. No fake-backend result is promoted to real verification.
 
-## Consequências
+## Consequences
 
-- A segunda instância deixa de ser um erro visível: levanta a primeira e sai; o agente continua a
-  pertencer-lhe. A política de foco do compositor continua a limitar `Raise()`.
-- O restauro com vários selectores sobrepostos pode agora ter solução global única sem baixar o
-  limiar de confiança; empates genuínos e orçamento esgotado falham de forma explícita.
-- Superfície D-Bus e ficheiros locais ficaram com limites verificáveis por teste; riscos que não
-  podem ser exercitados nesta máquina estão registados como `unverified`, não como sucesso.
-- A disposição final de cada achado de segurança está em `docs/SECURITY_AUDIT.md`; os comandos e
-  saídas reais da QA final em `docs/TESTING.md`.
+- A second instance is no longer a visible error: it raises the first one and exits; the agent still belongs to it. The compositor's focus policy still limits `Raise()`.
+- Restore with several overlapping selectors can now find a single global solution without lowering the confidence threshold; genuine ties and an exhausted budget fail explicitly.
+- The D-Bus surface and local files now have limits that can be verified by tests; risks that cannot be exercised on this machine are recorded as `unverified`, not as success.
+- The final disposition of each security finding is in `docs/SECURITY_AUDIT.md`; the commands and real outputs from the final QA run are in `docs/TESTING.md`.

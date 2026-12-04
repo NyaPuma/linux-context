@@ -1,19 +1,19 @@
-# ADR-0002 — KDE Plasma Wayland como primeiro backend
+# ADR-0002 — KDE Plasma Wayland as the first backend
 
-- Estado: aceite para investigação e MVP
-- Data: 2026-11-26
+- Status: accepted for investigation and the MVP
+- Date: 2026-11-26
 
-## Contexto
+## Context
 
-A aplicação precisa de activar contextos e, futuramente, recuperar disposições de janelas. Wayland não fornece uma API universal para aplicações externas controlarem janelas de forma arbitrária.
+The app needs to activate saved workspace contexts and, later on, restore window layouts. Wayland does not provide a universal API for external apps to control arbitrary windows.
 
-## Decisão
+## Decision
 
-Começar por KDE Plasma 6/Wayland e implementar a integração através de mecanismos documentados do KWin. O core não deve depender directamente de tipos KWin.
+Start with KDE Plasma 6/Wayland and integrate through documented KWin mechanisms. The core must not depend directly on KWin types.
 
-## Consequências
+## Consequences
 
-- É possível validar um fluxo real num ambiente específico antes de generalizar.
-- A primeira versão não deve afirmar suporte completo a GNOME, Sway ou Hyprland.
-- Cada backend deve anunciar capacidades e limitações.
-- O core continua utilizável para guardar contextos e lançar aplicações mesmo sem suporte de gestão de janelas.
+- We can validate a real workflow in one specific environment before generalizing.
+- The first version must not claim full support for GNOME, Sway, or Hyprland.
+- Each backend must report its capabilities and limitations.
+- The core still works for saving contexts and launching apps even when window management is not supported.

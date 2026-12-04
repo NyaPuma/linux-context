@@ -1,56 +1,36 @@
-# ADR-0004 — Backend KWin com protocolo versionado e capacidades explícitas
+# ADR-0004 — KWin backend with a versioned protocol and explicit capabilities
 
-- Estado: aceite
-- Data: 2026-11-26
-- Relacionado: ADR-0002, `docs/capability-matrix.md`, `docs/PLATFORM_SUPPORT.md`
+- Status: accepted
+- Date: 2026-11-26
+- Related: ADR-0002, `docs/capability-matrix.md`, `docs/PLATFORM_SUPPORT.md`
 
-## Contexto
+## Context
 
-O ADR-0002 escolheu KDE Plasma 6/Wayland como primeiro backend. Wayland não permite que uma
-aplicação externa enumerate ou posicione janelas arbitrárias. A API documentada do KWin Scripting
-oferece `callDBus` para comunicação assíncrona, mas não documenta registo de um serviço D-Bus pelo
-script. Era necessário um contrato estável, sem simular sucesso quando o compositor recusa uma
-operação.
+ADR-0002 chose KDE Plasma 6/Wayland as the first backend. Wayland does not let an external app list or position arbitrary windows. The documented KWin Scripting API offers `callDBus` for async communication, but it does not document registering a D-Bus service from the script. We needed a stable contract that would not pretend an operation succeeded when the compositor refused it.
 
-## Decisão
+## Decision
 
-1. Manter um port `WindowManagerBackend` no domínio, sem tipos KWin/Qt DBus: `backendId()`,
-   `capabilities()`, `listWindows`, `captureLayout` e `restoreLayout`, todos assíncronos com
-   `BackendResult { status, message, windows }`.
-2. Usar um protocolo local versionado `org.linuxcontext.kwin.v1` (versão 1) sobre o barramento de
-   sessão. A aplicação registra `org.linuxcontext.Agent` (`/linuxcontext`,
-   `org.linuxcontext.Agent1`) com `NextCommand`, `PushState` e `PushResult`; o script faz polling
-   com `QTimer` (KWin `ScriptTimer`) e publica resultados com `callDBus`.
-3. Instalar o script por utilizador em `$XDG_DATA_HOME/kwin/scripts/linux-context/`, a partir de
-   recursos incorporados no executável. Nenhuma instalação global, root ou comando externo.
-4. Declarar sempre um de `Supported`, `Unsupported`, `Unavailable`, `PermissionRequired` ou
-   `Failed`. Timeouts (3 s), versão incorrecta, janela desaparecida e janela não movível produzem
-   `Failed`/`Unsupported` com mensagem; nunca `Supported` fingido.
-5. O script usa apenas a API documentada do KWin 6 e valida `protocol`, `version`, `id` e payloads.
+1. Keep a `WindowManagerBackend` port in the domain, with no KWin/Qt DBus types: `backendId()`, `capabilities()`, `listWindows`, `captureLayout`, and `restoreLayout`, all async and returning `BackendResult { status, message, windows }`.
+2. Use a versioned local protocol, `org.linuxcontext.kwin.v1` (version 1), over the session bus. The app registers `org.linuxcontext.Agent` (`/linuxcontext`, `org.linuxcontext.Agent1`) with `NextCommand`, `PushState`, and `PushResult`; the script polls with `QTimer` (KWin `ScriptTimer`) and publishes results with `callDBus`.
+3. Install the script per user at `$XDG_DATA_HOME/kwin/scripts/linux-context/`, from resources bundled into the executable. No global install, no root, and no external command.
+4. Always report one of `Supported`, `Unsupported`, `Unavailable`, `PermissionRequired`, or `Failed`. Timeouts (3 s), a wrong version, a missing window, or a window that cannot be moved produce `Failed`/`Unsupported` with a message; never a fake `Supported`.
+5. The script uses only the documented KWin 6 API and validates `protocol`, `version`, `id`, and payloads.
 
-## Alternativas consideradas
+## Alternatives considered
 
-- Usar directamente os métodos D-Bus de `org.kde.KWin` (`setCurrentDesktop`, `queryWindowInfo`):
-  cobertura insuficiente para geometria/IDs estáveis e não permite mover janelas por ID.
-- Expor um serviço D-Bus a partir do script: não documentado na API KWin 6; rejeitado.
-- Abrir excepções Wayland/X11 ou executar comandos externos: rejeitado por política de segurança.
+- Call `org.kde.KWin` D-Bus methods directly (`setCurrentDesktop`, `queryWindowInfo`): not enough coverage for geometry/stable IDs, and it does not allow moving windows by ID.
+- Expose a D-Bus service from the script: not documented in the KWin 6 API; rejected.
+- Open Wayland/X11 escape hatches or run external commands: rejected by the security policy.
 
-## Consequências
+## Consequences
 
-- O core permanece independente do compositor; outros backends podem implementar o mesmo port.
-- O agente vive apenas no barramento de sessão do utilizador; não há acesso remoto.
-- As capacidades são verificadas antes de cada operação e os resultados incluem motivos explícitos.
-- No shutdown, `unloadScript` usa o mesmo caminho completo passado a `loadScript` como `pluginName`
-  (o nome curto `linux-context` não identifica o script para o KWin) e o resultado é verificado com
-  `isScriptLoaded`; falhas são avisadas em vez de silenciadas.
-- A captura é uma aproximação: geometria da moldura, ecrã e desktop por índice, com limitações
-  descritas na matriz. Mudanças de topologia/escala não são reconciliadas automaticamente.
-- O suporte a GNOME/wlroots continua por implementar e não é reivindicado por este ADR.
+- The core stays independent from the compositor; other backends can implement the same port.
+- The agent lives only on the user's session bus; there is no remote access.
+- Capabilities are checked before each operation, and results include explicit reasons.
+- On shutdown, `unloadScript` uses the same full path passed to `loadScript` as `pluginName` (the short name `linux-context` does not identify the script to KWin), and the result is checked with `isScriptLoaded`; failures are warned about instead of being silently ignored.
+- Capture is an approximation: frame geometry, screen, and desktop by index, with limitations described in the capability matrix. Topology/scale changes are not reconciled automatically.
+- GNOME/wlroots support is still not implemented and is not claimed by this ADR.
 
-## Verificação em sessão real
+## Real session verification
 
-Em 2026-11-26, KWin 6.8.3 / Qt 6.12.1 em Plasma Wayland: agente registado e introspectado com
-`busctl --user`, script carregado via `org.kde.kwin.Scripting`, 2 janelas reais enumeradas com IDs
-`internalId`, `move` com geometria igual devolveu `ok`, `switchDesktop(0, ecrã actual)` devolveu
-`ok`, e um restauro com ID inexistente devolveu `Failed` com o ID na mensagem. O script foi
-descarregado e o serviço desregistrado no fim. Ver detalhes no relatório da Task 6.
+On 2026-11-26, with KWin 6.8.3 / Qt 6.12.1 on Plasma Wayland: the agent was registered and introspected with `busctl --user`, the script was loaded through `org.kde.kwin.Scripting`, 2 real windows were listed with `internalId` values, a `move` with the same geometry returned `ok`, `switchDesktop(0, current screen)` returned `ok`, and a restore with a non-existent ID returned `Failed` with the ID in the message. The script was unloaded and the service was unregistered at the end. See the Task 6 report for details.

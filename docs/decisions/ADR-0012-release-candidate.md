@@ -1,124 +1,56 @@
-# ADR-0012 — Release candidate: persistência, permissões, repetição e evidência
+# ADR-0012 — Release candidate: persistence, permissions, repetition, and evidence
 
-- Estado: aceite como decisão técnica de RC; publicação permanece bloqueada
-- Data: 2026-11-29
-- Relacionado: ADR-0007, ADR-0008, ADR-0009, `docs/superpowers/specs/2026-11-29-release-candidate-design.md`,
+- Status: accepted as a technical RC decision; release is still blocked
+- Date: 2026-11-29
+- Related: ADR-0007, ADR-0008, ADR-0009, `docs/superpowers/specs/2026-11-29-release-candidate-design.md`,
   `docs/RELEASE_CHECKLIST.md`, `docs/RELEASE_PROCESS.md`, `docs/TESTING.md`, `docs/SECURITY_AUDIT.md`
 
-## Contexto
+## Context
 
-A Fase 9 levou o projecto a um estado técnico de release candidate para Plasma 6/Wayland sem
-publicar artefactos, criar tag, assinar, mudar identidade (`Linux Context`,
-`org.linuxcontext.LinuxContext`, `linuxcontext.org`) ou versão (`0.1.0`, pré-visualização técnica).
-Os ADR-0007/0008/0009 registam as decisões originais das fases anteriores; este ADR regista apenas
-as decisões novas e o seu desfecho verificado, sem reescrever as anteriores. Todos os comandos,
-saídas e capturas estão em `docs/TESTING.md`.
+Phase 9 brought the project to a technical release-candidate state for Plasma 6/Wayland without publishing artifacts, creating a tag, signing anything, changing identity (`Linux Context`, `org.linuxcontext.LinuxContext`, `linuxcontext.org`), or changing the version (`0.1.0`, technical preview). ADR-0007/0008/0009 record the original decisions from earlier phases; this ADR records only the new decisions and their verified outcome, without rewriting the earlier ones. All commands, outputs, and captures are in `docs/TESTING.md`.
 
-## Decisão
+## Decision
 
-### A1 — Rascunho de layout numa única transacção
+### A1 — Layout draft in a single transaction
 
-`WorkspaceRepository::saveLayoutDraft(workspaceId, profiles, rules)` executa todos os DELETE/INSERT
-numa única transacção SQLite, com rollback em qualquer falha (incluindo `commit()`) e erro
-devolvido ao chamador. IDs inválidos ou pertencentes a outro workspace são regenerados no modelo
-antes da chamada, e o `workspaceId` da chamada é sempre autoritativo. **Perfis/regras ausentes do
-rascunho não são apagados**: a remoção explícita já existia (`removeProfile`/`removeUserRule`) e
-continua limitada ao workspace da chamada. A prova de atomicidade usa um gatilho SQLite num teste
-para abortar a segunda escrita — não uma flag de failure injection em produção (`unit-tested`).
-Decisão alternativa rejeitada: várias transacções independentes, que não seriam atómicas.
+`WorkspaceRepository::saveLayoutDraft(workspaceId, profiles, rules)` runs every DELETE/INSERT in a single SQLite transaction, with rollback on any failure (including `commit()`) and an error returned to the caller. Invalid IDs or IDs that belong to another workspace are regenerated in the model before the call, and the `workspaceId` passed to the call is always authoritative. **Profiles/rules missing from the draft are not deleted**: explicit removal already existed (`removeProfile`/`removeUserRule`) and is still limited to the workspace in the call. Atomicity is proven with a SQLite trigger in a test that aborts the second write — not with a failure-injection flag in production code (`unit-tested`). Rejected alternative: several independent transactions, which would not be atomic.
 
-### A2 — Permissões apertadas sem alterar o `umask`
+### A2 — Tighter permissions without changing `umask`
 
-A pasta de dados da aplicação (`AppDataLocation`, e não os pais controlados pelo utilizador) é
-criada/ajustada para `0700` e um symlink nessa pasta é rejeitado com erro de inicialização. O ficheiro
-SQLite principal, `-wal`/`-shm` e os ficheiros KConfig após `sync()` ficam com `0600`; falhas ao
-aplicar permissões são reportadas. Os sidecars são pré-criados quando possível. **Não se altera a
-umask global do processo** (decisão A2 do design): o risco residual é que sidecars recriados pelo
-SQLite depois da última reaplicação voltem a depender da umask corrente. Essa limitação é
-documentada em `docs/SECURITY_AUDIT.md` e não é apresentada como protecção existente. Verificação:
-testes de permissão/symlink e traço `strace` mostrando `chmod` apenas na pasta da aplicação.
+The app data folder (`AppDataLocation`, not the user-controlled parent directories) is created/adjusted to `0700`, and a symlink at that folder is rejected with a startup error. The main SQLite file, `-wal`/`-shm`, and KConfig files after `sync()` get `0600`; failures to apply permissions are reported. Sidecars are pre-created when possible. **The process-wide umask is not changed** (design decision A2): the remaining risk is that sidecars recreated by SQLite after the last re-apply fall back to the current umask. That limitation is documented in `docs/SECURITY_AUDIT.md` and is not presented as an existing protection. Verification: permission/symlink tests and an `strace` trace showing `chmod` only on the app data folder.
 
-### B1 — Repetição persistente com a automatização actual
+### B1 — Persistent repetition with the current automation
 
-A migração 7 acrescenta `source_workspace_id` e `source_automation_id` a `automation_history`
-(`DEFAULT ''`). `saveRun()` persiste esses ids para execuções de automatizações guardadas; rascunhos
-ficam com origem vazia. `repeat(runId)` exige `Completed`, origem gravada, automatização existente
-na BD, `enabled`, consentimento **actual**, permissões e acções válidos — falha fechada com mensagem
-em português e novo UUID no run criado.
+Migration 7 adds `source_workspace_id` and `source_automation_id` to `automation_history` (`DEFAULT ''`). `saveRun()` persists those ids for saved-automation runs; drafts get an empty source. `repeat(runId)` requires `Completed`, a saved source, an automation that exists in the DB, `enabled`, **current** consent, and valid permissions and actions — fail-closed with a message and a new UUID for the created run.
 
-Decisão do builder-check: `repeat()` usa sempre o estado gravado corrente da automatização
-(`enabled` + `consentValid()`), **ignorando o booleano da execução original**. Assim é possível
-repetir depois de revogar e voltar a consentir explicitamente. O mesmo vale no caminho em sessão.
-Histórico legado sem origem e rascunhos não são repetíveis (`repeatable: false`). Dados guardados
-são a automatização e as origens do run; um rascunho é apenas uma proposta de edição, sem registo
-para releitura nem repetição. `SessionStart` continua a significar **arranque da aplicação Linux
-Context**, nunca login do sistema (ADR-0009 §2 inalterado).
+Builder-check decision: `repeat()` always uses the current saved state of the automation (`enabled` + `consentValid()`), **ignoring the original run's boolean**. That makes it possible to repeat after revoking and then explicitly consenting again. The same applies to the in-session path. Legacy history with no source and drafts are not repeatable (`repeatable: false`). The stored data is the automation and the run sources; a draft is only an edit proposal, with no record to re-read and no repetition. `SessionStart` still means **Linux Context app startup**, never system login (ADR-0009 §2 unchanged).
 
-### B2 e B3 — Gatilhos e leitura de consentimento
+### B2 and B3 — Triggers and consent reads
 
-`FileAppeared` usa a pasta-mãe canonicalizada, revalida caminho e symlinks antes de disparar
-(inclusive trocas de pasta por symlink), deduplica eventos e avisa quando `addPath()` falha.
-`Timer` valida limites e substitui timers antigos com o mesmo id. Consentimento revogado impede o
-disparo (`unit-tested`; nenhum disparo automático foi provocado no compositor).
+`FileAppeared` uses the canonicalized parent folder, revalidates path and symlinks before firing (including folder swaps through a symlink), deduplicates events, and warns when `addPath()` fails. `Timer` validates limits and replaces old timers with the same id. Revoked consent blocks firing (`unit-tested`; no automatic fire was triggered on the compositor).
 
-Decisão B3: `consentValid()`/`allowedNow()` foram medidos com `QElapsedTimer` em teste
-(0,115 ms/leitura, 50 leituras de consentimento + 50 da BD). Como o custo é muito inferior a
-1 ms, **mantêm-se leituras síncronas** para preservar a revogação imediata; não foi introduzida
-assincronicidade sem evidência.
+B3 decision: `consentValid()`/`allowedNow()` were measured with `QElapsedTimer` in a test (0.115 ms/read, 50 consent reads + 50 DB reads). Since the cost is well under 1 ms, **they stay synchronous** to preserve immediate revocation; no async path was added without evidence.
 
-### C — Restauro real: âmbito da evidência
+### C — Real restore: evidence scope
 
-O procedimento real em Plasma Wayland (Task 7) repetiu fechar→reabrir→restaurar com janelas
-lançadas apenas pelo procedimento: novos IDs/PIDs, geometria exacta antes/depois, `windowAdded`
-no D-Bus e capturas. `listDisplays` devolveu `eDP-1`, `1920x1080`, `scale:1`, `desktopCount:1`,
-`serialNumber:""`; o restauro por perfil foi exercitado por auto-selecção (**Repor janelas**) e
-por ID (**Restaurar este perfil**) num único ecrã físico. É `actual compositor verification`
-apenas para esse âmbito.
+The real procedure on Plasma Wayland (Task 7) repeated close→reopen→restore with windows launched only by the procedure: new IDs/PIDs, exact geometry before/after, `windowAdded` on D-Bus, and captures. `listDisplays` returned `eDP-1`, `1920x1080`, `scale:1`, `desktopCount:1`, `serialNumber:""`; profile restore was exercised by auto-selection (**Restore windows**) and by ID (**Restore this profile**) on a single physical screen. This is `actual compositor verification` only for that scope.
 
-Decisão do builder-check sobre a barreira C: procurar restauro por perfil com geometria exacta num
-KWin virtual de dois ecrãs; como a sessão live não permitiu reiniciar e o `kwin-mcp` instalado não
-expõe `output_count`, ficou registada a evidência parcial real acima e **dois monitores físicos,
-escala mista, `outputSerial` não vazio e restauro multi-ecrã permanecem `unverified`**. Não se
-declara RC completo nesse ponto. Os casos `Weak`/`Probable`/ambiguidade continuam `unit-tested`.
+Builder-check decision on barrier C: look for profile restore with exact geometry in a virtual KWin with two screens; since the live session could not be restarted and the installed `kwin-mcp` did not expose `output_count`, the partial real evidence above was recorded and **two physical monitors, mixed scale, non-empty `outputSerial`, and multi-screen restore remain `unverified`**. No full RC is claimed on that point. The `Weak`/`Probable`/ambiguity cases remain `unit-tested`.
 
-### D — Tema `Light`: alcance limitado
+### D — `Light` theme: limited scope
 
-Decisão do builder-check: investigar no compositor real e corrigir primeiro o sintoma documentado,
-alargando a outras páginas apenas se o mesmo sintoma for observado. Na sessão desta Fase 9 o
-sintoma histórico («campos escuros no tema `Light`») **não se reproduziu** com o binário actual;
-com `org.kde.desktop` os campos já eram legíveis antes da alteração. Foi declarado `palette`
-explícito e global na `ApplicationWindow` (uma ligação, não uma repetição por campo) como
-**protecção declarativa** da paleta, sem reformulação ampla. Não foi observada qualquer mudança
-visual atribuível a essa ligação: as capturas provam legibilidade nos dois temas, não a causa.
-Não se afirma, portanto, que o bug do tema `Light` foi corrigido.
+Builder-check decision: investigate on the real compositor and fix the documented symptom first, widening to other pages only if the same symptom is observed. In this Phase 9 session, the historical symptom ("dark fields in the `Light` theme") **did not reproduce** with the current binary; with `org.kde.desktop` the fields were already readable before the change. An explicit global `palette` was declared on the `ApplicationWindow` (one binding, not one per field) as a **declarative palette safeguard**, with no broad UI rewrite. No visual change attributable to that binding was observed: the captures prove readability in both themes, not the cause. So we do **not** claim the `Light` theme bug was fixed.
 
-### E — CI completo
+### E — Full CI
 
-O workflow passou a configurar, compilar e testar **dev e release**, acrescentou `qmllint` com
-fallback de caminho (`/usr/lib/qt6/bin/qmllint`) e validação de todos os manifestos de exemplo com
-`plugin_tool --validate`. Formatação, `clang-tidy`, metadados e checagens JSON/YAML existentes
-foram mantidos sem suprimir avisos novos. Verificado localmente (21/21 em ambos os presets e
-saídas dos passos do workflow); a execução do GitHub Actions continua `unverified`.
+The workflow now configures, builds, and tests **both dev and release**, added `qmllint` with a path fallback (`/usr/lib/qt6/bin/qmllint`), and validates all example manifests with `plugin_tool --validate`. Formatting, `clang-tidy`, metadata, and existing JSON/YAML checks were kept without suppressing new warnings. Verified locally (21/21 in both presets and the workflow step outputs); the GitHub Actions run is still `unverified`.
 
-## Graus de evidência e bloqueios
+## Evidence levels and blockers
 
-Os quatro graus de ADR-0007 mantêm o mesmo significado. Nesta fase: `unit-tested` para A1/A2/B1/B2,
-B3 e E local; `actual compositor verification` para C num ecrã físico; `unverified` para dois
-monitores físicos, escala mista, `outputSerial` não vazio, topologia dinâmica, casos
-`Weak`/`Probable`/ambiguidade em sessão real, gatilhos automáticos no compositor, outros
-compositores e CI remoto. A mudança visual do tema `Light` não foi observada (D).
+The four evidence levels from ADR-0007 keep the same meaning. In this phase: `unit-tested` for A1/A2/B1/B2, B3, and local E; `actual compositor verification` for C on one physical screen; `unverified` for two physical monitors, mixed scale, non-empty `outputSerial`, dynamic topology, `Weak`/`Probable`/ambiguity cases in a real session, automatic triggers on the compositor, other compositors, and remote CI. The visual change for the `Light` theme was not observed (D).
 
-A classificação completa de cada bloqueio como `verified`, `partial` ou `blocked` está em
-`docs/RELEASE_CHECKLIST.md` e `docs/RELEASE_PROCESS.md`. A publicação continua bloqueada por
-identidade/domínio, POCs reais por compositor, Flatpak/CI remoto/assinatura e pelos itens
-`unverified` acima — nenhuma tag, assinatura ou release foi criada nesta fase.
+The full classification of each blocker as `verified`, `partial`, or `blocked` is in `docs/RELEASE_CHECKLIST.md` and `docs/RELEASE_PROCESS.md`. Release is still blocked by identity/domain, real POCs per compositor, Flatpak/remote CI/signing, and the `unverified` items above — no tag, signature, or release was created in this phase.
 
-## Consequências
+## Consequences
 
-A RC reúne correcções verificadas por teste e uma evidência real limitada a um ecrã do Plasma
-Wayland. As decisões antigas não são revogadas: A1 substitui apenas a limitação de escrita parcial
-registada em ADR-0008, A2 detalha o limite de `umask` de ADR-0007, B1 encerra a limitação de
-repetição após reinício de ADR-0009, e B2/B3/E acrescentam endurecimento, medição e CI sem
-alterar contratos. Os próximos passos seguros são a validação em dois monitores físicos/escala
-mista e a prova de conceito por compositor, antes de qualquer publicação ou execução de plugins
-nativos.
+The RC brings together fixes verified by tests and real evidence limited to one Plasma Wayland screen. The old decisions are not revoked: A1 replaces only the partial-write limitation recorded in ADR-0008, A2 details the `umask` limit from ADR-0007, B1 closes the repeat-after-restart limitation from ADR-0009, and B2/B3/E add hardening, measurement, and CI without changing contracts. The next safe steps are validation on two physical monitors/mixed scale and proof of concept per compositor, before any release or native plugin execution.

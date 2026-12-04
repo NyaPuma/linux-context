@@ -1,60 +1,35 @@
-# ADR-0005 — Detecção local de compositor e matriz de capacidades honesta
+# ADR-0005 — Local compositor detection and an honest capability matrix
 
-- Estado: aceite
-- Data: 2026-11-26
-- Relacionado: ADR-0002, ADR-0004, `docs/PLATFORM_SUPPORT.md`, `docs/capability-matrix.md`
+- Status: accepted
+- Date: 2026-11-26
+- Related: ADR-0002, ADR-0004, `docs/PLATFORM_SUPPORT.md`, `docs/capability-matrix.md`
 
-## Contexto
+## Context
 
-O ADR-0004 validou um backend para Plasma Wayland. Wayland não oferece uma API universal para
-enumerar ou posicionar janelas de outras aplicações, e a existência de um IPC num compositor não
-prova os casos de uso do produto. Sem detecção explícita, a aplicação poderia apresentar o estado
-do backend KWin num sessão GNOME/Sway/Hyprland e dar a impressão de suporte que não existe.
+ADR-0004 validated a backend for Plasma Wayland. Wayland does not offer a universal API to list or position windows from other apps, and the presence of an IPC mechanism in a compositor does not prove the product's use cases. Without explicit detection, the app could show the KWin backend state in a GNOME/Sway/Hyprland session and make it look like there was support that did not actually exist.
 
-## Decisão
+## Decision
 
-1. `DesktopEnvironment::detect()` devolve `Compositor { PlasmaWayland, PlasmaX11, GnomeWayland,
-   Sway, Hyprland, Unknown }` e lê **apenas** variáveis de ambiente locais:
-   `HYPRLAND_INSTANCE_SIGNATURE`, `SWAYSOCK`, `XDG_CURRENT_DESKTOP`, `XDG_SESSION_TYPE` e
-   `WAYLAND_DISPLAY`. Sinais próprios do compositor precedem o nome declarado; sem sinal
-   utilizável, devolve `Unknown` em vez de adivinhar.
-2. `CompositorBackends::capabilities(Compositor)` é uma matriz explícita: só `PlasmaWayland`
-   recebe as cinco capacidades do ADR-0004. `PlasmaX11`, `GnomeWayland`, `Sway`, `Hyprland` e
-   `Unknown` recebem um conjunto vazio até existir prova de conceito e matriz publicada.
-3. Nenhuma acção de janela (`listWindows`, `captureLayout`, `restoreLayout`) é iniciada sem
-   backend validado. `ActivationService` usa a matriz para bloquear a sondagem e cruza as
-   capacidades declaradas pelo backend com as da matriz; a interface mostra o compositor
-   detectado e «sem backend validado — capacidades por validar».
-4. Detecção não implica suporte: GNOME, Sway e Hyprland não são anunciados como suportados nesta
-   versão. A documentação distingue «detectável» de «validado em sessão real».
-5. Não são introduzidas dependências, comandos externos, acesso remoto, root ou chamadas D-Bus
-   na detecção.
+1. `DesktopEnvironment::detect()` returns `Compositor { PlasmaWayland, PlasmaX11, GnomeWayland, Sway, Hyprland, Unknown }` and reads **only** local environment variables: `HYPRLAND_INSTANCE_SIGNATURE`, `SWAYSOCK`, `XDG_CURRENT_DESKTOP`, `XDG_SESSION_TYPE`, and `WAYLAND_DISPLAY`. Compositor-specific signals take priority over the declared desktop name; if there is no usable signal, it returns `Unknown` instead of guessing.
+2. `CompositorBackends::capabilities(Compositor)` is an explicit matrix: only `PlasmaWayland` gets the five capabilities from ADR-0004. `PlasmaX11`, `GnomeWayland`, `Sway`, `Hyprland`, and `Unknown` get an empty set until there is a proof of concept and a published capability matrix.
+3. No window action (`listWindows`, `captureLayout`, `restoreLayout`) is started without a validated backend. `ActivationService` uses the matrix to block probing and cross-checks the capabilities reported by the backend against the matrix; the UI shows the detected compositor and "no validated backend — capabilities not yet verified".
+4. Detection does not mean support: GNOME, Sway, and Hyprland are not reported as supported in this version. The docs clearly separate "detectable" from "validated in a real session".
+5. No dependencies, external commands, remote access, root, or D-Bus calls are added to detection.
 
-## Alternativas consideradas
+## Alternatives considered
 
-- Detectar por nomes de serviços D-Bus do compositor: não é fiável para todos os casos e
-  exigiria sondagem de serviços; rejeitado para a detecção (a sondagem do backend validado
-  continua no KWin, ADR-0004).
-- Confiar apenas em `XDG_CURRENT_DESKTOP`: Sway e Hyprland podem não publicar um valor
-  canónico; rejeitado.
-- Anunciar capacidades por «família» (wlroots, por exemplo): implicaria partilhar suporte não
-  provado entre compositores; rejeitado.
-- Fixar o compositor na interface: impede portabilidade e esconde o estado real; rejeitado.
+- Detect by compositor D-Bus service names: not reliable in every case and would require service probing; rejected for detection (probing the validated backend still happens for KWin, ADR-0004).
+- Rely only on `XDG_CURRENT_DESKTOP`: Sway and Hyprland may not publish a canonical value; rejected.
+- Advertise capabilities by "family" (wlroots, for example): that would imply shared support that was never proven across compositors; rejected.
+- Hardcode the compositor in the UI: that blocks portability and hides the real state; rejected.
 
-## Consequências
+## Consequences
 
-- O core continua independente do compositor; adicionar um backend exige prova de conceito,
-  matriz de capacidade documentada, teste e actualização do roadmap — não basta detectar o nome.
-- Sessões sem variáveis utilizáveis são `Unknown` e recebem a mesma mensagem honesta dos
-  compositores por validar.
-- A detecção reflecte o ambiente ao arranque: mudanças de sessão exigem reinício da aplicação.
-- Nenhuma capacidade de janela é oferecida fora do backend KWin validado.
+- The core stays independent from the compositor; adding a backend requires a proof of concept, a documented capability matrix, tests, and a roadmap update — detecting the name is not enough.
+- Sessions without usable environment variables become `Unknown` and get the same honest message as compositors that are not yet validated.
+- Detection reflects the environment at startup: changing the session requires restarting the app.
+- No window capabilities are offered outside the validated KWin backend.
 
-## Verificação
+## Verification
 
-`tests/tst_desktop_environment.cpp` cobre combinações simuladas das cinco variáveis, a precedência
-dos sinais próprios e a matriz vazia para compositores sem prova de conceito. Em 2026-11-26, na
-sessão real (`XDG_SESSION_TYPE=wayland`, `XDG_CURRENT_DESKTOP=KDE`, `WAYLAND_DISPLAY=wayland-1`),
-`detect()` devolveu `PlasmaWayland`; a interface apresentou «Backend kwin-wayland pronto» e as
-cinco capacidades. Com `XDG_CURRENT_DESKTOP=GNOME` simulado, apresentou «Compositor GNOME /
-Wayland detectado; sem backend validado — capacidades por validar» e nenhuma capacidade de janela.
+`tests/tst_desktop_environment.cpp` covers simulated combinations of the five variables, the priority of compositor-specific signals, and the empty matrix for compositors without a proof of concept. On 2026-11-26, in a real session (`XDG_SESSION_TYPE=wayland`, `XDG_CURRENT_DESKTOP=KDE`, `WAYLAND_DISPLAY=wayland-1`), `detect()` returned `PlasmaWayland`; the UI showed "Backend kwin-wayland ready" and the five capabilities. With `XDG_CURRENT_DESKTOP=GNOME` simulated, it showed "Compositor GNOME / Wayland detected; no validated backend — capabilities not yet verified" and no window capabilities.

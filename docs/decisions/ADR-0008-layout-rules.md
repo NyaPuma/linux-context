@@ -1,141 +1,58 @@
-# ADR-0008 — Perfis de disposição, regras explícitas e editor de layouts
+# ADR-0008 — Layout profiles, explicit rules, and the layout editor
 
-- Estado: aceite
-- Data: 2026-11-27
-- Relacionado: ADR-0004, ADR-0006, ADR-0007, design e plano da Fase 4 em
+- Status: accepted
+- Date: 2026-11-27
+- Related: ADR-0004, ADR-0006, ADR-0007, Phase 4 design and plan in
   `docs/superpowers/specs/2026-11-27-layout-editor-design.md`, `docs/ROADMAP.md`,
   `docs/capability-matrix.md`, `docs/TESTING.md`, `docs/SECURITY_AUDIT.md`
-- Atualização RC (2026-11-29): decisões e desfecho da Fase 9 em `docs/decisions/ADR-0012-release-candidate.md`; o texto abaixo regista a decisão original.
+- RC update (2026-11-29): decisions and outcome for Phase 9 are in `docs/decisions/ADR-0012-release-candidate.md`; the text below records the original decision.
 
-## Contexto
+## Context
 
-A Fase 3.2 podia capturar e restaurar janelas com selectores persistentes num KWin virtual com
-dois ecrãs, mas a disposição era uma linha volátil de `window_layouts`: não havia perfis por saída,
-nem regras escritas pelo utilizador, nem uma forma de detectar incompatibilidade antes de mover
-janelas. A Fase 4 acrescenta edição visual, perfis, regras de correspondência, inventário de ecrãs
-e versionação de dados sem alterar o caminho legado de restauro. Este ADR regista as decisões e,
-em especial, os limites de evidência — nenhum resultado com backend falso é apresentado como prova
-de compositor real.
+Phase 3.2 could capture and restore windows with persistent selectors in a virtual KWin with two screens, but the layout was a volatile row in `window_layouts`: there were no per-output profiles, no user-written rules, and no way to detect incompatibility before moving windows. Phase 4 adds visual editing, profiles, matching rules, screen inventory, and data versioning without changing the legacy restore path. This ADR records the decisions and, especially, the evidence limits — no fake-backend result is presented as proof of real compositor behavior.
 
-## Decisão
+## Decision
 
-### 1. Editor de formulário, não canvas
+### 1. Form editor, not a canvas
 
-O editor (`src/qml/LayoutEditor.qml`) é uma página Kirigami com listas estruturadas de perfis,
-regras de janela e regras do utilizador, e botões **Validar**, **Guardar**, **Cancelar**,
-**Restaurar este perfil**, **Adicionar**/**Remover** por linha. Rejeitado
-canvas drag-and-drop: Wayland não permite manipulação arbitrária de janelas alheias e a mudança
-seria uma reformulação ampla da interface. Toda a validação vive em C++ (`validateLayoutDraft`,
-`saveProfile`, `saveUserRule` em `WorkspaceListModel`); o QML apenas monta mapas e apresenta o
-resultado. Nomes acessíveis, foco por tabulação e estados vazio/erro foram verificados na árvore
-AT-SPI em sessão Plasma Wayland real (capturas `task5-*.png`).
+The editor (`src/qml/LayoutEditor.qml`) is a Kirigami page with structured lists of profiles, window rules, and user rules, plus **Validate**, **Save**, **Cancel**, **Restore this profile**, and **Add**/**Remove** buttons per row. A drag-and-drop canvas was rejected: Wayland does not allow arbitrary manipulation of other apps' windows, and that change would have been a large UI rewrite. All validation lives in C++ (`validateLayoutDraft`, `saveProfile`, `saveUserRule` in `WorkspaceListModel`); QML only builds maps and shows the result. Accessible names, tab focus, and empty/error states were checked in the AT-SPI tree in a real Plasma Wayland session (captures `task5-*.png`).
 
-### 2. Perfis pertencem ao workspace
+### 2. Profiles belong to the workspace
 
-`LayoutProfile {id, workspaceId, name, outputKey, outputSerial, width, height, scalePercent,
-isDefault, rules}` é filho do workspace, não da linha volátil de `window_layouts`. Uma recaptura
-da disposição bruta cria/atualiza o perfil da saída corrente e preserva os restantes
-(teste `captureUpdatesCurrentProfileWithoutDeletingOthers`). A identidade canónica da saída é
-`serialNumber` não vazio → `outputName` → índice legado; `scalePercent = round(ratio * 100)`.
-Recapturar um perfil existente substitui as suas regras; como não existe flag `userEdited`, a
-substituição é anunciada explicitamente em `layoutStatus` («regras existentes substituídas pela
-recaptura») antes de gravar (`captureUpdatesCurrentProfileWithoutDeletingOthers`).
-Resolução e escala são metadados de compatibilidade, não chave primária. O restauro legado via
-`window_layouts` permanece intacto quando não há perfis.
+`LayoutProfile {id, workspaceId, name, outputKey, outputSerial, width, height, scalePercent, isDefault, rules}` is a child of the workspace, not of the volatile `window_layouts` row. Capturing the raw layout again creates/updates the profile for the current output and keeps the others (test `captureUpdatesCurrentProfileWithoutDeletingOthers`). The canonical output identity is non-empty `serialNumber` → `outputName` → legacy index; `scalePercent = round(ratio * 100)`. Resolution and scale are compatibility metadata, not the primary key. Recapturing an existing profile replaces its rules; since there is no `userEdited` flag, the replacement is announced explicitly in `layoutStatus` ("existing rules replaced by recapture") before saving (`captureUpdatesCurrentProfileWithoutDeletingOthers`). Legacy restore through `window_layouts` stays intact when there are no profiles.
 
-### 3. Regras do utilizador por igualdade exacta
+### 3. User rules by exact equality
 
-`UserMatchRule` exige uma identidade de aplicação (`desktopFileName` **ou** `resourceClass`) e
-pelo menos um critério distintivo (`windowRole` **ou** `normalizedTitle`). Só produz aresta `High`
-quando a regra está activa,
-completa e resolve exactamente um candidato; regras desactivadas, incompletas ou ambíguas não geram
-aresta. Não há wildcards nem regex: critérios explícitos são a garantia de segurança. O mesmo
-matching global um-para-um da ADR-0007 continua a valer — `Weak`/`Probable` nunca movem janelas.
-`WindowSelector.userRuleId` é um campo editável no editor que liga a regra de janela a uma
-`UserMatchRule` guardada; o id por si só não é fonte de confiança — a regra é que tem de existir,
-estar activa e ser completa (`userRuleIdLabelIsNotATrustSignal` e
-`savedUserRuleIdIsConsumedByMatcher`). O motivo devolvido é `user-rule` quando o id está vazio
-e `user-rule:<id>` caso contrário; este formato é um **contrato de facto**: consumidores devem
-usar `startsWith("user-rule:")` (ou aceitar o valor exacto `user-rule`), não comparar por igualdade
-com um id conhecido.
+`UserMatchRule` requires an app identity (`desktopFileName` **or** `resourceClass`) and at least one distinguishing criterion (`windowRole` **or** `normalizedTitle`). It only produces a `High` edge when the rule is active, complete, and resolves to exactly one candidate; disabled, incomplete, or ambiguous rules do not produce an edge. There are no wildcards or regex: explicit criteria are the safety guarantee. The same one-to-one global matching from ADR-0007 still applies — `Weak`/`Probable` never move windows. `WindowSelector.userRuleId` is an editable field in the editor that links a window rule to a saved `UserMatchRule`; the id by itself is not a trust signal — the rule must exist, be active, and be complete (`userRuleIdLabelIsNotATrustSignal` and `savedUserRuleIdIsConsumedByMatcher`). The returned reason is `user-rule` when the id is empty and `user-rule:<id>` otherwise; this format is a **de facto contract**: consumers should use `startsWith("user-rule:")` (or accept the exact value `user-rule`), not compare by equality with a known id.
 
-### 4. Inventário de ecrãs e compatibilidade falha fechada
+### 4. Screen inventory and fail-closed compatibility
 
-Novo comando `listDisplays` em `org.linuxcontext.kwin.v2` devolve
-`{name, serialNumber, width, height, scale, desktopCount}`; `desktopCount` vem de
-`workspace.desktops.length`, usando apenas API documentada do KWin. Um script desactualizado
-devolve `unsupported` e o backend reporta inventário indisponível — nunca inventa uma lista.
-`LayoutCompatibility::check(profile, displays, desktopCount)` produz razões explícitas: saída
-ausente, resolução diferente, desktop fora do intervalo, regras sem aplicação, escala diferente,
-perfil sem identidade ou inventário vazio. Nenhuma janela é movida quando a compatibilidade é
-desconhecida, o perfil não tem regras ou a correspondência é ambígua. O argumento `desktopCount`
-corrente é autoritativo, não a cópia guardada no inventário.
+New command `listDisplays` in `org.linuxcontext.kwin.v2` returns `{name, serialNumber, width, height, scale, desktopCount}`; `desktopCount` comes from `workspace.desktops.length`, using only the documented KWin API. An outdated script returns `unsupported` and the backend reports inventory unavailable — it never invents a list. `LayoutCompatibility::check(profile, displays, desktopCount)` produces explicit reasons: missing output, different resolution, desktop out of range, rules with no app, different scale, profile with no identity, or empty inventory. No window is moved when compatibility is unknown, the profile has no rules, or matching is ambiguous. The current `desktopCount` argument is authoritative, not the copy stored in the inventory.
 
-### 5. Restauro com perfil automático e recuperação manual
+### 5. Restore with automatic profile selection and manual recovery
 
-`restoreWorkspaceLayout(workspaceId)` auto-selecciona o perfil por omissão compatível com as
-saídas correntes (ou o único perfil cuja saída corresponde); ambiguidade ou incompatibilidade
-falham explicitamente. A activação normal usa apenas esta selecção automática e não interrompe o
-fluxo com diálogos. `restoreWorkspaceLayoutForProfile(workspaceId, profileId)` permite repetir
-depois de o utilizador editar ou escolher outro perfil no editor, e também valida compatibilidade
-antes de mover janelas. O editor expõe esse invokable como botão **Restaurar este perfil** por
-linha (desactivado para rascunhos ainda sem id). Sem perfis, o caminho legado continua a operar.
+`restoreWorkspaceLayout(workspaceId)` auto-selects the default profile that is compatible with the current outputs (or the only profile whose output matches); ambiguity or incompatibility fails explicitly. Normal activation uses only this automatic selection and does not interrupt the flow with dialogs. `restoreWorkspaceLayoutForProfile(workspaceId, profileId)` allows trying again after the user edits or picks another profile in the editor, and it also validates compatibility before moving windows. The editor exposes this invokable as a **Restore this profile** button per row (disabled for drafts that do not have an id yet). With no profiles, the legacy path still works.
 
-### 6. Persistência versionada
+### 6. Versioned persistence
 
-- Migração SQLite 5 cria `layout_profiles` e `match_rules` com FK **apenas para `workspaces`** e
-  `ON DELETE CASCADE`, dentro da transacção de migração com rollback. `window_layouts` não é
-  referenciada por estas tabelas: é dados brutos e legado.
-- Exportação `schemaVersion: 3` acrescenta `profiles` e `matchRules`; a importação aceita 1, 2 e 3,
-  migrando omissões para valores por omissão, e rejeita versões futuras com mensagem accionável.
-  Nenhum campo antigo é removido. `WorkspaceSerializer::exportWorkspace` não tem valores por
-  omissão nos dois parâmetros novos: `WorkspaceListModel::exportWorkspaceToFile` carrega perfis e
-  regras do repositório e passa-os explicitamente, evitando exportar um esquema 3 vazio
-  (`exportsAndImportsProfilesAndRules`).
-- Campos de perfil e regra do utilizador passam por `safeRuleText` (sem `..`, newlines, `;`,
-  `|`, `` ` ``, `$(`; limite de tamanho). **Limitação conhecida:** em
-  `WindowSelectorJson`/`validSelector()`, `userRuleId` é verificado apenas como string de tamanho
-  limitado, não por `safeRuleText`. É um id de ligação usado no motivo de correspondência, nunca
-  executado nem usado como chave de confiança; a regra apontada é validada em C++ antes de gerar
-  aresta. Consumidores devem tratar o motivo como dados e usar `startsWith`.
+- SQLite migration 5 creates `layout_profiles` and `match_rules` with a FK **only to `workspaces`** and `ON DELETE CASCADE`, inside the migration transaction with rollback. `window_layouts` is not referenced by these tables: it is raw, legacy data.
+- Export `schemaVersion: 3` adds `profiles` and `matchRules`; import accepts 1, 2, and 3, migrating missing fields to defaults, and rejects future versions with an actionable message. No old field is removed. `WorkspaceSerializer::exportWorkspace` has no default values for the two new parameters: `WorkspaceListModel::exportWorkspaceToFile` loads profiles and rules from the repository and passes them explicitly, avoiding an empty schema 3 export (`exportsAndImportsProfilesAndRules`).
+- Profile and user-rule fields go through `safeRuleText` (no `..`, newlines, `;`, `|`, `` ` ``, `$(`; size limit). **Known limitation:** in `WindowSelectorJson`/`validSelector()`, `userRuleId` is checked only as a size-limited string, not by `safeRuleText`. It is a linking id used in the match reason, never executed or used as a trust key; the referenced rule is validated in C++ before producing an edge. Consumers should treat the reason as data and use `startsWith`.
 
-## Limitações e risco aceite
+## Limitations and accepted risk
 
-- **Dois monitores físicos e escala mista:** não verificados. A evidência real de dois ecrãs vem
-  de um KWin 6.8.3 **virtual** isolado (Fase 3.2) e `output.serialNumber` veio vazio; os perfis e
-  a compatibilidade têm cobertura `unit-tested`, não de compositor com dois monitores físicos.
-- **`listDisplays` em KWin real:** comando, payload e script validados por testes C++ e
-  `node --check`; não foi corrido contra um compositor real nesta fase (`unverified`).
-  > **Superseded by ADR-0012 / Fase 10:** corrido em KWin real num ecrã (Task 7) e com duas
-  > saídas **virtuais** (Task 5); continua `unverified` para dois monitores físicos.
-- **GTK / XWayland / janelas transitórias:** não validados em restauro com perfis; a política
-  existente de excluir janelas transitórias e não normais mantém-se (`unverified`).
-- **Apagar registos persistidos:** o editor liga botões **Remover perfil** e **Remover regra do
-  utilizador** aos invokables do modelo, e recarrega a página após sucesso. `removeProfile` e
-  `removeUserRule` recebem `workspaceId` e usam `WHERE id = :id AND workspace_id = :workspace_id`,
-  pelo que um id válido de outro contexto não apaga nada (`editorDraftValidationAndWorkspaceIsolation`).
-  `saveLayoutDraft` continua a não apagar nada. A remoção na interface foi ligada em C++/QML, mas
-  não foi revalidada com navegação AT-SPI em Wayland real após esta alteração (`unverified`).
-  > **Verificado na Fase 10 Task 9:** nomes, descrições, estados, foco e diálogos lidos por AT-SPI
-  > (em KWin isolado); os botões de remoção passaram a ter `Accessible.description`.
-- **`saveLayoutDraft` não é transaccional:** valida todos os rascunhos antes de escrever, mas
-  grava perfis e regras num ciclo de chamadas `saveProfile`/`saveUserRule` separadas. Uma falha
-  de SQLite a meio pode deixar escrita parcial (`partial-write`). Aceite nesta iteração; se a
-  gravação composta se tornar requisito, deve passar a uma transacção no repositório com rollback.
-  > **Superseded by ADR-0012 (A1):** a gravação do rascunho passou a ser atómica na Fase 9.
-- **Tema Light:** a página do editor segue os tokens da aplicação, mas os campos mantêm a paleta
-  escura do estilo KDE. Comportamento pré-existente nas outras páginas, visível em
-  `task5-editor-light.png`; não é uma falha da validação C++, mas uma limitação visual por corrigir.
-  > **Superseded by ADR-0012 (D) / Fase 10 Task 9:** paleta declarada na janela; o sintoma não se
-  > reproduziu e o bug **não é afirmado como corrigido**. Matriz em `docs/evidence/p10-theme-a11y.md`.
-- Os quatro graus de evidência de ADR-0007 (`unit-tested`, `simulated backend`,
-  `actual compositor verification`, `unverified`) continuam a aplicar-se sem alteração de
-  significado. Em particular, a execução do editor em Wayland real prova a interface, não o
-  restauro com perfis nem o inventário de ecrãs no compositor.
+- **Two physical monitors and mixed scale:** not verified. The real two-screen evidence comes from an isolated **virtual** KWin 6.8.3 (Phase 3.2) and `output.serialNumber` was empty; profiles and compatibility have `unit-tested` coverage, not coverage on a compositor with two physical monitors.
+- **`listDisplays` on real KWin:** command, payload, and script validated by C++ tests and `node --check`; it was not run against a real compositor in this phase (`unverified`).
+  > **Superseded by ADR-0012 / Phase 10:** run on real KWin with one screen (Task 7) and with two **virtual** outputs (Task 5); still `unverified` for two physical monitors.
+- **GTK / XWayland / transient windows:** not validated in restore with profiles; the existing policy of excluding transient and non-normal windows remains (`unverified`).
+- **Deleting persisted records:** the editor wires **Remove profile** and **Remove user rule** buttons to the model invokables and reloads the page on success. `removeProfile` and `removeUserRule` take `workspaceId` and use `WHERE id = :id AND workspace_id = :workspace_id`, so a valid id from another workspace deletes nothing (`editorDraftValidationAndWorkspaceIsolation`). `saveLayoutDraft` still does not delete anything. The UI removal was wired in C++/QML, but it was not revalidated with AT-SPI navigation on real Wayland after this change (`unverified`).
+  > **Verified in Phase 10 Task 9:** names, descriptions, states, focus, and dialogs read through AT-SPI (in isolated KWin); the remove buttons now have `Accessible.description`.
+- **`saveLayoutDraft` is not transactional:** it validates all drafts before writing, but saves profiles and rules in a loop of separate `saveProfile`/`saveUserRule` calls. A mid-way SQLite failure can leave a partial write (`partial-write`). Accepted in this iteration; if composed saving becomes a requirement, it should move to a repository transaction with rollback.
+  > **Superseded by ADR-0012 (A1):** draft saving became atomic in Phase 9.
+- **Light theme:** the editor page follows the app's tokens, but fields keep the KDE style's dark palette. This is pre-existing behavior on the other pages, visible in `task5-editor-light.png`; it is not a C++ validation failure, but a visual limitation to fix.
+  > **Superseded by ADR-0012 (D) / Phase 10 Task 9:** palette declared on the window; the symptom did not reproduce and the bug is **not claimed as fixed**. Matrix in `docs/evidence/p10-theme-a11y.md`.
+- The four evidence levels from ADR-0007 (`unit-tested`, `simulated backend`, `actual compositor verification`, `unverified`) still apply with the same meaning. In particular, running the editor on real Wayland proves the UI, not restore with profiles or screen inventory on the compositor.
 
-## Consequências
+## Consequences
 
-A Fase 4 entrega edição, ligação a regras do utilizador, remoção na interface e persistência
-configurável sem alterar a compatibilidade do formato antigo. O próximo trabalho seguro é tornar a
-gravação composta transaccional e validar perfis/`listDisplays` num KWin com dois monitores físicos
-e em janelas GTK/XWayland — antes de qualquer backend de outro compositor ou execução de plugins.
+Phase 4 delivers editing, links to user rules, UI removal, and configurable persistence without breaking compatibility with the old format. The next safe work is to make composed saving transactional and to validate profiles/`listDisplays` on a KWin with two physical monitors and with GTK/XWayland windows — before any other-compositor backend or plugin execution.

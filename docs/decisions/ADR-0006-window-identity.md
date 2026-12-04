@@ -1,120 +1,71 @@
-# ADR-0006 — Identidade persistente de janelas e restauro tudo-ou-nada
+# ADR-0006 — Persistent window identity and all-or-nothing restore
 
-- Estado: aceite
-- Data: 2026-11-27
-- Relacionado: ADR-0004, ADR-0005,
+- Status: accepted
+- Date: 2026-11-27
+- Related: ADR-0004, ADR-0005,
   `docs/superpowers/specs/2026-11-27-persistent-window-restoration-design.md`,
   `docs/capability-matrix.md`, `docs/SECURITY_AUDIT.md`
 
-## Contexto
+## Context
 
-As disposições guardadas guardavam apenas `windowId` (`KWin::Window::internalId`), que é válido
-exclusivamente para a instância viva da janela. Depois de fechar e relançar a aplicação, o restauro
-não encontrava a janela nova. PID e ordem de lançamento também não são identificadores estáveis:
-o PID muda, pode ser reutilizado e a ordem não distingue janelas de uma mesma aplicação.
+Saved layouts stored only `windowId` (`KWin::Window::internalId`), which is valid only for the live instance of that window. After closing and relaunching the app, restore could not find the new window. PID and launch order are not stable identifiers either: the PID changes, can be reused, and order does not tell apart multiple windows from the same app.
 
-Era necessário identificar janelas por atributos documentados do KWin 6, esperar pelo arranque
-sem bloquear a interface, e falhar explicitamente em vez de reportar sucesso parcial ou mover
-uma janela não relacionada. O utilizador delegou as decisões de desenho nesta sessão; as escolhas
-abaixo seguem o design aceite.
+We needed to identify windows using documented KWin 6 attributes, wait for startup without blocking the UI, and fail clearly instead of reporting partial success or moving an unrelated window. The user delegated the design decisions in this session; the choices below follow the accepted design.
 
-## Decisão
+## Decision
 
-### 1. Atributos estáveis e scoring determinístico
+### 1. Stable attributes and deterministic scoring
 
-`WindowSelector` (`src/domain/window_identity.h`) persiste `desktopFileName`, `resourceClass`,
-`resourceName`, `windowRole`, `normalizedTitle`, `titleKey`, `normalWindow`, `transient`, `ordinal`,
-`outputName`, `outputSerial` e `legacyWindowId`. `userRuleId` fica reservado, sem lógica nesta fase,
-para regras futuras do utilizador. `internalId`/PID continuam apenas em `WindowInfo` como identidade
-de sessão/telemetria, nunca como chave persistida primária.
+`WindowSelector` (`src/domain/window_identity.h`) persists `desktopFileName`, `resourceClass`, `resourceName`, `windowRole`, `normalizedTitle`, `titleKey`, `normalWindow`, `transient`, `ordinal`, `outputName`, `outputSerial`, and `legacyWindowId`. `userRuleId` is reserved, with no logic in this phase, for future user rules. `internalId`/PID remain only in `WindowInfo` as session identity/telemetry, never as the primary persisted key.
 
-Normalização: NFKC → `toCaseFolded()` → `trimmed()` → colapso de whitespace para um único espaço,
-sem remover texto (o sufixo dinâmico de um título continua a baixar a confiança). `titleKey` é o
-segmento antes de `" — "` ou `" - "`.
+Normalization: NFKC → `toCaseFolded()` → `trimmed()` → collapse whitespace to a single space, without removing text (a dynamic title suffix still lowers confidence). `titleKey` is the segment before `" — "` or `" - "`.
 
-O motor puro `WindowMatcher::match()` (`src/application/window_matcher.cpp`) aplica, por ordem:
+The pure engine `WindowMatcher::match()` (`src/application/window_matcher.cpp`) applies, in order:
 
-1. `legacyWindowId` igual ao ID actual → `Exact` (comportamento da sessão corrente preservado).
-2. `desktopFileName` + `windowRole` + classe → `High`.
-3. `desktopFileName` + título normalizado, par único → `High`.
-4. `desktopFileName` + `windowRole` + ordinal estável no grupo → `Probable`.
-5. Título normalizado igual, sem outro sinal → `Weak`.
+1. `legacyWindowId` equal to the current ID → `Exact` (current-session behavior is preserved).
+2. `desktopFileName` + `windowRole` + class → `High`.
+3. `desktopFileName` + normalized title, unique pair → `High`.
+4. `desktopFileName` + `windowRole` + stable ordinal in the group → `Probable`.
+5. Normalized title equal, with no other signal → `Weak`.
 
-`MatchConfidence` é `{None, Weak, Probable, High, Exact}`. Só `High` e `Exact` autorizam
-movimento. O ordinal é uma pista fraca capturada em `workspace.stackingOrder`: nunca promove por
-si só, e ordinais repetidos ou fora do intervalo produzem ambiguidade. Empate no melhor nível
-produz `Ambiguous`. Janelas transitórias, não normais, apagadas ou de tipos especiais são
-excluídas. Após correspondência, `matchedWindowId` recebe o ID corrente para a operação KWin.
+`MatchConfidence` is `{None, Weak, Probable, High, Exact}`. Only `High` and `Exact` allow movement. The ordinal is a weak hint captured from `workspace.stackingOrder`: it never promotes by itself, and repeated or out-of-range ordinals produce ambiguity. A tie at the best level produces `Ambiguous`. Transient, non-normal, deleted, or special window types are excluded. After a match, `matchedWindowId` receives the current ID for the KWin operation.
 
-### 2. Restauro tudo-ou-nada
+### 2. All-or-nothing restore
 
-Se, no fim da espera, algum selector estiver em falta, ambíguo ou apenas `Weak`/`Probable`,
-**nenhuma** janela é movida e o resultado nomeia os selectores não resolvidos. O progresso
-(`matched/total`) é exposto em `activationService.layoutProgress`; o timeout é central (20 s por
-omissão, configurável) e o cancelamento é explícito. O serviço assíncrono
-`WindowStartupTracker` usa `listWindows` mais eventos `windowAdded`/`windowRemoved`, com guardas
-contra callbacks após destruição, e nunca bloqueia a thread da interface.
+If, at the end of the wait, any selector is missing, ambiguous, or only `Weak`/`Probable`, **no** window is moved and the result names the unresolved selectors. Progress (`matched/total`) is exposed in `activationService.layoutProgress`; the timeout is centralized (20 s by default, configurable), and cancellation is explicit. The async service `WindowStartupTracker` uses `listWindows` plus `windowAdded`/`windowRemoved` events, with guards against callbacks after destruction, and it never blocks the UI thread.
 
-### 3. Protocolo v2
+### 3. Protocol v2
 
-O contrato passa de `org.linuxcontext.kwin.v1` para `org.linuxcontext.kwin.v2` (`kVersion = 2`);
-versões diferentes são recusadas nos dois lados, sem degrade silencioso. Cada `WindowInfo` passa
-a incluir `desktopFileName`, `resourceClass`, `resourceName`, `windowRole`, `caption`,
-`normalWindow`, `transient`, `pid`, `output.name` e `output.serialNumber`, todos limitados por
-tamanho. `workspace.windowAdded`/`windowRemoved` publicam `PushState` com
-`{"kind":"windowAdded"|"windowRemoved","window":{...}}`; o agente encaminha `PushState` para o
-rastreador de estado, **nunca** para a conclusão de pedidos — resultados e eventos são canais
-separados, para impedir que um evento falsificado complete um comando.
+The contract moves from `org.linuxcontext.kwin.v1` to `org.linuxcontext.kwin.v2` (`kVersion = 2`); different versions are rejected on both sides, with no silent downgrade. Each `WindowInfo` now includes `desktopFileName`, `resourceClass`, `resourceName`, `windowRole`, `caption`, `normalWindow`, `transient`, `pid`, `output.name`, and `output.serialNumber`, all size-limited. `workspace.windowAdded`/`windowRemoved` publish `PushState` with `{"kind":"windowAdded"|"windowRemoved","window":{...}}`; the agent forwards `PushState` to the state tracker, **never** to request completion — results and events are separate channels, so a forged event cannot complete a command.
 
-### 4. Monitor por serial/nome
+### 4. Monitor by serial/name
 
-`WindowTarget` transporta `outputName` e `outputSerial`. O script resolve o ecrã por
-`serialNumber` ou `name` quando disponíveis, com fallback para o índice legado; se o alvo não
-existir, devolve `unavailable` com o nome/serial em falta e não move a janela. Índices são
-último recurso porque mudam com a topologia.
+`WindowTarget` carries `outputName` and `outputSerial`. The script resolves the screen by `serialNumber` or `name` when available, with a fallback to the legacy index; if the target does not exist, it returns `unavailable` with the missing name/serial and does not move the window. Indexes are the last resort because they change with topology.
 
-### 5. Persistência e versões
+### 5. Persistence and versions
 
-- Migração SQLite 4: `ALTER TABLE window_layouts ADD COLUMN identity_version INTEGER NOT NULL
-  DEFAULT 0`, reescrita transaccional dos JSON antigos para incluir `selector` com
-  `legacyWindowId`, e marcação `identity_version = 1`. Qualquer falha faz rollback. Assim, uma
-  única disposição corrompida aborta a migração de todas: optou-se por falhar em vez de ignorar
-  a linha e perder selectors recuperáveis apenas parcialmente. Recuperação por linha exigiria
-  uma nova decisão; o comportamento actual está coberto por
-  `tst_schema_migrations.cpp::migration4RollsBackOnFailure`.
-- Exportação `schemaVersion: 2` com `selector` por janela; importação aceita 1 (com migração do
-  selector) e 2. Versões futuras são rejeitadas com mensagem accionável. Nada é descartado
-  silenciosamente; chaves desconhecidas e tipos errados são recusados.
+- SQLite migration 4: `ALTER TABLE window_layouts ADD COLUMN identity_version INTEGER NOT NULL DEFAULT 0`, transactional rewrite of old JSON to include `selector` with `legacyWindowId`, and mark `identity_version = 1`. Any failure rolls back. That means a single corrupted layout aborts the migration for all of them: the choice was to fail instead of skipping the row and only partially recovering selectors. Per-row recovery would need a new decision; the current behavior is covered by `tst_schema_migrations.cpp::migration4RollsBackOnFailure`.
+- Export uses `schemaVersion: 2` with a `selector` per window; import accepts 1 (with selector migration) and 2. Future versions are rejected with an actionable message. Nothing is silently discarded; unknown keys and wrong types are rejected.
 
-## Alternativas consideradas
+## Alternatives considered
 
-| Alternativa | Motivo de rejeição |
+| Alternative | Reason for rejection |
 |---|---|
-| UUID próprio gravado na janela | A API documentada do KWin não oferece propriedade arbitrária persistente. |
-| PID + executável como chave | PID muda e pode ser reutilizado; proibido como chave única. |
-| `desktopFileName` + ordem | Não distingue várias janelas nem títulos dinâmicos. |
-| Mover janelas com confiança `Weak`/`Probable` | Risco de mover janela não relacionada; rejeitado. |
-| Completar pedidos com `PushState` | Evento não é resultado; permitiria spoofing do canal de resultados. |
-| índice de ecrã como chave primária | A topologia muda; usar serial/nome primeiro. |
+| Our own UUID stored on the window | The documented KWin API does not offer an arbitrary persistent window property. |
+| PID + executable as the key | PID changes and can be reused; not allowed as a single key. |
+| `desktopFileName` + order | Does not tell apart multiple windows or dynamic titles. |
+| Move windows with `Weak`/`Probable` confidence | Risk of moving an unrelated window; rejected. |
+| Complete requests with `PushState` | An event is not a result; it would allow spoofing the result channel. |
+| Screen index as the primary key | Topology changes; use serial/name first. |
 
-## Consequências
+## Consequences
 
-- Captura, matcher, tracker e serialização são testáveis sem compositor; a integração real continua
-  limitada ao backend KWin validado (ADR-0004/0005).
-- Layouts antigos continuam a restaurar pelo caminho directo legado quando **todos** os selectors
-  são apenas `legacyWindowId` (caso de aceitação 14).
-- A v2 não é retrocompatível no fio: agente e script têm de ser actualizados em conjunto. A
-  instalação do script é por utilizador e não exige root.
-- `userRuleId` está reservado: regras do utilizador e editor visual de layouts (Fase 4) **não**
-  foram implementados nesta decisão.
-- Nenhuma afirmação de suporte multi-monitor é feita sem sessão real com dois ecrãs; o mesmo vale
-  para janelas GTK/XWayland/transitórias.
+- Capture, matcher, tracker, and serialization can be tested without a compositor; real integration is still limited to the validated KWin backend (ADR-0004/0005).
+- Old layouts can still be restored through the direct legacy path when **all** selectors are only `legacyWindowId` (acceptance case 14).
+- v2 is not backward compatible on the wire: the agent and script must be updated together. The script install is per user and does not require root.
+- `userRuleId` is reserved: user rules and a visual layout editor (Phase 4) were **not** implemented in this decision.
+- No multi-monitor support claim is made without a real two-screen session; the same applies to GTK/XWayland/transient windows.
 
-## Verificação
+## Verification
 
-14 alvos CTest aprovados nos presets `dev` (2,56 s) e `release` (4,46 s) em 2026-11-27, incluindo
-`window-identity`, `window-matcher`, `window-startup-tracker`, `window-protocol`,
-`workspace-serializer` e `schema-migrations`. Sessão Plasma Wayland real com KWin 6.8.3: script v2
-instalado em `$XDG_DATA_HOME/kwin/scripts/linux-context/`, `org.linuxcontext.Agent` registado,
-interface carregada com «Backend kwin-wayland pronto», temas escuro/claro e escala 150 % capturados
-em `docs/screenshots/p3-*.png`. Limitações e comandos completos em `docs/TESTING.md`.
+14 CTest targets passed in the `dev` (2.56 s) and `release` (4.46 s) presets on 2026-11-27, including `window-identity`, `window-matcher`, `window-startup-tracker`, `window-protocol`, `workspace-serializer`, and `schema-migrations`. Real Plasma Wayland session with KWin 6.8.3: v2 script installed at `$XDG_DATA_HOME/kwin/scripts/linux-context/`, `org.linuxcontext.Agent` registered, UI loaded with "Backend kwin-wayland ready", dark/light themes and 150% scale captured in `docs/screenshots/p3-*.png`. Limitations and full commands are in `docs/TESTING.md`.
