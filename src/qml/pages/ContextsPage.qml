@@ -7,7 +7,7 @@ import org.linuxcontext.app
 
 Kirigami.Page {
     id: root
-    title: i18n("Os teus contexts")
+    title: i18n("Your contexts")
 
     property string workspaceId: ""
 

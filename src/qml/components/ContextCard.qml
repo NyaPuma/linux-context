@@ -45,7 +45,7 @@ Surface {
                     source: root.iconName.length > 0 ? root.iconName : "folder"
                     Layout.preferredWidth: Kirigami.Units.iconSizes.medium
                     Layout.preferredHeight: Kirigami.Units.iconSizes.medium
-                    Accessible.name: i18n("Icon do context")
+                    Accessible.name: i18n("Context icon")
                 }
 
                 Controls.Label {

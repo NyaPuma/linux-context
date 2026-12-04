@@ -217,21 +217,21 @@ cmake --preset release && cmake --build --preset release && ctest --preset relea
    14/14 aprovados; build completo de 136 passos; Total Test time (real) = 4.46 sec
 git clang-format --diff HEAD                  -> "no modified files to format"
 clang-tidy -p /tmp/opencode/compile-db --quiet --warnings-as-errors=   (19 ficheiros src/*.cpp)
-   154 avisos, 0 erros; compile DB filtrada para remover -mno-direct-extern-access, como no CI
-   (novos: window_matcher.cpp: complexidade cognitiva 30; window_startup_tracker.cpp: 2 avisos
+   154 warnings, 0 errors; compile DB filtrada para remover -mno-direct-extern-access, como no CI
+   (novos: window_matcher.cpp: complexidade cognitive 30; window_startup_tracker.cpp: 2 warnings
    performance-unnecessary-value-param — nenhum erro)
 clazy-standalone -p /tmp/opencode/compile-db (19 ficheiros src/*.cpp)
-   0 erros; avisos conhecidos (range-loop-detach, qgetenv, empty-qstringliteral, etc.)
+   0 errors; warnings conhecidos (range-loop-detach, qgetenv, empty-qstringliteral, etc.)
    The first attempt with --quiet failed (option not supported); it was repeated without that option.
 qmllint 6.12.1 (/usr/lib/qt6/bin/qmllint, not in PATH) -E src/qml/*.qml
-   0 erros de sintaxe; 468 avisos (466 unqualified access de propriedades injectadas por
+   0 errors de sintaxe; 468 warnings (466 unqualified access de propriedades injectadas por
    QQmlContext, 1 missing-property, 1 Quick.layout-positioning) — exit 0
 qmlcachegen (/usr/lib/qt6/qmlcachegen, via Qt6 QmlTools no CMake)
    cache gerada para Main.qml, Preferences.qml, LaunchEditor.qml, AutomationEditor.qml e
-   Plugins.qml nos presets dev e release; build sem erros
+   Plugins.qml nos presets dev e release; build sem errors
 appstreamcli validate --no-net ...metainfo.xml  -> "Validation successful: redundant: 1"
-desktop-file-validate ...desktop                 -> sem saída (exit 0)
-msgfmt --check --check-header -o /dev/null ...pot -> exit 0, 4 avisos de cabeçalho predefinido
+desktop-file-validate ...desktop                 -> no output (exit 0)
+msgfmt --check --check-header -o /dev/null ...pot -> exit 0, 4 warnings de header predefinido
 python3 JSON check (CMakePresets.json)          -> OK
 ```
 
@@ -295,11 +295,11 @@ by ID, so the effect is idempotent.
 
 | Cycle | Setup | Observed result | Evidence |
 |---|---|---|---|
-| A | Context created via the UI with two `.desktop` entries; Konsole `{195acdf4…}` and Dolphin `{b4eb7a5c…}` moved to `(80,80 740x560)` and `(1000,420 760x520)`; layout of 5 windows captured; only PIDs 36715/36716 closed | Apps relaunched with new IDs `{605a32cd…}`/`{0661644b…}`; Konsole kept its title, Dolphin changed from `linux-context-starter — Dolphin` to `Pasta Pessoal — Dolphin`. Status (literal UI output): `Falha ao repor janelas: tempo esgotado (20000 ms): janelas em falta: org.kde.dolphin (linux-context-starter — dolphin)`. No windows moved. | `p32a-01…` to `p32a-04…`, log A |
-| B | Context imported with `workingDirectory` on Dolphin | Dolphin ignored the working directory (uses `PWD=/home/puma`) and opened `Pasta Pessoal`; same explicit failure as cycle A. | `p32b-05-import-dialog.png` |
-| C | Context imported with argument `/tmp/opencode/linux-context-starter` on Dolphin; stable titles | **Real success**: new IDs `{8597db2a…}` (Konsole, PID 38252) and `{c4f5f77b…}` (Dolphin, PID 38254); `windowAdded` observed on D-Bus; status (literal UI output): `Disposição reposta: 5 janela(s) [backend: supported]`; final geometry exactly `(80,80 740x560)` and `(1000,420 760x520)`. The captured/final geometry and the fact that pre-existing windows were unchanged were revalidated in a cycle replay on 2026-11-27 16:03–16:07 UTC. | `p32c-06…`, `p32c-07…`, `p32c-08…`, log C, `p32c-final-geometry.log` (replay with `window_geometry` baseline/final and timestamps) |
-| D | Context imported with `org.kde.nao-existe.desktop` (no layout) | Observed literal UI output: `Aplicação em falta: Aplicação não encontrada: org.kde.nao-existe.desktop` and `Falha ao repor janelas: não existe disposição guardada.` | `p32d-09-missing-application.png` |
-| E | Two Konsole windows of the same app with identical title, at `(120,120 600x400)` and `(800,200 600x400)` | After close and relaunch, new geometry `(660,317 600x400)` / `(700,339 600x400)` — **not restored**. Status (literal UI output): `Falha ao repor janelas: tempo esgotado (20000 ms) … (Correspondência ambígua: org.kde.konsole …)`. All-or-nothing behavior confirmed in the compositor. | `p32e-10-ambiguous-same-app.png` |
+| A | Context created via the UI with two `.desktop` entries; Konsole `{195acdf4…}` and Dolphin `{b4eb7a5c…}` moved to `(80,80 740x560)` and `(1000,420 760x520)`; layout of 5 windows captured; only PIDs 36715/36716 closed | Apps relaunched with new IDs `{605a32cd…}`/`{0661644b…}`; Konsole kept its title, Dolphin changed from `linux-context-starter — Dolphin` to `Home Folder — Dolphin`. Status (literal UI output): `Failed to restore windows: timed out (20000 ms): windows em falta: org.kde.dolphin (linux-context-starter — dolphin)`. No windows moved. | `p32a-01…` to `p32a-04…`, log A |
+| B | Context imported with `workingDirectory` on Dolphin | Dolphin ignored the working directory (uses `PWD=/home/puma`) and opened `Home Folder`; same explicit failure as cycle A. | `p32b-05-import-dialog.png` |
+| C | Context imported with argument `/tmp/opencode/linux-context-starter` on Dolphin; stable titles | **Real success**: new IDs `{8597db2a…}` (Konsole, PID 38252) and `{c4f5f77b…}` (Dolphin, PID 38254); `windowAdded` observed on D-Bus; status (literal UI output): `Layout restored: 5 window(s) [backend: supported]`; final geometry exactly `(80,80 740x560)` and `(1000,420 760x520)`. The captured/final geometry and the fact that pre-existing windows were unchanged were revalidated in a cycle replay on 2026-11-27 16:03–16:07 UTC. | `p32c-06…`, `p32c-07…`, `p32c-08…`, log C, `p32c-final-geometry.log` (replay with `window_geometry` baseline/final and timestamps) |
+| D | Context imported with `org.kde.nao-existe.desktop` (no layout) | Observed literal UI output: `Missing application: Application not found: org.kde.nao-existe.desktop` and `Failed to restore windows: not existe layout guardada.` | `p32d-09-missing-application.png` |
+| E | Two Konsole windows of the same app with identical title, at `(120,120 600x400)` and `(800,200 600x400)` | After close and relaunch, new geometry `(660,317 600x400)` / `(700,339 600x400)` — **not restored**. Status (literal UI output): `Failed to restore windows: timed out (20000 ms) … (Ambiguous match: org.kde.konsole …)`. All-or-nothing behavior confirmed in the compositor. | `p32e-10-ambiguous-same-app.png` |
 
 Phase 3.2 acceptance cases exercised in a real session: **windows closed and relaunched (C)**,
 **dynamic title (A/B/C)**, **missing application (D)**, **multiple windows of the same
@@ -394,24 +394,24 @@ Task 6 do SDD.
 git clang-format --diff HEAD        -> exit 0; "no modified files to format"
 git diff --check                    -> exit 0
 clang-tidy -p /tmp/opencode/p32qa/compile-db --quiet --warnings-as-errors=  (20 ficheiros src/*.cpp)
-  exit 0; 174 diagnósticos "warning:", 0 erros
+  exit 0; 174 diagnostics "warning:", 0 errors
   compile DB filtrada como no CI: removido -mno-direct-extern-access (96 entradas)
 clazy-standalone -p /tmp/opencode/p32qa/compile-db  (20 ficheiros src/*.cpp)
-  exit 0; 0 erros; 249 linhas de aviso (39 únicos), incluindo ruído conhecido
-  -Wunknown-warning-option (-Wlogical-op é flag GCC) e range-loop-detach preexistente
+  exit 0; 0 errors; 249 linhas de aviso (39 unique), incluindo noise conhecido
+  -Wunknown-warning-option (-Wlogical-op is flag GCC) e range-loop-detach preexistente
 /usr/lib/qt6/bin/qmllint -E src/qml/*.qml
-  exit 0; 0 erros de sintaxe; 469 avisos (467 unqualified, 1 missing-property,
+  exit 0; 0 errors de sintaxe; 469 warnings (467 unqualified, 1 missing-property,
   1 Quick.layout-positioning). qmllint is not in PATH; the real path is /usr/lib/qt6/bin/qmllint
 appstreamcli validate --no-net org.linuxcontext.LinuxContext.metainfo.xml
   exit 0; "✔ Validation successful: redundant: 1"
 desktop-file-validate org.linuxcontext.LinuxContext.desktop
-  exit 0; sem saída
+  exit 0; no output
 msgfmt --check --check-header -o /dev/null po/linux-context.pot
-  exit 0; 4 avisos de cabeçalho predefinido
+  exit 0; 4 warnings de header predefinido
 python3 JSON check (CMakePresets.json) -> OK
-clang-format --dry-run -Werror em todo o src  -> 74 violações preexistentes em 8 ficheiros
+clang-format --dry-run -Werror across all src  -> 74 pre-existing violations in 8 files
   (configured LLVM/Attach style vs old Allman code). I did not reformat: the changed lines
-  estão limpas segundo git clang-format --diff HEAD.
+  are limpas segundo git clang-format --diff HEAD.
 ```
 
 `clang-tidy`/`clazy-standalone` analyzed only the 20 `src/*.cpp` files (the CI scope),
@@ -496,21 +496,21 @@ git clang-format --diff HEAD            -> exit 0; "no modified files to format"
 git diff --check                        -> exit 0
 clang-tidy -p /tmp/opencode/phase4qa/compile-db --quiet --warnings-as-errors=
   (21 ficheiros src/*.cpp; compile DB filtrada como no CI: -mno-direct-extern-access removido)
-  exit 0; 204 avisos, 0 erros; maioria de estilo pré-existente (trailing comma,
-  complexidade cognitiva, conversões implícitas em loops, parâmetros por valor)
+  exit 0; 204 warnings, 0 errors; mostly style pre-existing (trailing comma,
+  complexidade cognitive, conversions implicits em loops, parameters by value)
 clazy-standalone -p /tmp/opencode/phase4qa/compile-db (mesmos 21 ficheiros)
   exit 0; 0 errors; 304 lines with "warning:" in total, of which 118 are noise from
-  -Wunknown-warning-option (-Wlogical-op é flag GCC) e 186 avisos clazy pré-existentes
+  -Wunknown-warning-option (-Wlogical-op is flag GCC) e 186 warnings clazy pre-existing
   (the old count of 118 was only the noise, not the total)
 /usr/lib/qt6/bin/qmllint -E src/qml/*.qml
-  exit 0; 0 erros de sintaxe; 587 avisos (585 unqualified, 1 missing-property em
-  Main.qml:52, 1 Quick.layout-positioning em Main.qml:230); 115 dos avisos
+  exit 0; 0 errors de sintaxe; 587 warnings (585 unqualified, 1 missing-property em
+  Main.qml:52, 1 Quick.layout-positioning em Main.qml:230); 115 dos warnings
   unqualified warnings are from LayoutEditor.qml, all from C++-injected context properties
 appstreamcli validate --no-net org.linuxcontext.LinuxContext.metainfo.xml
   exit 0; "✔ Validation successful: redundant: 1"
-desktop-file-validate org.linuxcontext.LinuxContext.desktop -> exit 0; sem saída
+desktop-file-validate org.linuxcontext.LinuxContext.desktop -> exit 0; no output
 msgfmt --check --check-header -o /dev/null po/linux-context.pot
-  exit 0; 4 avisos de cabeçalho predefinido
+  exit 0; 4 warnings de header predefinido
 node --check src/infrastructure/kwin/script/contents/code/main.js -> exit 0
 python3 JSON check (CMakePresets.json) -> OK
 ```
@@ -616,29 +616,29 @@ git clang-format --diff HEAD            -> exit 0; "no modified files to format"
 git diff --check                        -> exit 0
 clang-tidy -p /tmp/opencode/phase5qa/compile-db --quiet --warnings-as-errors=
   (22 ficheiros src/*.cpp; compile DB filtrada como no CI: -mno-direct-extern-access removido)
-  exit 0; 260 linhas "warning:", 0 erros (101 mensagens únicas, maioria estilo/complexidade
-  pré-existente: trailing comma, parâmetros por valor, complexidade cognitiva)
+  exit 0; 260 linhas "warning:", 0 errors (101 mensagens unique, maioria estilo/complexidade
+  pre-existing: trailing comma, parameters by value, complexidade cognitive)
 clazy-standalone -p /tmp/opencode/phase5qa/compile-db (mesmos 22 ficheiros src/*.cpp)
   exit 0; 373 lines with "warning:", 0 errors (14 unique messages; 130 lines are noise
   -Wunknown-warning-option / -Wlogical-op de flag GCC)
 /usr/lib/qt6/bin/qmllint -E src/qml/*.qml
-  exit 0; 0 linhas "Error:"; 736 avisos (734 `unqualified` de context properties injectadas
+  exit 0; 0 linhas "Error:"; 736 warnings (734 `unqualified` de context properties injectadas
   por C++, 1 `missing-property`, 1 `Quick.layout-positioning`); a contagem de 22 linhas com
   the word "error" is only code such as `clearError`/`errorMessage`, not diagnostics
   (`qmllint` is not in PATH; the real path is /usr/lib/qt6/bin/qmllint)
 appstreamcli validate --no-net org.linuxcontext.LinuxContext.metainfo.xml
   exit 0; "✔ Validation successful: redundant: 1"
-desktop-file-validate org.linuxcontext.LinuxContext.desktop -> exit 0; sem saída
+desktop-file-validate org.linuxcontext.LinuxContext.desktop -> exit 0; no output
 msgfmt --check --check-header -o /dev/null po/linux-context.pot
-  exit 0; 4 avisos de cabeçalho predefinido
+  exit 0; 4 warnings de header predefinido
 node --check src/infrastructure/kwin/script/contents/code/main.js -> exit 0
 python3 JSON check (CMakePresets.json) -> OK
 
 # Checking the cause of exit code 1 with the original compile DB:
 clang-tidy -p build/dev --quiet --warnings-as-errors= src/main.cpp
-  exit 1; único "error:" é "unknown argument: '-mno-direct-extern-access'
+  exit 1; unique "error:" is "unknown argument: '-mno-direct-extern-access'
   [clang-diagnostic-error]" (GCC-only flag). With the filtered DB, this file
-  e os restantes 21 terminam sem erros.
+  e os restantes 21 terminam sem errors.
 ```
 
 ### Evidence visual (screenshots da Task 4; none screenshot new in this task)
@@ -653,8 +653,8 @@ the four images below are copies of the real screenshots taken in Task 4 and now
 |---|---|
 | `docs/screenshots/p5-automation-editor-fixwave.png` (`ipfun3m2/screenshot_20261128_134317.png`) | **Automations** page with sections for variables, conditions, trigger/consent, granted and per-action permissions, empty states, and buttons disabled until there is an action. |
 | `docs/screenshots/p5-automation-condition-ids.png` (`ipfun3m2/screenshot_20261128_134741.png`) | `alvo` variable, two conditions with full UUIDs, and the condition IDs field in the action, loaded from SQLite. |
-| `docs/screenshots/p5-automation-trigger-selection.png` (`ipfun3m2/screenshot_20261128_135535.png`) | Trigger selection (literal UI values: `Manual`, `Início de sessão`, `Ficheiro criado`, `Temporizador`) with a variable and condition loaded. |
-| `docs/screenshots/p5-automation-saved-run-history.png` (`b8v4v372/screenshot_20261128_130334.png`) | "Automation saved." (literal UI: `Automatização guardada.`), consent review, an item in the list, and history with one `Completed` run and a **Repeat** button. |
+| `docs/screenshots/p5-automation-trigger-selection.png` (`ipfun3m2/screenshot_20261128_135535.png`) | Trigger selection (literal UI values: `Manual`, `Start de session`, `Ficheiro criado`, `Temporizador`) with a variable and condition loaded. |
+| `docs/screenshots/p5-automation-saved-run-history.png` (`b8v4v372/screenshot_20261128_130334.png`) | "Automation saved." (literal UI: `Automation guardada.`), consent review, an item in the list, and history with one `Completed` run and a **Repeat** button. |
 
 Task 4 also verified in real Wayland (via AT-SPI, with `ydotool` only for the pointer)
 the Light/Dark toggle on the editor page and the full flow: create context, open
@@ -742,34 +742,34 @@ git diff --check               -> exit 0
 compile DB filtrada (/tmp/opencode/phase6qa/compile-db/compile_commands.json, 119 entradas):
   removido -mno-direct-extern-access (flag exclusiva do GCC), como no CI
 clang-tidy -p <db> --quiet --warnings-as-errors= src/*.cpp
-  exit 0; 4 linhas "warning:" (todas de src/main.cpp), 0 erros
+  exit 0; 4 linhas "warning:" (todas de src/main.cpp), 0 errors
 clang-tidy -p <db> --quiet --warnings-as-errors= tools/plugin_tool.cpp tests/tst_plugin_tool.cpp
-  exit 0; 19 linhas "warning:", 0 erros
-clazy-standalone -p <db> src/*.cpp                    -> exit 0; 4 "warning:", 0 erros
+  exit 0; 19 linhas "warning:", 0 errors
+clazy-standalone -p <db> src/*.cpp                    -> exit 0; 4 "warning:", 0 errors
 clazy-standalone -p <db> tools/plugin_tool.cpp tests/tst_plugin_tool.cpp
-  exit 0; 7 "warning:", 0 erros
+  exit 0; 7 "warning:", 0 errors
 per-file verification (so it does not depend on multi-file tool behavior):
   instance_controller.cpp 1 warning, automation_trigger_dispatcher.cpp 13,
-  layout_compatibility.cpp 3, window_startup_tracker.cpp 2 — todos exit 0, 0 erros;
+  layout_compatibility.cpp 3, window_startup_tracker.cpp 2 — todos exit 0, 0 errors;
   automation_engine.cpp 34 warnings, 0 errors in an isolated run.
 /usr/lib/qt6/bin/qmllint -E src/qml/Main.qml src/qml/Preferences.qml src/qml/LaunchEditor.qml \
   src/qml/AutomationEditor.qml src/qml/Plugins.qml
-  exit 0; 0 erros; 645 avisos (principalmente `unqualified access` de context properties
+  exit 0; 0 errors; 645 warnings (principalmente `unqualified access` de context properties
   injected by C++ and `i18n`); qmllint is not in PATH, the real path is /usr/lib/qt6/bin/qmllint
 appstreamcli validate --no-net org.linuxcontext.LinuxContext.metainfo.xml
   exit 0; "✔ Validation successful: redundant: 1"
-desktop-file-validate org.linuxcontext.LinuxContext.desktop   -> exit 0, sem saída
+desktop-file-validate org.linuxcontext.LinuxContext.desktop   -> exit 0, no output
 msgfmt --check --check-header -o /dev/null po/linux-context.pot
-  exit 0; 4 avisos de cabeçalho predefinido
+  exit 0; 4 warnings de header predefinido
 node --check src/infrastructure/kwin/script/contents/code/main.js -> exit 0
 build/dev/bin/plugin_tool --validate examples/plugins/automation.json
-  exit 0; "plugin_tool: manifesto válido: ... (org.linuxcontext.exemplo.automacao)"
+  exit 0; "plugin_tool: manifesto valid: ... (org.linuxcontext.exemplo.automacao)"
 build/dev/bin/plugin_tool --validate examples/plugins/read-only.json
-  exit 0; "plugin_tool: manifesto válido: ... (org.linuxcontext.exemplo.leitura)"
+  exit 0; "plugin_tool: manifesto valid: ... (org.linuxcontext.exemplo.leitura)"
 ```
 
 `clang-tidy` e `clazy-standalone` with a compile DB **original** continuam a falhar only por
-`unknown argument: '-mno-direct-extern-access'` (flag do GCC); with a DB filtrada terminam without erros
+`unknown argument: '-mno-direct-extern-access'` (flag do GCC); with a DB filtrada terminam without errors
 of code. The counts above are from LLVM tools version 23.1.5 installed on this machine. **Observed
 methodological limitation:** a run with several files at once reported only the warnings from the
 first file, and the `src/*.cpp` glob only catches `src/main.cpp` (sources are in subdirectories).
@@ -785,16 +785,16 @@ Real session: `XDG_SESSION_TYPE=wayland`, `WAYLAND_DISPLAY=wayland-1`, `XDG_CURR
 KWin 6.8.3. Only a **startup smoke test** was run with isolated XDG directories
 (`timeout -s TERM 8s env XDG_DATA_HOME=/tmp/opencode/phase6qa/smoke-data
 XDG_CONFIG_HOME=/tmp/opencode/phase6qa/smoke-config build/dev/bin/linux-context`): output vazia em
-stdout/stderr, terminado por timeout ao fim de 8 s (exit 124), without erros de runtime. **Was not
+stdout/stderr, terminado por timeout ao fim de 8 s (exit 124), without errors de runtime. **Was not
 performed a new visual verification or UI interaction**: the screenshots below are from Task 2,
 reused as evidence (index in `docs/screenshots/README.md`).
 
 | Screenshot | What it shows (and what it does not show) |
 |---|---|
-| `docs/screenshots/task2-context-menu.png` | "Quick actions" menu (literal UI: `Acções rápidas`) opened by the button: seven items in the expected order, icons, and a long name elided on the card. |
+| `docs/screenshots/task2-context-menu.png` | "Quick actions" menu (literal UI: `Quick actions`) opened by the button: seven items in the expected order, icons, and a long name elided on the card. |
 | `docs/screenshots/task2-context-menu-right-click.png` | The same menu opened by right-clicking the card. |
-| `docs/screenshots/task2-activate-confirmation.png` | "Activate" from the menu opened the "Confirm actions" dialog (literal UI: `Confirmar acções`); card shows ★ after favorite. |
-| `docs/screenshots/task2-remove-confirmation.png` | «Remover» pelo menu abriu o diálogo de confirmation with o name do contexto; removal not confirmed. |
+| `docs/screenshots/task2-activate-confirmation.png` | "Activate" from the menu opened the "Confirm actions" dialog (literal UI: `Confirm actions`); card shows ★ after favorite. |
+| `docs/screenshots/task2-remove-confirmation.png` | «Remover» pelo menu abriu o dialog de confirmation with o name do contexto; removal not confirmed. |
 
 Task 1 could not capture the Preferences page with global shortcuts: `grim` fails in this
 session (`compositor doesn't support the screen capture protocol`). The `task2-*` screenshots came from the
@@ -852,7 +852,7 @@ cmake --preset dev && cmake --build --preset dev -j 4 && ctest --preset dev --ou
    20/21 sway-backend (3.93 sec), 21/21 hyprland-backend (4.29 sec)
 cmake --preset release && cmake --build --preset release -j 4 && ctest --preset release --output-on-failure
   exit 0; -- Configuring done (0.9s); -- Generating done (0.2s)
-  build release: "ninja: no work to do." (ctest executado sem recompilação)
+  build release: "ninja: no work to do." (ctest executado sem rebuild)
   100% tests passed out of 21; Total Test time (real) =  15.15 sec
     sway-backend 4.13 sec; hyprland-backend 4.29 sec
 ```
@@ -873,17 +873,17 @@ git diff --check               -> exit 0
 compile DB filtrada (/tmp/opencode/p7qa/compile-db/compile_commands.json):
   127 entradas; -mno-direct-extern-access removido em 127 (flag exclusiva do GCC, como no CI)
 clang-tidy -p <db> --quiet --warnings-as-errors= $(find src -name '*.cpp' | sort)
-  (26 ficheiros src/**/*.cpp)   -> exit 0; 282 linhas "warning:"; 0 erros
+  (26 ficheiros src/**/*.cpp)   -> exit 0; 282 linhas "warning:"; 0 errors
 clazy-standalone -p <db> $(find src -name '*.cpp' | sort)
-  (mesmos 26 ficheiros)         -> exit 0; 426 linhas "warning:"; 0 erros
+  (mesmos 26 ficheiros)         -> exit 0; 426 linhas "warning:"; 0 errors
 /usr/lib/qt6/bin/qmllint -E src/qml/*.qml
   exit 0; 0 linhas "Error:"; 774 linhas "Warning:" (principalmente `unqualified access` de
   C++-injected context properties); qmllint is not in PATH
 appstreamcli validate --no-net org.linuxcontext.LinuxContext.metainfo.xml
   exit 0; "✔ Validation successful: redundant: 1"
-desktop-file-validate org.linuxcontext.LinuxContext.desktop -> exit 0, sem saída
+desktop-file-validate org.linuxcontext.LinuxContext.desktop -> exit 0, no output
 msgfmt --check --check-header -o /dev/null po/linux-context.pot
-  exit 0; 4 avisos de cabeçalho predefinido
+  exit 0; 4 warnings de header predefinido
 node --check src/infrastructure/kwin/script/contents/code/main.js -> exit 0
 ```
 
@@ -958,26 +958,26 @@ git diff --check              -> exit 0
 compile DB filtrada (/tmp/opencode/phase8qa/compile-db/compile_commands.json):
    126 entradas; -mno-direct-extern-access removido em 126 (flag exclusiva do GCC, como no CI)
 clang-tidy -p <db> --quiet --warnings-as-errors= $(find src -name '*.cpp' | sort)
-   (26 ficheiros src/**/*.cpp)   -> exit 0; 283 linhas "warning:"; 0 erros
+   (26 ficheiros src/**/*.cpp)   -> exit 0; 283 linhas "warning:"; 0 errors
    (run in 4 parallel groups, per file; 4 files interrupted by a signal were
    repetidos isoladamente — todos terminaram exit 0)
 clazy-standalone -p <db> $(find src -name '*.cpp' | sort)
-   (mesmos 26 ficheiros)         -> exit 0; 418 linhas "warning:"; 0 erros
+   (mesmos 26 ficheiros)         -> exit 0; 418 linhas "warning:"; 0 errors
 /usr/lib/qt6/bin/qmllint -E src/qml/*.qml
    exit 0; 0 linhas "Error:"; 774 linhas "Warning:" (principalmente `unqualified access` de
    C++-injected context properties); qmllint is not in PATH
 appstreamcli validate --no-net org.linuxcontext.LinuxContext.metainfo.xml
    exit 0; "✔ Validation successful: redundant: 1"
-desktop-file-validate org.linuxcontext.LinuxContext.desktop -> exit 0, sem saída
+desktop-file-validate org.linuxcontext.LinuxContext.desktop -> exit 0, no output
 msgfmt --check --check-header -o /dev/null po/linux-context.pot
-   exit 0; 4 avisos de cabeçalho predefinido
+   exit 0; 4 warnings de header predefinido
 node --check src/infrastructure/kwin/script/contents/code/main.js -> exit 0
 python3 JSON check (CMakePresets.json) -> OK
 build/dev/bin/plugin_tool --validate examples/plugins/automation.json
-   exit 0; "plugin_tool: manifesto válido: ... (org.linuxcontext.exemplo.automacao)"
+   exit 0; "plugin_tool: manifesto valid: ... (org.linuxcontext.exemplo.automacao)"
 build/dev/bin/plugin_tool --validate examples/plugins/read-only.json
-   exit 0; "plugin_tool: manifesto válido: ... (org.linuxcontext.exemplo.leitura)"
-LC_ALL=C pacman --version -> "Pacman v7.1.0 - libalpm v16.0.1" (transcrita no relatório Task 2)
+   exit 0; "plugin_tool: manifesto valid: ... (org.linuxcontext.exemplo.leitura)"
+LC_ALL=C pacman --version -> "Pacman v7.1.0 - libalpm v16.0.1" (transcrita no report Task 2)
 kwin_wayland --version    -> "kwin 6.8.3" (kwin_x11 is not available on this machine)
 ```
 
@@ -1141,12 +1141,12 @@ Commands executed in this worktree (HEAD `b93867e` before the change):
 ```text
 cmake --build --preset dev              -> exit 0; cache QML regenerada (Main.qml e LayoutEditor.qml)
 ctest --preset dev --output-on-failure  -> exit 0; 100% tests passed out of 21; Total Test time (real) = 17.23 sec
-/usr/lib/qt6/bin/qmllint src/qml/*.qml  -> exit 0; 0 erros; 784 avisos (781 unqualified,
+/usr/lib/qt6/bin/qmllint src/qml/*.qml  -> exit 0; 0 errors; 784 warnings (781 unqualified,
                                            1 missing-property, 1 Quick.attached-property-type,
                                            1 Quick.layout-positioning)
-/usr/lib/qt6/bin/qmllint -E src/qml/*.qml -> exit 0; 0 erros; as mesmas 784 linhas de aviso
-Comparação executada depois: o mesmo qmllint sobre `git archive b93867e src/qml`
-                                          -> exit 0; 774 avisos (771 unqualified e os mesmos
+/usr/lib/qt6/bin/qmllint -E src/qml/*.qml -> exit 0; 0 errors; as mesmas 784 linhas de aviso
+Comparison executada depois: o mesmo qmllint sobre `git archive b93867e src/qml`
+                                          -> exit 0; 774 warnings (771 unqualified e os mesmos
                                              3 non-unqualified warnings). Difference: +10 warnings
                                              unqualified, one for each new binding to
                                              settingsModel; nenhum erro novo.
@@ -1181,8 +1181,8 @@ changed at runtime from `Light` to `Dark` in `p9-dark-editor-before.png` and
 | `docs/screenshots/p9-dark-editor-runtime-switch-after.png` | Depois da change, change `Light`→`Dark` em execution with o editor open: remains readable; o style `org.kde.desktop` keeps o background dos fields light in this session. |
 
 Keyboard navigation observed in the AT-SPI tree after `keyboard_type` in the `Nome do
-perfil` field (literal UI): **1** `keyboard_key(Tab)` → `Nome da saída do perfil` (literal UI); **2 more** `Tab` →
-`Largura da saída` (literal UI, accessible name appeared on a `spin button` and the inner `text`);
+perfil` field (literal UI): **1** `keyboard_key(Tab)` → `Nome da output do perfil` (literal UI); **2 more** `Tab` →
+`Largura da output` (literal UI, accessible name appeared on a `spin button` and the inner `text`);
 **8 more** `Tab` → `Cancelar` button (literal UI); **1 more** `Tab` → `Validar` button (literal UI). The accessible names
 for those fields and buttons were present in the tree. The full list of controls was not traversed,
 controlos, was not medido o indicador visual de focus em cada passo e was not used leitor
@@ -1214,7 +1214,7 @@ Commands/IDs: `session_connect(enable_accessibility=true, keep_screenshots=true)
 XDG_CONFIG_HOME=/tmp/opencode/task7/config)` (PID 21090) → import via the **Import** button of
 `task7-context.json` (schema 2, two `application` entries: `org.kde.konsole.desktop` with
 `workingDirectory=/tmp/opencode/task7/starter`, `org.kde.dolphin.desktop` with esse path como
-argumento) → preview with `Executável: konsole` and `Executável: dolphin` (literal UI) → `launch_app`
+argumento) → preview with `Executable: konsole` and `Executable: dolphin` (literal UI) → `launch_app`
 of Konsole (PID 21512) and Dolphin (PID 21409) → `window_set_geometry` → **Capture windows** (literal UI action) →
 `dbus-monitor --session` → `kill -TERM 21512 21409` → **Activate context** + **Run actions** (literal UI actions) →
 `window_geometry` + AT-SPI + `screenshot` → cleanup (`kill -TERM` on the launched/relaunched PIDs,
@@ -1222,9 +1222,9 @@ of Konsole (PID 21512) and Dolphin (PID 21409) → `window_set_geometry` → **C
 
 | Grade | Observed result | Evidence |
 |---|---|---|
-| `actual compositor verification` — **real, 1 physical screen** | Backend `kwin-wayland pronto` (literal UI); screenshot `Disposição guardada: 5 janela(s) [backend: supported] Perfil guardado: eDP-1.` (literal UI); after closing only the procedure PIDs, restore with **new IDs** Konsole `{6111fa0a-…}` (PID 21697) and Dolphin `{ec28fc1f-…}` (PID 21700), exact geometry `(80,80 740x560)` and `(1000,420 760x520)`, label `Disposição reposta: 5 janela(s) [backend: supported]` (literal UI), and a real `windowAdded` on D-Bus with new PIDs/IDs | `docs/evidence/p7-real-kwin-dbus.log`, `docs/evidence/p7-real-kwin-geometry.log`, `docs/screenshots/p7-01…p7-04` |
+| `actual compositor verification` — **real, 1 physical screen** | Backend `kwin-wayland pronto` (literal UI); screenshot `Layout saved: 5 window(s) [backend: supported] Perfil guardado: eDP-1.` (literal UI); after closing only the procedure PIDs, restore with **new IDs** Konsole `{6111fa0a-…}` (PID 21697) and Dolphin `{ec28fc1f-…}` (PID 21700), exact geometry `(80,80 740x560)` and `(1000,420 760x520)`, label `Layout restored: 5 window(s) [backend: supported]` (literal UI), and a real `windowAdded` on D-Bus with new PIDs/IDs | `docs/evidence/p7-real-kwin-dbus.log`, `docs/evidence/p7-real-kwin-geometry.log`, `docs/screenshots/p7-01…p7-04` |
 | `actual compositor verification` — **`listDisplays` in real KWin** | Command `listDisplays` (id `ad0edb0a-7504-4ac9-a775-166d4f507898`) returned `status:ok`, `displays:[{name:"eDP-1", serialNumber:"", width:1920, height:1080, scale:1, desktopCount:1}]`; the profile saved in the isolated SQLite has id `5f0d1615-d40c-4f2f-9955-23b7b9afd40a`, `output_key=eDP-1`, `serial=""`, `1920x1080`, `scale_percent=100`, 5 rules | `docs/evidence/p7-real-kwin-dbus.log`, `docs/evidence/p7-real-kwin-geometry.log`, `p7-01-capture-success-real.png` |
-| `actual compositor verification` — **restauro por profile em KWin real, 1 screen** | (a) **Restore windows** button (literal UI): de `(300,300 600x400)`/`(720,300 600x400)` for `(80,80 740x560)`/`(1000,420 760x520)`; (b) **Restore this profile** button in the editor (literal UI) (`restoreWorkspaceLayoutForProfile`, profile por ID): de `(400,250 600x400)`/`(800,250 600x400)` for a mesma geometry; both with `Disposição reposta: 5 janela(s) [backend: supported]` | `docs/evidence/p7-real-kwin-geometry.log`, `p7-04-profile-restore-status-real.png`, `p7-05-profile-editor-real.png` |
+| `actual compositor verification` — **restauro por profile em KWin real, 1 screen** | (a) **Restore windows** button (literal UI): de `(300,300 600x400)`/`(720,300 600x400)` for `(80,80 740x560)`/`(1000,420 760x520)`; (b) **Restore this profile** button in the editor (literal UI) (`restoreWorkspaceLayoutForProfile`, profile por ID): de `(400,250 600x400)`/`(800,250 600x400)` for a mesma geometry; both with `Layout restored: 5 window(s) [backend: supported]` | `docs/evidence/p7-real-kwin-geometry.log`, `p7-04-profile-restore-status-real.png`, `p7-05-profile-editor-real.png` |
 | `unit-tested` (unchanged) | `Weak`/`Probable`/ambiguity still do not move windows (`tst_activation_service.cpp`, `tst_window_matcher.cpp`, `tst_window_startup_tracker.cpp`); none of these cases was exercised in real KWin in this task and **none was promoted** | "Phase 3.1" section above; `ctest --preset dev` 21/21 in earlier phases |
 | `virtual` | **No new virtual artifact in this task.** The two-screen virtual KWin from Phase 3.2 Task 5 keeps its existing `virtual` label and is not claimed here. This `kwin-mcp` `session_start` does not expose `output_count`, so no two-screen virtual session was created | `docs/evidence/p32-two-output-kwin-virtual.md` (history) |
 | `unverified` | Two **physical** monitors, mixed scale, non-empty `outputSerial`, numeric reorder/disconnect of screens, profile restore with a multi-screen layout, `Weak`/`Probable`/ambiguity in a real session, GTK/XWayland/transient windows with profiles, and a full screen reader | — |
@@ -1234,7 +1234,7 @@ click on the application's coordinates went to Dolphin until `focus_window` on t
 `org.linuxcontext.LinuxContext` window. The KWin script again emitted **three** `windowAdded` events per window
 (duplicate connections from previous instances), with `upsert` by ID — idempotent. The import
 requires `type:"application"` (not `"desktop"`) and unique entry IDs; a first import with
-wrong values produced `Acção desconhecida: desktop` and `UNIQUE constraint failed:
+wrong values produced `Unknown action: desktop` and `UNIQUE constraint failed:
 launch_entries.id`, without touching the real database (isolated data). Both cases are now
 recorded in `docs/INTEGRATION_PROCEDURE.md`.
 
@@ -1303,28 +1303,28 @@ Cycle executed (details in `docs/evidence/p10-two-output-kwin-virtual.md` §7 e
 
 1. Konsole PID 39129 `{ea0b059d-…}` em (80,80) 740×560 em `Virtual-0`; Dolphin PID 39130
    `{7942c5e0-…}` em (1360,180) 760×520 em `Virtual-1` — `outputName` confirmed no
-   `PushResult` bruto da captura. App: `Disposição guardada: 3 janela(s) [backend:
+   `PushResult` bruto da captura. App: `Layout saved: 3 window(s) [backend:
    supported] Perfil guardado: Virtual-0.`
 2. Perfil `90e19ffa-2e1d-4364-bfbb-176ad9c1ca32` (`output_key=Virtual-0`, 1280×800, 100%,
    default) with three rules: Konsole `Virtual-0`, Dolphin `Virtual-1`, app `Virtual-0`.
 3. Only 39129/39130 were closed; `window_geometry` showed only the app. Konsole relaunched
    PID 39306 `{f651671f-…}` e Dolphin PID 39307 `{f2e36c49-…}` (IDs/PIDs new), postos
-   nas outputs erradas. **Repor janelas** (auto): `Disposição reposta: 3 janela(s)
+   nas outputs erradas. **Restore windows** (auto): `Layout restored: 3 window(s)
    [backend: supported]`, Konsole (80,80)/`Virtual-0`, Dolphin (1360,180)/`Virtual-1`.
    Comando v2 `fce9b6e1-…` with `outputName` por alvo.
 4. **Restaurar este profile** no editor (por ID, same profile): after de new troca de
    positions, same label and geometry; command `2ba7e0b3-…`.
 5. `kscreen-doctor` swapped positions (`Virtual-0` → (1280,0), `Virtual-1` → (0,0));
-   `Repor janelas` voltou a ter sucesso with Konsole em (1360,80) e Dolphin em (80,180),
+   `Restore windows` voltou a ter sucesso with Konsole em (1360,80) e Dolphin em (80,180),
    that is, on the correct named outputs — identity by name, not by index. Command
    `9c3b7a0a-…`. Positions restored at the end.
 
 Negative **live** cases: missing selector (Dolphin 39307 closed) and ambiguous selector (second
 Konsole PID 39741 with the same title) failed after 20 s with an explicit message and
 **none window moveu** (tudo-ou-nada); `output_key=Virtual9`, `width=1000` e
-`scale_percent=125` no profile isolated falharam closed with `nenhum perfil compatível`
+`scale_percent=125` no profile isolated falharam closed with `nenhum perfil compatible`
 and unchanged geometry. The profile was restored to the original values and a final `Repor
-janelas` voltou a ter sucesso.
+windows` voltou a ter sucesso.
 
 Negativos **unit-tested** (not repeated in the compositor in this task): cancelamento
 (`cancelWhileWaitingClearsReasonAndProgress`, `cancelStopsSequence`,
@@ -1349,7 +1349,7 @@ profile restore on two physical screens remains `unverified`.
 with raw observation after each restore. The log
 `docs/evidence/p10t6-two-output-restore-virtual.log` passou a conter, for o restauro
 automatic and by ID, the v2 command (`7c7a86d1-…`, `d5f133db-…`), the exact AT-SPI label
-exacto `Disposição reposta: 3 janela(s) [backend: supported]`, o `window_geometry` e o
+exacto `Layout restored: 3 window(s) [backend: supported]`, o `window_geometry` e o
 `PushResult` de a `capture` immediately later with IDs, PIDs, x/y/w/h e
 `outputName`. The output-order swap also has raw observation (`e22a6e4f-…`).
 The live negative cases now have the exact captured strings: missing selector,
@@ -1465,7 +1465,7 @@ Full evidence in `docs/evidence/p10-theme-a11y.md`, AT-SPI transcript in
   > harness passou a fornecer os context properties before de `create()` e o alvo
   > `qml-layout-editor` runs in CTest (3 test cases, 23/23 suite in dev and release);
   > see the Phase 11 section below. No pixel diff was done.
-- Verification: `/usr/lib/qt6/bin/qmllint src/qml/*.qml` → 0 erros, 786 avisos (784 before,
+- Verification: `/usr/lib/qt6/bin/qmllint src/qml/*.qml` → 0 errors, 786 warnings (784 before,
   +2 `unqualified` das new chamadas `i18n`). Two distinct local runs on 2026-11-29,
   both **22/22**, not mixed up:
   - **Run A** (immediately after the QML change): `cmake --build --preset dev` regenerou a
@@ -1534,7 +1534,7 @@ do builder-check).
   with `role`/`name`/`description`/`states`/`actions`, and read the "Remove profile" and
   "Remove user rule" buttons with the descriptions added in Phase 10 and states
   `enabled`,`focusable`,`sensitive`,`showing`,`visible`. The only action was `Press` on
-  «Editar disposição» of the app itself; no foreign window was clicked. **Confirmation dialog:
+  «Editar layout» of the app itself; no foreign window was clicked. **Confirmation dialog:
   not exercised** (no removal button was pressed); the "Remove rule" button
   for a window rule was **not reached** (seeded profile with `Window rules (0)`,
   `rules=[]`). Nothing in these two points is claimed as application behavior.
@@ -1542,7 +1542,7 @@ do builder-check).
   `-6` na Fase 10; the `virtual` label does not revalidate it. Also still `unverified`: real
   screen reader, visible focus indicator, and translations/scaling in this probe.
 
-## Phase 11, Task 3 — QuickTest registado no CTest (2026-11-30)
+## Phase 11, Task 3 — QuickTest registered no CTest (2026-11-30)
 
 HEAD `dbf2ad2`, no product changes: `tests/qml/tst_layout_editor.cpp` e
 `tests/qml/CMakeLists.txt` registam o alvo `tst_layout_editor` e o test CTest
@@ -1562,7 +1562,7 @@ business rule was duplicated in the test QML and there is no pixel diff.
 
 ## Phase 11, Task 5 — hardware real e verification final (2026-11-30)
 
-- **`actual compositor verification` (limitado a a output)**: `kscreen-doctor -o` e
+- **`actual compositor verification` (limitsdo a a output)**: `kscreen-doctor -o` e
   `wayland-info` in the user's session show **one** physical output `eDP-1`
   (`1920x1080@60.05`, ≈60 Hz, `Geometry: 0,0 1920x1080`, `Scale: 1`), descrita por
   `wayland-info` como `Built-in Screen`. Raw output and readable blocks in
@@ -1574,11 +1574,11 @@ business rule was duplicated in the test QML and there is no pixel diff.
 - Final verification of this branch, with exact counts: `git diff --check` limpo;
   `cmake --build --preset dev` e `cmake --build --preset release` → `ninja: no work to do.`;
   `ctest --preset dev` → **23/23** em **18,06 s**; `ctest --preset release` → **23/23** em
-  **17,55 s**; `/usr/lib/qt6/bin/qmllint src/qml/*.qml` → **0 erros, 786 avisos** (exit 0);
+  **17,55 s**; `/usr/lib/qt6/bin/qmllint src/qml/*.qml` → **0 errors, 786 warnings** (exit 0);
   `git clang-format --diff 7cb38d5 -- src/application/global_shortcut_manager.cpp
   src/application/global_shortcut_manager.h` → `clang-format did not modify any files`.
   There was no C++ change in this task, so `clang-tidy`/`clazy` were not rerun
-  face à Fase 10.
+  face to the Fase 10.
 - CI remote: `https://github.com/NyaPuma/linux-context/actions/runs/46283717225` (Fase 9,
   `success`, 19/19) e `https://github.com/NyaPuma/linux-context/actions/runs/46306674576`
   (Fase 10, `success`, 19/19). **Both precede Phase 11**; CI for the current code on this branch
@@ -1593,7 +1593,7 @@ business rule was duplicated in the test QML and there is no pixel diff.
 - **`qmllint`**: `find src/qml -name '*.qml' -print0 | xargs -0 /usr/lib/qt6/bin/qmllint` → 0
   errors (known unqualified binding warnings in `AppTheme`/C++ context properties).
   CI atualizado for lint recursivo.
-- **`actual compositor verification` (limitado)**: app launched in real Plasma Wayland; after
+- **`actual compositor verification` (limitsdo)**: app launched in real Plasma Wayland; after
   fixing conflicting QML signals (`contextId`, `navigateBackRequested`), the process remained
   active until timeout (exit 124). Screenshot `docs/screenshots/phase12-overview-dark.png` obtained by
   `spectacle -f -b -n`.
@@ -1620,17 +1620,17 @@ Ambiente: CachyOS, Plasma Wayland (`XDG_SESSION_TYPE=wayland`, `WAYLAND_DISPLAY=
 
 ```text
 cmake --preset dev && cmake --build --preset dev -j4 && ctest --preset dev --output-on-failure
-  exit 0; 100% tests passed, 24/24; Total Test time (real) = 23.74 sec (antes da correcção QML)
-  após correcção QML: rebuild dev + ctest --preset dev --output-on-failure
+  exit 0; 100% tests passed, 24/24; Total Test time (real) = 23.74 sec (antes da fix QML)
+  after fix QML: rebuild dev + ctest --preset dev --output-on-failure
   exit 0; 100% tests passed, 24/24; Total Test time (real) = 24.14 sec
 
 cmake --preset release && cmake --build --preset release -j4 && ctest --preset release --output-on-failure
-  exit 0; 100% tests passed, 24/24; Total Test time (real) = 23.46 sec (antes da correcção QML)
-  após correcção QML: rebuild release + ctest --preset release --output-on-failure
+  exit 0; 100% tests passed, 24/24; Total Test time (real) = 23.46 sec (antes da fix QML)
+  after fix QML: rebuild release + ctest --preset release --output-on-failure
   exit 0; 100% tests passed, 24/24; Total Test time (real) = 23.34 sec
 
 find src/qml -name '*.qml' -print0 | xargs -0 /usr/lib/qt6/bin/qmllint
-  exit 0; 0 erros reportados ("Error:" count = 0); avisos existentes, sem regressão de erro
+  exit 0; 0 errors reportados ("Error:" count = 0); warnings existentes, sem regression de erro
 
 git diff --check
   exit 0
@@ -1639,36 +1639,36 @@ git diff --check
 ### Visual evidence (real Plasma Wayland)
 
 `grim` failure in this session (`compositor doesn't support the screen capture protocol`).
-Screenshots with `spectacle -a -b -n -o` (window activa). Navigation via AT-SPI
+Screenshots with `spectacle -a -b -n -o` (window active). Navigation via AT-SPI
 (`gi.repository.Atspi`, `QT_ACCESSIBILITY=1`) for buttons/menus; ydotool used only for
 window focus. App launched with `XDG_DATA_HOME`/`XDG_CONFIG_HOME` isolated.
 
 | Screenshot | What it shows | Grau |
 |---|---|---|
-| `phase13-overview-dark.png` | Visão geral, Dark/Comfortable, empty | `actual compositor verification` (limitado) |
-| `phase13-overview-light.png` | Visão geral, Light/Comfortable, semeado | `actual compositor verification` (limitado) |
-| `phase13-overview-compact-dark.png` | Visão geral, Dark/Compact, semeado | `actual compositor verification` (limitado) |
-| `phase13-overview-populated-dark.png` | Visão geral, Dark/Comfortable, semeado | `actual compositor verification` (limitado) |
-| `phase13-overview-system.png` | Visão geral, System/Comfortable, empty | `actual compositor verification` (limitado) |
-| `phase13-overview-150-scale-dark.png` | Visão geral, Dark, `QT_SCALE_FACTOR=1.5` | `actual compositor verification` (limitado) |
-| `phase13-contexts-populated-dark.png` | Contextos, Dark, lista semeada | `actual compositor verification` (limitado) |
-| `phase13-contexts-empty-dark.png` | Contextos, Dark, empty | `actual compositor verification` (limitado) |
-| `phase13-contexts-filter-empty-dark.png` | Contextos, pesquisa without resultados | `actual compositor verification` (limitado) |
-| `phase13-contexts-light.png` | Contextos, Light | `actual compositor verification` (limitado) |
-| `phase13-contexts-compact-dark.png` | Contextos, Dark/Compact | `actual compositor verification` (limitado) |
-| `phase13-plugins-dark.png` | Plugins, Dark | `actual compositor verification` (limitado) |
-| `phase13-plugins-light.png` | Plugins, Light | `actual compositor verification` (limitado) |
-| `phase13-preferences-dark.png` | Preferências, Dark | `actual compositor verification` (limitado) |
-| `phase13-preferences-light.png` | Preferências, Light | `actual compositor verification` (limitado) |
-| `phase13-context-overview-dark.png` | Resumo do contexto, Dark | `actual compositor verification` (limitado) |
-| `phase13-context-overview-light.png` | Resumo do contexto, Light | `actual compositor verification` (limitado) |
-| `phase13-context-apps-dark.png` | Aplicações do contexto, Dark | `actual compositor verification` (limitado) |
-| `phase13-context-layout-dark.png` | Disposição do contexto, Dark | `actual compositor verification` (limitado) |
-| `phase13-context-automation-dark.png` | Automatizações do contexto, Dark | `actual compositor verification` (limitado) |
+| `phase13-overview-dark.png` | Overview geral, Dark/Comfortable, empty | `actual compositor verification` (limitsdo) |
+| `phase13-overview-light.png` | Overview geral, Light/Comfortable, semeado | `actual compositor verification` (limitsdo) |
+| `phase13-overview-compact-dark.png` | Overview geral, Dark/Compact, semeado | `actual compositor verification` (limitsdo) |
+| `phase13-overview-populated-dark.png` | Overview geral, Dark/Comfortable, semeado | `actual compositor verification` (limitsdo) |
+| `phase13-overview-system.png` | Overview geral, System/Comfortable, empty | `actual compositor verification` (limitsdo) |
+| `phase13-overview-150-scale-dark.png` | Overview geral, Dark, `QT_SCALE_FACTOR=1.5` | `actual compositor verification` (limitsdo) |
+| `phase13-contexts-populated-dark.png` | Contextos, Dark, lista semeada | `actual compositor verification` (limitsdo) |
+| `phase13-contexts-empty-dark.png` | Contextos, Dark, empty | `actual compositor verification` (limitsdo) |
+| `phase13-contexts-filter-empty-dark.png` | Contextos, pesquisa without resultados | `actual compositor verification` (limitsdo) |
+| `phase13-contexts-light.png` | Contextos, Light | `actual compositor verification` (limitsdo) |
+| `phase13-contexts-compact-dark.png` | Contextos, Dark/Compact | `actual compositor verification` (limitsdo) |
+| `phase13-plugins-dark.png` | Plugins, Dark | `actual compositor verification` (limitsdo) |
+| `phase13-plugins-light.png` | Plugins, Light | `actual compositor verification` (limitsdo) |
+| `phase13-preferences-dark.png` | Preferences, Dark | `actual compositor verification` (limitsdo) |
+| `phase13-preferences-light.png` | Preferences, Light | `actual compositor verification` (limitsdo) |
+| `phase13-context-overview-dark.png` | Resumo do contexto, Dark | `actual compositor verification` (limitsdo) |
+| `phase13-context-overview-light.png` | Resumo do contexto, Light | `actual compositor verification` (limitsdo) |
+| `phase13-context-apps-dark.png` | Apps do contexto, Dark | `actual compositor verification` (limitsdo) |
+| `phase13-context-layout-dark.png` | Layout do contexto, Dark | `actual compositor verification` (limitsdo) |
+| `phase13-context-automation-dark.png` | Automations do contexto, Dark | `actual compositor verification` (limitsdo) |
 | `phase13-context-quick-actions.png` | Context quick actions menu | `actual compositor verification` (limited) |
-| `phase13-dialog-new-context-dark.png` | Diálogo Novo contexto | `actual compositor verification` (limitado) |
-| `phase13-dialog-remove-dark.png` | Diálogo confirmation removal | `actual compositor verification` (limitado) |
-| `phase13-dialog-activate-dark.png` | Diálogo confirmation activation | `actual compositor verification` (limitado) |
+| `phase13-dialog-new-context-dark.png` | Dialog New context | `actual compositor verification` (limitsdo) |
+| `phase13-dialog-remove-dark.png` | Dialog confirmation removal | `actual compositor verification` (limitsdo) |
+| `phase13-dialog-activate-dark.png` | Dialog confirmation activation | `actual compositor verification` (limitsdo) |
 
 ### Not verified (`unverified`) — specific reasons
 
@@ -1696,14 +1696,14 @@ below distinguishes the CI of the base commit from the modified tree in this ses
   passou **24/24** (`Total Test time = 44.93 sec`), including `qml-navigation` e `qml-contexts-page`.
 - `clang-format --dry-run --Werror` on the changed C++ files and `git diff --check` passed.
 - `clang-tidy` focused on the six changed C++ files finished with exit 0, 0 errors, and 378 warning
-  de avisos; o `compile_commands.json` repete alguns ficheiros for diferentes alvos de test. A
+  de warnings; o `compile_commands.json` repete alguns ficheiros for diferentes alvos de test. A
   occurrences; the full CI scan was interrupted by slowness on the Windows bind mount. `clazy` is not
   installed no container.
 - Recursive `qmllint` finished with exit 0, 0 errors, and 1,069 warnings using the generated module on the import path
   (`-I build/dev/bin`). The CI workflow was updated to resolve that module; the remaining
-  avisos restantes incluem acessos not qualificados a context properties injectadas pela application.
+  warnings restantes incluem acessos not qualificados a context properties injectadas pela application.
 - `linux-context` arrancou durante 10 s with `QT_QPA_PLATFORM=offscreen` e backend software; o timeout
-  was o expected e o log not conteve erros de carregamento QML, `TypeError` ou `ReferenceError`.
+  was o expected e o log not conteve errors de carregamento QML, `TypeError` ou `ReferenceError`.
   This headless probe does not replace a graphical session.
 - AppStream, desktop-file (temporary copy with normalized CRLF), JSON/YAML, `msgfmt`, and manifests
   of plugins were validated. `msgfmt` reported four predefined header warnings for the `.pot`.
@@ -1754,7 +1754,7 @@ the changes in this review.
 The results above were collected after building and running this modified tree in the container.
 Real Plasma Wayland session evidence is still missing, as classified `unverified` above.
 
-### Ajuste final de responsividade e diálogo (2026-12-01)
+### Ajuste final de responsividade e dialog (2026-12-01)
 
 A barra de pesquisa e o filtro de etiquetas da page **Contextos** passaram a usar larguras
 proportional to the available content when there is enough space and integer widths in windows
@@ -1800,7 +1800,7 @@ Total Test time (real) =  10.87 sec
   silencioso; outputs/workspaces/workspace num validados.
 - B1 identity: primary `app_id`; XWayland via `window_properties.class/instance`; transient/
   insufficient signals excluded; `con_id`/PID session-only.
-- `SwayCommandBuilder`: `RUN_COMMAND` tipado, allowlist de nomes, limites de geometry, without shell/
+- `SwayCommandBuilder`: `RUN_COMMAND` tipado, allowlist de nomes, limits de geometry, without shell/
   arbitrary payload; overloads with pre-validated inventory.
 - C1 POC-gated: captura/restauro `Unsupported` without POC; with seam de test, preflight tudo-ou-nada
   before do first `RUN_COMMAND`; failure after envio reportada como parcial, without rollback.

@@ -994,7 +994,7 @@ QtObject {
 
         QTRY_VERIFY(findByText(page, QStringLiteral("You don't have visible favorites yet")) !=
                     nullptr);
-        QObject* action = findByText(page, QStringLiteral("Ver contexts"));
+        QObject* action = findByText(page, QStringLiteral("See contexts"));
         QVERIFY2(action != nullptr, "open contexts action not found");
     }
 
@@ -1222,9 +1222,9 @@ Item {
         QTRY_VERIFY(createDialog != nullptr);
         QTRY_COMPARE(createDialog->property("visible").toBool(), true);
         QObject* nameField = findByProperty(createDialog, QStringLiteral("placeholderText"),
-                                            QStringLiteral("Ex.: Desenvolvimento"));
+                                            QStringLiteral("E.g.: Development"));
         QVERIFY2(nameField != nullptr, "context name field not found");
-        nameField->setProperty("text", QStringLiteral("Novo"));
+        nameField->setProperty("text", QStringLiteral("New"));
         QObject* create = findByText(createDialog, QStringLiteral("Create"));
         QVERIFY2(create != nullptr, "create button not found");
         QTRY_COMPARE(create->property("enabled").toBool(), true);
@@ -1245,7 +1245,7 @@ Item {
         QCOMPARE(editDialog->property("workspaceId").toString(), wsId);
 
         QObject* colorField = findByProperty(editDialog, QStringLiteral("placeholderText"),
-                                             QStringLiteral("Ex.: #3daee9"));
+                                             QStringLiteral("E.g.: #3daee9"));
         QVERIFY2(colorField != nullptr, "accent colour field not found");
         colorField->setProperty("text", QStringLiteral("zzz"));
         QObject* save = findByText(editDialog, QStringLiteral("Save"));

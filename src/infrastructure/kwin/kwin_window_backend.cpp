@@ -57,7 +57,7 @@ bool copyResource(const QString& source, const QString& target, QString* error) 
     QFile input(source);
     if (!input.open(QIODevice::ReadOnly)) {
         if (error != nullptr) {
-            *error = QStringLiteral("recurso incorporado ausente: %1").arg(source);
+            *error = QStringLiteral("missing embedded resource: %1").arg(source);
         }
         return false;
     }
@@ -84,7 +84,7 @@ bool copyResource(const QString& source, const QString& target, QString* error) 
     }
     if (output.write(contents) != contents.size() || !output.flush()) {
         if (error != nullptr) {
-            *error = QStringLiteral("falha ao actualizar %1").arg(target);
+            *error = QStringLiteral("failed to update %1").arg(target);
         }
         return false;
     }
@@ -129,7 +129,7 @@ bool KWinAgentAdaptor::peerIsAllowed() const {
     auto* iface = context->connection().interface();
     const QString sender = context->message().service();
     if (iface == nullptr) {
-        context->sendErrorReply(QDBusError::AccessDenied, QStringLiteral("sem interface D-Bus"));
+        context->sendErrorReply(QDBusError::AccessDenied, QStringLiteral("no D-Bus interface"));
         return false;
     }
     const QDBusReply<QString> owner = iface->serviceOwner(sender);
@@ -329,7 +329,7 @@ void KWinWindowBackend::initialize(std::function<void(CapabilityStatus)> callbac
                     const auto activate = [this, callback](bool startOk, const QDBusMessage&) {
                         if (!startOk) {
                             finishInitialize(CapabilityStatus::Unavailable,
-                                             QStringLiteral("falha ao iniciar script KWin"),
+                                             QStringLiteral("failed to start KWin script"),
                                              callback);
                             return;
                         }
@@ -353,7 +353,7 @@ void KWinWindowBackend::initialize(std::function<void(CapabilityStatus)> callbac
                             if (!loadOk || loadReply.arguments().isEmpty() ||
                                 loadReply.arguments().first().toInt() < 0) {
                                 finishInitialize(CapabilityStatus::Unavailable,
-                                                 QStringLiteral("falha ao carregar script KWin"),
+                                                 QStringLiteral("failed to load KWin script"),
                                                  callback);
                                 return;
                             }

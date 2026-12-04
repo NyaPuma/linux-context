@@ -25,7 +25,7 @@ ColumnLayout {
             Layout.preferredWidth: AppTheme.iconSizeMedium
             Layout.preferredHeight: AppTheme.iconSizeMedium
             source: root.editor.workspaceIcon().length > 0 ? root.editor.workspaceIcon() : "folder"
-            Accessible.name: i18n("Icon do context")
+            Accessible.name: i18n("Context icon")
         }
 
         Controls.Label {

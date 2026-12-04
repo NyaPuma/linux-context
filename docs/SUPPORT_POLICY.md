@@ -31,7 +31,7 @@ Include:
 
 1. App version (`0.1.0`) and system details (`cat /etc/os-release`), Qt/KF6 and KWin (`LC_ALL=C pacman -Qi qt6-base kirigami`, `kwin_wayland --version` — on this machine it returns `kwin 6.8.3`; `kwin_x11` is not available).
 2. Session and compositor: `echo "$XDG_SESSION_TYPE"`, `echo "$XDG_CURRENT_DESKTOP"`, `echo "$WAYLAND_DISPLAY"`, and the text shown in **Capacidades do compositor** (including **Backend: %1 — %2**, **Compositor detectado: %1**, and the backend message). Use the **Actualizar** button before reporting.
-3. Steps to reproduce, what you expected, and what happened, with the exact message from the UI or terminal. For automations, include the trigger type and the state in **Gatilhos registados** / **Histórico de execuções**.
+3. Steps to reproduce, what you expected, and what happened, with the exact message from the UI or terminal. For automations, include the trigger type and the state in **Registered triggers** / **Run history**.
 4. Local logs, if relevant: output from `journalctl --user -b`, the app's standard output, and, when useful, Qt categories such as `QT_LOGGING_RULES="linuxcontext.automation.debug=true"`.
 5. Screenshots, if they help. **Always remove secrets, tokens, and personal paths** before posting the issue.
 

@@ -26,50 +26,50 @@ Controls.Dialog {
         Controls.TextField {
             id: nameField
             Layout.fillWidth: true
-            placeholderText: i18n("Ex.: Desenvolvimento")
+            placeholderText: i18n("E.g.: Development")
             onAccepted: root.save()
-            Accessible.name: i18n("Name do context")
+            Accessible.name: i18n("Context name")
         }
 
         Controls.Label {
-            text: i18n("Description (opcional)")
+            text: i18n("Description (optional)")
         }
 
         Controls.TextArea {
             id: descriptionField
             Layout.fillWidth: true
             Layout.preferredHeight: Kirigami.Units.gridUnit * 5
-            placeholderText: i18n("Applications, projectos e tarefas deste context")
+            placeholderText: i18n("Apps, projects, and tasks for this context")
             wrapMode: TextEdit.Wrap
-            Accessible.name: i18n("Description do context")
+            Accessible.name: i18n("Context description")
         }
 
         Controls.Label {
             visible: root.editing
-            text: i18n("Icon (nome do tema, ex.: folder)")
+            text: i18n("Icon (theme name, e.g.: folder)")
         }
 
         Controls.TextField {
             id: iconField
             visible: root.editing
             Layout.fillWidth: true
-            placeholderText: i18n("Ex.: applications-games")
+            placeholderText: i18n("E.g.: applications-games")
             onAccepted: root.save()
-            Accessible.name: i18n("Icon do context")
+            Accessible.name: i18n("Context icon")
         }
 
         Controls.Label {
             visible: root.editing
-            text: i18n("Color de destaque (#RRGGBB ou #RRGGBBAA)")
+            text: i18n("Accent color (#RRGGBB or #RRGGBBAA)")
         }
 
         Controls.TextField {
             id: colorField
             visible: root.editing
             Layout.fillWidth: true
-            placeholderText: i18n("Ex.: #3daee9")
+            placeholderText: i18n("E.g.: #3daee9")
             onAccepted: root.save()
-            Accessible.name: i18n("Color de destaque do context")
+            Accessible.name: i18n("Context accent color")
             Accessible.description: i18n("Hexadecimal with six or eight digits")
         }
 
@@ -84,7 +84,7 @@ Controls.Dialog {
             Layout.fillWidth: true
             placeholderText: i18n("E.g.: focus, code")
             onAccepted: root.save()
-            Accessible.name: i18n("Tags do context")
+            Accessible.name: i18n("Context tags")
         }
 
         Controls.Label {

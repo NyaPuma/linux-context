@@ -11,7 +11,7 @@ ColumnLayout {
 
     SectionHeader {
         Layout.fillWidth: true
-        title: i18n("Preview e estado")
+        title: i18n("Preview and state")
         description: i18n("Preview result and messages from the last action.")
     }
 

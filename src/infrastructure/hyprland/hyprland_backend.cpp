@@ -561,7 +561,7 @@ void HyprlandBackend::dispatch(const QByteArray& payload, DispatchCallback callb
     request(payload, [this, callback = std::move(callback)](bool ok, const QByteArray& response) {
         if (!ok) {
             callback(CapabilityStatus::Failed, m_lastError.isEmpty()
-                                                   ? QStringLiteral("Hyprland IPC: dispatch falhou")
+                                                   ? QStringLiteral("Hyprland IPC: dispatch failed")
                                                    : m_lastError);
             return;
         }
@@ -705,8 +705,8 @@ void HyprlandBackend::setWritePocEnabledForTests(bool enabled) {
 
 void HyprlandBackend::captureLayout(std::function<void(BackendResult)> callback) {
     if (!m_writePocEnabledForTests) {
-        diagnostics(QStringLiteral("Hyprland IPC: captura unverified, sem POC real comprovado "
-                                   "neste compositor"),
+        diagnostics(QStringLiteral("Hyprland IPC: capture unverified, no real POC proven "
+                                   "on this compositor"),
                     std::move(callback));
         return;
     }
@@ -752,8 +752,8 @@ void HyprlandBackend::captureValidated(std::function<void(BackendResult)> callba
 void HyprlandBackend::restoreLayout(const WindowLayout& layout,
                                     std::function<void(BackendResult)> callback) {
     if (!m_writePocEnabledForTests) {
-        diagnostics(QStringLiteral("Hyprland IPC: restauro unverified, sem POC real comprovado "
-                                   "neste compositor"),
+        diagnostics(QStringLiteral("Hyprland IPC: restore unverified, no real POC proven "
+                                   "on this compositor"),
                     std::move(callback));
         return;
     }
@@ -781,7 +781,7 @@ void HyprlandBackend::restoreValidated(const WindowLayout& layout,
                                                 const QByteArray& clientsPayload) mutable {
         if (!clientsOk) {
             callback({CapabilityStatus::Failed,
-                      QStringLiteral("Hyprland IPC: preflight de restauro falhou ao ler clientes"),
+                      QStringLiteral("Hyprland IPC: restore preflight failed to read clients"),
                       {}});
             return;
         }
@@ -789,7 +789,7 @@ void HyprlandBackend::restoreValidated(const WindowLayout& layout,
         const QList<WindowInfo> currentWindows = parseWindows(clientsPayload, &clientsError);
         if (!clientsError.isEmpty()) {
             callback({CapabilityStatus::Failed,
-                      QStringLiteral("Hyprland IPC: preflight de restauro rejeitou clientes: %1")
+                      QStringLiteral("Hyprland IPC: restore preflight rejected clients: %1")
                           .arg(clientsError),
                       {}});
             return;
@@ -802,7 +802,7 @@ void HyprlandBackend::restoreValidated(const WindowLayout& layout,
             if (!monitorsOk) {
                 callback(
                     {CapabilityStatus::Failed,
-                     QStringLiteral("Hyprland IPC: preflight de restauro falhou ao ler monitores"),
+                     QStringLiteral("Hyprland IPC: restore preflight failed to read monitors"),
                      {}});
                 return;
             }
@@ -811,7 +811,7 @@ void HyprlandBackend::restoreValidated(const WindowLayout& layout,
             if (!monitorsError.isEmpty()) {
                 callback(
                     {CapabilityStatus::Failed,
-                     QStringLiteral("Hyprland IPC: preflight de restauro rejeitou monitores: %1")
+                     QStringLiteral("Hyprland IPC: restore preflight rejected monitors: %1")
                          .arg(monitorsError),
                      {}});
                 return;
@@ -829,7 +829,7 @@ void HyprlandBackend::restoreValidated(const WindowLayout& layout,
                                                                workspacesPayload) mutable {
                 if (!workspacesOk) {
                     callback({CapabilityStatus::Failed,
-                              QStringLiteral("Hyprland IPC: preflight de restauro "
+                              QStringLiteral("Hyprland IPC: restore preflight "
                                              "falhou ao ler workspaces"),
                               {}});
                     return;
@@ -840,8 +840,8 @@ void HyprlandBackend::restoreValidated(const WindowLayout& layout,
                 if (!countWorkspaces(workspacesPayload, displayScratch, &workspacesError,
                                      &knownWorkspaces)) {
                     callback({CapabilityStatus::Failed,
-                              QStringLiteral("Hyprland IPC: preflight de restauro "
-                                             "rejeitou workspaces: %1")
+                              QStringLiteral("Hyprland IPC: restore preflight "
+                                             "rejected workspaces: %1")
                                   .arg(workspacesError),
                               {}});
                     return;
@@ -862,13 +862,13 @@ void HyprlandBackend::restoreValidated(const WindowLayout& layout,
                 QSet<QString> targetedAddresses;
 
                 // C1: validate everything and build all commands before the first
-                // envio. Qualquer falha => zero dispatch.
+                // dispatch. Any failure => zero dispatch.
                 for (int i = 0; i < layout.windows.size(); ++i) {
                     const WindowRule& rule = layout.windows.at(i);
                     if (rule.windowId.isEmpty()) {
                         callback(
                             {CapabilityStatus::Failed,
-                             QStringLiteral("Hyprland IPC: preflight de restauro rejeitou regra "
+                             QStringLiteral("Hyprland IPC: restore preflight rejected rule "
                                             "%1: window not resolved in inventory")
                                  .arg(i),
                              {}});
@@ -878,7 +878,7 @@ void HyprlandBackend::restoreValidated(const WindowLayout& layout,
                     if (windowIt == windowsById.constEnd()) {
                         callback(
                             {CapabilityStatus::Failed,
-                             QStringLiteral("Hyprland IPC: preflight de restauro rejeitou regra "
+                             QStringLiteral("Hyprland IPC: restore preflight rejected rule "
                                             "%1: resolved window %2 missing from inventory")
                                  .arg(i)
                                  .arg(rule.windowId),
@@ -889,8 +889,8 @@ void HyprlandBackend::restoreValidated(const WindowLayout& layout,
                     if (targetedAddresses.contains(address)) {
                         callback(
                             {CapabilityStatus::Failed,
-                             QStringLiteral("Hyprland IPC: preflight de restauro rejeitou regra "
-                                            "%1: alvo duplicado %2")
+                             QStringLiteral("Hyprland IPC: restore preflight rejected rule "
+                                            "%1: duplicate target %2")
                                  .arg(i)
                                  .arg(address),
                              {}});
@@ -902,7 +902,7 @@ void HyprlandBackend::restoreValidated(const WindowLayout& layout,
                         !knownOutputs.contains(rule.selector.outputName)) {
                         callback(
                             {CapabilityStatus::Failed,
-                             QStringLiteral("Hyprland IPC: preflight de restauro rejeitou regra "
+                             QStringLiteral("Hyprland IPC: restore preflight rejected rule "
                                             "%1: monitor %2 missing from inventory")
                                  .arg(i)
                                  .arg(rule.selector.outputName),
@@ -914,7 +914,7 @@ void HyprlandBackend::restoreValidated(const WindowLayout& layout,
                         const QString workspace = QString::number(rule.desktop);
                         if (!knownWorkspaces.contains(workspace)) {
                             callback({CapabilityStatus::Failed,
-                                      QStringLiteral("Hyprland IPC: preflight de restauro rejeitou "
+                                      QStringLiteral("Hyprland IPC: restore preflight rejected "
                                                      "rule %1: workspace %2 missing from inventory")
                                           .arg(i)
                                           .arg(workspace),
@@ -929,7 +929,7 @@ void HyprlandBackend::restoreValidated(const WindowLayout& layout,
                     if (!moveCmd.has_value()) {
                         callback(
                             {CapabilityStatus::Failed,
-                             QStringLiteral("Hyprland IPC: preflight de restauro rejeitou regra "
+                             QStringLiteral("Hyprland IPC: restore preflight rejected rule "
                                             "%1: invalid geometry/command (%2)")
                                  .arg(i)
                                  .arg(commandError),
@@ -937,14 +937,14 @@ void HyprlandBackend::restoreValidated(const WindowLayout& layout,
                         return;
                     }
                     commands.append(
-                        {*moveCmd, QStringLiteral("regra %1 move %2").arg(i).arg(address)});
+                        {*moveCmd, QStringLiteral("rule %1 move %2").arg(i).arg(address)});
 
                     const auto resizeCmd = HyprlandCommandBuilder::resizePx(
                         address, rule.width, rule.height, &commandError);
                     if (!resizeCmd.has_value()) {
                         callback(
                             {CapabilityStatus::Failed,
-                             QStringLiteral("Hyprland IPC: preflight de restauro rejeitou regra "
+                             QStringLiteral("Hyprland IPC: restore preflight rejected rule "
                                             "%1: invalid geometry/command (%2)")
                                  .arg(i)
                                  .arg(commandError),
@@ -952,21 +952,21 @@ void HyprlandBackend::restoreValidated(const WindowLayout& layout,
                         return;
                     }
                     commands.append(
-                        {*resizeCmd, QStringLiteral("regra %1 resize %2").arg(i).arg(address)});
+                        {*resizeCmd, QStringLiteral("rule %1 resize %2").arg(i).arg(address)});
 
                     if (!rule.selector.outputName.isEmpty()) {
                         const auto monitorCmd = HyprlandCommandBuilder::moveToMonitor(
                             address, rule.selector.outputName, &commandError);
                         if (!monitorCmd.has_value()) {
                             callback({CapabilityStatus::Failed,
-                                      QStringLiteral("Hyprland IPC: preflight de restauro rejeitou "
-                                                     "regra %1: monitor invalid (%2)")
+                                      QStringLiteral("Hyprland IPC: restore preflight rejected "
+                                                     "rule %1: monitor invalid (%2)")
                                           .arg(i)
                                           .arg(commandError),
                                       {}});
                             return;
                         }
-                        commands.append({*monitorCmd, QStringLiteral("regra %1 monitor %2")
+                        commands.append({*monitorCmd, QStringLiteral("rule %1 monitor %2")
                                                           .arg(i)
                                                           .arg(rule.selector.outputName)});
                     }
@@ -977,8 +977,8 @@ void HyprlandBackend::restoreValidated(const WindowLayout& layout,
                             address, workspace, &commandError);
                         if (!workspaceCmd.has_value()) {
                             callback({CapabilityStatus::Failed,
-                                      QStringLiteral("Hyprland IPC: preflight de restauro rejeitou "
-                                                     "regra %1: workspace invalid (%2)")
+                                      QStringLiteral("Hyprland IPC: restore preflight rejected "
+                                                     "rule %1: workspace invalid (%2)")
                                           .arg(i)
                                           .arg(commandError),
                                       {}});
@@ -986,7 +986,7 @@ void HyprlandBackend::restoreValidated(const WindowLayout& layout,
                         }
                         commands.append(
                             {*workspaceCmd,
-                             QStringLiteral("regra %1 workspace %2").arg(i).arg(workspace)});
+                             QStringLiteral("rule %1 workspace %2").arg(i).arg(workspace)});
                     }
                 }
 
@@ -996,7 +996,7 @@ void HyprlandBackend::restoreValidated(const WindowLayout& layout,
                 }
 
                 // C1: sequential execution after full preflight. Failed after
-                // primeiro envio => parar, reportar parcial, sem rollback.
+                // first dispatch => stop, report partial, no rollback.
                 auto completed = std::make_shared<int>(0);
                 auto commandsPtr = std::make_shared<QList<PlannedCommand>>(std::move(commands));
                 auto sendNext = std::make_shared<std::function<void(int)>>();
@@ -1011,7 +1011,7 @@ void HyprlandBackend::restoreValidated(const WindowLayout& layout,
                                                         const QString& error) {
                         if (status != CapabilityStatus::Supported) {
                             callback({CapabilityStatus::Failed,
-                                      QStringLiteral("Hyprland IPC: restauro POC falha parcial, "
+                                      QStringLiteral("Hyprland IPC: restore POC partial failure, "
                                                      "no rollback: %1 of %2 commands completed; "
                                                      "falhou %3 (%4): %5")
                                           .arg(*completed)

@@ -23,7 +23,7 @@ ColumnLayout {
         Layout.alignment: Qt.AlignHCenter
         visible: root.mode === "busy"
         running: visible
-        Accessible.name: i18n("A carregar")
+        Accessible.name: i18n("Loading")
     }
 
     Kirigami.Icon {
@@ -33,7 +33,7 @@ ColumnLayout {
         visible: root.mode !== "busy"
         source: root.mode === "error" ? "dialog-warning" : "view-empty"
         color: root.mode === "error" ? AppTheme.negative : AppTheme.textSecondary
-        Accessible.name: i18n("Estado vazio")
+        Accessible.name: i18n("Empty state")
     }
 
     Controls.Label {

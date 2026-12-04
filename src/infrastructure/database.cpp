@@ -75,7 +75,7 @@ bool Database::open(QString* error) {
         return false;
     }
 
-    // Criar os sidecars antes do SQLite para lhes aplicar 0600 sem alterar a umask global.
+    // Create sidecars before SQLite so 0600 can be applied without changing the global umask.
     const QStringList sidecars{m_path + QStringLiteral("-wal"), m_path + QStringLiteral("-shm")};
     for (const QString& sidecar : sidecars) {
         QFile sidecarFile(sidecar);
@@ -332,7 +332,7 @@ bool Database::runMigration(int version, QString* error) {
     }
 
     if (version == 6) {
-        // As linhas existentes ficam legadas (permissions_version = 0) pelos DEFAULTs.
+        // Existing rows remain legacy (permissions_version = 0) through DEFAULTs.
         QSqlQuery existing(m_database);
         if (!existing.exec(QStringLiteral(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'automations'"))) {
@@ -454,7 +454,7 @@ bool Database::runMigration(int version, QString* error) {
                                       "SET windows = :windows, identity_version = 1 "
                                       "WHERE id = :id"));
         // A single corrupted layout aborts the entire migration 4 and the transaction
-        // reverte tudo: preferimos falhar a descartar linhas parcialmente reescritas.
+        // revert everything: prefer failing over discarding partially rewritten rows.
         // Recovering line by line would require a new decision about partially recovered data.
         for (const LegacyRow& row : rows) {
             const std::optional<QString> rewritten = addLegacySelectors(row.windows, error);

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 17:04+0000\n"
+"POT-Creation-Date: 2026-12-04 18:11+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -159,7 +159,7 @@ msgstr ""
 #: src/qml/dialogs/ContextEditorDialog.qml:58
 #: src/qml/pages/ContextOverviewPage.qml:92 src/qml/pages/LaunchEditor.qml:118
 #: src/qml/pages/OverviewPage.qml:173
-msgid "Icon do context"
+msgid "Context icon"
 msgstr ""
 
 #: src/qml/components/AutomationIdentificationSection.qml:33
@@ -203,7 +203,7 @@ msgid "Each action still needs to declare the permissions it requires."
 msgstr ""
 
 #: src/qml/components/AutomationPreviewSection.qml:14
-msgid "Preview e estado"
+msgid "Preview and state"
 msgstr ""
 
 #: src/qml/components/AutomationPreviewSection.qml:15
@@ -211,7 +211,7 @@ msgid "Preview result and messages from the last action."
 msgstr ""
 
 #: src/qml/components/AutomationSavedSection.qml:14
-msgid "Automations guardadas"
+msgid "Saved automations"
 msgstr ""
 
 #: src/qml/components/AutomationSavedSection.qml:15
@@ -276,7 +276,7 @@ msgid "Action destination"
 msgstr ""
 
 #: src/qml/components/AutomationSequenceSection.qml:73
-msgid "Atraso em milissegundos"
+msgid "Delay in milliseconds"
 msgstr ""
 
 #: src/qml/components/AutomationSequenceSection.qml:82
@@ -321,7 +321,7 @@ msgid "Action condition identifiers"
 msgstr ""
 
 #: src/qml/components/AutomationSequenceSection.qml:143
-msgid "Permissions exigidas"
+msgid "Required permissions"
 msgstr ""
 
 #: src/qml/components/AutomationSequenceSection.qml:157
@@ -357,7 +357,7 @@ msgid "Preview"
 msgstr ""
 
 #: src/qml/components/AutomationSequenceSection.qml:238
-msgid "Run guardada"
+msgid "Run saved"
 msgstr ""
 
 #: src/qml/components/AutomationSequenceSection.qml:239
@@ -470,11 +470,11 @@ msgid "Opens the context actions menu"
 msgstr ""
 
 #: src/qml/components/EmptyState.qml:26
-msgid "A carregar"
+msgid "Loading"
 msgstr ""
 
 #: src/qml/components/EmptyState.qml:36
-msgid "Estado vazio"
+msgid "Empty state"
 msgstr ""
 
 #: src/qml/components/LayoutProfileCard.qml:35
@@ -491,7 +491,7 @@ msgid "Layout profile"
 msgstr ""
 
 #: src/qml/components/LayoutProfileCard.qml:45
-msgid "Legado"
+msgid "Legacy"
 msgstr ""
 
 #: src/qml/components/LayoutProfileCard.qml:48
@@ -499,7 +499,7 @@ msgid "Legacy profile"
 msgstr ""
 
 #: src/qml/components/LayoutProfileCard.qml:52
-msgid "Identidade apenas por nome"
+msgid "Identity by name only"
 msgstr ""
 
 #: src/qml/components/LayoutProfileCard.qml:70
@@ -725,7 +725,7 @@ msgid "Clear search"
 msgstr ""
 
 #: src/qml/components/StatusBadge.qml:20
-msgid "Estado: %1"
+msgid "State: %1"
 msgstr ""
 
 #: src/qml/components/Surface.qml:18
@@ -741,12 +741,12 @@ msgid "Confirm actions"
 msgstr ""
 
 #: src/qml/dialogs/ActivationPreviewDialog.qml:16
-msgid "Preview das actions"
+msgid "Action preview"
 msgstr ""
 
 #: src/qml/dialogs/ActivationPreviewDialog.qml:31
 #: src/qml/pages/LaunchEditor.qml:422
-msgid "erro desconhecido"
+msgid "unknown error"
 msgstr ""
 
 #: src/qml/dialogs/ActivationPreviewDialog.qml:29
@@ -762,7 +762,7 @@ msgstr ""
 #: src/qml/dialogs/ActivationPreviewDialog.qml:55
 #: src/qml/pages/ContextOverviewPage.qml:246
 #: src/qml/pages/LaunchActionsPage.qml:9 src/qml/pages/LaunchEditor.qml:9
-#: src/qml/pages/OverviewPage.qml:81
+#: src/qml/pages/LaunchEditor.qml:148 src/qml/pages/OverviewPage.qml:81
 msgid "Context actions"
 msgstr ""
 
@@ -800,44 +800,44 @@ msgid "Create context"
 msgstr ""
 
 #: src/qml/dialogs/ContextEditorDialog.qml:29
-msgid "Ex.: Desenvolvimento"
+msgid "E.g.: Development"
 msgstr ""
 
 #: src/qml/dialogs/ContextEditorDialog.qml:31
-msgid "Name do context"
+msgid "Context name"
 msgstr ""
 
 #: src/qml/dialogs/ContextEditorDialog.qml:35
-msgid "Description (opcional)"
+msgid "Description (optional)"
 msgstr ""
 
 #: src/qml/dialogs/ContextEditorDialog.qml:42
-msgid "Applications, projectos e tarefas deste context"
+msgid "Apps, projects, and tasks for this context"
 msgstr ""
 
 #: src/qml/dialogs/ContextEditorDialog.qml:44
-msgid "Description do context"
+msgid "Context description"
 msgstr ""
 
 #: src/qml/dialogs/ContextEditorDialog.qml:49
-msgid "Icon (nome do tema, ex.: folder)"
+msgid "Icon (theme name, e.g.: folder)"
 msgstr ""
 
 #: src/qml/dialogs/ContextEditorDialog.qml:56
-msgid "Ex.: applications-games"
+msgid "E.g.: applications-games"
 msgstr ""
 
 #: src/qml/dialogs/ContextEditorDialog.qml:63
-msgid "Color de destaque (#RRGGBB ou #RRGGBBAA)"
+msgid "Accent color (#RRGGBB or #RRGGBBAA)"
 msgstr ""
 
 #: src/qml/dialogs/ContextEditorDialog.qml:70
-msgid "Ex.: #3daee9"
+msgid "E.g.: #3daee9"
 msgstr ""
 
 #: src/qml/dialogs/ContextEditorDialog.qml:72
 #: src/qml/pages/ContextOverviewPage.qml:154
-msgid "Color de destaque do context"
+msgid "Context accent color"
 msgstr ""
 
 #: src/qml/dialogs/ContextEditorDialog.qml:73
@@ -853,7 +853,7 @@ msgid "E.g.: focus, code"
 msgstr ""
 
 #: src/qml/dialogs/ContextEditorDialog.qml:87
-msgid "Tags do context"
+msgid "Context tags"
 msgstr ""
 
 #: src/qml/dialogs/ContextEditorDialog.qml:110
@@ -940,15 +940,15 @@ msgid "Back"
 msgstr ""
 
 #: src/qml/pages/ContextOverviewPage.qml:9
-msgid "Overview do context"
+msgid "Context overview"
 msgstr ""
 
 #: src/qml/pages/ContextOverviewPage.qml:21 src/qml/pages/OverviewPage.qml:21
-msgid "A verificar capacidades..."
+msgid "Checking capabilities..."
 msgstr ""
 
 #: src/qml/pages/ContextOverviewPage.qml:23 src/qml/pages/OverviewPage.qml:23
-msgid "Backend %1 pronto"
+msgid "Backend %1 ready"
 msgstr ""
 
 #: src/qml/pages/ContextOverviewPage.qml:25 src/qml/pages/OverviewPage.qml:25
@@ -984,7 +984,7 @@ msgid "Favorite"
 msgstr ""
 
 #: src/qml/pages/ContextOverviewPage.qml:161
-msgid "Predefinida"
+msgid "Default"
 msgstr ""
 
 #: src/qml/pages/ContextOverviewPage.qml:159
@@ -997,7 +997,7 @@ msgstr ""
 
 #: src/qml/pages/ContextOverviewPage.qml:182 src/qml/pages/OverviewPage.qml:133
 #: src/qml/pages/OverviewPage.qml:206
-msgid "Ver todos"
+msgid "See all"
 msgstr ""
 
 #: src/qml/pages/ContextOverviewPage.qml:192 src/qml/pages/OverviewPage.qml:230
@@ -1005,11 +1005,11 @@ msgid "Compositor status"
 msgstr ""
 
 #: src/qml/pages/ContextOverviewPage.qml:210
-msgid "Compositor detectado: %1"
+msgid "Detected compositor: %1"
 msgstr ""
 
 #: src/qml/pages/ContextOverviewPage.qml:217 src/qml/pages/OverviewPage.qml:254
-msgid "Actualizar"
+msgid "Refresh"
 msgstr ""
 
 #: src/qml/pages/ContextOverviewPage.qml:227
@@ -1017,7 +1017,7 @@ msgid "Configuration"
 msgstr ""
 
 #: src/qml/pages/ContextOverviewPage.qml:228
-msgid "Contagens lidas dos modelos da application."
+msgid "Counts read from the application models."
 msgstr ""
 
 #: src/qml/pages/ContextOverviewPage.qml:233
@@ -1042,7 +1042,7 @@ msgid "Go to contexts"
 msgstr ""
 
 #: src/qml/pages/ContextsPage.qml:10 src/qml/pages/OverviewPage.qml:72
-msgid "Os teus contexts"
+msgid "Your contexts"
 msgstr ""
 
 #: src/qml/pages/ContextsPage.qml:99 src/qml/pages/OverviewPage.qml:42
@@ -1230,10 +1230,6 @@ msgstr ""
 msgid "File or folder"
 msgstr ""
 
-#: src/qml/pages/LaunchEditor.qml:148
-msgid "Context das actions"
-msgstr ""
-
 #: src/qml/pages/LaunchEditor.qml:155
 msgid "Create a context first to define its actions."
 msgstr ""
@@ -1243,7 +1239,7 @@ msgid "Action"
 msgstr ""
 
 #: src/qml/pages/LaunchEditor.qml:178
-msgid "Define o tipo, o destino e os detalhes da action."
+msgid "Define the action type, destination, and details."
 msgstr ""
 
 #: src/qml/pages/LaunchEditor.qml:195
@@ -1315,11 +1311,11 @@ msgid "Configured actions (%1)"
 msgstr ""
 
 #: src/qml/pages/LaunchEditor.qml:327
-msgid "Edita, remove ou reordena as actions do context."
+msgid "Edit, remove, or reorder the context actions."
 msgstr ""
 
 #: src/qml/pages/LaunchEditor.qml:333
-msgid "Ainda not existem actions neste context."
+msgid "There are no actions in this context yet."
 msgstr ""
 
 #: src/qml/pages/LaunchEditor.qml:364
@@ -1339,7 +1335,7 @@ msgid "Draft is valid. Nothing was saved."
 msgstr ""
 
 #: src/qml/pages/LayoutEditor.qml:86
-msgid "Layout guardada."
+msgid "Layout saved."
 msgstr ""
 
 #: src/qml/pages/LayoutEditor.qml:202
@@ -1439,11 +1435,11 @@ msgid "You don't have visible favorites yet"
 msgstr ""
 
 #: src/qml/pages/OverviewPage.qml:195
-msgid "Marca um context como favorito ou activa Archiveds em Contexts."
+msgid "Mark a context as a favorite or enable Archived in Contexts."
 msgstr ""
 
 #: src/qml/pages/OverviewPage.qml:196
-msgid "Ver contexts"
+msgid "See contexts"
 msgstr ""
 
 #: src/qml/pages/OverviewPage.qml:215
@@ -1463,7 +1459,7 @@ msgid "Declarative metadata; no plugin code is executed"
 msgstr ""
 
 #: src/qml/pages/Plugins.qml:13
-msgid "Confiar em %1"
+msgid "Trust %1"
 msgstr ""
 
 #: src/qml/pages/Plugins.qml:28
@@ -1473,8 +1469,8 @@ msgid ""
 "profile and may enable future capabilities."
 msgstr ""
 
-#: src/qml/pages/Plugins.qml:36
-msgid "Capacidades declaradas: %1"
+#: src/qml/pages/Plugins.qml:36 src/qml/pages/Plugins.qml:163
+msgid "Declared capabilities: %1"
 msgstr ""
 
 #: src/qml/pages/Plugins.qml:53
@@ -1500,7 +1496,7 @@ msgid "%1 %2"
 msgstr ""
 
 #: src/qml/pages/Plugins.qml:112
-msgid "Identificador do plugin: %1"
+msgid "Plugin identifier: %1"
 msgstr ""
 
 #: src/qml/pages/Plugins.qml:126
@@ -1512,7 +1508,7 @@ msgid "Source: %1"
 msgstr ""
 
 #: src/qml/pages/Plugins.qml:138
-msgid "Local do manifesto do plugin"
+msgid "Plugin manifest location"
 msgstr ""
 
 #: src/qml/pages/Plugins.qml:144
@@ -1528,15 +1524,11 @@ msgid "Trust: %1"
 msgstr ""
 
 #: src/qml/pages/Plugins.qml:155
-msgid "Desactivado"
+msgid "Disabled"
 msgstr ""
 
 #: src/qml/pages/Plugins.qml:153
 msgid "Activation: %1"
-msgstr ""
-
-#: src/qml/pages/Plugins.qml:163
-msgid "Declared capabilities: %1"
 msgstr ""
 
 #: src/qml/pages/Plugins.qml:170
@@ -1546,7 +1538,7 @@ msgid ""
 msgstr ""
 
 #: src/qml/pages/Plugins.qml:183
-msgid "Confiar..."
+msgid "Trust..."
 msgstr ""
 
 #: src/qml/pages/Plugins.qml:189
@@ -1586,7 +1578,7 @@ msgid "Adjust the theme, density, and how contexts are displayed."
 msgstr ""
 
 #: src/qml/pages/Preferences.qml:34 src/qml/pages/Preferences.qml:44
-msgid "Tema"
+msgid "Theme"
 msgstr ""
 
 #: src/qml/pages/Preferences.qml:45
@@ -1594,7 +1586,7 @@ msgid "Choose the application theme"
 msgstr ""
 
 #: src/qml/pages/Preferences.qml:49 src/qml/pages/Preferences.qml:59
-msgid "Densidade"
+msgid "Density"
 msgstr ""
 
 #: src/qml/pages/Preferences.qml:60
@@ -1637,7 +1629,7 @@ msgid "Shortcut to activate the first context (e.g.: Ctrl+Alt+L)"
 msgstr ""
 
 #: src/qml/pages/Preferences.qml:125
-msgid "Vazio desactiva o atalho"
+msgid "Empty disables the shortcut"
 msgstr ""
 
 #: src/qml/pages/Preferences.qml:129
@@ -1657,7 +1649,7 @@ msgid "The local shortcut works while the application window has focus."
 msgstr ""
 
 #: src/qml/pages/Preferences.qml:158
-msgid "Atalhos globais por context"
+msgid "Global shortcuts per context"
 msgstr ""
 
 #: src/qml/pages/Preferences.qml:168
@@ -1667,7 +1659,7 @@ msgid ""
 msgstr ""
 
 #: src/qml/pages/Preferences.qml:192
-msgid "Vazio desactiva"
+msgid "Empty disables"
 msgstr ""
 
 #: src/qml/pages/Preferences.qml:203
@@ -1687,7 +1679,7 @@ msgid "Clear global shortcut for %1"
 msgstr ""
 
 #: src/qml/pages/Preferences.qml:215
-msgid "Remove o atalho global definido"
+msgid "Remove the defined global shortcut"
 msgstr ""
 
 #: src/qml/pages/Preferences.qml:216

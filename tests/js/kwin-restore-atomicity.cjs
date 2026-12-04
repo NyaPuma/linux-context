@@ -13,7 +13,7 @@ function makeWindow(id, output) {
     return {
         internalId: id,
         deleted: false,
-        caption: "Janela " + id,
+        caption: "Window " + id,
         frameGeometry: {x: 0, y: 0, width: 100, height: 100},
         desktops: [],
         output: output || null,
@@ -85,7 +85,7 @@ function restore(targets) {
 
 function run(context, targets) {
     context.sandbox.handle(restore(targets));
-    assert.equal(context.results.length, 1, "uma resposta por comando");
+    assert.equal(context.results.length, 1, "one response per command");
     return context.results.pop();
 }
 
@@ -98,7 +98,7 @@ const screens = [{name: "eDP-1", serialNumber: "serial-1"}];
     const result = run(context, [target("w-1", 111), target("w-gone", 222)]);
     assert.equal(result.status, "failed");
     assert.deepEqual(result.missingWindows, ["w-gone"]);
-    assert.equal(first.frameGeometry.x, 0, "janela presente not pode ser movida");
+    assert.equal(first.frameGeometry.x, 0, "present window cannot be moved");
     assert.equal(first.screenMoves, 0);
 }
 
@@ -139,7 +139,7 @@ const screens = [{name: "eDP-1", serialNumber: "serial-1"}];
     assert.equal(second.frameGeometry.x, 222);
 }
 
-// 5. Tentativa seguinte (retry do C++): a janela tardia aparece e nada ficou movido antes.
+// 5. Next attempt (C++ retry): the late window appears and nothing was moved before.
 {
     const first = makeWindow("w-1", screens[0]);
     const context = makeContext([first], screens);

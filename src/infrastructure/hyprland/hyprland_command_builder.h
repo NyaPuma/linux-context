@@ -32,7 +32,7 @@ inline bool validAddress(const QString& address) {
     return true;
 }
 
-// Nomes de monitor/workspace: apenas [A-Za-z0-9_.:-], 1..255 caracteres ASCII.
+// Monitor/workspace names: only [A-Za-z0-9_.:-], 1..255 ASCII characters.
 inline bool validName(const QString& name) {
     if (name.isEmpty() || name.size() > kMaxNameLength) {
         return false;

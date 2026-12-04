@@ -65,7 +65,7 @@ void tst_InstanceController::serviceConflictCleansUpObject() {
 
     InstanceController controller(service);
     QVERIFY(!controller.tryAcquire());
-    // O objecto foi registado e tem de ter sido retirado quando o nome foi recusado.
+    // The object was registered and must have been removed when the name was rejected.
     QVERIFY(bus.objectRegisteredAt(QStringLiteral("/linuxcontext/app")) == nullptr);
 
     other.unregisterService(service);
@@ -82,7 +82,7 @@ void tst_InstanceController::failedRaiseWarns() {
                             QUuid::createUuid().toString(QUuid::WithoutBraces);
     QVERIFY(!bus.interface()->isServiceRegistered(service).value());
 
-    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("Raise falhou")));
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("Raise failed")));
     InstanceController controller(service);
     controller.requestRaise();
 }

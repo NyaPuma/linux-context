@@ -87,7 +87,7 @@ void GlobalShortcutManager::setWorkspaceName(const QString& workspaceId, const Q
 bool GlobalShortcutManager::setShortcut(const QString& workspaceId, const QString& sequence) {
     QAction* action = m_actions.value(workspaceId, nullptr);
     if (action == nullptr) {
-        setError(QStringLiteral("Contexto unknown."));
+        setError(QStringLiteral("Unknown context."));
         return false;
     }
 
@@ -159,7 +159,7 @@ bool GlobalShortcutManager::setShortcut(const QString& workspaceId, const QStrin
 bool GlobalShortcutManager::clearShortcut(const QString& workspaceId) {
     QAction* action = m_actions.value(workspaceId, nullptr);
     if (action == nullptr) {
-        setError(QStringLiteral("Contexto unknown."));
+        setError(QStringLiteral("Unknown context."));
         return false;
     }
 
@@ -254,10 +254,10 @@ void GlobalShortcutManager::refreshShortcuts() {
         Q_EMIT contextsChanged();
     }
     // The daemon is the source of truth: we keep the mirrored value and do not erase the entry. We also do not
-    // limpamos m_errorMessage — pode pertencer a um setShortcut em curso.
+    // clear m_errorMessage — it may belong to an in-progress setShortcut.
     if (duplicate) {
         setError(QStringLiteral("Saved shortcuts conflict with another workspace; values from "
-                                "KGlobalAccel espelhados."));
+                                "KGlobalAccel mirrored."));
     }
 }
 

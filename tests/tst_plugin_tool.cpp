@@ -69,7 +69,7 @@ void PluginToolTest::validateAcceptsValidManifest() {
     QTemporaryDir directory;
     QVERIFY(directory.isValid());
     const QByteArray data = R"({
-  "id": "org.exemplo.relatorio",
+  "id": "org.example.report",
   "name": "Report",
   "version": "0.1.0",
   "author": "Ana Example",
@@ -121,7 +121,7 @@ void PluginToolTest::validateRejectsOversizedManifest() {
                     &exitCode));
     QCOMPARE(exitCode, 1);
     QVERIFY(output.isEmpty());
-    QVERIFY(errors.contains(QByteArrayLiteral("demasiado grande")));
+    QVERIFY(errors.contains(QByteArrayLiteral("too large")));
 }
 
 void PluginToolTest::templateOutputIsParseable() {
@@ -129,8 +129,8 @@ void PluginToolTest::templateOutputIsParseable() {
     QByteArray output;
     QByteArray errors;
     int exitCode = -1;
-    QVERIFY(runTool({QStringLiteral("--template"), QStringLiteral("org.exemplo.exemplo"),
-                     QStringLiteral("Exemplo")},
+    QVERIFY(runTool({QStringLiteral("--template"), QStringLiteral("org.example.sample"),
+                     QStringLiteral("Example")},
                     &output, &errors, &exitCode));
     QCOMPARE(exitCode, 0);
     QVERIFY2(errors.isEmpty(), errors.constData());
@@ -138,8 +138,8 @@ void PluginToolTest::templateOutputIsParseable() {
     QString error;
     const std::optional<PluginManifest> manifest = PluginManifest::parse(output, &error);
     QVERIFY2(manifest.has_value(), qPrintable(error));
-    QCOMPARE(manifest->id, QStringLiteral("org.exemplo.exemplo"));
-    QCOMPARE(manifest->name, QStringLiteral("Exemplo"));
+    QCOMPARE(manifest->id, QStringLiteral("org.example.sample"));
+    QCOMPARE(manifest->name, QStringLiteral("Example"));
     QCOMPARE(manifest->version, QStringLiteral("0.1.0"));
     QCOMPARE(manifest->license, QStringLiteral("MIT"));
     QCOMPARE(manifest->author, QStringLiteral("autor.teste"));
@@ -152,7 +152,7 @@ void PluginToolTest::templateRejectsInvalidId() {
     QByteArray errors;
     int exitCode = -1;
     QVERIFY(runTool(
-        {QStringLiteral("--template"), QStringLiteral("sem-dominio"), QStringLiteral("Exemplo")},
+        {QStringLiteral("--template"), QStringLiteral("no-domain"), QStringLiteral("Example")},
         &output, &errors, &exitCode));
     QCOMPARE(exitCode, 1);
     QVERIFY(output.isEmpty());
@@ -166,7 +166,7 @@ void PluginToolTest::missingArgumentsFail() {
     QVERIFY(runTool({QStringLiteral("--template")}, &output, &errors, &exitCode));
     QCOMPARE(exitCode, 1);
     QVERIFY(output.isEmpty());
-    QVERIFY(errors.contains(QByteArrayLiteral("Uso: plugin_tool")));
+    QVERIFY(errors.contains(QByteArrayLiteral("Usage: plugin_tool")));
 }
 
 QTEST_GUILESS_MAIN(PluginToolTest)

@@ -70,7 +70,7 @@ ColumnLayout {
                         value: delayMs
                         onValueModified: root.editor.actionModel.setProperty(index, "delayMs", value)
                         activeFocusOnTab: true
-                        Accessible.name: i18n("Atraso em milissegundos")
+                        Accessible.name: i18n("Delay in milliseconds")
                     }
                 }
 
@@ -140,7 +140,7 @@ ColumnLayout {
                     columnSpacing: AppTheme.tightSpacing
 
                     Controls.Label {
-                        text: i18n("Permissions exigidas")
+                        text: i18n("Required permissions")
                         Accessible.name: text
                     }
 
@@ -235,7 +235,7 @@ ColumnLayout {
 
         Controls.Button {
             Layout.fillWidth: root.compactLayout
-            text: root.editor.savedId.length > 0 ? i18n("Run guardada")
+            text: root.editor.savedId.length > 0 ? i18n("Run saved")
                                                  : i18n("Run sequence")
             icon.name: "system-run"
             enabled: root.editor.hasUsableContext && !automationEngine.running

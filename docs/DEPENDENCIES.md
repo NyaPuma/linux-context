@@ -11,7 +11,7 @@ Command run for each package (locale fixed to English field names):
 LC_ALL=C pacman -Qi <package>
 ```
 
-`LC_ALL=C` is needed on this machine: without it, localized pacman shows `Nome`, `Versão`, and `Licenças` in Portuguese. Only the `Name`, `Version`, and `Licenses` lines were copied below. All 16 listed packages were installed; **none** needed to be marked `unverified`. The real Qt version is the `qt6-base` package version (6.12.1-1.1); `qtpaths6` is not available in this environment, so `qtpaths6 --query QT_VERSION` produced no result.
+`LC_ALL=C` is needed on this machine: without it, localized pacman shows `Nome`, `Version`, and `Licenses` in Portuguese. Only the `Name`, `Version`, and `Licenses` lines were copied below. All 16 listed packages were installed; **none** needed to be marked `unverified`. The real Qt version is the `qt6-base` package version (6.12.1-1.1); `qtpaths6` is not available in this environment, so `qtpaths6 --query QT_VERSION` produced no result.
 
 ## Installed dependencies and declared licenses
 

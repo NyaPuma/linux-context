@@ -19,7 +19,7 @@ int validate(const QString& path, QTextStream& out, QTextStream& err) {
     }
     // Same limit as discovery: do not read files the application would reject.
     if (file.size() > PluginManifest::maxManifestBytes) {
-        err << QStringLiteral("plugin_tool: manifesto demasiado grande '%1' (limite: %2 bytes)\n")
+        err << QStringLiteral("plugin_tool: manifest too large '%1' (limit: %2 bytes)\n")
                    .arg(path)
                    .arg(PluginManifest::maxManifestBytes);
         return 1;
@@ -30,7 +30,7 @@ int validate(const QString& path, QTextStream& out, QTextStream& err) {
         err << QStringLiteral("plugin_tool: invalid manifest '%1': %2\n").arg(path, error);
         err << QStringLiteral(
             "Tip: see docs/PLUGIN_DEVELOPMENT.md for required fields, apiVersion 1 and "
-            "capacidades reconhecidas.\n");
+            "recognized capabilities.\n");
         return 1;
     }
     out << QStringLiteral("plugin_tool: valid manifest: %1 (%2)\n").arg(path, manifest->id);
@@ -51,7 +51,7 @@ int makeTemplate(const QString& id, const QString& name, QTextStream& out, QText
                   QJsonArray{QJsonValue(QStringLiteral("workspace.read"))});
     const QByteArray json = QJsonDocument(object).toJson(QJsonDocument::Indented);
 
-    // Usa o mesmo analisador da descoberta: nunca emitir um template que a app rejeita.
+    // Use the same parser as discovery: never emit a template the app rejects.
     QString error;
     if (!PluginManifest::parse(json, &error)) {
         err << QStringLiteral("plugin_tool: could not generate template: %1\n").arg(error);
@@ -74,7 +74,7 @@ int main(int argc, char** argv) {
     if (args.size() == 4 && args.at(1) == QLatin1String("--template")) {
         return makeTemplate(args.at(2), args.at(3), out, err);
     }
-    err << QStringLiteral("Uso: plugin_tool --validate <manifesto.json>\n")
-        << QStringLiteral("     plugin_tool --template <id> <nome>\n");
+    err << QStringLiteral("Usage: plugin_tool --validate <manifest.json>\n")
+        << QStringLiteral("     plugin_tool --template <id> <name>\n");
     return 1;
 }

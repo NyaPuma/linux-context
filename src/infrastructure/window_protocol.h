@@ -67,7 +67,7 @@ struct Result final {
 [[nodiscard]] WindowTarget targetFromRule(const WindowRule& rule);
 
 // Test/protocol helper: in production the KWin script resolves the output (resolveScreen
-// em main.js); o backend C++ apenas transporta outputName/outputSerial.
+// in main.js); the C++ backend only transports outputName/outputSerial.
 // Returns -1 when the named/serialised output does not exist (no silent fallback).
 [[nodiscard]] int resolveOutputIndex(const QList<WindowInfo>& outputs, const WindowTarget& target);
 
