@@ -1,5 +1,5 @@
-Fase 7 — QA final, 2026-11-28, worktree phase7-portability (HEAD 2876ab4)
-Comandos executados nesta sessão; saídas reais redirecionadas. Ferramentas: LLVM/Clang 23.1.5, CMake 4.5.1, Qt 6.12.1.
+Phase 7 — final QA, 2026-11-28, worktree phase7-portability (HEAD 2876ab4)
+Commands executed in this session; real outputs redirected. Tools: LLVM/Clang 23.1.5, CMake 4.5.1, Qt 6.12.1.
 
 $ cmake --preset dev
  * Qt6QmlCompilerPlusPrivateTools (required version >= 6.12.1)
@@ -134,14 +134,14 @@ po/linux-context.pot:8: aviso: o campo de cabeçalho "Language" ainda tem o valo
 $ node --check src/infrastructure/kwin/script/contents/code/main.js
 exit=0
 
-compile DB filtrada: /tmp/opencode/p7qa/compile-db/compile_commands.json (127 entradas, -mno-direct-extern-access removido em 127)
-clang-tidy -p <db> --quiet --warnings-as-errors= $(find src -name "*.cpp" | sort)  [26 ficheiros]
-  exit=0; 282 linhas warning; 0 erros
-clazy-standalone -p <db> $(find src -name "*.cpp" | sort)  [26 ficheiros]
-  exit=0; 426 linhas warning; 0 erros
+compile DB filtered: /tmp/opencode/p7qa/compile-db/compile_commands.json (127 entries, -mno-direct-extern-access removed in 127)
+clang-tidy -p <db> --quiet --warnings-as-errors= $(find src -name "*.cpp" | sort)  [26 files]
+  exit=0; 282 warning lines; 0 errors
+clazy-standalone -p <db> $(find src -name "*.cpp" | sort)  [26 files]
+  exit=0; 426 warning lines; 0 errors
 
-Fontes IPC confirmadas nesta sessão (webfetch/curl):
+IPC sources confirmed in this session (webfetch/curl):
   https://i3wm.org/docs/ipc.html (HTTP 200; framing, GET_TREE/OUTPUTS/WORKSPACES/VERSION/RUN_COMMAND)
   https://raw.githubusercontent.com/hyprwm/Hyprland/main/hyprctl/src/main.cpp
   https://raw.githubusercontent.com/hyprwm/Hyprland/main/docs/hyprctl.1.rst
-Nenhuma sessão Sway/Hyprland/GNOME real foi executada; servidores IPC falsos em QtTest são unit-tested.
+No real Sway/Hyprland/GNOME session was run; fake IPC servers in QtTest are unit-tested.

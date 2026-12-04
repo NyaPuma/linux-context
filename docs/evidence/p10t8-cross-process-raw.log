@@ -1,4 +1,4 @@
-[STEP] conflito inter-processos real (F35)
+[STEP] real inter-process conflict (F35)
 HOLDER_PID=46450
 
 [FILE] /tmp/opencode/p10t8b/logs/conflict-holder.log

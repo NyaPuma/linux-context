@@ -1,9 +1,9 @@
-# Transcrição literal das saídas AT-SPI observadas na Task 9 (sessão KWin isolada p10t9)
+# Literal transcript of AT-SPI outputs observed in Task 9 (isolated KWin session p10t9)
 
-NOTA DE PROVENIÊNCIA: as chamadas `kwin-mcp` abaixo foram executadas na sessão, mas a saída
-não foi redireccionada para ficheiro nesse momento. Este ficheiro é uma **transcrição literal**
-das saídas observadas, não um log gerado por redirecção. A captura
-`docs/screenshots/p10t9-a11y-editor-populated.png` é artefacto independente.
+PROVENANCE NOTE: the `kwin-mcp` calls below were executed in the session, but their output
+was not redirected to a file at that moment. This file is a **literal transcript**
+of the observed outputs, not a log produced by redirection. The screenshot
+`docs/screenshots/p10t9-a11y-editor-populated.png` is an independent artifact.
 
 [session_connect]
 Connected to live KWin session. D-Bus: unix:path=/tmp/dbus-fMBXdWTCif,guid=475004edb77ad084ca81e1f86b0c7e88, Wayland: /tmp/opencode/p10t9/a11y/runtime/p10t9-a11y-kwin
@@ -14,23 +14,23 @@ Accessibility: switched on for this connection (org.a11y.Status.IsEnabled); sess
 ATSPI_PID=50337
 SpiRegistry daemon is running with well-known name - org.a11y.atspi.Registry
 
-[launch_app #3 — depois de kill do processo anterior e reposição da base SQLite]
+[launch_app #3 — after killing the previous process and restoring the SQLite database]
 App launched: .../build/dev/bin/linux-context (PID=50604)
 
-[find_ui_elements query="Remover perfil", antes da alteração QML — app PID 50349]
+[find_ui_elements query="Remover perfil", before the QML change — app PID 50349]
 {"role":"button","name":"Remover perfil","description":"","states":["enabled","focusable","sensitive","showing","visible"],"depth":8,"rect":{"x":782,"y":741,"width":126,"height":34},"unavailable":null,"actions":["Press","Set Focus"],"text":"","value":null,"value_max":null}
 
-[find_ui_elements query="Remover regra do utilizador", antes da alteração QML]
+[find_ui_elements query="Remover regra do utilizador", before the QML change]
 {"role":"button","name":"Remover regra do utilizador","description":"","states":["enabled","focusable","sensitive"],"depth":8,"rect":{"x":484,"y":992,"width":208,"height":34},"unavailable":null,"actions":["Press","Set Focus"],"text":"","value":null,"value_max":null}
 
-[find_ui_elements query="Remover perfil", depois da alteração QML e rebuild — app PID 50604]
+[find_ui_elements query="Remover perfil", after the QML change and rebuild — app PID 50604]
 {"role":"button","name":"Remover perfil","description":"Remove este perfil e recarrega a lista de perfis.","states":["enabled","focusable","sensitive","showing","visible"],"depth":8,"rect":{"x":782,"y":741,"width":126,"height":34},"unavailable":null,"actions":["Press","Set Focus"],"text":"","value":null,"value_max":null}
 
-[find_ui_elements query="Remover regra do utilizador", depois da alteração QML]
+[find_ui_elements query="Remover regra do utilizador", after the QML change]
 {"role":"button","name":"Remover regra do utilizador","description":"Remove esta regra do utilizador e recarrega a lista de regras.","states":["enabled","focusable","sensitive"],"depth":8,"rect":{"x":484,"y":992,"width":208,"height":34},"unavailable":null,"actions":["Press","Set Focus"],"text":"","value":null,"value_max":null}
 
-[invoke_ui_action "Set Focus" em "Nome do perfil", depois 36 × keyboard_key("Tab"),
- find_ui_elements(states=["focused"]) após cada passo — nomes observados]
+[invoke_ui_action "Set Focus" on "Nome do perfil", then 36 × keyboard_key("Tab"),
+ find_ui_elements(states=["focused"]) after each step — observed names]
 Tab1: text:Nome da saída do perfil
 Tab2: text:Serial da saída do perfil
 Tab3: spin button:Largura da saída / text:Largura da saída
@@ -68,39 +68,39 @@ Tab34: button:Validar
 Tab35: button:Guardar
 Tab36: text:Pesquisar contextos (página inicial)
 
-[find_ui_elements query="Restaurar este perfil", depois de "Adicionar perfil"]
+[find_ui_elements query="Restaurar este perfil", after "Adicionar perfil"]
 {"role":"button","name":"Restaurar este perfil","description":"","states":["enabled","focusable","sensitive","showing","visible"],"depth":8,"rect":{"x":618,"y":741,"width":160,"height":34},...}
 {"role":"button","name":"Restaurar este perfil","description":"","states":[],"depth":8,"rect":{"x":618,"y":1058,"width":160,"height":34},"unavailable":null,"actions":["Press"],...}
-  -> o segundo (draft) tem states vazios: desactivado.
+  -> the second (draft) has empty states: disabled.
 
 [invoke_ui_action "Press" em "Remover perfil"] -> Invoked AT-SPI action: Press on [button] "Remover perfil" in Linux Context
 [find_ui_elements query="Remover perfil"] -> elements: []
 [find_ui_elements query="Perfis"] -> [label] "Perfis (0)", [label] "Ainda não existem perfis. Captura as janelas ou adiciona um perfil."
 [find_ui_elements(states=["focused"])] -> [panel] "" / [panel] "Editor de disposição" / [panel] ""  (sem botão com nome)
-  -> nenhum diálogo apareceu.
+  -> no dialog appeared.
 
 [invoke_ui_action "Press" em "Remover regra do utilizador"] -> Invoked AT-SPI action: Press on [button] "Remover regra do utilizador" in Linux Context
 [find_ui_elements query="Regras do utilizador"] -> [label] "Regras do utilizador (0)"
-[find_ui_elements(states=["focused"])] -> painéis sem nome; mesma ausência de reposição de foco.
+[find_ui_elements(states=["focused"])] -> unnamed panels; same lack of focus restoration.
 
-[mouse_click no botão "Remover" do primeiro workspace]
+[mouse_click on the "Remover" button of the first workspace]
 [find_ui_elements query="Remover contexto"]
 - [dialog] "Remover contexto" states=["enabled","focused","modal","sensitive","showing","visible"] rect=(100,54 520x163)
 - [heading] "Remover contexto" states=["enabled","sensitive","showing","visible"]
 [find_ui_elements query="Cancelar"] -> [button] "Cancelar" states=["enabled","focusable","sensitive","showing","visible"] actions=["Press","Set Focus"]
-[find_ui_elements query="Remover"] inclui [button] "Remover" states=["enabled","focusable","sensitive","showing","visible"] actions=["Press","Set Focus"] (dentro do diálogo)
+[find_ui_elements query="Remover"] includes [button] "Remover" states=["enabled","focusable","sensitive","showing","visible"] actions=["Press","Set Focus"] (inside the dialog)
 [label] "Vais remover o contexto 'Contexto Tema' e todas as suas acções, disposições e automatizações. Esta operação não pode ser anulada."
 
-[keyboard_key("Tab") × 3 no diálogo, find_ui_elements(states=["focused"])]
+[keyboard_key("Tab") × 3 in the dialog, find_ui_elements(states=["focused"])]
 Tab1: [button] "Close"
 Tab2: [button] "Cancelar"
 Tab3: [button] "Remover"
 
 [invoke_ui_action "Press" em "Cancelar"] -> Invoked AT-SPI action: Press on [button] "Cancelar" in Linux Context
 [find_ui_elements query="Remover contexto"] -> elements: []
-[find_ui_elements query="Contexto Tema"] -> [panel] "Contexto Contexto Tema" (ainda presente)
+[find_ui_elements query="Contexto Tema"] -> [panel] "Contexto Contexto Tema" (still present)
 [find_ui_elements(states=["focused"])] -> ... [button] "Remover" states=["enabled","focusable","focused","sensitive","showing","visible"]
-  -> foco devolvido ao botão que abriu o diálogo.
+  -> focus returned to the button that opened the dialog.
 
-[limitação da sessão live — tentativas anteriores]
+[live session limitation — earlier attempts]
 find_ui_elements / accessibility_tree -> "AT-SPI2 worker exited (status -6). Retried once but still failed — the AT-SPI2 bus may be unstable."

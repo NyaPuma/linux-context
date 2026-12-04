@@ -1,5 +1,5 @@
-# Fase 8 — QA final (2026-11-28, branch phase8-release)
-# Saídas reais capturadas em /tmp/opencode/phase8qa/ durante a verificação.
+# Phase 8 — final QA (2026-11-28, branch phase8-release)
+# Real outputs captured in /tmp/opencode/phase8qa/ during verification.
 
 ## dev: cmake --preset dev && cmake --build --preset dev -j 4 && ctest --preset dev --output-on-failure
 1/21 Test  #1: appstreamtest ....................   Passed    0.02 sec
@@ -56,15 +56,15 @@ clang-format --dry-run --Werror tests/tst_schema_migrations.cpp -> exit 0
 git clang-format --diff HEAD -> no modified files to format (exit 0)
 git diff --check -> exit 0
 
-## clang-tidy (compile DB filtrada, 126 entradas, 26 ficheiros src/**/*.cpp)
-# execução por ficheiro em 4 grupos paralelos; 4 ficheiros interrompidos por sinal repetidos
-# isoladamente; agregação em /tmp/opencode/phase8qa/clang-tidy-final-summary.log
+## clang-tidy (filtered compile DB, 126 entries, 26 files src/**/*.cpp)
+# per-file execution in 4 parallel groups; 4 files interrupted by signal were rerun
+# individually; aggregation in /tmp/opencode/phase8qa/clang-tidy-final-summary.log
 files=26
 exit codes: {0: 26}
 warning lines=283
 diagnostic error lines=0
 
-## clazy-standalone (compile DB filtrada, 126 entradas, 26 ficheiros src/**/*.cpp)
+## clazy-standalone (filtered compile DB, 126 entries, 26 files src/**/*.cpp)
 clazy exit=0
 warning lines=418
 error lines=0
@@ -72,7 +72,7 @@ error lines=0
 ## qmllint: /usr/lib/qt6/bin/qmllint -E src/qml/*.qml
 exit 0; Error lines: 0; Warning lines: 774
 
-## validadores
+## validators
 appstreamcli validate --no-net org.linuxcontext.LinuxContext.metainfo.xml -> ✔ Validação bem sucedida: redundante: 1 (exit 0)
 desktop-file-validate org.linuxcontext.LinuxContext.desktop -> exit 0, sem saída
 msgfmt --check --check-header -o /dev/null po/linux-context.pot -> exit 0, 4 avisos de cabeçalho
