@@ -125,6 +125,9 @@ class WindowStartupTrackerTest final : public QObject {
     void destroyedTrackerIgnoresWindowEvents();
     void progressIsMonotonic();
     void allOrNothingWhenSelectorMissing();
+    void resourceClassFallbackMatchesLateWindowWithoutDesktopFileName();
+    void resourceClassFallbackAmbiguityRemainsFailClosed();
+    void desktopFileNameConflictDoesNotResolveSelector();
 };
 
 void WindowStartupTrackerTest::immediateExistingWindowFinishes() {
@@ -341,6 +344,91 @@ void WindowStartupTrackerTest::allOrNothingWhenSelectorMissing() {
     QCOMPARE(observer.matches.at(0).confidence, MatchConfidence::High);
     QCOMPARE(observer.matches.at(1).confidence, MatchConfidence::None);
     QVERIFY(!observer.matches.at(1).reason.isEmpty());
+}
+
+void WindowStartupTrackerTest::resourceClassFallbackMatchesLateWindowWithoutDesktopFileName() {
+    FakeBackend backend;
+    WindowStartupTracker tracker(&backend);
+    Observer observer(&tracker);
+
+    WindowSelector selector;
+    selector.resourceClass = QStringLiteral("org.gnome.Calculator");
+    selector.windowRole = QStringLiteral("main-window");
+    selector.resourceName = QStringLiteral("gnome-calculator");
+    tracker.start({selector}, 1000);
+    backend.deliverList({});
+    QCOMPARE(observer.finishCount, 0);
+
+    WindowInfo late;
+    late.id = QStringLiteral("w-late");
+    late.resourceClass = QStringLiteral("org.gnome.Calculator");
+    late.windowRole = QStringLiteral("main-window");
+    late.resourceName = QStringLiteral("gnome-calculator");
+    late.title = QStringLiteral("Calculator");
+    backend.emitAdded(late);
+
+    QCOMPARE(observer.finishCount, 1);
+    QVERIFY(observer.success);
+    QCOMPARE(observer.matches.size(), 1);
+    QCOMPARE(observer.matches.first().confidence, MatchConfidence::High);
+    QCOMPARE(observer.matches.first().matchedWindowId, QStringLiteral("w-late"));
+}
+
+void WindowStartupTrackerTest::resourceClassFallbackAmbiguityRemainsFailClosed() {
+    FakeBackend backend;
+    WindowStartupTracker tracker(&backend);
+    Observer observer(&tracker);
+
+    WindowSelector selector;
+    selector.resourceClass = QStringLiteral("org.gnome.Calculator");
+    selector.windowRole = QStringLiteral("main-window");
+    selector.resourceName = QStringLiteral("gnome-calculator");
+
+    WindowInfo w1;
+    w1.id = QStringLiteral("w1");
+    w1.resourceClass = QStringLiteral("org.gnome.Calculator");
+    w1.windowRole = QStringLiteral("main-window");
+    w1.resourceName = QStringLiteral("gnome-calculator");
+    WindowInfo w2;
+    w2.id = QStringLiteral("w2");
+    w2.resourceClass = QStringLiteral("org.gnome.Calculator");
+    w2.windowRole = QStringLiteral("main-window");
+    w2.resourceName = QStringLiteral("gnome-calculator");
+
+    tracker.start({selector}, 30);
+    backend.deliverList({w1, w2});
+
+    QTRY_VERIFY_WITH_TIMEOUT(observer.finishCount == 1, 1000);
+    QVERIFY(!observer.success);
+    QCOMPARE(observer.matches.size(), 1);
+    QCOMPARE(observer.matches.first().reason, QStringLiteral("ambiguous"));
+}
+
+void WindowStartupTrackerTest::desktopFileNameConflictDoesNotResolveSelector() {
+    FakeBackend backend;
+    WindowStartupTracker tracker(&backend);
+    Observer observer(&tracker);
+
+    WindowSelector selector;
+    selector.desktopFileName = QStringLiteral("org.kde.kate");
+    selector.resourceClass = QStringLiteral("shared-class");
+    selector.windowRole = QStringLiteral("mainwindow");
+    selector.resourceName = QStringLiteral("shared-class");
+    tracker.start({selector}, 30);
+
+    WindowInfo conflicting;
+    conflicting.id = QStringLiteral("w1");
+    conflicting.desktopFileName = QStringLiteral("org.gnome.gedit");
+    conflicting.resourceClass = QStringLiteral("shared-class");
+    conflicting.windowRole = QStringLiteral("mainwindow");
+    conflicting.resourceName = QStringLiteral("shared-class");
+    backend.deliverList({conflicting});
+
+    QTRY_VERIFY_WITH_TIMEOUT(observer.finishCount == 1, 1000);
+    QVERIFY(!observer.success);
+    QCOMPARE(observer.matches.size(), 1);
+    QVERIFY(observer.matches.first().confidence != MatchConfidence::High);
+    QVERIFY(observer.matches.first().confidence != MatchConfidence::Exact);
 }
 
 QTEST_GUILESS_MAIN(WindowStartupTrackerTest)

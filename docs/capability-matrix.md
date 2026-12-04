@@ -309,6 +309,12 @@ daemon is the virtual KWin itself and persistence/conflict/confirmation were exe
 Plasma with a physical screen. The `kglobalacceld` name does not exist as a standalone binary on
 this machine.
 
+- Phase 17 (ADR-0017): `resourceClass` fallback when `desktopFileName` is missing/unusable,
+  with a known `desktopFileName` conflict blocking fallback and `UserMatchRule` promotion.
+  No SQLite migration or JSON/export schema bump (fields already persisted). `unit-tested` in
+  matcher, `ActivationService`, and `WindowStartupTracker`; real GTK/XWayland validation without
+  `desktopFileName` in KWin Wayland remains `unverified`.
+
 The installed `kwin-mcp` MCP does not expose `output_count` in `session_start` (the parameter is
 ignored); the two screens were obtained with `kwin_wayland --virtual --output-count 2` and connected
 via `session_connect` (using the socket's absolute path when it is not under `/run/user/1000/`).

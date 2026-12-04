@@ -143,13 +143,18 @@ constexpr Capability kKnownCapabilities[] = {
         leaf = selector.desktopFileName;
     }
     if (leaf.isEmpty()) {
+        leaf = selector.resourceClass;
+    }
+    if (leaf.isEmpty()) {
         leaf = selector.legacyWindowId;
     }
     if (leaf.isEmpty()) {
         leaf = QString::number(index);
     }
-    if (!selector.desktopFileName.isEmpty() && selector.desktopFileName != leaf) {
-        return QStringLiteral("%1 (%2)").arg(selector.desktopFileName, leaf);
+    const QString appIdentity =
+        !selector.desktopFileName.isEmpty() ? selector.desktopFileName : selector.resourceClass;
+    if (!appIdentity.isEmpty() && appIdentity != leaf) {
+        return QStringLiteral("%1 (%2)").arg(appIdentity, leaf);
     }
     return leaf;
 }
@@ -372,9 +377,11 @@ selectCompatibleProfile(const QList<LayoutProfile>& profiles, const QList<Displa
         const WindowSelector& selector = layout.windows.at(match.ruleIndex).selector;
         const QString label = selectorLabel(selector, match.ruleIndex);
         if (match.reason == QStringLiteral("missing-application")) {
-            unresolved.append(
-                QStringLiteral("Application not found: %1")
-                    .arg(selector.desktopFileName.isEmpty() ? label : selector.desktopFileName));
+            const QString appIdentity =
+                !selector.desktopFileName.isEmpty()
+                    ? selector.desktopFileName
+                    : (!selector.resourceClass.isEmpty() ? selector.resourceClass : label);
+            unresolved.append(QStringLiteral("Application not found: %1").arg(appIdentity));
         } else if (match.reason == QStringLiteral("ambiguous")) {
             unresolved.append(QStringLiteral("Ambiguous match: %1").arg(label));
         } else {

@@ -80,14 +80,43 @@ constexpr int kWorkBudget = 1000000;
     return id.isEmpty() ? QStringLiteral("user-rule") : QStringLiteral("user-rule:%1").arg(id);
 }
 
+[[nodiscard]] bool hasUsableDesktopFileName(const QString& desktopFileName) {
+    return !desktopFileName.isEmpty();
+}
+
+[[nodiscard]] bool desktopFileNamesConflict(const WindowSelector& selector,
+                                            const WindowInfo& window) {
+    return hasUsableDesktopFileName(selector.desktopFileName) &&
+           hasUsableDesktopFileName(window.desktopFileName) &&
+           selector.desktopFileName != window.desktopFileName;
+}
+
+[[nodiscard]] bool sameAppIdentity(const WindowSelector& selector, const WindowInfo& window) {
+    if (equalNonEmpty(selector.desktopFileName, window.desktopFileName)) {
+        return true;
+    }
+    if (desktopFileNamesConflict(selector, window)) {
+        return false;
+    }
+    return equalNonEmpty(selector.resourceClass, window.resourceClass);
+}
+
+[[nodiscard]] bool usesClassFallbackIdentity(const WindowSelector& selector,
+                                             const WindowInfo& window) {
+    return sameAppIdentity(selector, window) &&
+           !equalNonEmpty(selector.desktopFileName, window.desktopFileName);
+}
+
 [[nodiscard]] Scoring score(const WindowSelector& selector, const WindowInfo& window,
-                            int ordinalInGroup) {
+                            int ordinalByDesktopFile, int ordinalByResourceClass) {
     if (equalNonEmpty(selector.legacyWindowId, window.id)) {
         return {MatchConfidence::Exact, QStringLiteral("legacy-window-id")};
     }
 
     const QString liveTitle = normalizeTitle(window.title);
-    const bool sameApp = equalNonEmpty(selector.desktopFileName, window.desktopFileName);
+    const bool sameApp = sameAppIdentity(selector, window);
+    const int ordinalInGroup =
+        usesClassFallbackIdentity(selector, window) ? ordinalByResourceClass : ordinalByDesktopFile;
 
     if (sameApp && equalNonEmpty(selector.windowRole, window.windowRole) &&
         (equalNonEmpty(selector.resourceClass, window.resourceClass) ||
@@ -200,16 +229,25 @@ QList<WindowMatch> match(const QList<WindowSelector>& selectors, const QList<Win
     }
 
     // Ordinal is the position inside the per-app group of the live stacking order.
-    QList<int> ordinals(windows.size(), -1);
-    QHash<QString, int> nextOrdinal;
+    QList<int> ordinalsByDesktopFile(windows.size(), -1);
+    QList<int> ordinalsByResourceClass(windows.size(), -1);
+    QHash<QString, int> nextDesktopOrdinal;
+    QHash<QString, int> nextResourceOrdinal;
     for (int i = 0; i < windows.size(); ++i) {
         if (!eligible(windows.at(i))) {
             continue;
         }
-        const QString app = windows.at(i).desktopFileName;
-        const int ordinal = nextOrdinal.value(app, 0);
-        ordinals.replace(i, ordinal);
-        nextOrdinal.insert(app, ordinal + 1);
+        const WindowInfo& window = windows.at(i);
+        if (hasUsableDesktopFileName(window.desktopFileName)) {
+            const int ordinal = nextDesktopOrdinal.value(window.desktopFileName, 0);
+            ordinalsByDesktopFile.replace(i, ordinal);
+            nextDesktopOrdinal.insert(window.desktopFileName, ordinal + 1);
+        }
+        if (!window.resourceClass.isEmpty()) {
+            const int ordinal = nextResourceOrdinal.value(window.resourceClass, 0);
+            ordinalsByResourceClass.replace(i, ordinal);
+            nextResourceOrdinal.insert(window.resourceClass, ordinal + 1);
+        }
     }
 
     QList<QList<Candidate>> candidatesByRule;
@@ -223,6 +261,9 @@ QList<WindowMatch> match(const QList<WindowSelector>& selectors, const QList<Win
         if (userRule != nullptr) {
             for (int i = 0; i < windows.size(); ++i) {
                 if (!eligible(windows.at(i)) || !userRuleMatches(*userRule, windows.at(i))) {
+                    continue;
+                }
+                if (!sameAppIdentity(selector, windows.at(i))) {
                     continue;
                 }
                 if (ruleWindow >= 0) {
@@ -239,10 +280,11 @@ QList<WindowMatch> match(const QList<WindowSelector>& selectors, const QList<Win
             if (!eligible(windows.at(i))) {
                 continue;
             }
-            if (equalNonEmpty(selector.desktopFileName, windows.at(i).desktopFileName)) {
+            if (sameAppIdentity(selector, windows.at(i))) {
                 appPresent = true;
             }
-            const Scoring scoring = score(selector, windows.at(i), ordinals.at(i));
+            const Scoring scoring = score(selector, windows.at(i), ordinalsByDesktopFile.at(i),
+                                          ordinalsByResourceClass.at(i));
             if (scoring.confidence != MatchConfidence::None) {
                 candidates.append({i, scoring.confidence, scoring.reason});
             }
@@ -471,7 +513,10 @@ QList<WindowMatch> match(const QList<WindowSelector>& selectors, const QList<Win
                 weakCandidates.append(candidate);
             }
         }
-        if (!appPresentByRule.at(ruleIndex) && !selectors.at(ruleIndex).desktopFileName.isEmpty()) {
+        const WindowSelector& selector = selectors.at(ruleIndex);
+        if (!appPresentByRule.at(ruleIndex) &&
+            (hasUsableDesktopFileName(selector.desktopFileName) ||
+             !selector.resourceClass.isEmpty())) {
             result.reason = QStringLiteral("missing-application");
             continue;
         }

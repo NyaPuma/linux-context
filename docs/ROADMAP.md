@@ -175,3 +175,14 @@ Final QA: dev **21/21** (15.34 s) and release **21/21** (15.15 s), `git clang-fo
 - [x] Multi-output profile restore in virtual KWin: capture with windows on different outputs, close/reopen with new IDs/PIDs, restore by automatic selection and by ID, before/after geometry and `outputName`; output-order swap resolved by name (Task 6).
 - [x] Negatives in virtual KWin: missing and ambiguous selector with explicit failure and all-or-nothing; missing output, incompatible resolution, and incompatible scale fail closed (Task 6).
 - [x] Suspected multi-output profile-identity defect assessed: observed in the save (`Virtual-0`), but **not** blocking restore — v2 commands use each rule's own identity. No code change or new test, per design decision 5.
+
+## Phase 17 — Alternative window identity (2026-12-03 / 2026-12-04)
+
+- [x] Fallback by `resourceClass` when `desktopFileName` is missing/unusable, without creating a parallel matcher: central app identity reused by `score()`, `appPresentByRule`, and ordinals (ADR-0017).
+- [x] A known `desktopFileName` conflict blocks fallback and promotion; `High` only in Case A (`sameApp + windowRole + resourceClass/resourceName`) and Case B (`sameApp + normalizedTitle` exact), with global 1-to-1 fail-closed assignment (ADR-0006/0007).
+- [x] Phase 17.1 defect fixed: `UserMatchRule` cannot bypass a `desktopFileName` conflict between selector and window; `sameAppIdentity` is applied before rule-based promotion.
+- [x] Unit/integration coverage: matcher (fallback in both directions, conflict, class alone, ambiguity, user rules), `ActivationService` (restore with alternative identity and blocked by rule conflict), `WindowStartupTracker` (late event without `desktopFileName`, ambiguity, conflict).
+- [x] Persistence/compatibility: no SQLite migration or JSON/export schema bump; `WindowSelector` fields were already persisted. The KWin script already exposes `desktopFileName/resourceClass/resourceName/windowRole`.
+- [ ] Real KWin Wayland validation with a GTK/XWayland window without a usable `desktopFileName`: `unverified` (no suitable window was identified/automated in this session without installing apps).
+
+**Evidence:** `unit-tested` and `simulated backend` in Qt/C++ tests; `actual compositor verification` for this specific case was not obtained; real GTK/XWayland recovery without `desktopFileName` remains `unverified`.
