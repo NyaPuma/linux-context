@@ -364,7 +364,7 @@ QString AutomationEngine::repeat(const QString& runId) {
         automation.consentGiven &&
         automation.consentRevisionAtGrant == static_cast<qint64>(automation.consentRevision);
     if (needsConsent(kind) && !consent) {
-        const QString message = QStringLiteral("Gatilho requer consentimento actualizado.");
+        const QString message = QStringLiteral("Trigger requires updated consent.");
         setSaveError(message);
         return refuseRun(automation, sourceAutomationId, message);
     }

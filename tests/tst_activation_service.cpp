@@ -2181,7 +2181,7 @@ void ActivationServiceTest::captureFailsWhenWindowCannotBeAssociatedToInventoryM
 
     QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("Failed to capture windows")),
              qPrintable(fixture.service.layoutStatus()));
-    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("persistido")),
+    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("persisted")),
              qPrintable(fixture.service.layoutStatus()));
     QVERIFY(!fixture.repository.windowLayout(fixture.workspaceId, &error).has_value());
     QVERIFY2(error.isEmpty(), qPrintable(error));
@@ -2219,7 +2219,7 @@ void ActivationServiceTest::captureFailsWhenNoNormalWindowsAndPersistsNothing() 
     QVERIFY2(
         fixture.service.layoutStatus().contains(QStringLiteral("no normal window observed")),
         qPrintable(fixture.service.layoutStatus()));
-    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("persistido")),
+    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("persisted")),
              qPrintable(fixture.service.layoutStatus()));
     QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("Failed to capture windows")),
              qPrintable(fixture.service.layoutStatus()));
@@ -2270,7 +2270,7 @@ void ActivationServiceTest::captureFailsWhenInventoryChangesAndPersistsNothing()
     QVERIFY2(
         fixture.service.layoutStatus().contains(QStringLiteral("display inventory")),
         qPrintable(fixture.service.layoutStatus()));
-    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("persistido")),
+    QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("persisted")),
              qPrintable(fixture.service.layoutStatus()));
 
     const auto storedLayout = fixture.repository.windowLayout(fixture.workspaceId, &error);

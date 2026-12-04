@@ -30,7 +30,7 @@ ColumnLayout {
 
         Controls.Label {
             Layout.fillWidth: true
-            text: root.editor.workspaceName().length > 0 ? root.editor.workspaceName() : i18n("Context seleccionado")
+            text: root.editor.workspaceName().length > 0 ? root.editor.workspaceName() : i18n("Selected context")
             font.weight: Font.DemiBold
             wrapMode: Text.WordWrap
             Accessible.name: text

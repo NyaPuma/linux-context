@@ -48,7 +48,7 @@ Kirigami.Page {
         AppHeader {
             Layout.fillWidth: true
             title: root.title
-            subtitle: i18n("Identidade, estado e configuration do context seleccionado")
+            subtitle: i18n("Identity, status, and settings for the selected context")
 
             Controls.ToolButton {
                 text: i18n("Back")
@@ -275,7 +275,7 @@ Kirigami.Page {
                     Layout.fillWidth: true
                     Layout.topMargin: AppTheme.spacing
                     visible: root.workspaceId.length === 0
-                    title: i18n("None context seleccionado")
+                    title: i18n("No context selected")
                     message: i18n("Select a context from the list to see its details.")
                     actionText: i18n("Ir para contexts")
                     onActionTriggered: root.openContexts()
