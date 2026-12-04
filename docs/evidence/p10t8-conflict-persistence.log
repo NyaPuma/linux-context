@@ -1,9 +1,9 @@
 
-[STEP] ambiente
+[STEP] environment
 DBUS=unix:path=/tmp/dbus-bbJnD4F5ns,guid=d40a850814ebb02fd73af4716b0c77af UID=1000
 KWIN_1_PID=46676
 
-[STEP] conflito no limite do produto: processo externo detém F35
+[STEP] conflict at the product boundary: external process holds F35
 HOLDER_PID=46728
 
 [FILE] /tmp/opencode/p10t8c/logs/holder.log
@@ -15,20 +15,20 @@ setShortcut=false readback= error=Essa sequência está ocupada por outra aplica
 MANAGER pid=46740 component=Linux Context mode=read id=ws-p10t8-conflict seq=
 readback= error=
 
-[STEP] duplicado entre workspaces e sequência livre (F33/F29)
+[STEP] duplicate across workspaces and free sequence (F33/F29)
 MANAGER pid=46745 component=Linux Context mode=dup id=ws-p10t8-a seq=Ctrl+Alt+Shift+F33
 first=true duplicate=false secondReadback= error=Essa sequência já está atribuída a outro contexto.
 freeSequenceOnSecond=true secondReadback=Ctrl+Alt+Shift+F29 error=
 
-[STEP] registo para persistência (F30)
+[STEP] registration for persistence (F30)
 MANAGER pid=46750 component=Linux Context mode=set id=ws-p10t8-persist seq=Ctrl+Alt+Shift+F30
 setShortcut=true readback=Ctrl+Alt+Shift+F30 error=
 o "/component/Linux_Context"
 
-[STEP] reinício do daemon com o mesmo config
+[STEP] daemon restart with the same config
 
 [FILE] /tmp/opencode/p10t8c/config/kglobalshortcutsrc
-[boilerplate omitido: idêntico a docs/evidence/p10t8-kglobalshortcutsrc-final.txt]
+[boilerplate omitted: identical to docs/evidence/p10t8-kglobalshortcutsrc-final.txt]
 
 [Linux Context]
 _k_friendly_name=Linux Context
@@ -37,7 +37,7 @@ linux-context-workspace-ws-p10t8-b=Ctrl+Alt+Shift+F29,none,ws-p10t8-b
 linux-context-workspace-ws-p10t8-conflict=none,none,ws-p10t8-conflict
 linux-context-workspace-ws-p10t8-persist=Ctrl+Alt+Shift+F30,none,ws-p10t8-persist
 
-[boilerplate omitido: idêntico a docs/evidence/p10t8-kglobalshortcutsrc-final.txt]
+[boilerplate omitted: identical to docs/evidence/p10t8-kglobalshortcutsrc-final.txt]
 
 [kwin][$InverseAction]
 Cycle Overview=Cycle Overview Opposite
@@ -79,13 +79,13 @@ o "/component/Linux_Context"
 as 4 "linux-context-workspace-ws-p10t8-a" "linux-context-workspace-ws-p10t8-b" "linux-context-workspace-ws-p10t8-conflict" "linux-context-workspace-ws-p10t8-persist"
 a(ssssssaiai) 4 "linux-context-workspace-ws-p10t8-a" "ws-p10t8-a" "Linux Context" "Linux Context" "default" "Default Context" 1 251658320 0 "linux-context-workspace-ws-p10t8-b" "ws-p10t8-b" "Linux Context" "Linux Context" "default" "Default Context" 1 251658316 0 "linux-context-workspace-ws-p10t8-conflict" "ws-p10t8-conflict" "Linux Context" "Linux Context" "default" "Default Context" 0 0 "linux-context-workspace-ws-p10t8-persist" "ws-p10t8-persist" "Linux Context" "Linux Context" "default" "Default Context" 1 251658317 0
 
-[STEP] limpeza da sonda persistente e encerramento
+[STEP] cleanup of the persistent probe and shutdown
 MANAGER pid=46819 component=Linux Context mode=remove id=ws-p10t8-persist seq=
 before=Ctrl+Alt+Shift+F30
 afterSyncEmpty= ids=
 
 [FILE] /tmp/opencode/p10t8c/config/kglobalshortcutsrc
-[boilerplate omitido: idêntico a docs/evidence/p10t8-kglobalshortcutsrc-final.txt]
+[boilerplate omitted: identical to docs/evidence/p10t8-kglobalshortcutsrc-final.txt]
 
 [Linux Context]
 _k_friendly_name=Linux Context
@@ -93,7 +93,7 @@ linux-context-workspace-ws-p10t8-a=Ctrl+Alt+Shift+F33,none,ws-p10t8-a
 linux-context-workspace-ws-p10t8-b=Ctrl+Alt+Shift+F29,none,ws-p10t8-b
 linux-context-workspace-ws-p10t8-conflict=none,none,ws-p10t8-conflict
 
-[boilerplate omitido: idêntico a docs/evidence/p10t8-kglobalshortcutsrc-final.txt]
+[boilerplate omitted: identical to docs/evidence/p10t8-kglobalshortcutsrc-final.txt]
 
 [kwin][$InverseAction]
 Cycle Overview=Cycle Overview Opposite

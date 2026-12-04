@@ -1,4 +1,4 @@
-# Fase 6 final QA — saídas reais (2026-11-28)
+# Phase 6 final QA — real outputs (2026-11-28)
 
 ## ctest dev
 18/19 Test #18: global-shortcuts .................   Passed    0.10 sec
@@ -53,4 +53,4 @@ EXIT = 0
 
 ## runtime smoke
 timeout -s TERM 8s env XDG_DATA_HOME=... XDG_CONFIG_HOME=... build/dev/bin/linux-context
-exit=124 (timeout), stdout/stderr vazios
+exit=124 (timeout), stdout/stderr empty

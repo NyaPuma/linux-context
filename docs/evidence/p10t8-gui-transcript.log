@@ -1,11 +1,11 @@
-# Transcrição literal das saídas observadas na sessão GUI Task 8 (p10t8gui)
+# Literal transcript of outputs observed in the GUI Task 8 session (p10t8gui)
 
-NOTA DE PROVENIÊNCIA: as ferramentas MCP e os comandos `busctl`/`pgrep` abaixo foram executados
-durante a sessão, mas a sua saída não foi redireccionada para ficheiro nesse momento. Este ficheiro
-é uma **transcrição literal** dessas saídas, não um log gerado por redirecção. As capturas de ecrã
-cometidas (`p10t8-*.png`) são artefactos independentes. Não há antes/depois de AT-SPI fora desta
-transcrição; por isso as afirmações GUI são descritas como "transcrição + capturas", não como log
-bruto gerado automaticamente.
+PROVENANCE NOTE: the MCP tools and the `busctl`/`pgrep` commands below were executed
+during the session, but their output was not redirected to a file at that moment. This file
+is a **literal transcript** of those outputs, not a log produced by redirection. The committed
+screenshots (`p10t8-*.png`) are independent artifacts. There is no before/after AT-SPI outside this
+transcript; therefore the GUI claims are described as "transcript + screenshots", not as an
+automatically generated raw log.
 
 [session_connect]
 Connected to live KWin session. D-Bus: unix:path=/tmp/dbus-BDq5mNQplb,guid=c74ce0ab8dc1251205c08a786b0c77e8, Wayland: /tmp/opencode/p10t8gui/runtime/p10t8gui-kwin
@@ -36,7 +36,7 @@ confirmBeforeActivate=true
 App launched: /home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/build/dev/bin/linux-context (PID=47165)
 App log: /tmp/kwin-mcp-screenshots-ph86sw4b/app_linux-context_2.log
 
-[shell: at-spi2-registryd no barramento isolado]
+[shell: at-spi2-registryd on the isolated bus]
 ATSPI_PID=47246
 SpiRegistry daemon is running with well-known name - org.a11y.atspi.Registry
 
@@ -138,10 +138,10 @@ PID=47436 XDG_CONFIG_HOME=/tmp/opencode/p10t8gui/config
 Invoked AT-SPI action: Press on [button] "Fechar" in Linux Context
 
 [shell: kill -TERM 47314 47436 47246 46921]
-47314 AINDA VIVO     <- processo já zumbi (Z<s) quando verificado a seguir
-47436 terminado
-47246 terminado
-46921 terminado
+47314 STILL ALIVE     <- process was already a zombie (Z<s) when checked next
+47436 terminated
+47246 terminated
+46921 terminated
 
 [session_stop]
 Disconnected from live session.
