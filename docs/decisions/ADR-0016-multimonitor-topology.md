@@ -1,26 +1,26 @@
-# ADR-0016: Topologia multi-monitor completa para perfis de disposição
+# ADR-0016 — Full multi-monitor topology for layout profiles
 
-- **Estado:** aceite
-- **Data:** 2026-12-03
-- **Fase:** 16
+- **Status:** accepted
+- **Date:** 2026-12-03
+- **Phase:** 16
 
-## Contexto
+## Context
 
-Os perfis de disposição representavam um único ecrã (campos escalares legados). A Fase 16 precisava de representar topologias multi-monitor completas, com compatibilidade estrita e restauro seguro, sem promover Sway/Hyprland.
+Layout profiles represented a single screen (legacy scalar fields). Phase 16 needed to represent full multi-monitor topologies, with strict compatibility and safe restore, without promoting Sway/Hyprland.
 
-## Decisão
+## Decision
 
-- **Contrato de domínio:** `DisplaySnapshot` e `LayoutProfile.displays` são a fonte de verdade para novos perfis. Campos escalares legados mantêm-se para leitura/migração.
-- **Protocolo KWin:** bump atómico para `org.linuxcontext.kwin.v3` (versão 3). `listDisplays` inclui `x`, `y`, `hasLogicalOrigin`. Versões anteriores rejeitadas sem degrade silencioso.
-- **Persistência:** migração SQLite 8 adiciona `layout_profiles.displays TEXT NOT NULL DEFAULT '[]'` e converte linhas legadas na mesma transacção, sem inventar serial/origem (`hasLogicalOrigin=false`, origem 0,0).
-- **Serialização:** `schemaVersion` 5; import aceita 1–5 e rejeita 6+. `displays` usa chaves canónicas exactas; validação fail-closed.
-- **Compatibilidade:** topologia exacta (saída extra incompatível), matching 1-para-1, serial guardado autoritário sem fallback por nome quando há serial; resolução/escala por monitor; razões accionáveis. Inventário/topologia ambígua/incompleta => incompatível.
-- **Captura:** inventário A/B consistente, todos os monitores activos incluídos, persistência transaccional layout+perfil; falha => nada persistido.
-- **Restauro:** zero movimentos antes de validação completa. Delta `actualOrigin - savedOrigin` só quando origem conhecida em ambos os lados; perfis legados sem origem mantêm coordenadas absolutas. Selecção automática segura (1 compatível; múltiplos só default único; ambíguo/nenhum não escolhe).
-- **A1:** Sway/Hyprland permanecem sem capacidades anunciadas em produção.
+- **Domain contract:** `DisplaySnapshot` and `LayoutProfile.displays` are the source of truth for new profiles. Legacy scalar fields are kept for reading/migration.
+- **KWin protocol:** atomic bump to `org.linuxcontext.kwin.v3` (version 3). `listDisplays` includes `x`, `y`, `hasLogicalOrigin`. Older versions are rejected with no silent downgrade.
+- **Persistence:** SQLite migration 8 adds `layout_profiles.displays TEXT NOT NULL DEFAULT '[]'` and converts legacy rows in the same transaction, without inventing serial/origin (`hasLogicalOrigin=false`, origin 0,0).
+- **Serialization:** `schemaVersion` 5; import accepts 1–5 and rejects 6+. `displays` uses exact canonical keys; validation is fail-closed.
+- **Compatibility:** exact topology (an extra output is incompatible), 1-to-1 matching, saved serial is authoritative with no name fallback when a serial exists; per-monitor resolution/scale; actionable reasons. Ambiguous/incomplete inventory/topology => incompatible.
+- **Capture:** consistent A/B inventory, all active monitors included, transactional layout+profile persistence; failure => nothing persisted.
+- **Restore:** zero movements before full validation. Delta `actualOrigin - savedOrigin` only when the origin is known on both sides; legacy profiles with no origin keep absolute coordinates. Safe automatic selection (1 compatible; multiple only when there is a single default; ambiguous/none does not pick one).
+- **A1:** Sway/Hyprland remain with no capabilities advertised in production.
 
-## Consequências
+## Consequences
 
-- Topologia multi-monitor passa a ser representada e validada de forma explícita (`unit-tested`).
-- Validação física com 2+ monitores/escala mista/`outputSerial` real permanece `unverified` até evidência em hardware real.
-- Contratos KWin/schema/DB mudam de forma versionada e fail-closed.
+- Multi-monitor topology is now represented and validated explicitly (`unit-tested`).
+- Physical validation with 2+ monitors/mixed scale/real `outputSerial` remains `unverified` until there is evidence on real hardware.
+- KWin/schema/DB contracts change in a versioned, fail-closed way.

@@ -1,14 +1,14 @@
-# ADR-0003 — Armazenamento local e privacidade
+# ADR-0003 — Local storage and privacy
 
-- Estado: aceite
-- Data: 2026-11-26
+- Status: accepted
+- Date: 2026-11-26
 
-## Decisão
+## Decision
 
-Guardar contextos numa base SQLite na localização de dados do utilizador. Não introduzir sincronização remota nem telemetria obrigatória.
+Store contexts in a SQLite database in the user's data location. Do not add remote sync or mandatory telemetry.
 
-## Consequências
+## Consequences
 
-- A aplicação funciona offline.
-- Backups e partilha são implementados através de exportação/importação explícita.
-- Migrações e compatibilidade do formato exportado passam a ser responsabilidades do projecto.
+- The app works offline.
+- Backups and sharing are handled through explicit export/import.
+- Migrations and compatibility of the exported format become project responsibilities.

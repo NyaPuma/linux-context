@@ -1,114 +1,46 @@
-# ADR-0011 — Portabilidade investigatória: Sway/i3, Hyprland e GNOME
+# ADR-0011 — Investigative portability: Sway/i3, Hyprland, and GNOME
 
-- Estado: aceite para investigação; **não** é uma decisão de suporte a outros compositores
-- Data: 2026-11-28
-- Relacionado: ADR-0004, ADR-0005, ADR-0007, `docs/superpowers/specs/2026-11-27-portability-design.md`,
+- Status: accepted for investigation; **not** a decision to support other compositors
+- Date: 2026-11-28
+- Related: ADR-0004, ADR-0005, ADR-0007, `docs/superpowers/specs/2026-11-27-portability-design.md`,
   `docs/PLATFORM_SUPPORT.md`, `docs/capability-matrix.md`, `docs/TESTING.md`
 
-## Contexto
+## Context
 
-A Fase 7 pediu adaptadores independentes do KWin sem reivindicar suporte. Nesta máquina só existe
-Plasma Wayland: não há `sway`, `hyprland`, `gnome-shell`, `weston` ou Xvfb, e a política do projecto
-proíbe instalar compositores, usar `sudo` ou iniciar VMs. Portar capacidades por analogia com o KWin
-permitiria mover janelas sem prova de que a API existe ou é segura. A Fase 7 herdou ainda dois
-achados da revisão do backend Sway, um do Hyprland e a ausência de QA estático na Task 3.
+Phase 7 asked for adapters independent from KWin without claiming support. This machine only has Plasma Wayland: there is no `sway`, `hyprland`, `gnome-shell`, `weston`, or Xvfb, and project policy forbids installing compositors, using `sudo`, or starting VMs. Porting capabilities by analogy with KWin would allow moving windows without proof that the API exists or is safe. Phase 7 also inherited two findings from the Sway backend review, one from Hyprland, and missing static QA in Task 3.
 
-## Decisão
+## Decision
 
-1. **Adaptadores de investigação, não de produção.** `SwayBackend`, `HyprlandBackend` e
-   `GnomeBackend` implementam `WindowManagerBackend`, mas não há fábrica nem selecção em `main.cpp`.
-   Sway e Hyprland são compilados nos respectivos alvos de teste; GNOME é ligado ao alvo
-   `desktop-environment`. `CompositorBackends::capabilities()` continua a devolver conjunto vazio
-   para todos os não-Plasma (`unprovenCompositorsHaveNoCapabilities`). Nenhuma janela é movida e
-   nenhuma capacidade nova é anunciada à interface.
-2. **Sway/i3 IPC — fonte confirmada nesta sessão:** <https://i3wm.org/docs/ipc.html> (HTTP 200,
-   consultado em 2026-11-28). Socket Unix em `$SWAYSOCK` (caminho obrigatoriamente absoluto e sem
-   `..`); framing `i3-ipc` + uint32 length + uint32 type, inteiros em ordem nativa (little-endian
-   em x86_64), uma resposta por pedido. `GET_VERSION=7` valida a versão (`major`/`minor`/`patch`
-   inteiros finitos em 0..1000); `GET_TREE=4` fornece `id`, `type`, `rect`,
-   `window_properties` (`class`, `instance`, `title`, `window_role`) e o output via nós
-   `output`/workspace; `GET_OUTPUTS=3` e `GET_WORKSPACES=1` fornecem ecrãs e `desktopCount`.
-   `RUN_COMMAND=0` **não é enviado**: `captureLayout()`/`restoreLayout()` devolvem `Unsupported`.
-3. **Hyprland IPC — fontes confirmadas nesta sessão:** `hyprctl/src/main.cpp` e
-   `docs/hyprctl.1.rst` do repositório oficial
-   <https://github.com/hyprwm/Hyprland> (acessados em
-   <https://raw.githubusercontent.com/hyprwm/Hyprland/main/hyprctl/src/main.cpp> e
-   <https://raw.githubusercontent.com/hyprwm/Hyprland/main/docs/hyprctl.1.rst>, 2026-11-28).
-   Socket `AF_UNIX`/`SOCK_STREAM` em `$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket.sock`
-   (com fallback `/run/user/<uid>/hypr`); um comando por ligação, enviado como texto cru com prefixo
-   de opções (`j/version`, `j/clients`, `j/monitors`, `j/workspaces`), resposta lida até `EOF` e
-   erro quando começa por `error:`. Os dados vêm de `version`/`clients`/`monitors`/`workspaces`
-   com `-j`. A sintaxe actual de `dispatch` usa expressões Lua (ex.: `hl.dsp.window.close()`),
-   pelo que não se assume compatibilidade com versões antigas e **nenhum** `dispatch` é enviado.
-4. **GNOME explicitamente `Unsupported`.** `GnomeBackend` tem `backendId() == gnome-unsupported`,
-   capacidades vazias e `backendVersion()` vazio (herdado). `initialize()`, listagens, captura e
-   restauro devolvem `Unsupported` de forma síncrona com uma mensagem que explica que não existe
-   API documentada de janelas sem extensão do Shell e que não foi feita POC. Não há `QtDBus`,
-   registo ou chamada D-Bus, nem extensão inventada.
-5. **IDs apenas de sessão.** `container.id` (Sway) e `address` (Hyprland) são convertidos para
-   string estável e usados só no `WindowInfo` da sessão; nunca são chaves persistidas.
-   `resourceClass`/`resourceName` vêm de `class`/`instance` no Sway; o Hyprland não expõe
-   `instance`, pelo que `resourceName = resourceClass` — uma escolha explícita, não uma
-   identidade descoberta. `desktopFileName` e `serialNumber` ficam vazios quando o IPC não os
-   fornece; `title`, `desktop` e `outputName` vêm dos campos documentados acima.
-6. **Validação fail-closed nas fronteiras IPC.** Caminho de socket validado, payload limitado
-   (4 MiB), contagem de nós/itens limitada, timeouts e cancelamento, JSON e tipos obrigatórios
-   verificados. Três limitações conhecidas ficam registadas, não escondidas:
-   - Sway: `boundedInt()` trunca componentes fraccionários (`static_cast<int>`) em geometria/num
-     de workspace; IDs ausentes, não-numéricos, com mais de 4096 caracteres ou fora de
-     `[0, 2^53-1]` são recusados em bloco (`parseWindows()` devolve vazio com erro —
-     **tudo-ou-nada**, sem janela parcial). Outputs e workspaces seguem o mesmo contrato do
-     Hyprland: JSON inválido, tipo não-array, array acima de 2000 itens, elemento não-objecto
-     ou nome de output ilegível propagam `Failed` em `listDisplays()`.
-   - Hyprland: a contagem de workspaces é `bool` com `error`; JSON inválido, tipo não-array,
-     array acima do limite ou elemento não-objecto falham e propagam `Failed`.
-   - Ciclo de vida: o chamador mantém o adaptador vivo enquanto houver pedido/callback pendente.
-     Erro, timeout ou fecho de ligação chamam `failAll()`, que cancela a fila e notifica cada
-     callback com falha antes de qualquer destruição; a destruição do QObject não invoca
-     callbacks pendentes e os callbacks não devem usar o adaptador depois dela.
-7. **Quatro graus de evidência, sem alteração de significado** (ADR-0007): `unit-tested`,
-   `simulated backend`, `actual compositor verification`, `unverified`. Os testes com
-   `QLocalServer` falso são **`unit-tested`**: provam o framing e o mapeamento implementados,
-   **não** são evidência de Sway, Hyprland ou GNOME reais. Nenhuma sessão real destes compositores
-   correu nesta máquina; todas as linhas não-KWin da matriz são `unverified` quanto ao compositor.
-   A ausência de D-Bus no GNOME é garantida pelo código e pelo teste de callbacks síncronos;
-   **não** foi observada com um barramento espião.
-8. **Próximos passos de POC (fora desta fase, sem iniciar a Fase 8):**
-   > **Superseded by ADR-0012:** a preparação da Fase 8 fechou; a publicação continua bloqueada e
-   > nenhuma POC de Sway/Hyprland/GNOME foi executada.
-   - Sway: abrir sessão Sway real, confirmar `window_properties`/outputs e a estabilidade de IDs;
-     só depois propor um conjunto restrito de `RUN_COMMAND` em sessão isolada.
-   - Hyprland: abrir sessão real, comparar o esquema actual de `clients`/`monitors`/`workspaces`
-     com os campos mapeados e validar a sintaxe Lua de `dispatch` antes de qualquer escrita.
-   - GNOME: decidir e documentar uma extensão do Shell com API documentada e consentimento
-     explícito; repetir a POC em sessão GNOME real.
-   - Só com POC real por compositor se pode atualizar a matriz global e considerar a Fase 8.
+1. **Investigation adapters, not production adapters.** `SwayBackend`, `HyprlandBackend`, and `GnomeBackend` implement `WindowManagerBackend`, but there is no factory and no selection in `main.cpp`. Sway and Hyprland are compiled into their respective test targets; GNOME is linked into the `desktop-environment` target. `CompositorBackends::capabilities()` still returns an empty set for all non-Plasma compositors (`unprovenCompositorsHaveNoCapabilities`). No window is moved and no new capability is advertised to the UI.
+2. **Sway/i3 IPC — source confirmed in this session:** <https://i3wm.org/docs/ipc.html> (HTTP 200, checked on 2026-11-28). Unix socket at `$SWAYSOCK` (path must be absolute and must not contain `..`); `i3-ipc` framing + uint32 length + uint32 type, integers in native order (little-endian on x86_64), one reply per request. `GET_VERSION=7` validates the version (`major`/`minor`/`patch` finite integers in 0..1000); `GET_TREE=4` provides `id`, `type`, `rect`, `window_properties` (`class`, `instance`, `title`, `window_role`) and the output through `output`/workspace nodes; `GET_OUTPUTS=3` and `GET_WORKSPACES=1` provide screens and `desktopCount`. `RUN_COMMAND=0` is **not sent**: `captureLayout()`/`restoreLayout()` return `Unsupported`.
+3. **Hyprland IPC — sources confirmed in this session:** `hyprctl/src/main.cpp` and `docs/hyprctl.1.rst` from the official repository <https://github.com/hyprwm/Hyprland> (accessed at <https://raw.githubusercontent.com/hyprwm/Hyprland/main/hyprctl/src/main.cpp> and <https://raw.githubusercontent.com/hyprwm/Hyprland/main/docs/hyprctl.1.rst>, 2026-11-28). `AF_UNIX`/`SOCK_STREAM` socket at `$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket.sock` (with `/run/user/<uid>/hypr` fallback); one command per connection, sent as raw text with an options prefix (`j/version`, `j/clients`, `j/monitors`, `j/workspaces`), response read until `EOF`, and an error when it starts with `error:`. Data comes from `version`/`clients`/`monitors`/`workspaces` with `-j`. The current `dispatch` syntax uses Lua expressions (for example `hl.dsp.window.close()`), so compatibility with older versions is not assumed and **no** `dispatch` is sent.
+4. **GNOME explicitly `Unsupported`.** `GnomeBackend` has `backendId() == gnome-unsupported`, empty capabilities, and an empty `backendVersion()` (inherited). `initialize()`, listings, capture, and restore return `Unsupported` synchronously with a message explaining that there is no documented window API without a Shell extension and that no POC was done. There is no `QtDBus`, no registration, no D-Bus call, and no invented extension.
+5. **Session-only IDs.** `container.id` (Sway) and `address` (Hyprland) are converted to a stable string and used only in the session's `WindowInfo`; they are never persisted as keys. `resourceClass`/`resourceName` come from `class`/`instance` on Sway; Hyprland does not expose `instance`, so `resourceName = resourceClass` — an explicit choice, not a discovered identity. `desktopFileName` and `serialNumber` stay empty when the IPC does not provide them; `title`, `desktop`, and `outputName` come from the documented fields above.
+6. **Fail-closed validation at IPC boundaries.** Socket path validated, payload limited (4 MiB), node/item count limited, timeouts and cancellation, JSON and required types checked. Three known limitations are recorded, not hidden:
+   - Sway: `boundedInt()` truncates fractional components (`static_cast<int>`) in geometry/workspace number; missing, non-numeric, over-4096-char, or out-of-`[0, 2^53-1]` IDs are rejected as a whole (`parseWindows()` returns empty with an error — **all-or-nothing**, no partial window). Outputs and workspaces follow the same contract as Hyprland: invalid JSON, non-array type, array over 2000 items, non-object element, or unreadable output name propagate `Failed` in `listDisplays()`.
+   - Hyprland: workspace count is `bool` with `error`; invalid JSON, non-array type, over-limit array, or non-object element fail and propagate `Failed`.
+   - Lifecycle: the caller keeps the adapter alive while a request/callback is pending. Error, timeout, or connection close calls `failAll()`, which cancels the queue and notifies each callback with a failure before any destruction; QObject destruction does not invoke pending callbacks and callbacks must not use the adapter after that.
+7. **Four evidence levels, same meaning as before** (ADR-0007): `unit-tested`, `simulated backend`, `actual compositor verification`, `unverified`. Tests with a fake `QLocalServer` are **`unit-tested`**: they prove the framing and mapping we implemented, **not** evidence of real Sway, Hyprland, or GNOME. No real session for these compositors ran on this machine; all non-KWin matrix rows are `unverified` for the compositor. The absence of D-Bus in GNOME is guaranteed by code and by the synchronous-callback test; it was **not** observed with a bus spy.
+8. **Next POC steps (outside this phase, without starting Phase 8):**
+   > **Superseded by ADR-0012:** Phase 8 preparation closed; release is still blocked and no Sway/Hyprland/GNOME POC was run.
+   - Sway: open a real Sway session, confirm `window_properties`/outputs and ID stability; only then propose a restricted set of `RUN_COMMAND` in an isolated session.
+   - Hyprland: open a real session, compare the current `clients`/`monitors`/`workspaces` schema with the mapped fields, and validate the Lua `dispatch` syntax before any write.
+   - GNOME: decide on and document a Shell extension with a documented API and explicit consent; repeat the POC in a real GNOME session.
+   - Only with a real POC per compositor can we update the global matrix and consider Phase 8.
 
-## Alternativas consideradas
+## Alternatives considered
 
-- Portar as capacidades de movimento por analogia com o KWin: rejeitado — mover janelas sem POC é
-  inseguro e Wayland não tem API universal.
-- Registar os adaptadores na fábrica e anunciar capacidades: rejeitado — faria passar testes
-  contratuais como suporte de compositor.
-- Não escrever código até existir sessão real: rejeitado — deixaria a investigação sem contrato
-  testável; aceita-se apenas investigação com evidência explícita.
+- Port move capabilities by analogy with KWin: rejected — moving windows without a POC is unsafe and Wayland has no universal API.
+- Register the adapters in the factory and advertise capabilities: rejected — it would make contract tests look like compositor support.
+- Write no code until a real session exists: rejected — it would leave the investigation without a testable contract; investigation is accepted only with explicit evidence.
 
-## Consequências
+## Consequences
 
-- O núcleo, o KWin validado e a interface não mudam; nenhuma dependência nova é introduzida.
-  `linux-context` não compila nem liga os adaptadores de investigação e não usa Qt Network;
-  `Qt6::Network` é ligado explicitamente apenas nos alvos de teste (`find_package` no topo
-  disponibiliza o alvo; outras bibliotecas Qt/KF6 podem trazê-lo transitivamente).
-- A Task 3 não executou `clang-tidy` nem build release; ambos foram executados na QA final da
-  Task 4 e os resultados estão em `docs/TESTING.md` e `docs/evidence/phase7-final-qa.log`.
-- Os adaptadores continuam `unverified` na matriz até POC real; a Fase 8 (lançamento) não deve
-  começar antes dessas provas.
-  > **Superseded by ADR-0012:** preparação da Fase 8 concluída; publicação/tag continuam bloqueados
-  > e os adaptadores não-KWin permanecem `unverified`.
+- The core, the validated KWin backend, and the UI do not change; no new dependency is introduced. `linux-context` does not compile or link the investigation adapters and does not use Qt Network; `Qt6::Network` is linked explicitly only in the test targets (`find_package` at the top makes the target available; other Qt/KF6 libraries may bring it in transitively).
+- Task 3 did not run `clang-tidy` or a release build; both were run in the final QA for Task 4 and the results are in `docs/TESTING.md` and `docs/evidence/phase7-final-qa.log`.
+- The adapters remain `unverified` in the matrix until a real POC; Phase 8 (release) must not start before those proofs.
+  > **Superseded by ADR-0012:** Phase 8 preparation completed; publish/tag are still blocked and non-KWin adapters remain `unverified`.
 
-## Verificação
+## Verification
 
-`ctest --preset dev` e `ctest --preset release`: **21/21** alvos (inclui `sway-backend` e
-`hyprland-backend`, ambos com servidor IPC falso). `clang-format --dry-run --Werror` nos ficheiros
-alterados, `clang-tidy` (26 ficheiros `src/**/*.cpp`, compile DB filtrada, 0 erros) e `clazy-standalone`
-(0 erros) executados na Task 4. Nenhuma execução em sessão Sway/Hyprland/GNOME real.
+`ctest --preset dev` and `ctest --preset release`: **21/21** targets (including `sway-backend` and `hyprland-backend`, both with a fake IPC server). `clang-format --dry-run --Werror` on changed files, `clang-tidy` (26 `src/**/*.cpp` files, filtered compile DB, 0 errors) and `clazy-standalone` (0 errors) run in Task 4. No run on a real Sway/Hyprland/GNOME session.

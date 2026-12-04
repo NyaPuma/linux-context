@@ -1,185 +1,76 @@
-# ADR-0009 — Conclusão da automatização: dados, consentimento e repetição segura
+# ADR-0009 — Automation completion: data, consent, and safe repetition
 
-- Estado: aceite
-- Data: 2026-11-28
-- Relacionado: design e plano da Fase 5 em `docs/superpowers/specs/2026-11-27-automation-completion-design.md`,
+- Status: accepted
+- Date: 2026-11-28
+- Related: Phase 5 design and plan in `docs/superpowers/specs/2026-11-27-automation-completion-design.md`,
   `docs/ROADMAP.md`, ADR-0007, `docs/SECURITY_AUDIT.md`, `docs/TESTING.md`,
   `docs/capability-matrix.md`
-- Atualização RC (2026-11-29): decisões e desfecho da Fase 9 em `docs/decisions/ADR-0012-release-candidate.md`; o texto abaixo regista a decisão original.
+- RC update (2026-11-29): decisions and outcome for Phase 9 are in `docs/decisions/ADR-0012-release-candidate.md`; the text below records the original decision.
 
-## Contexto
+## Context
 
-Antes da Fase 5 o motor executava acções tipadas, gravava histórico e recusava gatilhos com
-consentimento ausente, mas os gatilhos não disparavam sozinhos. Não havia variáveis, condições,
-permissões por acção nem repetição auditável. A Fase 5 completa o motor sem introduzir
-expressões, scripting, shell, root, rede nem execução de plugins. Toda a lógica de decisão fica em
-C++; o QML continua dedicado à apresentação e à montagem de rascunhos.
+Before Phase 5, the engine ran typed actions, recorded history, and refused triggers that were missing consent, but triggers did not fire on their own. There were no variables, conditions, per-action permissions, or auditable repetition. Phase 5 completes the engine without adding expressions, scripting, shell, root, network access, or plugin execution. All decision logic stays in C++; QML remains focused on presentation and building drafts.
 
-## Decisão
+## Decision
 
-### 1. Variáveis e condições orientadas a dados
+### 1. Data-driven variables and conditions
 
-`AutomationVariable {id, name, kind: Text|Number|Path, value}` aceita nomes
-`[A-Za-z_][A-Za-z0-9_]*` e valores até 256 caracteres, sem `..`, `;`, `|`, `` ` ``, `$()` ou
-nova linha. `Number` exige `toDouble()` finito; `Path` exige caminho absoluto dentro de `$HOME`
-ou da pasta de dados da aplicação. `resolveVariables()` substitui apenas `${nome}` em alvos de
-acção, valores de condição e `triggerPath`; placeholders desconhecidos ou mal formados falham a
-acção com log, nunca ficam como texto. A entrada **e** a string resolvida são revalidadas, e um
-`Path` é revalidado depois da substituição.
+`AutomationVariable {id, name, kind: Text|Number|Path, value}` accepts names matching `[A-Za-z_][A-Za-z0-9_]*` and values up to 256 characters, with no `..`, `;`, `|`, `` ` ``, `$(`, or newline. `Number` requires a finite `toDouble()`; `Path` requires an absolute path inside `$HOME` or the app data folder. `resolveVariables()` replaces only `${name}` in action targets, condition values, and `triggerPath`; unknown or malformed placeholders fail the action with a log entry, never as text. Both the input **and** the resolved string are revalidated, and a `Path` is revalidated after substitution.
 
-`AutomationCondition {id, variableName, op: Equals|NotEquals|IsSet|IsUnset, value}` não tem
-regex, comparações encadeadas nem expressões. As condições são identificadas por **id** (UUID
-mintido em C++ ao gravar), e `AutomationAction.conditions` guarda esses ids — não texto de
-expressão nem índices. Uma condição falsa regista `acção ignorada: condição` e salta a acção;
-um id, variável ou valor inválido falha fechado com log. `lc.lastRunStatus` e
-`lc.lastActionIndex` são nomes reservados, fornecidos por `EngineState` apenas para leitura e
-não substituíveis por variáveis do utilizador. Rejeitámos JavaScript/QML expressions: seria
-execução de código do utilizador e quebraria a separação de camadas.
+`AutomationCondition {id, variableName, op: Equals|NotEquals|IsSet|IsUnset, value}` has no regex, no chained comparisons, and no expressions. Conditions are identified by **id** (a UUID minted in C++ when saving), and `AutomationAction.conditions` stores those ids — not expression text and not indexes. A false condition records "action skipped: condition" and skips the action; an invalid id, variable, or value fails closed with a log entry. `lc.lastRunStatus` and `lc.lastActionIndex` are reserved names, provided by `EngineState` for read-only use and not replaceable by user variables. We rejected JavaScript/QML expressions: that would be user code execution and would break the layer separation.
 
-### 2. Gatilhos reais e consentimento por revisão
+### 2. Real triggers and consent by revision
 
-`registerTriggers()` percorre **todos** os workspaces — não existe noção de workspace activo — e
-só regista automações `enabled` com `consentGiven && consentRevisionAtGrant == consentRevision`.
-Cada registo é listado na interface com o seu workspace e estado explícito
-(`active`, `trigger path unavailable`, `trigger path invalid`, `trigger interval invalid`).
+`registerTriggers()` walks **all** workspaces — there is no concept of an active workspace — and only registers automations that are `enabled` with `consentGiven && consentRevisionAtGrant == consentRevision`. Each registration is listed in the UI with its workspace and an explicit state (`active`, `trigger path unavailable`, `trigger path invalid`, `trigger interval invalid`).
 
-- `SessionStart` dispara no registo e é global por decisão: não se inventa um workspace corrente.
-  Só a inicialização da aplicação chama `registerTriggers(true)`; o editor chama
-  `registerTriggers(false)` ao gravar, para reconstruir observadores sem relançar sessões.
-- `FileAppeared` resolve `${nome}` no `triggerPath`, revalida o resultado (incluindo raiz
-  permitida após substituição e canonicalização de symlinks) e vigia a **pasta-mãe** com
-  `QFileSystemWatcher`, filtrando pelo nome do ficheiro. Um ficheiro já existente no registo é
-  marcado como visto; só uma nova aparição dispara. Pasta inexistente ou `addPath()` falhado
-  resulta em `trigger path unavailable`, sem watcher.
-- `Timer` usa `QTimer` periódico e aceita apenas intervalos entre 60 000 e 86 400 000 ms; valores
-  fora desse intervalo ficam `trigger interval invalid` e não criam timer (não são silenciosamente
-  ajustados).
-- `Manual` mantém o contrato anterior; o consentimento extra continua a ser exigido pelo motor
-  para `FileAppeared`/`Timer` e pelo dispatcher para todos os gatilhos automáticos.
+- `SessionStart` fires on registration and is global by design: we do not invent a current workspace. Only app startup calls `registerTriggers(true)`; the editor calls `registerTriggers(false)` when saving, to rebuild watchers without re-running sessions.
+- `FileAppeared` resolves `${name}` in `triggerPath`, revalidates the result (including allowed root after substitution and symlink canonicalization), and watches the **parent folder** with `QFileSystemWatcher`, filtering by file name. A file that already exists at registration time is marked as seen; only a new appearance fires. A missing folder or a failed `addPath()` results in `trigger path unavailable`, with no watcher.
+- `Timer` uses a periodic `QTimer` and accepts only intervals between 60,000 and 86,400,000 ms; values outside that range become `trigger interval invalid` and do not create a timer (they are not silently clamped).
+- `Manual` keeps the previous contract; extra consent is still required by the engine for `FileAppeared`/`Timer` and by the dispatcher for all automatic triggers.
 
-Qualquer alteração de gatilho, caminho, intervalo, acções, variáveis, condições ou permissões
-incrementa `consentRevision` e força `consentGiven=false` e `consentRevisionAtGrant=-1`. Só um
-**segundo** guardar, sem alterações, pode conceder consentimento para a nova revisão. Antes de
-cada disparo automático a automatização é relida do repositório: revogação ou desactivação
-posterior ao registo bloqueia o disparo. `AutomationEngine::consentValid()` é a única fonte da
-regra na interface. O editor chama `registerTriggers(false)` depois de gravar para aplicar alterações
-de configuração sem voltar a disparar `SessionStart`.
+Any change to the trigger, path, interval, actions, variables, conditions, or permissions bumps `consentRevision` and forces `consentGiven=false` and `consentRevisionAtGrant=-1`. Only a **second** save, with no changes, can grant consent for the new revision. Before each automatic fire, the automation is re-read from the repository: a later revocation or disable blocks the fire. `AutomationEngine::consentValid()` is the single source of truth for that rule in the UI. The editor calls `registerTriggers(false)` after saving to apply config changes without firing `SessionStart` again.
 
-### 3. Permissões por acção e confirmação
+### 3. Per-action permissions and confirmation
 
-`AutomationAction` passa a ter `requiredPermissions` (nomes validados: `launch`, `openUrl`,
-`setDesktop`) e `confirmBeforeRun`; `Automation` passa a ter `grantedPermissions` e
-`permissionsVersion`. A versão **0** é o modo legado das automações migradas: mantém o
-comportamento anterior, com `setDesktop` ainda sujeito a confirmação. A versão **1** é a lista
-explícita e *fail-closed*: cada permissão exigida tem de estar concedida; uma lista vazia não
-exige nenhuma concessão. Novas gravações usam sempre 1. A interface mostra o aviso antes de
-gravar uma acção `setDesktop` («alterar a área de trabalho exige confirmação e modifica o
-ambiente»). Nenhuma acção pode elevar privilégios e `setDesktop` continua a falhar
-explicitamente enquanto não existir backend de áreas de trabalho.
+`AutomationAction` now has `requiredPermissions` (validated names: `launch`, `openUrl`, `setDesktop`) and `confirmBeforeRun`; `Automation` now has `grantedPermissions` and `permissionsVersion`. Version **0** is the legacy mode for migrated automations: it keeps the old behavior, with `setDesktop` still subject to confirmation. Version **1** is the explicit, *fail-closed* list: every required permission must be granted; an empty list does not require any grant. New saves always use 1. The UI shows a warning before saving a `setDesktop` action ("changing the desktop requires confirmation and changes the environment"). No action can elevate privileges, and `setDesktop` still fails explicitly while there is no desktop backend.
 
-### 4. Repetição segura e histórico
+### 4. Safe repetition and history
 
-`repeat(runId)` só aceita execuções `Completed`: recusa `Cancelled`/`Failed`/`Refused`, cria um
-**novo** UUID e relê a automatização gravada para reavaliar consentimento, permissões e cooldown.
-`Cancelled`/`Failed`/`Refused` não podem ser reutilizados para contornar consentimento. A chave
-de reentrância é `automation.id` para execuções guardadas e `draft:<uuid>` estável para
-rascunhos; o cooldown de 5 s é por chave e usa relógio monotónico. Um gatilho durante uma
-execução é recusado com log, nunca acumulado. O histórico fica limitado a 50 execuções e é
-persistido. Rascunhos são recusados de propósito: não existe registo gravado para releitura.
+`repeat(runId)` only accepts `Completed` runs: it refuses `Cancelled`/`Failed`/`Refused`, creates a **new** UUID, and re-reads the saved automation to re-check consent, permissions, and cooldown. `Cancelled`/`Failed`/`Refused` runs cannot be reused to bypass consent. The re-entry key is `automation.id` for saved runs and a stable `draft:<uuid>` for drafts; the 5 s cooldown is per key and uses a monotonic clock. A trigger during a run is refused with a log entry, never queued. History is capped at 50 runs and is persisted. Drafts are refused on purpose: there is no saved record to re-read.
 
-### 5. Persistência versionada
+### 5. Versioned persistence
 
-A migração SQLite **6**, transaccional com rollback, cria `automation_variables` e
-`automation_conditions` (PK em `id`, `UNIQUE(automation_id, name)` para variáveis, FK
-`ON DELETE CASCADE`) e acrescenta as colunas de gatilho/consentimento/permissões em
-`automations`. As linhas v5 preservadas ficam com `permissions_version = 0` por omissão, para
-não quebrar automações existentes. Testes: `migration6PreservesV5AutomationsAsLegacy` e
-`migration6RollsBackOnFailure`.
+SQLite migration **6**, transactional with rollback, creates `automation_variables` and `automation_conditions` (PK on `id`, `UNIQUE(automation_id, name)` for variables, FK `ON DELETE CASCADE`) and adds the trigger/consent/permission columns to `automations`. Preserved v5 rows get `permissions_version = 0` by default, so existing automations do not break. Tests: `migration6PreservesV5AutomationsAsLegacy` and `migration6RollsBackOnFailure`.
 
-A exportação usa `schemaVersion: 4` com `variables`, `conditions`, `triggerConfig` e
-`permissions`; acções ganham `conditions`, `requiredPermissions` e `confirmBeforeRun`. A
-importação aceita 1–4, migra ausências para valores legados e rejeita versões futuras com
-mensagem accionável. Chaves são fechadas e tipos rígidos nas secções novas. A validação de
-importação verifica referências órfãs (condição com `automationId` diferente, variável inexistente
-ou id de condição referenciado por uma acção sem condição correspondente) antes de qualquer
-escrita (`rejectsDanglingAutomationReferences`). Ver ADR-0006 e ADR-0008 para as versões anteriores.
+Export uses `schemaVersion: 4` with `variables`, `conditions`, `triggerConfig`, and `permissions`; actions gain `conditions`, `requiredPermissions`, and `confirmBeforeRun`. Import accepts 1–4, migrates missing fields to legacy defaults, and rejects future versions with an actionable message. Keys are closed and types are strict in the new sections. Import validation checks for dangling references (a condition with a different `automationId`, a missing variable, or a condition id referenced by an action with no matching condition) before any write (`rejectsDanglingAutomationReferences`). See ADR-0006 and ADR-0008 for earlier versions.
 
-## Limitações e risco aceite
+## Limitations and accepted risk
 
-- **Ids órfãos em registos legados ao regravar:** `validConditionReferences()` também corre no
-  caminho de gravação do editor (`saveAutomationDraft`). Uma automatização antiga com ids de
-  condição órfãos é recusada com mensagem accionável em vez de ser silenciosamente limpa; a
-  migração 6 não faz esse saneamento. Não há migração de dados para esta situação — o utilizador
-  tem de remover a referência ou recriar a condição. `unit-tested`; sem dados reais de uma
-  versão publicada para confirmar a incidência.
-- **Consentimento em rascunho recusado por desenho:** repetir uma execução de rascunho devolve
-  «Não é possível repetir uma execução de rascunho. Guarde a automatização primeiro.»
-  (`draftRepeatIsRefusedInProduction`); é uma decisão de segurança, não um defeito pendente.
-- **Repetição após reinício do motor:** o histórico vem da base de dados, mas a fonte do run
-  (`m_runSources`) vive em memória. Depois de reiniciar, `repeat()` recusa o run mesmo que
-  `Completed`. Persistir a fonte do run exigiria nova coluna/migração e está fora desta fase.
-  > **Superseded by ADR-0012 (B1):** migração 7 persiste a origem; `repeatWorksAfterEngineRestart()`
-  > passa com o consentimento actual.
-- **Aviso de consentimento impreciso para automatização nova:** a mensagem «Configuração
-  alterada: consentimento revogado. Autoriza e guarda novamente.» também aparece no primeiro
-  guardar de uma automatização nova com gatilho que exige consentimento, quando nada foi
-  alterado. O comportamento (exigir consentimento) é correcto; o texto é enganador.
-- **Leitura síncrona na interface:** `consentValid()` faz uma leitura SQLite curta a partir do
-  QML na thread da interface. A consulta é local e pequena, mas não é assíncrona — se o
-  repositório ficar lento, pode atrasar um frame. Não foi medida em carga.
-  > **Superseded by ADR-0012 (B3):** medida em 0,115 ms/leitura; mantida síncrona de propósito.
-- **Registos estáticos:** após `registerTriggers(false)`, alterar gatilho/caminho/intervalo revoga o
-  consentimento e a releitura bloqueia disparos, mas só uma nova chamada a `registerTriggers(false)`
-  (o editor fá-la ao guardar) aplica o novo tipo de observador. Não há hot-reload automático.
-- **`SessionStart` global:** dispara todas as automações activas com consentimento válido, em
-  todos os workspaces. A interface lista o workspace de cada registo para transparência; não
-  existe filtro por workspace activo nesta fase.
-- **Sem execução de plugins nem atalhos globais:** a API de plugins continua declarativa e o
-  atalho é apenas app-local. Nenhum código de plugin é carregado (Fase 6, fora do âmbito).
-  > **Superseded by ADR-0010 / Fase 10 Task 8:** atalhos globais existem e passam pelo diálogo de
-  > confirmação; nenhum plugin é executado (inalterado).
-- **Sem monitor físico novo:** nenhuma captura nova foi feita na Fase 5; a evidência visual é a
-  da Fase 4 e a do fluxo do editor em Wayland real registada no relatório da Task 4. Nenhum
-  resultado de backend falso é apresentado como prova de compositor.
-- **Ferramentas de análise:** `clang-tidy` com a `compile_commands.json` original termina com
-  código 1 por `unknown argument: '-mno-direct-extern-access'` (flag exclusiva do GCC), com 0
-  erros de código. A compile DB filtrada, igual à do CI, termina sem erros; a contagem real está
-  em `docs/TESTING.md`.
+- **Orphan ids in legacy records on re-save:** `validConditionReferences()` also runs in the editor save path (`saveAutomationDraft`). An old automation with orphan condition ids is refused with an actionable message instead of being silently cleaned up; migration 6 does not sanitize this. There is no data migration for this case — the user must remove the reference or recreate the condition. `unit-tested`; no real data from a released version to confirm how often it happens.
+- **Draft consent refused by design:** repeating a draft run returns "Cannot repeat a draft run. Save the automation first." (`draftRepeatIsRefusedInProduction`); this is a security decision, not a pending defect.
+- **Repeat after engine restart:** history comes from the database, but the run source (`m_runSources`) lives in memory. After a restart, `repeat()` refuses the run even if it is `Completed`. Persisting the run source would require a new column/migration and is out of scope for this phase.
+  > **Superseded by ADR-0012 (B1):** migration 7 persists the source; `repeatWorksAfterEngineRestart()` passes with current consent.
+- **Imprecise consent warning for a new automation:** the message "Configuration changed: consent revoked. Authorize and save again." also appears on the first save of a new automation with a trigger that requires consent, when nothing changed. The behavior (requiring consent) is correct; the text is misleading.
+- **Synchronous reads in the UI:** `consentValid()` does a short SQLite read from QML on the UI thread. The query is local and small, but it is not async — if the repository gets slow, it can delay a frame. It was not measured under load.
+  > **Superseded by ADR-0012 (B3):** measured at 0.115 ms/read; kept synchronous on purpose.
+- **Static registrations:** after `registerTriggers(false)`, changing the trigger/path/interval revokes consent and re-reading blocks fires, but only a new `registerTriggers(false)` call (the editor does it on save) applies the new watcher type. There is no automatic hot reload.
+- **Global `SessionStart`:** it fires all active automations with valid consent, across all workspaces. The UI lists the workspace for each registration for transparency; there is no active-workspace filter in this phase.
+- **No plugin execution and no global shortcuts:** the plugin API is still declarative and the shortcut is app-local only. No plugin code is loaded (Phase 6, out of scope).
+  > **Superseded by ADR-0010 / Phase 10 Task 8:** global shortcuts exist and go through the confirmation dialog; no plugin is executed (unchanged).
+- **No new physical monitor:** no new capture was made in Phase 5; the visual evidence is from Phase 4 and from the editor flow on real Wayland recorded in the Task 4 report. No fake-backend result is presented as compositor proof.
+- **Analysis tools:** `clang-tidy` with the original `compile_commands.json` exits with code 1 because of `unknown argument: '-mno-direct-extern-access'` (a GCC-only flag), with 0 code errors. The filtered compile DB, the same one used in CI, finishes with no errors; the real count is in `docs/TESTING.md`.
 
-## Correcções da ronda final (2026-11-28)
+## Final-round fixes (2026-11-28)
 
-- **Disparo repetido por gravação:** `registerTriggers(bool fireSessionStart)` separa a reconstrução
-  dos observadores do disparo de `SessionStart`; o editor passa `false` e `main.cpp` passa `true`.
-  O cooldown deixa de ser a única barreira. Teste: `savingRebuildsTriggersWithoutRefiringSessionStart`.
-- **Validação de caminhos:** `AutomationPathGuard` canonicaliza symlinks numa única implementação
-  usada por motor, dispatcher e serialização. O serializador resolve `${nome}` para uma raiz
-  permitida antes de exigir caminho absoluto, fechando o ciclo exportar→importar de esquema 4
-  (`schema4VariableTriggerPathRoundTrips`). A importação de esquema 4 exige que cada `${nome}` do
-  `triggerPath` corresponda a uma variável declarada na mesma automatização
-  (`triggerPathRequiresDeclaredVariables`); nomes mal formados ou reservados com ponto são recusados
-  pela validação do caminho e o dispatcher continua a revalidar o valor resolvido antes de vigiar.
-- **Valores de condição:** a validação de rascunho usa `safeInputText` (aceita `${`, continua a
-  rejeitar `..`, caracteres de shell e nova linha), alinhada com `evaluateConditions()` e com a
-  importação (`draftValidationAcceptsPlaceholderConditionValue`).
-- **Codificação de acções:** mais de seis campos agora é recusado explicitamente, em vez de ser
-  aceite sem as opções extra (`overlongEncodedActionIsRejected`).
-- **Confirmação:** `setDesktop` pede apenas a confirmação específica, mesmo com
-  `confirmBeforeRun` activo (`setDesktopAsksOnceEvenWithGenericConfirmation`).
-- **Execução no editor:** com uma automatização gravada carregada, o botão primário executa a
-  gravada e muda de etiqueta; o botão da lista continua disponível.
-- **Intervalo de temporizador:** valores fora do intervalo são sinalizados, não clampados
-  (`timerOutOfRangeIsFlaggedAndValidFires`).
+- **Repeated fire on save:** `registerTriggers(bool fireSessionStart)` separates watcher rebuild from `SessionStart` fire; the editor passes `false` and `main.cpp` passes `true`. Cooldown is no longer the only barrier. Test: `savingRebuildsTriggersWithoutRefiringSessionStart`.
+- **Path validation:** `AutomationPathGuard` canonicalizes symlinks in a single implementation used by the engine, dispatcher, and serializer. The serializer resolves `${name}` to an allowed root before requiring an absolute path, closing the schema 4 export→import loop (`schema4VariableTriggerPathRoundTrips`). Schema 4 import requires every `${name}` in `triggerPath` to match a variable declared in the same automation (`triggerPathRequiresDeclaredVariables`); malformed or reserved names with a dot are rejected by path validation and the dispatcher still revalidates the resolved value before watching.
+- **Condition values:** draft validation uses `safeInputText` (accepts `${`, still rejects `..`, shell metacharacters, and newlines), aligned with `evaluateConditions()` and import (`draftValidationAcceptsPlaceholderConditionValue`).
+- **Action encoding:** more than six fields is now rejected explicitly, instead of being accepted without the extra options (`overlongEncodedActionIsRejected`).
+- **Confirmation:** `setDesktop` asks only for the specific confirmation, even with `confirmBeforeRun` active (`setDesktopAsksOnceEvenWithGenericConfirmation`).
+- **Editor run:** with a saved automation loaded, the primary button runs the saved one and changes label; the list button is still available.
+- **Timer interval:** out-of-range values are flagged, not clamped (`timerOutOfRangeIsFlaggedAndValidFires`).
 
-## Consequências
+## Consequences
 
-A Fase 5 entrega variáveis/condições previsíveis, gatilhos com consentimento, permissões
-explícitas, repetição auditável e persistência versionada sem aceitar código do utilizador. Os
-quatro graus de evidência de ADR-0007 (`unit-tested`, `simulated backend`,
-`actual compositor verification`, `unverified`) mantêm o mesmo significado: os gatilhos e o motor
-são `unit-tested`, o editor foi exercitado em Wayland real, e monitor físico duplo, plugins
-executados e atalhos globais permanecem `unverified`/fora do âmbito. O próximo trabalho seguro é
-a Fase 6 (atalhos globais via `GlobalAccel` e execução de plugins, com decisão de segurança
-explícita), sem iniciar backends GNOME/Sway/Hyprland.
-> **Superseded by ADR-0012 / Fase 10:** Fase 6 fechada; `unit-tested` e evidência `virtual` de
-> atalhos globais na Task 8; gatilhos executados na aplicação real na Task 7. Monitor físico
-> duplo, plugins executados e outros compositores continuam `unverified`.
+Phase 5 delivers predictable variables/conditions, consent-gated triggers, explicit permissions, auditable repetition, and versioned persistence without accepting user code. The four evidence levels from ADR-0007 (`unit-tested`, `simulated backend`, `actual compositor verification`, `unverified`) keep the same meaning: triggers and the engine are `unit-tested`, the editor was exercised on real Wayland, and dual physical monitors, executed plugins, and global shortcuts remain `unverified`/out of scope. The next safe work is Phase 6 (global shortcuts through `GlobalAccel` and plugin execution, with an explicit security decision), without starting GNOME/Sway/Hyprland backends.
+> **Superseded by ADR-0012 / Phase 10:** Phase 6 closed; `unit-tested` and `virtual` evidence for global shortcuts in Task 8; triggers executed in the real app in Task 7. Dual physical monitors, executed plugins, and other compositors remain `unverified`.

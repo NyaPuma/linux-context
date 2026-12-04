@@ -1,75 +1,32 @@
-# ADR-0014 — Backend Sway: integração POC-gated com política A1/B1/C1
+# ADR-0014 — Sway backend: POC-gated integration with A1/B1/C1 policy
 
-- Estado: aceite para integração POC-gated; **não** é uma decisão de suporte Sway completo
-- Data: 2026-12-02
-- Relacionado: ADR-0011, ADR-0004, ADR-0005, ADR-0007, `docs/capability-matrix.md`,
+- Status: accepted for POC-gated integration; **not** a decision for full Sway support
+- Date: 2026-12-02
+- Related: ADR-0011, ADR-0004, ADR-0005, ADR-0007, `docs/capability-matrix.md`,
   `docs/PLATFORM_SUPPORT.md`, `docs/SECURITY_AUDIT.md`, `docs/TESTING.md`,
   `docs/evidence/phase14-sway-environment.md`, `docs/evidence/phase14-sway-backend.md`
 
-## Contexto
+## Context
 
-A Fase 7 (ADR-0011) criou adaptadores de investigação Sway/Hyprland/GNOME sem registo em produção,
-sem movimento de janelas e com capacidades globais vazias para não-Plasma. A Phase 14 evolui apenas
-o Sway: endurece parsing, identidade, comandos e o caminho de restauro, mas mantém a regra de não
-anunciar capacidade sem prova real. Nesta máquina não há sessão Sway real (`SWAYSOCK` vazio,
-`sway`/`swaymsg` não instalados; ver `docs/evidence/phase14-sway-environment.md`), pelo que
-qualquer comportamento de compositor real permanece `unverified`.
+Phase 7 (ADR-0011) created Sway/Hyprland/GNOME investigation adapters with no production registration, no window movement, and empty global capabilities for non-Plasma compositors. Phase 14 evolves only Sway: it hardens parsing, identity, commands, and the restore path, but keeps the rule of not advertising a capability without real proof. This machine has no real Sway session (`SWAYSOCK` is empty, `sway`/`swaymsg` are not installed; see `docs/evidence/phase14-sway-environment.md`), so any real-compositor behavior remains `unverified`.
 
-## Decisão
+## Decision
 
-1. **A1 — Capacidade anunciada só com validação explícita.** `CompositorBackends::capabilities()`
-   devolve conjunto vazio para `Compositor::Sway` por omissão. A selecção em `main.cpp` pode
-   instanciar `SwayBackend` quando o compositor detectado é Sway, mas `ActivationService` só
-   anuncia/intersecciona capacidades presentes na policy A1; com policy vazia, o backend não é
-   inicializado para acções de janela e a UI reporta «sem backend validado — capacidades por
-   validar». Deteção, inicialização ou servidor IPC falso **nunca** promovem capacidades.
-2. **B1 — Identidade de janela falha fechada.** Para nós nativos Wayland, `app_id` é a identidade
-   primária e mapeia para `resourceClass`/`resourceName`. Para XWayland, `window_properties.class`
-   e `window_properties.instance` mapeiam para `resourceClass`/`resourceName`; `appId` usa `app_id`
-   quando presente, senão `class`. Nós sem identidade útil, transientes, tipos não normais ou sinais
-   insuficientes são excluídos. `con_id` e `PID` são apenas dados de sessão; **nunca** são
-   persistidos como identidade.
-3. **C1 — Captura/restauro POC-gated com preflight tudo-ou-nada.** `captureLayout`/`restoreLayout`
-   devolvem `Unsupported` com diagnóstico honesto enquanto o POC de escrita não estiver
-   explicitamente habilitado. A habilitação existe apenas como seam de teste
-   (`setWritePocEnabledForTests`); fake IPC não é prova de compositor real. No caminho POC, a
-   captura reutiliza inventário read-only. O restauro valida todo o preflight antes do primeiro
-   `RUN_COMMAND`: resolve regras, confirma janelas/outputs/workspaces no inventário actual e
-   constrói todos os payloads tipados. Qualquer falha de preflight resulta em `Failed` com zero
-   comandos enviados. Se falhar depois do primeiro envio, o backend pára e reporta falha parcial com
-   detalhe (comandos concluídos/total, regra/comando em falha) e declara explicitamente **sem
-   rollback**.
-4. **`RUN_COMMAND` tipado e seguro.** Não existe shell, `sh -c`, nem API pública de payload
-   arbitrário. `SwayCommandBuilder` só produz as formas confirmadas
-   (`[con_id=<id>] move absolute position ...`, `resize set ...`, `move container to output ...`,
-   `move container to workspace ...`) a partir de inputs validados. `con_id` é decimal estrito
-   (`1..2^53-1`), nomes de output/workspace usam allowlist estrita e são verificados contra
-   inventário pré-validado nos overloads de restauro; coordenadas/dimensões são validadas com
-   limites. Respostas `RUN_COMMAND` são validadas como array JSON não vazio com `success` booleano
-   por elemento; falha/malformed é fail-closed.
-5. **Parsing robusto e fail-closed.** Geometrias e campos numéricos usam validação finita/limites;
-   dimensões/rects inválidos falham o parse em vez de truncar silenciosamente. GET_OUTPUTS/
-   GET_WORKSPACES validam tipos/campos obrigatórios e falham fechados; dados inesperados não geram
-   inventário parcial inventado.
+1. **A1 — Capability announced only with explicit validation.** `CompositorBackends::capabilities()` returns an empty set for `Compositor::Sway` by default. Selection in `main.cpp` may instantiate `SwayBackend` when the detected compositor is Sway, but `ActivationService` only advertises/intersects capabilities present in the A1 policy; with an empty policy, the backend is not initialized for window actions and the UI reports "no validated backend — capabilities not yet verified". Detection, initialization, or a fake IPC server **never** promotes capabilities.
+2. **B1 — Fail-closed window identity.** For native Wayland nodes, `app_id` is the primary identity and maps to `resourceClass`/`resourceName`. For XWayland, `window_properties.class` and `window_properties.instance` map to `resourceClass`/`resourceName`; `appId` uses `app_id` when present, otherwise `class`. Nodes with no useful identity, transient nodes, non-normal types, or insufficient signals are excluded. `con_id` and `PID` are session-only data; they are **never** persisted as identity.
+3. **C1 — POC-gated capture/restore with all-or-nothing preflight.** `captureLayout`/`restoreLayout` return `Unsupported` with an honest diagnostic while the write POC is not explicitly enabled. Enablement exists only as a test seam (`setWritePocEnabledForTests`); a fake IPC is not proof of a real compositor. In the POC path, capture reuses the read-only inventory. Restore validates the full preflight before the first `RUN_COMMAND`: it resolves rules, confirms windows/outputs/workspaces in the current inventory, and builds all typed payloads. Any preflight failure returns `Failed` with zero commands sent. If it fails after the first send, the backend stops and reports a partial failure with detail (completed/total commands, failing rule/command) and explicitly states **no rollback**.
+4. **Typed and safe `RUN_COMMAND`.** There is no shell, no `sh -c`, and no public arbitrary-payload API. `SwayCommandBuilder` produces only the confirmed forms (`[con_id=<id>] move absolute position ...`, `resize set ...`, `move container to output ...`, `move container to workspace ...`) from validated inputs. `con_id` is strict decimal (`1..2^53-1`), output/workspace names use a strict allowlist and are checked against the pre-validated inventory in the restore overloads; coordinates/dimensions are validated with limits. `RUN_COMMAND` responses are validated as a non-empty JSON array with a boolean `success` per element; failure/malformed input is fail-closed.
+5. **Robust, fail-closed parsing.** Geometries and numeric fields use finite/limit validation; invalid dimensions/rects fail parsing instead of being silently truncated. GET_OUTPUTS/GET_WORKSPACES validate required types/fields and fail closed; unexpected data does not produce an invented partial inventory.
 
-## Consequências
+## Consequences
 
-- O Sway deixa de ser apenas «investigação read-only» no código: existe seleção de backend e caminho
-  POC-gated de captura/restauro, mas **a capacidade permanece não anunciada em produção** (A1).
-- O comportamento Sway é `unit-tested` contra servidor IPC falso (framing i3-ipc, parsing, B1,
-  builder RUN_COMMAND, preflight C1, política A1). Isto **não** prova comportamento em compositor
-  Sway real.
-- Sem sessão Sway real neste ambiente, versão/protocolo/comportamento real são `unverified`. Antes
-  de anunciar capacidades, é obrigatória POC em sessão Sway real com evidência reproduzível.
-- GNOME, Hyprland e outros não-Plasma mantêm o estado anterior: sem suporte reivindicado.
+- Sway is no longer just "read-only investigation" in code: there is backend selection and a POC-gated capture/restore path, but **the capability is still not advertised in production** (A1).
+- Sway behavior is `unit-tested` against a fake IPC server (i3-ipc framing, parsing, B1, RUN_COMMAND builder, C1 preflight, A1 policy). This does **not** prove behavior on a real Sway compositor.
+- With no real Sway session in this environment, real version/protocol/behavior are `unverified`. Before advertising capabilities, a controlled POC on a real Sway session with reproducible evidence is required.
+- GNOME, Hyprland, and other non-Plasma compositors keep their previous state: no claimed support.
 
-## Limitações e próximos passos
+## Limitations and next steps
 
-- `unverified`: sessão Sway real, versão Sway, semântica real de `RUN_COMMAND`, outputs/workspaces
-  reais, XWayland/Wayland nativo em compositor real, topologia dinâmica, escala mista e dois
-  monitores físicos.
-- O restauro POC emite comandos de geometria e, quando aplicável, movimentos para output/workspace
-  validados; `screen` index não é mapeado como alvo Sway ambíguo. Workspaces nomeados com espaços
-  permanecem rejeitados pela allowlist fail-closed até haver sintaxe confirmada e segura.
-- Próximo passo: executar POC controlada em sessão Sway real, recolher evidência, e só então propor
-  alteração explícita da policy A1 para capacidades comprovadas.
+- `unverified`: real Sway session, Sway version, real `RUN_COMMAND` semantics, real outputs/workspaces, XWayland/native Wayland on a real compositor, dynamic topology, mixed scale, and two physical monitors.
+- The POC restore emits geometry commands and, when applicable, moves to validated output/workspace targets; `screen` index is not mapped as an ambiguous Sway target. Workspace names with spaces are still rejected by the fail-closed allowlist until a confirmed, safe syntax exists.
+- Next step: run a controlled POC on a real Sway session, collect evidence, and only then propose an explicit A1 policy change for proven capabilities.
