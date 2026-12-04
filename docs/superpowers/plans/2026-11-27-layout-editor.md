@@ -1,10 +1,10 @@
-# Fase 4 — Layouts e regras — Implementation Plan
+# Phase 4 — Layouts and rules — Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: superpowers:subagent-driven-development. Steps use checkbox (`- [ ]`) syntax.
 
-**Goal:** Tornar layouts editáveis com perfis por saída/resolução, regras explícitas do utilizador, mapeamento para desktops virtuais e recusa segura de layouts incompatíveis.
+**Goal:** Make layouts editable with profiles per output/resolution, explicit user rules, mapping to virtual desktops, and safe refusal of incompatible layouts.
 
-**Architecture:** Domain (`LayoutProfile`, `UserMatchRule`) → Application (`WindowMatcher`, `LayoutCompatibility`, services) → Ports (`listDisplays`) → Infrastructure (SQLite migração 5, KWin script, esquema 3). QML apenas formulários e estados.
+**Architecture:** Domain (`LayoutProfile`, `UserMatchRule`) → Application (`WindowMatcher`, `LayoutCompatibility`, services) → Ports (`listDisplays`) → Infrastructure (SQLite migration 5, KWin script, schema 3). QML is only forms and states.
 
 **Tech Stack:** C++20, Qt 6.12, Kirigami/KF6, SQLite, Qt Test/CTest, KWin Scripting API 6.
 
@@ -12,26 +12,26 @@
 
 ## Global Constraints
 
-- C++20/Qt6/KF6; `QT_NO_KEYWORDS`; QML sem regras de negócio; sem novas dependências.
-- Só `Exact`/`High` movem janelas; `Weak`/`Probable`/ambíguo continuam a bloquear.
-- Nenhuma aplicação parcial de layout; incompatibilidade = falha explícita com razões.
-- Perfis pertencem ao workspace; recaptura nunca apaga outros perfis; nada é descartado silenciosamente.
-- Export `schemaVersion: 3` aceitando 1/2; migração SQLite 5 transaccional com rollback.
-- Sem shell/root/rede/plugins executados; D-Bus validado; dados do utilizador tratados como não fiáveis.
-- 15 alvos CTest existentes continuam verdes em dev/release; clang-format/tidy/clazy/qmllint/validadores.
-- Sem backends GNOME/Sway/Hyprland; sem canvas drag-and-drop; sem afirmação de dois monitores físicos.
+- C++20/Qt6/KF6; `QT_NO_KEYWORDS`; no business rules in QML; no new dependencies.
+- Only `Exact`/`High` move windows; `Weak`/`Probable`/ambiguous still block.
+- No partial layout application; incompatibility = explicit failure with reasons.
+- Profiles belong to the workspace; recapture never deletes other profiles; nothing is silently discarded.
+- Export `schemaVersion: 3` while accepting 1/2; SQLite migration 5 is transactional with rollback.
+- No shell/root/network/executed plugins; D-Bus validated; user data is treated as untrusted.
+- The 15 existing CTest targets stay green in dev/release; clang-format/tidy/clazy/qmllint/validators.
+- No GNOME/Sway/Hyprland backends; no drag-and-drop canvas; no claim of two physical monitors.
 
 ## Review Focus
 
-- Recaptura apaga perfis existentes → FK ao workspace, não à linha de layout (Task 1).
-- Regra do utilizador com múltiplos candidatos → nenhuma aresta `High`, falha segura (Task 2).
-- `desktopCount` inventado → vem de `workspace.desktops.length` via `listDisplays` (Task 3).
-- Perfil incompatível mas com índice de ecrã válido → não mover janela para monitor errado (Task 3).
-- Serial vazio → identidade serial→nome→índice legado, documentada (Tasks 1/3).
+- Recapture deletes existing profiles → FK to the workspace, not to the layout row (Task 1).
+- User rule with multiple candidates → no `High` edge, fail safe (Task 2).
+- `desktopCount` invented → comes from `workspace.desktops.length` via `listDisplays` (Task 3).
+- Incompatible profile but with a valid screen index → do not move a window to the wrong monitor (Task 3).
+- Empty serial → serial→name→legacy index identity, documented (Tasks 1/3).
 
 ---
 
-### Task 1: Modelo, migração 5 e esquema 3
+### Task 1: Model, migration 5, and schema 3
 
 **Files:** Create `src/domain/layout_profile.h`, `src/domain/user_match_rule.h`; Modify `src/infrastructure/database.cpp`, `src/infrastructure/workspace_repository.*`, `src/application/workspace_serializer.cpp`, `tests/tst_schema_migrations.cpp`, `tests/tst_workspace_serializer.cpp`.
 
@@ -40,51 +40,51 @@
 - Produces `UserMatchRule {id, workspaceId, desktopFileName, resourceClass, windowRole, normalizedTitle, outputName, enabled}`.
 - Produces repository APIs `profiles(workspaceId)`, `saveProfile(...)`, `removeProfile(id)`, `userRules(workspaceId)`, `saveUserRule(...)`, `removeUserRule(id)`.
 
-- [ ] **Step 1:** Escrever testes: migração 5 cria tabelas com FK `ON DELETE CASCADE`, rollback em falha, nenhum dado v4 perdido; export v3 round-trip com perfis/regras; import v1/v2 migra; versão 4 rejeitada com mensagem; perfis de outros workspaces intactos após recaptura. Confirmar falha.
-- [ ] **Step 2:** Implementar structs, migração 5, APIs do repositório e validação/serialização v3 (chaves fechadas, inteiros, strings limitadas, `enabled` booleano).
-- [ ] **Step 3:** build + ctest: 15 alvos verdes; clang-format limpo.
+- [ ] **Step 1:** Write tests: migration 5 creates tables with `ON DELETE CASCADE` FK, rolls back on failure, loses no v4 data; export v3 round trip with profiles/rules; import v1/v2 migrates; version 4 rejected with a message; profiles from other workspaces stay intact after recapture. Confirm failure.
+- [ ] **Step 2:** Implement the structs, migration 5, repository APIs, and v3 validation/serialization (closed key set, integers, limited strings, boolean `enabled`).
+- [ ] **Step 3:** build + ctest: 15 targets green; clang-format clean.
 - [ ] **Step 4:** Commit `feat: layout profiles, user rules and schema 3`.
 
-### Task 2: Regras do utilizador no matcher
+### Task 2: User rules in the matcher
 
 **Files:** Modify `src/application/window_matcher.h/.cpp`; Test `tests/tst_window_matcher.cpp`, `tests/tst_activation_service.cpp`.
 
 **Interfaces:**
 - Consumes `UserMatchRule` (Task 1).
-- Produces `WindowMatcher::match(selectors, windows, const QList<UserMatchRule>& userRules = {})` com contrato de dois argumentos inalterado.
+- Produces `WindowMatcher::match(selectors, windows, const QList<UserMatchRule>& userRules = {})` with the two-argument contract unchanged.
 
-- [ ] **Step 1:** Testes: regra activa inequívoca produce `High` com reason `user-rule`; regra desactivada/incompleta ignorada; regra com dois candidatos não promove; `userRuleId` ecoado; legado `legacyWindowId` continua `Exact`; nenhum `Weak`/`Probable` move. Confirmar falha.
-- [ ] **Step 2:** Implementar integração das regras no grafo existente, apenas arestas `Exact`/`High`, sem alterar a atribuição global nem a guarda de custo.
-- [ ] **Step 3:** build + ctest verde; commit `feat: explicit user match rules`.
+- [ ] **Step 1:** Tests: an active unambiguous rule produces `High` with reason `user-rule`; a disabled/incomplete rule is ignored; a rule with two candidates does not promote; `userRuleId` is echoed back; legacy `legacyWindowId` is still `Exact`; no `Weak`/`Probable` moves. Confirm failure.
+- [ ] **Step 2:** Integrate the rules into the existing graph, only `Exact`/`High` edges, without changing the global assignment or the cost guard.
+- [ ] **Step 3:** build + ctest green; commit `feat: explicit user match rules`.
 
-### Task 3: listDisplays e compatibilidade
+### Task 3: listDisplays and compatibility
 
 **Files:** Modify `src/domain/ports/window_manager_backend.h`, `src/infrastructure/window_protocol.h/.cpp`, `src/infrastructure/kwin/script/contents/code/main.js`, `src/infrastructure/kwin/kwin_window_backend.*`; Create `src/application/layout_compatibility.h/.cpp`; Test `tests/tst_window_protocol.cpp`, `tests/tst_layout_compatibility.cpp`.
 
-- [ ] **Step 1:** Testes: comando `listDisplays` serializa `{name, serialNumber, width, height, scale, desktopCount}`; versão/comando inválido recusado; script desactualizado → `unsupported`; compatibilidade com saída ausente, resolução diferente, desktop fora do intervalo, regras sem aplicação, serial vazio usa nome; nada move em caso de incompatibilidade. Confirmar falha.
-- [ ] **Step 2:** Implementar comando no protocolo/script com API documentada (`workspace.screens`, `devicePixelRatio`, `workspace.desktops.length`), port `listDisplays`, e `LayoutCompatibility::check()` puro.
+- [ ] **Step 1:** Tests: `listDisplays` command serializes `{name, serialNumber, width, height, scale, desktopCount}`; invalid version/command rejected; outdated script → `unsupported`; compatibility with missing output, different resolution, desktop out of range, rules with no application, empty serial uses name; nothing moves on incompatibility. Confirm failure.
+- [ ] **Step 2:** Implement the command in the protocol/script with the documented API (`workspace.screens`, `devicePixelRatio`, `workspace.desktops.length`), the `listDisplays` port, and pure `LayoutCompatibility::check()`.
 - [ ] **Step 3:** build + ctest + `node --check`; commit `feat: display inventory and layout compatibility`.
 
-### Task 4: Serviços e modelo de apresentação
+### Task 4: Services and presentation model
 
 **Files:** Modify `src/application/activation_service.h/.cpp`, `src/presentation/workspace_list_model.h/.cpp`; Test `tests/tst_activation_service.cpp`, `tests/tst_workspace_list_model.cpp`.
 
-- [ ] **Step 1:** Testes: captura cria/atualiza perfil da saída corrente sem apagar outros; restauro auto-selecciona perfil compatível; perfil incompatível falha com razões e `restoreCount == 0`; `restoreWorkspaceLayoutForProfile()` funciona após edição; mapping de desktop é aplicado; activação automática não bloqueia. Confirmar falha.
-- [ ] **Step 2:** Implementar invokables e progresso/estado, reutilizando tracker e backend; user rules passadas ao matcher.
-- [ ] **Step 3:** build + ctest verde; commit `feat: profile-aware restore services`.
+- [ ] **Step 1:** Tests: capture creates/updates the current output profile without deleting others; auto restore picks a compatible profile; an incompatible profile fails with reasons and `restoreCount == 0`; `restoreWorkspaceLayoutForProfile()` works after editing; desktop mapping is applied; automatic activation does not block. Confirm failure.
+- [ ] **Step 2:** Implement invokables and progress/state, reusing the tracker and backend; pass user rules to the matcher.
+- [ ] **Step 3:** build + ctest green; commit `feat: profile-aware restore services`.
 
-### Task 5: Editor visual
+### Task 5: Visual editor
 
-**Files:** Create `src/qml/LayoutEditor.qml`; Modify `src/qml/Main.qml`, `src/CMakeLists.txt`; Test via qmlcachegen + sessão Wayland real + capturas em `docs/screenshots/`.
+**Files:** Create `src/qml/LayoutEditor.qml`; Modify `src/qml/Main.qml`, `src/CMakeLists.txt`; Test via qmlcachegen + real Wayland session + screenshots in `docs/screenshots/`.
 
-- [ ] **Step 1:** Escrever validação C++ dos campos do editor (app/classe/papel/título/output/desktop/geometria) antes de qualquer save; testes unitários de rejeição.
-- [ ] **Step 2:** Implementar diálogo com listas de regras, perfis e regras do utilizador; edição, validação, guardar/cancelar, estados vazio/erro/sucesso, nomes acessíveis, teclado, temas claro/escuro; QML apenas apresentação.
-- [ ] **Step 3:** build + ctest + qmllint/qmlcachegen + sessão real com capturas; commit `feat: visual layout editor`.
+- [ ] **Step 1:** Write C++ validation for the editor fields (app/class/role/title/output/desktop/geometry) before any save; unit tests for rejection.
+- [ ] **Step 2:** Implement the dialog with rule lists, profiles, and user rules; editing, validation, save/cancel, empty/error/success states, accessible names, keyboard, light/dark themes; QML is presentation only.
+- [ ] **Step 3:** build + ctest + qmllint/qmlcachegen + real session with screenshots; commit `feat: visual layout editor`.
 
-### Task 6: Documentação e QA final
+### Task 6: Docs and final QA
 
 **Files:** Modify `README.md`, `docs/ROADMAP.md`, `docs/ARCHITECTURE.md`, `docs/capability-matrix.md`, `docs/PLATFORM_SUPPORT.md`, `docs/SECURITY_AUDIT.md`, `docs/TESTING.md`; Create `docs/decisions/ADR-0008-layout-rules.md`.
 
-- [ ] **Step 1:** Documentar perfis, regras, compatibilidade, esquema 3, migração 5 e limitações (dois monitores físicos, escala mista, GTK/XWayland por validar).
-- [ ] **Step 2:** Marcar Fase 4 apenas com evidência real; rodar dev/release, estática, validadores e verificação visual.
-- [ ] **Step 3:** Revisão final de todo o branch e relatório com decisões, ficheiros, comandos, capturas, limitações e próxima fase.
+- [ ] **Step 1:** Document profiles, rules, compatibility, schema 3, migration 5, and limitations (two physical monitors, mixed scaling, GTK/XWayland to be validated).
+- [ ] **Step 2:** Mark Phase 4 only with real evidence; run dev/release, static checks, validators, and visual verification.
+- [ ] **Step 3:** Final review of the whole branch and a report with decisions, files, commands, screenshots, limitations, and the next phase.
