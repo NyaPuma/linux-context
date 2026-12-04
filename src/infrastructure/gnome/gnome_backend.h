@@ -6,8 +6,8 @@
 #include <QString>
 #include <functional>
 
-// GNOME não expõe API documentada e estável para enumerar ou mover janelas sem uma extensão
-// do Shell. Nenhuma operação é tentada e nenhum serviço D-Bus é registado ou chamado.
+// GNOME does not expose a documented and stable API to enumerate or move windows without an extension
+// of the Shell. No operation is attempted and no D-Bus service is registered or called.
 class GnomeBackend final : public WindowManagerBackend {
   public:
     [[nodiscard]] QString backendId() const override;

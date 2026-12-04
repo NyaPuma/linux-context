@@ -21,7 +21,7 @@ Controls.GroupBox {
                 model: root.editor.triggerTypes
                 currentIndex: root.editor.automationTriggerIndex
                 onActivated: root.editor.automationTriggerIndex = currentIndex
-                Accessible.name: i18n("Gatilho da automatização")
+                Accessible.name: i18n("Automation trigger")
                 activeFocusOnTab: true
             }
         }
@@ -69,7 +69,7 @@ Controls.GroupBox {
         Controls.Label {
             Layout.fillWidth: true
             visible: !automationEngine.triggerRequiresConsent(root.editor.triggerValue())
-            text: i18n("Este gatilho não precisa de consentimento adicional.")
+            text: i18n("This trigger does not require additional consent.")
             color: AppTheme.textSecondary
             wrapMode: Text.WordWrap
             Accessible.name: text

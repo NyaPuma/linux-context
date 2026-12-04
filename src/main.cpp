@@ -45,7 +45,7 @@ int main(int argc, char* argv[]) {
         QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));
     }
 
-    // Guard antes de qualquer inicialização do backend: a segunda instância levanta a primeira
+    // Guard before any backend initialization: the second instance raises the first
     // e sai sem registar org.linuxcontext.Agent.
     InstanceController instanceController(QStringLiteral("org.linuxcontext.App"), &app);
     if (!instanceController.tryAcquire()) {
@@ -60,7 +60,7 @@ int main(int argc, char* argv[]) {
     WorkspaceRepository repository(databasePath);
     QString initializationError;
     if (!repository.initialize(&initializationError)) {
-        qCritical().noquote() << "Falha ao inicializar a base de dados:" << initializationError;
+        qCritical().noquote() << "Failed to initialize the database:" << initializationError;
         return 1;
     }
 
@@ -91,8 +91,8 @@ int main(int argc, char* argv[]) {
     } else if (detectedCompositor == Compositor::Sway) {
         windowBackend = std::make_unique<SwayBackend>();
     } else if (detectedCompositor == Compositor::Hyprland) {
-        // A1: instanciação conservadora - deteção/init/fake IPC nunca promovem capacidades
-        // anunciadas; CompositorBackends mantém Hyprland vazio até evidência real.
+        // A1: conservative instantiation - detection/init/fake IPC never promote capabilities
+        // announced; CompositorBackends keeps Hyprland empty until real evidence exists.
         windowBackend = std::make_unique<HyprlandBackend>();
     }
     if (kwinBackend != nullptr) {
@@ -112,7 +112,7 @@ int main(int argc, char* argv[]) {
         QApplication::setPalette(settingsModel.applicationPalette());
     });
 
-    // Apenas metadados: nenhum código de plugin é carregado nesta fase.
+    // Metadata only: no plugin code is loaded at this stage.
     const KSharedConfigPtr pluginConfig =
         KSharedConfig::openConfig(QStringLiteral("linuxcontext-pluginsrc"));
     PluginRegistry pluginRegistry(pluginConfig.data());
@@ -120,12 +120,12 @@ int main(int argc, char* argv[]) {
 
     Database historyDatabase(databasePath);
     if (!historyDatabase.initialize(&initializationError)) {
-        qCritical().noquote() << "Falha ao inicializar o histórico:" << initializationError;
+        qCritical().noquote() << "Failed to initialize history:" << initializationError;
         return 1;
     }
     AutomationRepository historyRepository(&historyDatabase);
     if (!historyRepository.initialize(&initializationError)) {
-        qCritical().noquote() << "Falha ao inicializar o histórico:" << initializationError;
+        qCritical().noquote() << "Failed to initialize history:" << initializationError;
         return 1;
     }
     AutomationEngine automationEngine(&repository, &launcher, &historyRepository);
@@ -151,7 +151,7 @@ int main(int argc, char* argv[]) {
     engine.loadFromModule(QStringLiteral("org.linuxcontext.app"), QStringLiteral("Main"));
 
     if (engine.rootObjects().isEmpty()) {
-        qCritical() << "Não foi possível carregar a interface QML.";
+        qCritical() << "Could not carregar a interface QML.";
         return 1;
     }
 

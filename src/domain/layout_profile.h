@@ -6,7 +6,7 @@
 #include <QList>
 #include <QString>
 
-// Perfil pertence ao workspace: uma recaptura da disposição bruta nunca apaga os outros perfis.
+// Profile belongs to the workspace: recapturing the raw layout never deletes the other profiles.
 struct LayoutProfile final {
     QString id;
     QString workspaceId;
@@ -21,7 +21,7 @@ struct LayoutProfile final {
     QList<DisplaySnapshot> displays;
 };
 
-// Normalização mínima de perfil legado: 1 snapshot a partir dos escalares, sem inventar origem.
+// Minimal legacy profile normalization: 1 snapshot from scalars, without inventing an origin.
 [[nodiscard]] inline DisplaySnapshot legacyDisplaySnapshot(const LayoutProfile& profile) {
     DisplaySnapshot snapshot;
     snapshot.name = profile.outputKey;

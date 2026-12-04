@@ -47,19 +47,19 @@ Kind kindOf(const LaunchEntry& entry) {
 QString statusText(LaunchStatus status) {
     switch (status) {
     case LaunchStatus::Launched:
-        return QStringLiteral("Iniciado");
+        return QStringLiteral("Started");
     case LaunchStatus::MissingApplication:
-        return QStringLiteral("Aplicação em falta");
+        return QStringLiteral("Application not found");
     case LaunchStatus::InvalidEntry:
-        return QStringLiteral("Entrada inválida");
+        return QStringLiteral("Invalid entry");
     case LaunchStatus::Failed:
-        return QStringLiteral("Falha");
+        return QStringLiteral("Failed");
     case LaunchStatus::Cancelled:
-        return QStringLiteral("Cancelado");
+        return QStringLiteral("Cancelled");
     case LaunchStatus::TimedOut:
-        return QStringLiteral("Tempo esgotado");
+        return QStringLiteral("Timed out");
     }
-    return QStringLiteral("Falha");
+    return QStringLiteral("Failed");
 }
 
 bool validLocalPath(const QString& path) {
@@ -85,17 +85,17 @@ QString backendStatusName(CapabilityStatus status) {
 QString capabilityName(Capability capability) {
     switch (capability) {
     case Capability::EnumerateWindows:
-        return QStringLiteral("Enumerar janelas");
+        return QStringLiteral("Enumerate windows");
     case Capability::MoveResizeWindows:
-        return QStringLiteral("Mover e redimensionar janelas");
+        return QStringLiteral("Move and resize windows");
     case Capability::SwitchVirtualDesktop:
-        return QStringLiteral("Trocar de área de trabalho");
+        return QStringLiteral("Switch virtual desktop");
     case Capability::MoveWindowBetweenDesktops:
-        return QStringLiteral("Mover janela entre áreas de trabalho");
+        return QStringLiteral("Move window between desktops");
     case Capability::IdentifyDisplays:
-        return QStringLiteral("Identificar ecrãs");
+        return QStringLiteral("Identify displays");
     }
-    return QStringLiteral("Capacidade desconhecida");
+    return QStringLiteral("Unknown capability");
 }
 
 QString compositorName(Compositor compositor) {
@@ -111,9 +111,9 @@ QString compositorName(Compositor compositor) {
     case Compositor::Hyprland:
         return QStringLiteral("Hyprland");
     case Compositor::Unknown:
-        return QStringLiteral("não identificado");
+        return QStringLiteral("unidentified");
     }
-    return QStringLiteral("não identificado");
+    return QStringLiteral("unidentified");
 }
 
 constexpr Capability kKnownCapabilities[] = {
@@ -124,7 +124,7 @@ constexpr Capability kKnownCapabilities[] = {
     return confidence == MatchConfidence::High || confidence == MatchConfidence::Exact;
 }
 
-// Um layout sem pistas estáveis usa apenas o windowId da sessão original.
+// A layout with no stable hints uses only the original session windowId.
 [[nodiscard]] bool legacyOnly(const WindowSelector& selector) {
     return !selector.legacyWindowId.isEmpty() && selector.desktopFileName.isEmpty() &&
            selector.resourceClass.isEmpty() && selector.resourceName.isEmpty() &&
@@ -134,7 +134,7 @@ constexpr Capability kKnownCapabilities[] = {
 }
 
 [[nodiscard]] QString selectorLabel(const WindowSelector& selector, int index) {
-    // Uma janela antiga passa a ter novo windowId: o ID legado é a pista menos útil no erro.
+    // An old window gets a new windowId: the legacy ID is the least useful hint in the error.
     QString leaf = selector.normalizedTitle;
     if (leaf.isEmpty()) {
         leaf = selector.windowRole;
@@ -159,12 +159,12 @@ void reportRestoreBackend(const WindowLayout& layout,
                           const BackendResult& result) {
     const QString status = backendStatusName(result.status);
     if (result.status != CapabilityStatus::Supported) {
-        report(QStringLiteral("Falha ao repor janelas [backend: %1]: %2")
-                   .arg(status, result.message.isEmpty() ? QStringLiteral("sem detalhe do backend")
+        report(QStringLiteral("Failed to restore windows [backend: %1]: %2")
+                   .arg(status, result.message.isEmpty() ? QStringLiteral("no backend detail")
                                                          : result.message));
         return;
     }
-    report(QStringLiteral("Disposição reposta: %1 janela(s) [backend: %2]")
+    report(QStringLiteral("Layout restored: %1 window(s) [backend: %2]")
                .arg(layout.windows.size())
                .arg(status));
 }
@@ -221,7 +221,7 @@ struct RemapResult final {
                                             const QList<DisplayInfo>& displays) {
     const QList<DisplaySnapshot> savedDisplays = normalizedProfileDisplays(profile);
     if (savedDisplays.isEmpty()) {
-        return {false, QStringLiteral("topologia do perfil indisponível"), {}};
+        return {false, QStringLiteral("profile topology unavailable"), {}};
     }
 
     struct Mapping final {
@@ -240,7 +240,7 @@ struct RemapResult final {
                                       ? QStringLiteral("serial %1").arg(saved.serialNumber)
                                       : saved.name;
             return {
-                false, QStringLiteral("saída '%1' ausente do inventário actual").arg(label), {}};
+                false, QStringLiteral("output '%1' missing from current inventory").arg(label), {}};
         }
         const DisplayInfo& actual = displays.at(actualIndex);
         Mapping mapping;
@@ -278,7 +278,7 @@ struct RemapResult final {
         } else if (!name.isEmpty()) {
             if (ambiguousNames.contains(name)) {
                 return {false,
-                        QStringLiteral("regra %1 referencia saída ambígua: %2").arg(i).arg(name),
+                        QStringLiteral("rule %1 references ambiguous output: %2").arg(i).arg(name),
                         {}};
             }
             const auto it = byName.constFind(name);
@@ -288,11 +288,11 @@ struct RemapResult final {
         }
         if (mapping == nullptr) {
             return {false,
-                    QStringLiteral("regra %1 referencia saída fora da topologia do perfil").arg(i),
+                    QStringLiteral("rule %1 references output outside profile topology").arg(i),
                     {}};
         }
         if (mapping->actualIndex < 0 || mapping->actualIndex >= displays.size()) {
-            return {false, QStringLiteral("mapeamento de monitor inválido"), {}};
+            return {false, QStringLiteral("invalid monitor mapping"), {}};
         }
         const DisplayInfo& actual = displays.at(mapping->actualIndex);
         WindowRule rule = source;
@@ -306,7 +306,7 @@ struct RemapResult final {
 
         if (rule.width <= 0 || rule.height <= 0) {
             return {false,
-                    QStringLiteral("regra %1 com geometria inválida após transformação").arg(i),
+                    QStringLiteral("rule %1 has invalid geometry after transformation").arg(i),
                     {}};
         }
         // Fail closed on obviously invalid transformed geometry. Absolute coords may be negative
@@ -315,7 +315,7 @@ struct RemapResult final {
         if (std::abs(static_cast<long long>(rule.x)) > maxAbs ||
             std::abs(static_cast<long long>(rule.y)) > maxAbs) {
             return {false,
-                    QStringLiteral("regra %1 com coordenadas inválidas após transformação").arg(i),
+                    QStringLiteral("rule %1 has invalid coordinates after transformation").arg(i),
                     {}};
         }
         remapped.append(rule);
@@ -324,7 +324,7 @@ struct RemapResult final {
     return {true, {}, remapped};
 }
 
-// Nada é escolhido ao acaso: perfis incompatíveis ficam de fora e a ambiguidade falha fechada.
+// Nothing is chosen at random: incompatible profiles are excluded and ambiguity fails closed.
 [[nodiscard]] std::optional<LayoutProfile>
 selectCompatibleProfile(const QList<LayoutProfile>& profiles, const QList<DisplayInfo>& displays,
                         int desktopCount, QString* reason) {
@@ -340,7 +340,7 @@ selectCompatibleProfile(const QList<LayoutProfile>& profiles, const QList<Displa
         rejected.append(QStringLiteral("'%1': %2").arg(profile.name, issueDetails(result.issues)));
     }
     if (compatible.isEmpty()) {
-        *reason = QStringLiteral("nenhum perfil compatível (%1)")
+        *reason = QStringLiteral("no compatible profile (%1)")
                       .arg(rejected.join(QStringLiteral(" | ")));
         return std::nullopt;
     }
@@ -355,7 +355,7 @@ selectCompatibleProfile(const QList<LayoutProfile>& profiles, const QList<Displa
             return defaults.first();
         }
         *reason =
-            QStringLiteral("selecção ambígua entre %1 perfis compatíveis").arg(compatible.size());
+            QStringLiteral("ambiguous selection among %1 compatible profiles").arg(compatible.size());
         return std::nullopt;
     }
     return compatible.first();
@@ -373,12 +373,12 @@ selectCompatibleProfile(const QList<LayoutProfile>& profiles, const QList<Displa
         const QString label = selectorLabel(selector, match.ruleIndex);
         if (match.reason == QStringLiteral("missing-application")) {
             unresolved.append(
-                QStringLiteral("Aplicação em falta: %1")
+                QStringLiteral("Application not found: %1")
                     .arg(selector.desktopFileName.isEmpty() ? label : selector.desktopFileName));
         } else if (match.reason == QStringLiteral("ambiguous")) {
-            unresolved.append(QStringLiteral("Correspondência ambígua: %1").arg(label));
+            unresolved.append(QStringLiteral("Ambiguous match: %1").arg(label));
         } else {
-            unresolved.append(QStringLiteral("Janela em falta: %1").arg(label));
+            unresolved.append(QStringLiteral("Missing window: %1").arg(label));
         }
     }
     return unresolved.isEmpty() ? message
@@ -411,28 +411,28 @@ selectCompatibleProfile(const QList<LayoutProfile>& profiles, const QList<Displa
 
 [[nodiscard]] bool isCompleteInventory(const QList<DisplayInfo>& displays, QString* reason) {
     if (displays.isEmpty()) {
-        *reason = QStringLiteral("inventário de ecrãs vazio");
+        *reason = QStringLiteral("display inventory is empty");
         return false;
     }
     QSet<QString> identities;
     for (const DisplayInfo& display : displays) {
         const QString identity = canonicalMonitorIdentity(display.serialNumber, display.name);
         if (identity.isEmpty()) {
-            *reason = QStringLiteral("monitor sem identidade no inventário");
+            *reason = QStringLiteral("monitor without identity in inventory");
             return false;
         }
         if (identities.contains(identity)) {
             *reason =
-                QStringLiteral("identidade de monitor duplicada no inventário: %1").arg(identity);
+                QStringLiteral("duplicate monitor identity in inventory: %1").arg(identity);
             return false;
         }
         identities.insert(identity);
         if (display.width <= 0 || display.height <= 0 || display.scale <= 0.0) {
-            *reason = QStringLiteral("geometria/escala inválida no monitor %1").arg(identity);
+            *reason = QStringLiteral("invalid geometry/scale for monitor %1").arg(identity);
             return false;
         }
         if (!display.hasLogicalOrigin) {
-            *reason = QStringLiteral("origem lógica ausente no monitor %1").arg(identity);
+            *reason = QStringLiteral("missing logical origin for monitor %1").arg(identity);
             return false;
         }
     }
@@ -503,10 +503,10 @@ selectCompatibleProfile(const QList<LayoutProfile>& profiles, const QList<Displa
         }
         if (matches == 0) {
             *reason =
-                QStringLiteral("monitor com serial '%1' ausente do inventário").arg(outputSerial);
+                QStringLiteral("monitor with serial '%1' missing from inventory").arg(outputSerial);
             return nullptr;
         }
-        *reason = QStringLiteral("serial '%1' ambíguo no inventário").arg(outputSerial);
+        *reason = QStringLiteral("serial '%1' is ambiguous in inventory").arg(outputSerial);
         return nullptr;
     }
     if (!outputName.isEmpty()) {
@@ -521,21 +521,21 @@ selectCompatibleProfile(const QList<LayoutProfile>& profiles, const QList<Displa
         if (matches == 1) {
             if (!match->serialNumber.isEmpty()) {
                 *reason = QStringLiteral(
-                              "janela refere saída '%1' por nome, mas o inventário reporta serial; "
-                              "identidade ambígua")
+                              "window refers to output '%1' by name, but the inventory reports a serial; "
+                              "identidade ambiguous")
                               .arg(outputName);
                 return nullptr;
             }
             return match;
         }
         if (matches == 0) {
-            *reason = QStringLiteral("monitor '%1' ausente do inventário").arg(outputName);
+            *reason = QStringLiteral("monitor '%1' missing from inventory").arg(outputName);
             return nullptr;
         }
-        *reason = QStringLiteral("nome '%1' ambíguo no inventário").arg(outputName);
+        *reason = QStringLiteral("name '%1' is ambiguous in inventory").arg(outputName);
         return nullptr;
     }
-    *reason = QStringLiteral("janela sem monitor identificável");
+    *reason = QStringLiteral("window without identifiable monitor");
     return nullptr;
 }
 
@@ -559,7 +559,7 @@ QStringList ActivationService::previewLines(const QString& workspaceId, bool* er
         if (error != nullptr) {
             *error = true;
         }
-        return {QStringLiteral("Erro: serviço de dados indisponível.")};
+        return {QStringLiteral("Error: data service unavailable.")};
     }
 
     QString errorText;
@@ -576,29 +576,29 @@ QStringList ActivationService::previewLines(const QString& workspaceId, bool* er
         case Kind::Application: {
             const auto application = XdgDesktopEntry::find(entry.desktopId);
             if (!application.has_value()) {
-                lines.append(QStringLiteral("Aplicação em falta: %1").arg(entry.desktopId));
+                lines.append(QStringLiteral("Application not found: %1").arg(entry.desktopId));
             } else if (!application->error.isEmpty()) {
-                lines.append(QStringLiteral("Aplicação inválida: %1").arg(entry.desktopId));
+                lines.append(QStringLiteral("Invalid application: %1").arg(entry.desktopId));
             } else if (application->tryExecMissing) {
-                lines.append(QStringLiteral("Aplicação indisponível: %1").arg(entry.desktopId));
+                lines.append(QStringLiteral("Application unavailable: %1").arg(entry.desktopId));
             } else {
                 QString commandError;
                 const auto command = buildLaunchCommand(*application, entry, &commandError);
                 if (!command.has_value()) {
-                    lines.append(QStringLiteral("Acção inválida: %1").arg(commandError));
+                    lines.append(QStringLiteral("Invalid action: %1").arg(commandError));
                     break;
                 }
                 const QString name =
                     application->name.isEmpty() ? application->desktopId : application->name;
-                lines.append(QStringLiteral("Aplicação: %1 (%2)").arg(name, entry.desktopId));
-                lines.append(QStringLiteral("Executável: %1").arg(command->program));
-                lines.append(QStringLiteral("Argumentos: %1")
+                lines.append(QStringLiteral("Application: %1 (%2)").arg(name, entry.desktopId));
+                lines.append(QStringLiteral("Executable: %1").arg(command->program));
+                lines.append(QStringLiteral("Arguments: %1")
                                  .arg(command->arguments.isEmpty()
-                                          ? QStringLiteral("(nenhum)")
+                                          ? QStringLiteral("(none)")
                                           : command->arguments.join(u' ')));
-                lines.append(QStringLiteral("Directório de trabalho: %1")
+                lines.append(QStringLiteral("Working directory: %1")
                                  .arg(command->workingDirectory.isEmpty()
-                                          ? QStringLiteral("(por omissão)")
+                                          ? QStringLiteral("(default)")
                                           : command->workingDirectory));
             }
             break;
@@ -613,7 +613,7 @@ QStringList ActivationService::previewLines(const QString& workspaceId, bool* er
             lines.append(QStringLiteral("URL: %1").arg(entry.path));
             break;
         case Kind::Invalid:
-            lines.append(QStringLiteral("Acção desconhecida: %1").arg(entry.type));
+            lines.append(QStringLiteral("Unknown action: %1").arg(entry.type));
             break;
         }
     }
@@ -624,14 +624,14 @@ void ActivationService::activate(const QString& workspaceId,
                                  std::function<void(LaunchResult, int)> callback) {
     if (m_active) {
         if (callback) {
-            callback({LaunchStatus::Failed, QStringLiteral("Já existe uma activação em curso.")},
+            callback({LaunchStatus::Failed, QStringLiteral("An activation is already in progress.")},
                      -1);
         }
         return;
     }
     if (m_repository == nullptr) {
         if (callback) {
-            callback({LaunchStatus::Failed, QStringLiteral("Serviço de dados indisponível.")}, -1);
+            callback({LaunchStatus::Failed, QStringLiteral("Data service unavailable.")}, -1);
         }
         return;
     }
@@ -739,7 +739,7 @@ void ActivationService::appendLayoutStatus(const QString& text) {
 
 QString ActivationService::layoutBackendError(Capability capability) const {
     if (m_backend == nullptr) {
-        return QStringLiteral("backend de janelas indisponível");
+        return QStringLiteral("window backend unavailable");
     }
     if (m_backendStatus != QStringLiteral("supported")) {
         return QStringLiteral("backend em estado '%1'%2")
@@ -748,7 +748,7 @@ QString ActivationService::layoutBackendError(Capability capability) const {
                                       : QStringLiteral(": %1").arg(m_backendMessage));
     }
     if (!CompositorBackends::capabilities(m_compositor).contains(capability)) {
-        return QStringLiteral("capacidade não validada para %1").arg(compositorName(m_compositor));
+        return QStringLiteral("capability not validated for %1").arg(compositorName(m_compositor));
     }
     return {};
 }
@@ -756,17 +756,17 @@ QString ActivationService::layoutBackendError(Capability capability) const {
 void ActivationService::captureWorkspaceLayout(const QString& workspaceId) {
     const QString enumerateUnavailable = layoutBackendError(Capability::EnumerateWindows);
     if (!enumerateUnavailable.isEmpty()) {
-        setLayoutStatus(QStringLiteral("Falha ao capturar janelas: %1").arg(enumerateUnavailable));
+        setLayoutStatus(QStringLiteral("Failed to capture windows: %1").arg(enumerateUnavailable));
         return;
     }
     const QString displaysUnavailable = layoutBackendError(Capability::IdentifyDisplays);
     if (!displaysUnavailable.isEmpty()) {
-        setLayoutStatus(QStringLiteral("Falha ao capturar janelas: %1").arg(displaysUnavailable));
+        setLayoutStatus(QStringLiteral("Failed to capture windows: %1").arg(displaysUnavailable));
         return;
     }
     if (m_repository == nullptr) {
         setLayoutStatus(
-            QStringLiteral("Falha ao capturar janelas: serviço de dados indisponível."));
+            QStringLiteral("Failed to capture windows: data service unavailable."));
         return;
     }
 
@@ -778,16 +778,16 @@ void ActivationService::captureWorkspaceLayout(const QString& workspaceId) {
         const QString statusA = backendStatusName(inventoryA.status);
         if (inventoryA.status != CapabilityStatus::Supported) {
             setLayoutStatus(
-                QStringLiteral("Falha ao capturar janelas [backend: %1]: inventário de ecrãs "
-                               "indisponível: %2")
+                QStringLiteral("Failed to capture windows [backend: %1]: display inventory "
+                               "unavailable: %2")
                     .arg(statusA, inventoryA.message.isEmpty()
-                                      ? QStringLiteral("sem detalhe do backend")
+                                      ? QStringLiteral("no backend detail")
                                       : inventoryA.message));
             return;
         }
         QString inventoryReason;
         if (!isCompleteInventory(inventoryA.displays, &inventoryReason)) {
-            setLayoutStatus(QStringLiteral("Falha ao capturar janelas: %1").arg(inventoryReason));
+            setLayoutStatus(QStringLiteral("Failed to capture windows: %1").arg(inventoryReason));
             return;
         }
 
@@ -798,9 +798,9 @@ void ActivationService::captureWorkspaceLayout(const QString& workspaceId) {
             }
             const QString status = backendStatusName(captured.status);
             if (captured.status != CapabilityStatus::Supported) {
-                setLayoutStatus(QStringLiteral("Falha ao capturar janelas [backend: %1]: %2")
+                setLayoutStatus(QStringLiteral("Failed to capture windows [backend: %1]: %2")
                                     .arg(status, captured.message.isEmpty()
-                                                     ? QStringLiteral("sem detalhe do backend")
+                                                     ? QStringLiteral("no backend detail")
                                                      : captured.message));
                 return;
             }
@@ -814,21 +814,21 @@ void ActivationService::captureWorkspaceLayout(const QString& workspaceId) {
                 if (inventoryB.status != CapabilityStatus::Supported) {
                     setLayoutStatus(
                         QStringLiteral(
-                            "Falha ao capturar janelas [backend: %1]: inventário de ecrãs "
-                            "indisponível: %2")
+                            "Failed to capture windows [backend: %1]: display inventory "
+                            "unavailable: %2")
                             .arg(statusB, inventoryB.message.isEmpty()
-                                              ? QStringLiteral("sem detalhe do backend")
+                                              ? QStringLiteral("no backend detail")
                                               : inventoryB.message));
                     return;
                 }
                 QString inventoryReasonB;
                 if (!isCompleteInventory(inventoryB.displays, &inventoryReasonB)) {
                     setLayoutStatus(
-                        QStringLiteral("Falha ao capturar janelas: %1").arg(inventoryReasonB));
+                        QStringLiteral("Failed to capture windows: %1").arg(inventoryReasonB));
                     return;
                 }
                 if (!sameDisplayInventory(initialDisplays, inventoryB.displays)) {
-                    setLayoutStatus(QStringLiteral("Falha ao capturar janelas: inventário de ecrãs "
+                    setLayoutStatus(QStringLiteral("Failed to capture windows: display inventory "
                                                    "alterado durante a captura; "
                                                    "nada foi persistido."));
                     return;
@@ -837,7 +837,7 @@ void ActivationService::captureWorkspaceLayout(const QString& workspaceId) {
                 WindowLayout layout;
                 layout.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
                 layout.workspaceId = workspaceId;
-                layout.name = QStringLiteral("Disposição capturada");
+                layout.name = QStringLiteral("Captured layout");
                 QHash<QString, int> nextOrdinal;
                 for (const WindowInfo& info : captured.windows) {
                     if (!info.normalWindow || info.transient || info.id.isEmpty()) {
@@ -849,7 +849,7 @@ void ActivationService::captureWorkspaceLayout(const QString& workspaceId) {
                     if (display == nullptr) {
                         setLayoutStatus(
                             QStringLiteral(
-                                "Falha ao capturar janelas: janela '%1' sem monitor identificável: "
+                                "Failed to capture windows: window '%1' has no identifiable monitor: "
                                 "%2; nada foi persistido.")
                                 .arg(info.title.isEmpty() ? info.id : info.title,
                                      associationReason));
@@ -891,8 +891,8 @@ void ActivationService::captureWorkspaceLayout(const QString& workspaceId) {
                 }
 
                 if (layout.windows.isEmpty()) {
-                    setLayoutStatus(QStringLiteral("Falha ao capturar janelas [backend: %1]: "
-                                                   "nenhuma janela normal observada; nada foi "
+                    setLayoutStatus(QStringLiteral("Failed to capture windows [backend: %1]: "
+                                                   "no normal window observed; nothing was "
                                                    "persistido.")
                                         .arg(status));
                     return;
@@ -900,7 +900,7 @@ void ActivationService::captureWorkspaceLayout(const QString& workspaceId) {
 
                 LayoutProfile profile;
                 profile.workspaceId = workspaceId;
-                profile.name = QStringLiteral("Disposição capturada");
+                profile.name = QStringLiteral("Captured layout");
                 for (const DisplayInfo& display : initialDisplays) {
                     profile.displays.append(snapshotFromDisplayInfo(display));
                 }
@@ -918,7 +918,7 @@ void ActivationService::captureWorkspaceLayout(const QString& workspaceId) {
                 const QList<LayoutProfile> existingProfiles =
                     m_repository->profiles(workspaceId, &error);
                 if (!error.isEmpty()) {
-                    setLayoutStatus(QStringLiteral("Falha ao capturar janelas: %1").arg(error));
+                    setLayoutStatus(QStringLiteral("Failed to capture windows: %1").arg(error));
                     return;
                 }
                 const QString captureKey = topologyKeyForDisplays(initialDisplays);
@@ -929,7 +929,7 @@ void ActivationService::captureWorkspaceLayout(const QString& workspaceId) {
                     }
                 }
                 if (matching.size() > 1) {
-                    setLayoutStatus(QStringLiteral("Falha ao capturar janelas: topologia ambígua "
+                    setLayoutStatus(QStringLiteral("Failed to capture windows: topologia ambiguous "
                                                    "entre perfis existentes; nada "
                                                    "foi persistido."));
                     return;
@@ -951,14 +951,14 @@ void ActivationService::captureWorkspaceLayout(const QString& workspaceId) {
                 if (!m_repository->saveCapturedLayoutAndProfile(workspaceId, layout, profile,
                                                                 &saveError)) {
                     setLayoutStatus(
-                        QStringLiteral("Falha ao guardar a disposição [backend: %1]: %2")
-                            .arg(status, saveError.isEmpty() ? QStringLiteral("erro desconhecido")
+                        QStringLiteral("Failed to save layout [backend: %1]: %2")
+                            .arg(status, saveError.isEmpty() ? QStringLiteral("unknown error")
                                                              : saveError));
                     return;
                 }
 
                 QString statusMessage =
-                    QStringLiteral("Disposição guardada: %1 janela(s), %2 monitor(es) "
+                    QStringLiteral("Layout saved: %1 window(s), %2 monitor(s) "
                                    "[backend: %3]")
                         .arg(layout.windows.size())
                         .arg(profile.displays.size())
@@ -966,12 +966,12 @@ void ActivationService::captureWorkspaceLayout(const QString& workspaceId) {
                 if (replacingRules) {
                     statusMessage +=
                         QStringLiteral(
-                            " Perfil '%1': regras existentes substituídas pela recaptura.")
+                            " Profile '%1': existing rules replaced by recapture.")
                             .arg(profile.name);
                 } else if (!matching.isEmpty()) {
                     statusMessage += QStringLiteral(" Perfil '%1' actualizado.").arg(profile.name);
                 } else {
-                    statusMessage += QStringLiteral(" Perfil guardado: %1.").arg(profile.name);
+                    statusMessage += QStringLiteral(" Profile saved: %1.").arg(profile.name);
                 }
                 setLayoutStatus(statusMessage);
             });
@@ -1023,14 +1023,14 @@ void ActivationService::refreshProfileCompatibilities(const QString& workspaceId
     };
 
     if (m_repository == nullptr) {
-        setError(QStringLiteral("serviço de dados indisponível"));
+        setError(QStringLiteral("data service unavailable"));
         return;
     }
 
     QString error;
     const QList<LayoutProfile> profiles = m_repository->profiles(workspaceId, &error);
     if (!error.isEmpty()) {
-        setError(QStringLiteral("Falha ao carregar perfis: %1").arg(error));
+        setError(QStringLiteral("Failed to load profiles: %1").arg(error));
         return;
     }
 
@@ -1041,7 +1041,7 @@ void ActivationService::refreshProfileCompatibilities(const QString& workspaceId
                 profile.id,
                 QVariantMap{{QStringLiteral("compatible"), false},
                             {QStringLiteral("reasons"),
-                             QStringList{QStringLiteral("backend de janelas indisponível")}},
+                             QStringList{QStringLiteral("window backend unavailable")}},
                             {QStringLiteral("issues"), QVariantList{}}});
         }
         m_profileCompatibilityError.clear();
@@ -1059,7 +1059,7 @@ void ActivationService::refreshProfileCompatibilities(const QString& workspaceId
         }
         if (backendResult.status != CapabilityStatus::Supported) {
             const QString detail = backendResult.message.isEmpty()
-                                       ? QStringLiteral("inventário de ecrãs indisponível")
+                                       ? QStringLiteral("display inventory unavailable")
                                        : backendResult.message;
             QVariantMap result;
             for (const LayoutProfile& profile : profiles) {
@@ -1109,7 +1109,7 @@ void ActivationService::stopRestoreTracking(bool reportCancellation) {
     m_restoreTracker->disconnect(this);
     if (!reportCancellation) {
         // start() cancelaria o ciclo anterior depois de ligar o novo 'finished':
-        // cancela agora, sem manipulador, para não falsificar um "restauro cancelado".
+        // cancel now, with no handler, so we do not fake a "restore cancelled".
         m_restoreTracker->cancel();
     }
     setLayoutProgress({});
@@ -1128,7 +1128,7 @@ void ActivationService::applyRestoredLayout(const WindowLayout& layout,
 void ActivationService::applyLayoutRestore(const WindowLayout& layout,
                                            const QList<UserMatchRule>& userRules,
                                            const std::function<void(const QString&)>& report) {
-    // Layouts antigos só conhecem o windowId: mantém-se o comportamento directo.
+    // Legacy layouts only know the windowId: keep the direct behavior.
     bool allLegacy = true;
     QList<WindowSelector> selectors;
     selectors.reserve(layout.windows.size());
@@ -1148,7 +1148,7 @@ void ActivationService::applyLayoutRestore(const WindowLayout& layout,
         m_restorePending = false;
         setLayoutProgress({});
         if (!success) {
-            report(QStringLiteral("Falha ao repor janelas: %1")
+            report(QStringLiteral("Failed to restore windows: %1")
                        .arg(message == QStringLiteral("cancelado")
                                 ? QStringLiteral("restauro cancelado")
                                 : unresolvedDetail(message, matches, layout)));
@@ -1158,7 +1158,7 @@ void ActivationService::applyLayoutRestore(const WindowLayout& layout,
         for (const WindowMatch& match : matches) {
             if (!strongEnough(match.confidence) || match.matchedWindowId.isEmpty() ||
                 match.ruleIndex < 0 || match.ruleIndex >= resolved.windows.size()) {
-                report(QStringLiteral("Falha ao repor janelas: correspondência incompleta."));
+                report(QStringLiteral("Failed to restore windows: incomplete match."));
                 return;
             }
             WindowRule resolvedRule = resolved.windows.at(match.ruleIndex);
@@ -1191,26 +1191,26 @@ void ActivationService::restoreLayoutForWorkspace(const QString& workspaceId, bo
 
     const QString unavailable = layoutBackendError(Capability::MoveResizeWindows);
     if (!unavailable.isEmpty()) {
-        report(QStringLiteral("Falha ao repor janelas: %1").arg(unavailable));
+        report(QStringLiteral("Failed to restore windows: %1").arg(unavailable));
         return;
     }
     if (m_repository == nullptr) {
-        report(QStringLiteral("Falha ao repor janelas: serviço de dados indisponível."));
+        report(QStringLiteral("Failed to restore windows: data service unavailable."));
         return;
     }
 
     QString error;
     const std::optional<WindowLayout> layout = m_repository->windowLayout(workspaceId, &error);
     if (!error.isEmpty()) {
-        report(QStringLiteral("Falha ao repor janelas: %1").arg(error));
+        report(QStringLiteral("Failed to restore windows: %1").arg(error));
         return;
     }
     if (!layout.has_value()) {
-        report(QStringLiteral("Falha ao repor janelas: não existe disposição guardada."));
+        report(QStringLiteral("Failed to restore windows: no saved layout exists."));
         return;
     }
     if (layout->windows.isEmpty()) {
-        report(QStringLiteral("Falha ao repor janelas: não existem janelas guardadas."));
+        report(QStringLiteral("Failed to restore windows: no saved windows exist."));
         return;
     }
 
@@ -1232,27 +1232,27 @@ void ActivationService::restoreProfileWorkspace(const QString& workspaceId,
 
     const QString unavailable = layoutBackendError(Capability::IdentifyDisplays);
     if (!unavailable.isEmpty()) {
-        report(QStringLiteral("Falha ao repor janelas: %1").arg(unavailable));
+        report(QStringLiteral("Failed to restore windows: %1").arg(unavailable));
         return;
     }
     const QString moveUnavailable = layoutBackendError(Capability::MoveResizeWindows);
     if (!moveUnavailable.isEmpty()) {
-        report(QStringLiteral("Falha ao repor janelas: %1").arg(moveUnavailable));
+        report(QStringLiteral("Failed to restore windows: %1").arg(moveUnavailable));
         return;
     }
     if (m_repository == nullptr) {
-        report(QStringLiteral("Falha ao repor janelas: serviço de dados indisponível."));
+        report(QStringLiteral("Failed to restore windows: data service unavailable."));
         return;
     }
 
     QString error;
     const QList<LayoutProfile> profiles = m_repository->profiles(workspaceId, &error);
     if (!error.isEmpty()) {
-        report(QStringLiteral("Falha ao repor janelas: %1").arg(error));
+        report(QStringLiteral("Failed to restore windows: %1").arg(error));
         return;
     }
     if (profiles.isEmpty()) {
-        // Sem perfis, layouts antigos continuam a restaurar pelo caminho legado.
+        // Without profiles, legacy layouts continue to restore through the legacy path.
         restoreLayoutForWorkspace(workspaceId, appendResult);
         return;
     }
@@ -1260,7 +1260,7 @@ void ActivationService::restoreProfileWorkspace(const QString& workspaceId,
         profiles.cbegin(), profiles.cend(),
         [&profileId](const LayoutProfile& profile) { return profile.id == profileId; });
     if (!profileId.isEmpty() && found == profiles.cend()) {
-        report(QStringLiteral("Falha ao repor janelas: perfil '%1' não existe.").arg(profileId));
+        report(QStringLiteral("Failed to restore windows: profile '%1' does not exist.").arg(profileId));
         return;
     }
 
@@ -1274,11 +1274,11 @@ void ActivationService::restoreProfileWorkspace(const QString& workspaceId,
         if (result.status != CapabilityStatus::Supported || result.displays.isEmpty()) {
             const QString detail =
                 result.message.isEmpty() ? QString() : QStringLiteral(": %1").arg(result.message);
-            report(QStringLiteral("Falha ao repor janelas: inventário de ecrãs indisponível%1.")
+            report(QStringLiteral("Failed to restore windows: display inventory unavailable%1.")
                        .arg(detail));
             return;
         }
-        // O compositor reporta um único desktopCount global, não uma cópia por perfil.
+        // The compositor reports a single global desktopCount, not one copy per profile.
         const int desktopCount = result.displays.constFirst().desktopCount;
         QString reason;
         LayoutProfile selected;
@@ -1286,7 +1286,7 @@ void ActivationService::restoreProfileWorkspace(const QString& workspaceId,
             const std::optional<LayoutProfile> chosen =
                 selectCompatibleProfile(profiles, result.displays, desktopCount, &reason);
             if (!chosen.has_value()) {
-                report(QStringLiteral("Falha ao repor janelas: %1").arg(reason));
+                report(QStringLiteral("Failed to restore windows: %1").arg(reason));
                 return;
             }
             selected = *chosen;
@@ -1296,20 +1296,20 @@ void ActivationService::restoreProfileWorkspace(const QString& workspaceId,
         const LayoutCompatibilityResult compatibility =
             LayoutCompatibility::check(selected, result.displays, desktopCount);
         if (!compatibility.compatible) {
-            report(QStringLiteral("Falha ao repor janelas: perfil '%1' incompatível: %2")
+            report(QStringLiteral("Failed to restore windows: profile '%1' is incompatible: %2")
                        .arg(selected.name, issueDetails(compatibility.issues)));
             return;
         }
         const RemapResult remap = remapProfileRules(selected, result.displays);
         if (!remap.ok) {
-            report(QStringLiteral("Falha ao repor janelas: perfil '%1' incompatível: %2")
+            report(QStringLiteral("Failed to restore windows: profile '%1' is incompatible: %2")
                        .arg(selected.name, remap.reason));
             return;
         }
         QString userRuleError;
         const QList<UserMatchRule> userRules = m_repository->userRules(workspaceId, &userRuleError);
         if (!userRuleError.isEmpty()) {
-            report(QStringLiteral("Falha ao repor janelas: %1").arg(userRuleError));
+            report(QStringLiteral("Failed to restore windows: %1").arg(userRuleError));
             return;
         }
         WindowLayout layout;
@@ -1322,14 +1322,14 @@ void ActivationService::restoreProfileWorkspace(const QString& workspaceId,
 }
 
 void ActivationService::refreshBackendStatus() {
-    // A1: apenas capacidades anunciáveis/validadas pela policy podem ser expostas.
+    // A1: only capabilities that are announceable/validated by policy may be exposed.
     const QSet<Capability> announced = CompositorBackends::capabilities(m_compositor);
     m_backendId = announced.isEmpty() ? compositorName(m_compositor)
-                                      : (m_backend == nullptr ? QStringLiteral("indisponível")
+                                      : (m_backend == nullptr ? QStringLiteral("unavailable")
                                                               : m_backend->backendId());
     setBackendState(QStringLiteral("checking"), {}, {});
     if (announced.isEmpty()) {
-        // Sem backend validado não se inicia qualquer acção de janela.
+        // Without a validated backend no window action is started.
         setBackendState(
             QStringLiteral("unsupported"),
             QStringLiteral(
@@ -1340,7 +1340,7 @@ void ActivationService::refreshBackendStatus() {
     }
     if (m_backend == nullptr) {
         setBackendState(QStringLiteral("unavailable"),
-                        QStringLiteral("Sem backend de janelas disponível."), {});
+                        QStringLiteral("No window backend available."), {});
         return;
     }
     QPointer<ActivationService> guard(this);
@@ -1349,7 +1349,7 @@ void ActivationService::refreshBackendStatus() {
             return;
         }
         QVariantList entries;
-        // Intersecção explícita: backend->capabilities() nunca promove sozinho.
+        // Explicit intersection: backend->capabilities() never promotes on its own.
         const QSet<Capability> supported = status == CapabilityStatus::Supported
                                                ? m_backend->capabilities() & announced
                                                : QSet<Capability>{};
@@ -1387,7 +1387,7 @@ void ActivationService::cancelActivation() {
     }
     m_cancelled = true;
     if (m_launcher != nullptr) {
-        m_launcher->cancel(); // O backend pode responder de forma síncrona.
+        m_launcher->cancel(); // The backend may respond synchronously.
     }
     setActive(false);
     m_entries.clear();
@@ -1400,13 +1400,13 @@ LaunchResult ActivationService::openTarget(const LaunchEntry& entry) const {
     if (kind == Kind::File) {
         if (!validLocalPath(entry.path)) {
             return {LaunchStatus::Failed,
-                    QStringLiteral("O ficheiro ou pasta indicado não existe: %1").arg(entry.path)};
+                    QStringLiteral("The specified file or folder does not exist: %1").arg(entry.path)};
         }
         const QUrl url = QUrl::fromLocalFile(QFileInfo(entry.path).absoluteFilePath());
         return QDesktopServices::openUrl(url)
                    ? LaunchResult{LaunchStatus::Launched, QStringLiteral("Ficheiro aberto.")}
                    : LaunchResult{LaunchStatus::Failed,
-                                  QStringLiteral("Não foi possível abrir o ficheiro.")};
+                                  QStringLiteral("Could not open the file.")};
     }
     if (kind == Kind::Url) {
         const QUrl url(entry.path, QUrl::TolerantMode);
@@ -1414,17 +1414,17 @@ LaunchResult ActivationService::openTarget(const LaunchEntry& entry) const {
         if (!url.isValid() ||
             (scheme != QStringLiteral("http") && scheme != QStringLiteral("https") &&
              scheme != QStringLiteral("mailto") && scheme != QStringLiteral("file"))) {
-            return {LaunchStatus::InvalidEntry, QStringLiteral("O URL indicado não é suportado.")};
+            return {LaunchStatus::InvalidEntry, QStringLiteral("The specified URL is not supported.")};
         }
         if (scheme == u"file" && !validLocalPath(url.toLocalFile())) {
-            return {LaunchStatus::Failed, QStringLiteral("O ficheiro indicado no URL não existe.")};
+            return {LaunchStatus::Failed, QStringLiteral("The file specified in the URL does not exist.")};
         }
         return QDesktopServices::openUrl(url)
                    ? LaunchResult{LaunchStatus::Launched, QStringLiteral("URL aberto.")}
                    : LaunchResult{LaunchStatus::Failed,
-                                  QStringLiteral("Não foi possível abrir o URL.")};
+                                  QStringLiteral("Could not abrir o URL.")};
     }
-    return {LaunchStatus::InvalidEntry, QStringLiteral("Tipo de acção desconhecido.")};
+    return {LaunchStatus::InvalidEntry, QStringLiteral("Unknown action type.")};
 }
 
 void ActivationService::activateNext() {
@@ -1435,7 +1435,7 @@ void ActivationService::activateNext() {
         m_entries.clear();
         m_callback = {};
         if (!m_cancelled && !workspaceId.isEmpty()) {
-            // A activação nunca escolhe perfis manualmente nem interrompe o fluxo com diálogo.
+            // Activation never picks profiles manually and never interrupts the flow with a dialog.
             restoreProfileWorkspace(workspaceId, {}, true);
         }
         return;
@@ -1447,7 +1447,7 @@ void ActivationService::activateNext() {
     case Kind::Application:
         if (m_launcher == nullptr) {
             handleResult(index, {LaunchStatus::MissingApplication,
-                                 QStringLiteral("Sem backend de lançamento.")});
+                                 QStringLiteral("No launch backend.")});
         } else {
             m_launcher->launch(current,
                                [this, index](LaunchResult result) { handleResult(index, result); });
@@ -1459,7 +1459,7 @@ void ActivationService::activateNext() {
         break;
     case Kind::Invalid:
         handleResult(index,
-                     {LaunchStatus::InvalidEntry, QStringLiteral("Tipo de acção desconhecido.")});
+                     {LaunchStatus::InvalidEntry, QStringLiteral("Unknown action type.")});
         break;
     }
 }

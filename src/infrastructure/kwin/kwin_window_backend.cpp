@@ -64,21 +64,21 @@ bool copyResource(const QString& source, const QString& target, QString* error) 
     const QByteArray contents = input.read(kMaxScriptBytes + 1);
     if (contents.isEmpty() || contents.size() > kMaxScriptBytes) {
         if (error != nullptr) {
-            *error = QStringLiteral("recurso de script inválido: %1").arg(source);
+            *error = QStringLiteral("invalid script resource: %1").arg(source);
         }
         return false;
     }
     const QFileInfo targetInfo(target);
     if (targetInfo.isSymLink()) {
         if (error != nullptr) {
-            *error = QStringLiteral("alvo é uma ligação simbólica: %1").arg(target);
+            *error = QStringLiteral("target is a symbolic link: %1").arg(target);
         }
         return false;
     }
     QFile output(target);
     if (!output.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
         if (error != nullptr) {
-            *error = QStringLiteral("não foi possível escrever %1").arg(target);
+            *error = QStringLiteral("could not write %1").arg(target);
         }
         return false;
     }
@@ -121,7 +121,7 @@ bool KWinAgentAdaptor::uidIsAllowed(uint uid) {
 }
 
 bool KWinAgentAdaptor::peerIsAllowed() const {
-    // QDBusContext pertence ao objecto exportado, não ao adaptador (documentação Qt).
+    // QDBusContext belongs to the exported object, not the adapter (Qt documentation).
     auto* context = dynamic_cast<QDBusContext*>(parent());
     if (context == nullptr || !context->calledFromDBus()) {
         return true; // chamada directa em processo
@@ -134,8 +134,8 @@ bool KWinAgentAdaptor::peerIsAllowed() const {
     }
     const QDBusReply<QString> owner = iface->serviceOwner(sender);
     if (!owner.isValid() || owner.value().isEmpty()) {
-        qWarning().noquote() << QStringLiteral("D-Bus: chamador sem proprietário: %1").arg(sender);
-        context->sendErrorReply(QDBusError::AccessDenied, QStringLiteral("chamador inválido"));
+        qWarning().noquote() << QStringLiteral("D-Bus: caller with no owner: %1").arg(sender);
+        context->sendErrorReply(QDBusError::AccessDenied, QStringLiteral("invalid caller"));
         return false;
     }
     const QDBusReply<uint> uid = iface->serviceUid(owner.value());
@@ -144,7 +144,7 @@ bool KWinAgentAdaptor::peerIsAllowed() const {
     if (!allowed) {
         qWarning().noquote() << QStringLiteral("D-Bus: chamador recusado: %1 UID=%2")
                                     .arg(sender, uid.isValid() ? QString::number(uid.value())
-                                                               : QStringLiteral("desconhecido"));
+                                                               : QStringLiteral("unknown"));
         context->sendErrorReply(QDBusError::AccessDenied, QStringLiteral("UID diferente"));
         return false;
     }
@@ -229,7 +229,7 @@ bool KWinWindowBackend::installScript(QString* error) const {
     const QString base = scriptDirectory();
     if (!QDir().mkpath(QDir(base).filePath(QStringLiteral("contents/code")))) {
         if (error != nullptr) {
-            *error = QStringLiteral("não foi possível criar %1").arg(base);
+            *error = QStringLiteral("could not create %1").arg(base);
         }
         return false;
     }
@@ -259,7 +259,7 @@ void KWinWindowBackend::initialize(std::function<void(CapabilityStatus)> callbac
     const QByteArray desktop = qgetenv("XDG_CURRENT_DESKTOP");
     if (session != "wayland" || !desktop.contains("KDE") || qgetenv("WAYLAND_DISPLAY").isEmpty()) {
         finishInitialize(CapabilityStatus::Unavailable,
-                         QStringLiteral("sessão não é Plasma Wayland"), callback);
+                         QStringLiteral("session is not Plasma Wayland"), callback);
         return;
     }
 
@@ -267,7 +267,7 @@ void KWinWindowBackend::initialize(std::function<void(CapabilityStatus)> callbac
     if (!bus.isConnected() ||
         !bus.interface()->isServiceRegistered(QStringLiteral("org.kde.KWin")).value()) {
         finishInitialize(CapabilityStatus::Unavailable,
-                         QStringLiteral("serviço org.kde.KWin ausente"), callback);
+                         QStringLiteral("org.kde.KWin service missing"), callback);
         return;
     }
 
@@ -277,7 +277,7 @@ void KWinWindowBackend::initialize(std::function<void(CapabilityStatus)> callbac
         [this, callback](bool ok, const QDBusMessage& reply) {
             if (!ok || reply.arguments().isEmpty()) {
                 finishInitialize(CapabilityStatus::Unavailable,
-                                 QStringLiteral("KWin não respondeu (D-Bus)"), callback);
+                                 QStringLiteral("KWin did not respond (D-Bus)"), callback);
                 return;
             }
             const QString info = reply.arguments().first().toString();
@@ -286,13 +286,13 @@ void KWinWindowBackend::initialize(std::function<void(CapabilityStatus)> callbac
             const QRegularExpressionMatch match = versionPattern.match(info);
             if (!match.hasMatch()) {
                 finishInitialize(CapabilityStatus::Unavailable,
-                                 QStringLiteral("versão do KWin desconhecida"), callback);
+                                 QStringLiteral("unknown KWin version"), callback);
                 return;
             }
             const int major = match.captured(1).toInt();
             if (major < 6) {
                 finishInitialize(CapabilityStatus::Unsupported,
-                                 QStringLiteral("KWin %1 não suportado").arg(major), callback);
+                                 QStringLiteral("KWin %1 not supported").arg(major), callback);
                 return;
             }
             QString error;
@@ -314,7 +314,7 @@ void KWinWindowBackend::initialize(std::function<void(CapabilityStatus)> callbac
                 !bus.registerService(QStringLiteral("org.linuxcontext.Agent"))) {
                 shutdown();
                 finishInitialize(CapabilityStatus::Unavailable,
-                                 QStringLiteral("serviço agente não registado"), callback);
+                                 QStringLiteral("agent service not registered"), callback);
                 return;
             }
 
@@ -371,13 +371,13 @@ void KWinWindowBackend::run(Capability capability, WindowProtocol::CommandKind k
                             int screen, std::function<void(BackendResult)> callback) {
     if (!m_capabilities.contains(capability)) {
         callback({CapabilityStatus::Unsupported,
-                  QStringLiteral("capacidade não suportada pelo backend %1").arg(backendId()),
+                  QStringLiteral("capability not supported by backend %1").arg(backendId()),
                   {}});
         return;
     }
     if (!m_protocol) {
         callback({CapabilityStatus::Unavailable,
-                  QStringLiteral("backend %1 não inicializado").arg(backendId()),
+                  QStringLiteral("backend %1 not initialized").arg(backendId()),
                   {}});
         return;
     }
@@ -443,7 +443,7 @@ void KWinWindowBackend::unloadScript(const QString& scriptPath, const QString& s
         return;
     }
 
-    // KWin usa o caminho completo como pluginName; "linux-context" não identifica o script.
+    // KWin uses the full path as pluginName; "linux-context" does not identify the script.
     auto unload = QDBusMessage::createMethodCall(service, QStringLiteral("/Scripting"),
                                                  QStringLiteral("org.kde.kwin.Scripting"),
                                                  QStringLiteral("unloadScript"));
@@ -451,7 +451,7 @@ void KWinWindowBackend::unloadScript(const QString& scriptPath, const QString& s
     const QDBusMessage reply = bus.call(unload, QDBus::Block, kDbusTimeoutMs);
     if (reply.type() == QDBusMessage::ErrorMessage) {
         qWarning().noquote()
-            << QStringLiteral("Falha ao descarregar script KWin: %1").arg(reply.errorMessage());
+            << QStringLiteral("Failed to unload KWin script: %1").arg(reply.errorMessage());
         return;
     }
 
@@ -462,11 +462,11 @@ void KWinWindowBackend::unloadScript(const QString& scriptPath, const QString& s
     const QDBusMessage verify = bus.call(check, QDBus::Block, kDbusTimeoutMs);
     if (verify.type() == QDBusMessage::ErrorMessage) {
         qWarning().noquote()
-            << QStringLiteral("Falha ao verificar script KWin: %1").arg(verify.errorMessage());
+            << QStringLiteral("Failed to check KWin script: %1").arg(verify.errorMessage());
         return;
     }
     if (!verify.arguments().isEmpty() && verify.arguments().first().toBool()) {
-        qWarning().noquote() << QStringLiteral("Script KWin ainda carregado: %1").arg(scriptPath);
+        qWarning().noquote() << QStringLiteral("KWin script still loaded: %1").arg(scriptPath);
     }
 }
 

@@ -6,7 +6,7 @@ import org.linuxcontext.app
 
 Kirigami.ScrollablePage {
     id: preferencesPage
-    title: i18n("Preferências")
+    title: i18n("Preferences")
 
     ColumnLayout {
         width: preferencesPage.width
@@ -14,7 +14,7 @@ Kirigami.ScrollablePage {
 
         Controls.GroupBox {
             Layout.fillWidth: true
-            title: i18n("Aparência")
+            title: i18n("Appearance")
 
             ColumnLayout {
                 anchors.fill: parent
@@ -23,7 +23,7 @@ Kirigami.ScrollablePage {
 
                 Controls.Label {
                     Layout.fillWidth: true
-                    text: i18n("Ajusta o tema, a densidade e a forma como os contextos são apresentados.")
+                    text: i18n("Adjust the theme, density, and how contexts are displayed.")
                     color: AppTheme.textSecondary
                     font.pixelSize: AppTheme.captionFontSize
                     wrapMode: Text.WordWrap
@@ -42,7 +42,7 @@ Kirigami.ScrollablePage {
                     activeFocusOnTab: true
                     onActivated: settingsModel.setTheme(model[index])
                     Accessible.name: i18n("Tema")
-                    Accessible.description: i18n("Escolhe o tema da aplicação")
+                    Accessible.description: i18n("Choose the application theme")
                 }
 
                 Controls.Label {
@@ -57,11 +57,11 @@ Kirigami.ScrollablePage {
                     activeFocusOnTab: true
                     onActivated: settingsModel.setDensity(model[index])
                     Accessible.name: i18n("Densidade")
-                    Accessible.description: i18n("Escolhe a densidade visual da interface")
+                    Accessible.description: i18n("Choose the interface visual density")
                 }
 
                 Controls.Label {
-                    text: i18n("Apresentação dos contextos")
+                    text: i18n("Context presentation")
                 }
 
                 Controls.ComboBox {
@@ -71,15 +71,15 @@ Kirigami.ScrollablePage {
                     currentIndex: Math.max(0, model.indexOf(settingsModel.viewMode))
                     activeFocusOnTab: true
                     onActivated: settingsModel.setViewMode(model[index])
-                    Accessible.name: i18n("Apresentação dos contextos")
-                    Accessible.description: i18n("Escolhe entre lista ou grelha")
+                    Accessible.name: i18n("Context presentation")
+                    Accessible.description: i18n("Choose between list or grid")
                 }
             }
         }
 
         Controls.GroupBox {
             Layout.fillWidth: true
-            title: i18n("Acções e atalhos")
+            title: i18n("Actions and shortcuts")
 
             ColumnLayout {
                 anchors.fill: parent
@@ -88,7 +88,7 @@ Kirigami.ScrollablePage {
 
                 Controls.Label {
                     Layout.fillWidth: true
-                    text: i18n("Controla confirmações e atalhos locais de activação.")
+                    text: i18n("Control confirmations and local activation shortcuts.")
                     color: AppTheme.textSecondary
                     font.pixelSize: AppTheme.captionFontSize
                     wrapMode: Text.WordWrap
@@ -97,25 +97,25 @@ Kirigami.ScrollablePage {
 
                 Controls.CheckBox {
                     Layout.fillWidth: true
-                    text: i18n("Pedir confirmação antes de activar um contexto")
+                    text: i18n("Ask for confirmation before activating a context")
                     checked: settingsModel.confirmBeforeActivate
                     activeFocusOnTab: true
                     onToggled: settingsModel.setConfirmBeforeActivate(checked)
                     Accessible.name: text
-                    Accessible.description: i18n("Quando activo, mostra uma pré-visualização antes de activar")
+                    Accessible.description: i18n("When enabled, shows a preview before activating")
                 }
 
                 Controls.Label {
                     Layout.fillWidth: true
                     visible: !settingsModel.confirmBeforeActivate
-                    text: i18n("Aviso: sem confirmação, o botão Activar e o atalho executam as acções sem pré-visualizar o comando resolvido (executável, argumentos e directório de trabalho). A validação do lançador continua activa.")
+                    text: i18n("Warning: without confirmation, the Activate button and the shortcut run actions without previewing the resolved command (executable, arguments, and working directory). Launcher validation remains active.")
                     color: AppTheme.negative
                     wrapMode: Text.WordWrap
                     Accessible.name: text
                 }
 
                 Controls.Label {
-                    text: i18n("Atalho para activar o primeiro contexto (ex.: Ctrl+Alt+L)")
+                    text: i18n("Shortcut to activate the first context (e.g.: Ctrl+Alt+L)")
                 }
 
                 Controls.TextField {
@@ -126,14 +126,14 @@ Kirigami.ScrollablePage {
                     activeFocusOnTab: true
                     onEditingFinished: {
                         if (!settingsModel.setShortcut(text)) {
-                            shortcutMessage.text = i18n("Sequência de teclas inválida.")
+                            shortcutMessage.text = i18n("Invalid key sequence.")
                         } else {
                             shortcutMessage.text = ""
                         }
                         text = settingsModel.shortcut
                     }
-                    Accessible.name: i18n("Atalho para activar o primeiro contexto")
-                    Accessible.description: i18n("Define o atalho local; deixa vazio para desactivar")
+                    Accessible.name: i18n("Shortcut to activate the first context")
+                    Accessible.description: i18n("Set the local shortcut; leave empty to disable")
                 }
 
                 Controls.Label {
@@ -146,7 +146,7 @@ Kirigami.ScrollablePage {
 
                 Controls.Label {
                     Layout.fillWidth: true
-                    text: i18n("O atalho local actua enquanto a janela da aplicação tiver foco.")
+                    text: i18n("The local shortcut works while the application window has focus.")
                     color: AppTheme.textSecondary
                     wrapMode: Text.WordWrap
                 }
@@ -155,7 +155,7 @@ Kirigami.ScrollablePage {
 
         Controls.GroupBox {
             Layout.fillWidth: true
-            title: i18n("Atalhos globais por contexto")
+            title: i18n("Atalhos globais por context")
             visible: settingsModel.globalShortcutContexts.length > 0
 
             ColumnLayout {
@@ -165,7 +165,7 @@ Kirigami.ScrollablePage {
 
                 Controls.Label {
                     Layout.fillWidth: true
-                    text: i18n("Os atalhos globais funcionam sem foco na aplicação e seguem a confirmação definida acima.")
+                    text: i18n("Global shortcuts work without application focus and follow the confirmation setting above.")
                     color: AppTheme.textSecondary
                     wrapMode: Text.WordWrap
                 }
@@ -197,11 +197,11 @@ Kirigami.ScrollablePage {
                                 } else {
                                     settingsModel.setGlobalShortcut(modelData.id, text)
                                 }
-                                // Mostrar sempre o valor que o daemon manteve, não o introduzido.
+                                // Mostrar sempre o valor que o daemon manteve, not o introduzido.
                                 text = modelData.shortcut
                             }
-                            Accessible.name: i18n("Atalho global para %1", modelData.name)
-                            Accessible.description: i18n("Define o atalho global; deixa vazio para desactivar")
+                            Accessible.name: i18n("Global shortcut for %1", modelData.name)
+                            Accessible.description: i18n("Set the global shortcut; leave empty to disable")
                         }
 
                         Controls.Button {
@@ -213,7 +213,7 @@ Kirigami.ScrollablePage {
                             onClicked: settingsModel.clearGlobalShortcut(modelData.id)
                             Accessible.name: i18n("Limpar atalho global de %1", modelData.name)
                             Accessible.description: enabled ? i18n("Remove o atalho global definido")
-                                                            : i18n("Não existe atalho global para limpar")
+                                                            : i18n("No global shortcut to clear")
                         }
                     }
                 }

@@ -12,7 +12,7 @@
 #include <optional>
 
 struct PluginManifest final {
-    // Apenas metadados declarativos: nenhum código de plugin é carregado nesta fase.
+    // Declarative metadata only: no plugin code is loaded at this stage.
     static constexpr int supportedApiVersion = 1;
     static constexpr qint64 maxManifestBytes = 256 * 1024;
 
@@ -24,7 +24,7 @@ struct PluginManifest final {
     int apiVersion = 0;
     QStringList capabilities;
     QString description;
-    QString origin; // caminho do ficheiro, preenchido na descoberta
+    QString origin; // file path, filled during discovery
 
     [[nodiscard]] static QStringList knownCapabilities() {
         return {QStringLiteral("workspace.read"), QStringLiteral("workspace.write"),
@@ -45,7 +45,7 @@ struct PluginManifest final {
         QJsonParseError parseError;
         const QJsonDocument document = QJsonDocument::fromJson(data, &parseError);
         if (parseError.error != QJsonParseError::NoError) {
-            return fail(QStringLiteral("JSON inválido: %1").arg(parseError.errorString()));
+            return fail(QStringLiteral("JSON invalid: %1").arg(parseError.errorString()));
         }
         if (!document.isObject()) {
             return fail(QStringLiteral("O manifesto deve ser um objecto JSON."));
@@ -63,25 +63,25 @@ struct PluginManifest final {
 
         PluginManifest manifest;
         if (!required("id", manifest.id)) {
-            return fail(QStringLiteral("Identificador obrigatório em falta."));
+            return fail(QStringLiteral("Required identifier is missing."));
         }
-        // Reverse-DNS: pelo menos dois rótulos, começando por letra, sem espaços nem path.
+        // Reverse-DNS: at least two labels, starting with a letter, no spaces and no path.
         static const QRegularExpression idPattern(
             QStringLiteral("^[A-Za-z][A-Za-z0-9_-]*(\\.[A-Za-z][A-Za-z0-9_-]*)+\\z"));
         if (manifest.id.length() > 255 || !idPattern.match(manifest.id).hasMatch()) {
-            return fail(QStringLiteral("Identificador reverse-DNS inválido: %1").arg(manifest.id));
+            return fail(QStringLiteral("Invalid reverse-DNS identifier: %1").arg(manifest.id));
         }
         if (!required("name", manifest.name) || !required("version", manifest.version) ||
             !required("author", manifest.author) || !required("license", manifest.license)) {
             return fail(
-                QStringLiteral("Campos obrigatórios em falta: name, version, author, license."));
+                QStringLiteral("Required fields missing: name, version, author, license."));
         }
 
         const QJsonValue apiValue = object.value(QStringLiteral("apiVersion"));
         if (!apiValue.isDouble() ||
             apiValue.toDouble() != static_cast<double>(supportedApiVersion)) {
             return fail(
-                QStringLiteral("apiVersion incompatível; suportado: %1").arg(supportedApiVersion));
+                QStringLiteral("Incompatible apiVersion; supported: %1").arg(supportedApiVersion));
         }
         manifest.apiVersion = apiValue.toInt();
 
@@ -92,9 +92,9 @@ struct PluginManifest final {
         const QStringList known = knownCapabilities();
         for (const QJsonValue& capability : capabilitiesValue.toArray()) {
             if (!capability.isString() || !known.contains(capability.toString())) {
-                return fail(QStringLiteral("Capacidade desconhecida: %1")
+                return fail(QStringLiteral("Unknown capability: %1")
                                 .arg(capability.isString() ? capability.toString()
-                                                           : QStringLiteral("<inválida>")));
+                                                           : QStringLiteral("<invalid>")));
             }
             manifest.capabilities.append(capability.toString());
         }

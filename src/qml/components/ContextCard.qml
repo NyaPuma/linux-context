@@ -15,12 +15,12 @@ Surface {
     property var tags: []
     property bool favorite: false
 
-    // As páginas injectam os itens de menu; o cartão não conhece acções de negócio.
+    // Pages inject menu items; the card does not know business actions.
     property alias menuItems: contextMenu.contentData
 
     interactive: true
-    Accessible.name: i18n("Contexto %1", root.name)
-    Accessible.description: root.description.length > 0 ? root.description : i18n("Sem descrição")
+    Accessible.name: i18n("Context %1", root.name)
+    Accessible.description: root.description.length > 0 ? root.description : i18n("No description")
 
     RowLayout {
         Layout.fillWidth: true
@@ -45,7 +45,7 @@ Surface {
                     source: root.iconName.length > 0 ? root.iconName : "folder"
                     Layout.preferredWidth: Kirigami.Units.iconSizes.medium
                     Layout.preferredHeight: Kirigami.Units.iconSizes.medium
-                    Accessible.name: i18n("Ícone do contexto")
+                    Accessible.name: i18n("Icon do context")
                 }
 
                 Controls.Label {
@@ -60,7 +60,7 @@ Surface {
 
             Controls.Label {
                 Layout.fillWidth: true
-                text: root.description.length > 0 ? root.description : i18n("Sem descrição")
+                text: root.description.length > 0 ? root.description : i18n("No description")
                 color: AppTheme.textSecondary
                 font.pixelSize: AppTheme.captionFontSize
                 wrapMode: Text.WordWrap
@@ -74,18 +74,18 @@ Surface {
                 color: AppTheme.textSecondary
                 font.pixelSize: AppTheme.captionFontSize
                 elide: Text.ElideRight
-                Accessible.name: i18n("Etiquetas: %1", text)
+                Accessible.name: i18n("Tags: %1", text)
             }
         }
 
         Controls.ToolButton {
             id: menuButton
-            text: i18n("Acções rápidas")
+            text: i18n("Quick actions")
             icon.name: "application-menu"
             display: Controls.AbstractButton.IconOnly
             activeFocusOnTab: true
             Accessible.name: text
-            Accessible.description: i18n("Abre o menu de acções do contexto")
+            Accessible.description: i18n("Opens the context actions menu")
             onClicked: contextMenu.popup(menuButton)
             Controls.ToolTip.visible: hovered
             Controls.ToolTip.text: text

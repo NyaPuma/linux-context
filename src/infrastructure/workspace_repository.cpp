@@ -271,7 +271,7 @@ QList<Workspace> WorkspaceRepository::listAll(bool includeArchived, QString* err
 QList<Workspace> WorkspaceRepository::readWorkspaces(bool includeArchived, QString* error) const {
     QList<Workspace> workspaces;
     if (!m_initialized) {
-        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        setError(error, QStringLiteral("The database has not been initialized yet."));
         return workspaces;
     }
 
@@ -311,13 +311,13 @@ QList<Workspace> WorkspaceRepository::search(const QString& text, bool includeAr
 std::optional<Workspace> WorkspaceRepository::create(const QString& name,
                                                      const QString& description, QString* error) {
     if (!m_initialized) {
-        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        setError(error, QStringLiteral("The database has not been initialized yet."));
         return std::nullopt;
     }
 
     const QString cleanName = name.trimmed();
     if (cleanName.isEmpty()) {
-        setError(error, QStringLiteral("O nome do contexto não pode estar vazio."));
+        setError(error, QStringLiteral("The workspace name cannot be empty."));
         return std::nullopt;
     }
 
@@ -371,13 +371,13 @@ bool WorkspaceRepository::insertWorkspace(const Workspace& workspace, QString* e
 
 bool WorkspaceRepository::update(const Workspace& workspace, QString* error) {
     if (!m_initialized) {
-        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        setError(error, QStringLiteral("The database has not been initialized yet."));
         return false;
     }
 
     const QString cleanName = workspace.name.trimmed();
     if (cleanName.isEmpty()) {
-        setError(error, QStringLiteral("O nome do contexto não pode estar vazio."));
+        setError(error, QStringLiteral("The workspace name cannot be empty."));
         return false;
     }
 
@@ -404,7 +404,7 @@ bool WorkspaceRepository::update(const Workspace& workspace, QString* error) {
         return false;
     }
     if (query.numRowsAffected() == 0) {
-        setError(error, QStringLiteral("O contexto indicado já não existe."));
+        setError(error, QStringLiteral("The specified workspace no longer exists."));
         return false;
     }
     return true;
@@ -412,7 +412,7 @@ bool WorkspaceRepository::update(const Workspace& workspace, QString* error) {
 
 std::optional<Workspace> WorkspaceRepository::duplicate(const QString& id, QString* error) {
     if (!m_initialized) {
-        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        setError(error, QStringLiteral("The database has not been initialized yet."));
         return std::nullopt;
     }
 
@@ -434,7 +434,7 @@ std::optional<Workspace> WorkspaceRepository::duplicate(const QString& id, QStri
     }
     if (!query.next()) {
         database.rollback();
-        setError(error, QStringLiteral("O contexto indicado já não existe."));
+        setError(error, QStringLiteral("The specified workspace no longer exists."));
         return std::nullopt;
     }
 
@@ -470,7 +470,7 @@ bool WorkspaceRepository::setFavorite(const QString& id, bool favorite, QString*
 bool WorkspaceRepository::setFlag(const QString& id, const QString& column, bool value,
                                   QString* error) {
     if (!m_initialized) {
-        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        setError(error, QStringLiteral("The database has not been initialized yet."));
         return false;
     }
 
@@ -488,7 +488,7 @@ bool WorkspaceRepository::setFlag(const QString& id, const QString& column, bool
         return false;
     }
     if (query.numRowsAffected() == 0) {
-        setError(error, QStringLiteral("O contexto indicado já não existe."));
+        setError(error, QStringLiteral("The specified workspace no longer exists."));
         return false;
     }
     return true;
@@ -496,7 +496,7 @@ bool WorkspaceRepository::setFlag(const QString& id, const QString& column, bool
 
 bool WorkspaceRepository::reorder(const QStringList& ids, QString* error) {
     if (!m_initialized) {
-        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        setError(error, QStringLiteral("The database has not been initialized yet."));
         return false;
     }
 
@@ -525,7 +525,7 @@ bool WorkspaceRepository::reorder(const QStringList& ids, QString* error) {
         }
         if (query.numRowsAffected() == 0) {
             database.rollback();
-            setError(error, QStringLiteral("O contexto indicado já não existe."));
+            setError(error, QStringLiteral("The specified workspace no longer exists."));
             return false;
         }
     }
@@ -541,7 +541,7 @@ bool WorkspaceRepository::reorder(const QStringList& ids, QString* error) {
 
 bool WorkspaceRepository::remove(const QString& id, QString* error) {
     if (!m_initialized) {
-        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        setError(error, QStringLiteral("The database has not been initialized yet."));
         return false;
     }
 
@@ -556,7 +556,7 @@ bool WorkspaceRepository::remove(const QString& id, QString* error) {
     }
 
     if (query.numRowsAffected() == 0) {
-        setError(error, QStringLiteral("O contexto indicado já não existe."));
+        setError(error, QStringLiteral("The specified workspace no longer exists."));
         return false;
     }
 
@@ -576,7 +576,7 @@ bool WorkspaceRepository::importWorkspaceData(
     const std::optional<WindowLayout>& windowLayout, const QList<Automation>& automations,
     const QList<LayoutProfile>& profiles, const QList<UserMatchRule>& userRules, QString* error) {
     if (!m_initialized) {
-        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        setError(error, QStringLiteral("The database has not been initialized yet."));
         return false;
     }
 
@@ -779,7 +779,7 @@ QList<LaunchEntry> WorkspaceRepository::launchEntries(const QString& workspaceId
                                                       QString* error) const {
     QList<LaunchEntry> entries;
     if (!m_initialized) {
-        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        setError(error, QStringLiteral("The database has not been initialized yet."));
         return entries;
     }
     QSqlQuery query(m_database->database());
@@ -808,7 +808,7 @@ QList<LaunchEntry> WorkspaceRepository::launchEntries(const QString& workspaceId
 bool WorkspaceRepository::addLaunchEntry(const QString& workspaceId, const LaunchEntry& entry,
                                          QString* error) {
     if (!m_initialized) {
-        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        setError(error, QStringLiteral("The database has not been initialized yet."));
         return false;
     }
     return insertLaunchEntry(entry, workspaceId, error);
@@ -816,7 +816,7 @@ bool WorkspaceRepository::addLaunchEntry(const QString& workspaceId, const Launc
 
 bool WorkspaceRepository::updateLaunchEntry(const LaunchEntry& entry, QString* error) {
     if (!m_initialized) {
-        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        setError(error, QStringLiteral("The database has not been initialized yet."));
         return false;
     }
     QSqlQuery query(m_database->database());
@@ -836,7 +836,7 @@ bool WorkspaceRepository::updateLaunchEntry(const LaunchEntry& entry, QString* e
         return false;
     }
     if (query.numRowsAffected() == 0) {
-        setError(error, QStringLiteral("A acção indicada já não existe."));
+        setError(error, QStringLiteral("The specified action no longer exists."));
         return false;
     }
     return true;
@@ -844,7 +844,7 @@ bool WorkspaceRepository::updateLaunchEntry(const LaunchEntry& entry, QString* e
 
 bool WorkspaceRepository::removeLaunchEntry(const QString& id, QString* error) {
     if (!m_initialized) {
-        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        setError(error, QStringLiteral("The database has not been initialized yet."));
         return false;
     }
     QSqlQuery query(m_database->database());
@@ -855,7 +855,7 @@ bool WorkspaceRepository::removeLaunchEntry(const QString& id, QString* error) {
         return false;
     }
     if (query.numRowsAffected() == 0) {
-        setError(error, QStringLiteral("A acção indicada já não existe."));
+        setError(error, QStringLiteral("The specified action no longer exists."));
         return false;
     }
     return true;
@@ -864,7 +864,7 @@ bool WorkspaceRepository::removeLaunchEntry(const QString& id, QString* error) {
 std::optional<WindowLayout> WorkspaceRepository::windowLayout(const QString& workspaceId,
                                                               QString* error) const {
     if (!m_initialized) {
-        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        setError(error, QStringLiteral("The database has not been initialized yet."));
         return std::nullopt;
     }
     QSqlQuery query(m_database->database());
@@ -888,7 +888,7 @@ std::optional<WindowLayout> WorkspaceRepository::windowLayout(const QString& wor
 bool WorkspaceRepository::saveWindowLayout(const QString& workspaceId, const WindowLayout& layout,
                                            QString* error) {
     if (!m_initialized) {
-        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        setError(error, QStringLiteral("The database has not been initialized yet."));
         return false;
     }
     QSqlDatabase database = m_database->database();
@@ -925,11 +925,11 @@ bool WorkspaceRepository::saveCapturedLayoutAndProfile(const QString& workspaceI
                                                        const LayoutProfile& profile,
                                                        QString* error) {
     if (!m_initialized) {
-        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        setError(error, QStringLiteral("The database has not been initialized yet."));
         return false;
     }
     if (profile.workspaceId != workspaceId) {
-        setError(error, QStringLiteral("O perfil não pertence ao contexto indicado."));
+        setError(error, QStringLiteral("The profile does not belong to the specified workspace."));
         return false;
     }
     QSqlDatabase database = m_database->database();
@@ -985,7 +985,7 @@ QList<Automation> WorkspaceRepository::automations(const QString& workspaceId,
                                                    QString* error) const {
     QList<Automation> automations;
     if (!m_initialized) {
-        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        setError(error, QStringLiteral("The database has not been initialized yet."));
         return automations;
     }
     QSqlQuery query(m_database->database());
@@ -1021,7 +1021,7 @@ QList<Automation> WorkspaceRepository::automations(const QString& workspaceId,
 
 bool WorkspaceRepository::saveAutomation(const Automation& automation, QString* error) {
     if (!m_initialized) {
-        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        setError(error, QStringLiteral("The database has not been initialized yet."));
         return false;
     }
     QSqlDatabase database = m_database->database();
@@ -1030,7 +1030,7 @@ bool WorkspaceRepository::saveAutomation(const Automation& automation, QString* 
         return false;
     }
     QSqlQuery query(database);
-    // As tabelas de variáveis/condições têm ON DELETE CASCADE para a automatização.
+    // Variable/condition tables have ON DELETE CASCADE for the automation.
     query.prepare(
         QStringLiteral("DELETE FROM automations WHERE id = :id AND workspace_id = :workspace_id"));
     query.bindValue(QStringLiteral(":id"), automation.id);
@@ -1060,7 +1060,7 @@ QList<AutomationVariable> WorkspaceRepository::variables(const QString& automati
                                                          QString* error) const {
     QList<AutomationVariable> result;
     if (!m_initialized) {
-        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        setError(error, QStringLiteral("The database has not been initialized yet."));
         return result;
     }
     QSqlQuery query(m_database->database());
@@ -1104,7 +1104,7 @@ bool WorkspaceRepository::insertVariable(const QString& automationId,
 QString WorkspaceRepository::saveVariable(const QString& automationId,
                                           const AutomationVariable& variable, QString* error) {
     if (!m_initialized) {
-        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        setError(error, QStringLiteral("The database has not been initialized yet."));
         return {};
     }
     AutomationVariable stored = variable;
@@ -1119,7 +1119,7 @@ QString WorkspaceRepository::saveVariable(const QString& automationId,
 bool WorkspaceRepository::removeVariable(const QString& automationId, const QString& id,
                                          QString* error) {
     if (!m_initialized) {
-        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        setError(error, QStringLiteral("The database has not been initialized yet."));
         return false;
     }
     QSqlQuery query(m_database->database());
@@ -1138,7 +1138,7 @@ QList<AutomationCondition> WorkspaceRepository::conditions(const QString& automa
                                                            QString* error) const {
     QList<AutomationCondition> result;
     if (!m_initialized) {
-        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        setError(error, QStringLiteral("The database has not been initialized yet."));
         return result;
     }
     QSqlQuery query(m_database->database());
@@ -1185,7 +1185,7 @@ bool WorkspaceRepository::insertCondition(const QString& automationId,
 QString WorkspaceRepository::saveCondition(const QString& automationId,
                                            const AutomationCondition& condition, QString* error) {
     if (!m_initialized) {
-        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        setError(error, QStringLiteral("The database has not been initialized yet."));
         return {};
     }
     AutomationCondition stored = condition;
@@ -1201,7 +1201,7 @@ QString WorkspaceRepository::saveCondition(const QString& automationId,
 bool WorkspaceRepository::removeCondition(const QString& automationId, const QString& id,
                                           QString* error) {
     if (!m_initialized) {
-        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        setError(error, QStringLiteral("The database has not been initialized yet."));
         return false;
     }
     QSqlQuery query(m_database->database());
@@ -1220,7 +1220,7 @@ QList<LayoutProfile> WorkspaceRepository::profiles(const QString& workspaceId,
                                                    QString* error) const {
     QList<LayoutProfile> result;
     if (!m_initialized) {
-        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        setError(error, QStringLiteral("The database has not been initialized yet."));
         return result;
     }
     QSqlQuery query(m_database->database());
@@ -1249,7 +1249,7 @@ QList<LayoutProfile> WorkspaceRepository::profiles(const QString& workspaceId,
         const std::optional<QList<DisplaySnapshot>> parsedDisplays = displaysFromJson(displaysJson);
         if (!parsedDisplays.has_value()) {
             setError(error,
-                     QStringLiteral("Perfil com dados de ecrãs inválidos: %1").arg(profile.id));
+                     QStringLiteral("Profile with invalid display data: %1").arg(profile.id));
             return {};
         }
         profile.displays = *parsedDisplays;
@@ -1268,7 +1268,7 @@ QList<LayoutProfile> WorkspaceRepository::profiles(const QString& workspaceId,
 
 bool WorkspaceRepository::saveProfile(const LayoutProfile& profile, QString* error) {
     if (!m_initialized) {
-        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        setError(error, QStringLiteral("The database has not been initialized yet."));
         return false;
     }
     QSqlDatabase database = m_database->database();
@@ -1305,7 +1305,7 @@ bool WorkspaceRepository::saveProfile(const LayoutProfile& profile, QString* err
 bool WorkspaceRepository::removeProfile(const QString& workspaceId, const QString& id,
                                         QString* error) {
     if (!m_initialized) {
-        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        setError(error, QStringLiteral("The database has not been initialized yet."));
         return false;
     }
     QSqlQuery query(m_database->database());
@@ -1318,7 +1318,7 @@ bool WorkspaceRepository::removeProfile(const QString& workspaceId, const QStrin
         return false;
     }
     if (query.numRowsAffected() == 0) {
-        setError(error, QStringLiteral("O perfil indicado já não existe."));
+        setError(error, QStringLiteral("O perfil indicado no longer exists."));
         return false;
     }
     return true;
@@ -1328,7 +1328,7 @@ QList<UserMatchRule> WorkspaceRepository::userRules(const QString& workspaceId,
                                                     QString* error) const {
     QList<UserMatchRule> result;
     if (!m_initialized) {
-        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        setError(error, QStringLiteral("The database has not been initialized yet."));
         return result;
     }
     QSqlQuery query(m_database->database());
@@ -1358,7 +1358,7 @@ QList<UserMatchRule> WorkspaceRepository::userRules(const QString& workspaceId,
 
 bool WorkspaceRepository::saveUserRule(const UserMatchRule& rule, QString* error) {
     if (!m_initialized) {
-        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        setError(error, QStringLiteral("The database has not been initialized yet."));
         return false;
     }
     QSqlDatabase database = m_database->database();
@@ -1395,7 +1395,7 @@ bool WorkspaceRepository::saveUserRule(const UserMatchRule& rule, QString* error
 bool WorkspaceRepository::removeUserRule(const QString& workspaceId, const QString& id,
                                          QString* error) {
     if (!m_initialized) {
-        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        setError(error, QStringLiteral("The database has not been initialized yet."));
         return false;
     }
     QSqlQuery query(m_database->database());
@@ -1408,7 +1408,7 @@ bool WorkspaceRepository::removeUserRule(const QString& workspaceId, const QStri
         return false;
     }
     if (query.numRowsAffected() == 0) {
-        setError(error, QStringLiteral("A regra indicada já não existe."));
+        setError(error, QStringLiteral("A regra indicada no longer exists."));
         return false;
     }
     return true;
@@ -1418,7 +1418,7 @@ bool WorkspaceRepository::saveLayoutDraft(const QString& workspaceId,
                                           const QList<LayoutProfile>& profiles,
                                           const QList<UserMatchRule>& rules, QString* error) {
     if (!m_initialized) {
-        setError(error, QStringLiteral("A base de dados ainda não foi inicializada."));
+        setError(error, QStringLiteral("The database has not been initialized yet."));
         return false;
     }
 
@@ -1428,7 +1428,7 @@ bool WorkspaceRepository::saveLayoutDraft(const QString& workspaceId,
         return false;
     }
 
-    // O id alheio não apaga o registo original: DELETE e INSERT são sempre limitados ao contexto.
+    // A foreign id never deletes the original record: DELETE and INSERT are always scoped to the workspace.
     QSqlQuery query(database);
     query.prepare(QStringLiteral("DELETE FROM layout_profiles "
                                  "WHERE id = :id AND workspace_id = :workspace_id"));

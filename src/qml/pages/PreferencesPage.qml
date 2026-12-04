@@ -6,7 +6,7 @@ import org.linuxcontext.app
 
 Kirigami.Page {
     id: root
-    title: i18n("Preferências")
+    title: i18n("Preferences")
 
     property string workspaceId: ""
 
@@ -20,10 +20,10 @@ Kirigami.Page {
         AppHeader {
             Layout.fillWidth: true
             title: root.title
-            subtitle: i18n("Aparência, atalhos e confirmações")
+            subtitle: i18n("Appearance, shortcuts, and confirmations")
 
             Controls.ToolButton {
-                text: i18n("Voltar")
+                text: i18n("Back")
                 icon.name: "go-previous"
                 activeFocusOnTab: true
                 onClicked: root.navigateBackRequested()

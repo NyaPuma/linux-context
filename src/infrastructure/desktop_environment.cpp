@@ -18,8 +18,8 @@ bool hasDesktopToken(const QString& desktop, QLatin1String token) {
 } // namespace
 
 Compositor DesktopEnvironment::detect() {
-    // Sinais próprios do compositor primeiro: Sway e Hyprland nem sempre publicam um
-    // XDG_CURRENT_DESKTOP canónico. Um nome nunca sobressai um sinal directo.
+    // Compositor-specific signals first: Sway and Hyprland do not always publish a
+    // canonical XDG_CURRENT_DESKTOP. A name never overrides a direct signal.
     if (!qEnvironmentVariableIsEmpty("HYPRLAND_INSTANCE_SIGNATURE")) {
         return Compositor::Hyprland;
     }
@@ -29,8 +29,8 @@ Compositor DesktopEnvironment::detect() {
 
     const QString desktop = qEnvironmentVariable("XDG_CURRENT_DESKTOP");
     const QString session = qEnvironmentVariable("XDG_SESSION_TYPE");
-    // XDG_SESSION_TYPE é a fonte autoritativa quando reconhecida; um WAYLAND_DISPLAY
-    // isolado só serve de fallback quando a sessão não declara wayland/x11.
+    // XDG_SESSION_TYPE is the authoritative source when recognized; a WAYLAND_DISPLAY
+    // alone is only used as a fallback when the session does not declare wayland/x11.
     const bool sessionWayland = session.compare(u"wayland", Qt::CaseInsensitive) == 0;
     const bool sessionX11 = session.compare(u"x11", Qt::CaseInsensitive) == 0;
     const bool wayland =
@@ -55,6 +55,6 @@ Compositor DesktopEnvironment::detect() {
     if (hasDesktopToken(desktop, QLatin1String("gnome")) && wayland) {
         return Compositor::GnomeWayland;
     }
-    // Sem sessão identificável, não adivinhar o compositor.
+    // Without an identifiable session, do not guess the compositor.
     return Compositor::Unknown;
 }

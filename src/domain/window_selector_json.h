@@ -4,8 +4,8 @@
 
 #include <QJsonObject>
 
-// O formato de exportação e a base de dados local têm de ler/escrever exactamente
-// os mesmos campos de um selector; manter uma única cópia evita divergências.
+// The export format and the local database must read/write exactly
+// the same selector fields; keeping a single copy avoids divergence.
 namespace WindowSelectorJson {
 
 inline QJsonObject toJson(const WindowSelector& selector) {

@@ -1,5 +1,5 @@
 // Harness Node para o script KWin: no-new-KWin, workspace/callDBus simulados.
-// Não é um alvo CTest (dev/release mantêm 14/14). Executar:
+// Not a CTest target (dev/release keep 14/14). Run:
 //   node tests/js/kwin-restore-atomicity.cjs
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -91,18 +91,18 @@ function run(context, targets) {
 
 const screens = [{name: "eDP-1", serialNumber: "serial-1"}];
 
-// 1. Janela ausente: nada é movido e o resultado não é sucesso.
+// 1. Missing window: nothing is moved and the result is not success.
 {
     const first = makeWindow("w-1", screens[0]);
     const context = makeContext([first], screens);
     const result = run(context, [target("w-1", 111), target("w-gone", 222)]);
     assert.equal(result.status, "failed");
     assert.deepEqual(result.missingWindows, ["w-gone"]);
-    assert.equal(first.frameGeometry.x, 0, "janela presente não pode ser movida");
+    assert.equal(first.frameGeometry.x, 0, "janela presente not pode ser movida");
     assert.equal(first.screenMoves, 0);
 }
 
-// 2. Janela imutável: nada é movido e o resultado não é sucesso.
+// 2. Immutable window: nothing is moved and the result is not success.
 {
     const first = makeWindow("w-1", screens[0]);
     const second = makeWindow("w-2", screens[0]);
@@ -111,11 +111,11 @@ const screens = [{name: "eDP-1", serialNumber: "serial-1"}];
     const result = run(context, [target("w-1", 111), target("w-2", 222)]);
     assert.equal(result.status, "failed");
     assert.deepEqual(result.immutableWindows, ["w-2"]);
-    assert.equal(first.frameGeometry.x, 0, "janela movível não pode ser movida");
+    assert.equal(first.frameGeometry.x, 0, "movable window must not be moved");
     assert.equal(second.frameGeometry.x, 0);
 }
 
-// 3. Monitor ausente: nada é movido, incluindo janelas com ecrã válido.
+// 3. Missing display: nothing is moved, including windows on a valid screen.
 {
     const first = makeWindow("w-1", screens[0]);
     const second = makeWindow("w-2", screens[0]);
@@ -123,12 +123,12 @@ const screens = [{name: "eDP-1", serialNumber: "serial-1"}];
     const result = run(context, [target("w-1", 111),
                                  target("w-2", 222, {outputSerial: "serial-inexistente"})]);
     assert.equal(result.status, "unavailable");
-    assert.deepEqual(result.unavailableMonitors, ["serial-inexistente"]);
+    assert.deepEqual(result.unavailableDisplays, ["serial-inexistente"]);
     assert.equal(first.frameGeometry.x, 0);
     assert.equal(second.frameGeometry.x, 0);
 }
 
-// 4. Caso normal: todas as janelas são movidas e o resultado é sucesso.
+// 4. Normal case: all windows are moved and the result is success.
 {
     const first = makeWindow("w-1", screens[0]);
     const second = makeWindow("w-2", screens[0]);
@@ -153,4 +153,4 @@ const screens = [{name: "eDP-1", serialNumber: "serial-1"}];
     assert.equal(context.workspace.stackingOrder[1].frameGeometry.x, 222);
 }
 
-console.log("kwin restore atomicity: 5/5 cenários PASS (main.js: " + scriptPath + ")");
+console.log("kwin restore atomicity: 5/5 scenarios PASS (main.js: " + scriptPath + ")");

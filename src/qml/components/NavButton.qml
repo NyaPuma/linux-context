@@ -17,7 +17,7 @@ Controls.AbstractButton {
     hoverEnabled: true
 
     Accessible.name: root.text
-    Accessible.description: root.selected ? i18n("Secção activa") : ""
+    Accessible.description: root.selected ? i18n("Active section") : ""
 
     background: Rectangle {
         radius: AppTheme.radius

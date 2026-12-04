@@ -6,14 +6,14 @@ import org.linuxcontext.app
 
 Kirigami.Page {
     id: editor
-    title: i18n("Acções do contexto")
+    title: i18n("Context actions")
 
     property string editingId: ""
-    // Quando definido pela página wrapper, pré-selecciona este contexto; vazio mantém o ComboBox.
+    // When set by the wrapper page, preselects this context; empty keeps the ComboBox.
     property string workspaceId: ""
 
     property var typeIds: ["application", "file", "url"]
-    property var typeNames: [i18n("Aplicação (.desktop)"), i18n("Ficheiro ou pasta"), i18n("URL")]
+    property var typeNames: [i18n("Application (.desktop)"), i18n("Ficheiro ou pasta"), i18n("URL")]
 
     readonly property bool contextMode: editor.workspaceId.length > 0
     readonly property bool hasUsableContext: editor.contextMode
@@ -115,12 +115,12 @@ Kirigami.Page {
                 Layout.preferredWidth: AppTheme.iconSizeMedium
                 Layout.preferredHeight: AppTheme.iconSizeMedium
                 source: editor.workspaceIcon().length > 0 ? editor.workspaceIcon() : "folder"
-                Accessible.name: i18n("Ícone do contexto")
+                Accessible.name: i18n("Icon do context")
             }
 
             Controls.Label {
                 Layout.fillWidth: true
-                text: editor.workspaceName().length > 0 ? editor.workspaceName() : i18n("Contexto seleccionado")
+                text: editor.workspaceName().length > 0 ? editor.workspaceName() : i18n("Context seleccionado")
                 font.weight: Font.DemiBold
                 wrapMode: Text.WordWrap
                 Accessible.name: text
@@ -128,7 +128,7 @@ Kirigami.Page {
 
             StatusBadge {
                 visible: editor.contextMode
-                text: i18n("Contexto")
+                text: i18n("Context")
                 severity: "info"
             }
         }
@@ -145,15 +145,15 @@ Kirigami.Page {
                 editor.clearForm()
                 editor.refresh()
             }
-            Accessible.name: i18n("Contexto das acções")
+            Accessible.name: i18n("Context das actions")
         }
 
         Controls.Label {
             Layout.fillWidth: true
             visible: !editor.hasUsableContext
             text: workspaceModel.totalCount === 0
-                  ? i18n("Cria primeiro um contexto para definir as suas acções.")
-                  : i18n("Nenhum contexto está visível. Limpa a pesquisa ou mostra arquivados em Contextos.")
+                  ? i18n("Cria primeiro um context para definir as suas actions.")
+                  : i18n("No context is visible. Clear the search or show archived in Contexts.")
             color: AppTheme.textSecondary
             wrapMode: Text.WordWrap
         }
@@ -174,8 +174,8 @@ Kirigami.Page {
 
                     SectionHeader {
                         Layout.fillWidth: true
-                        title: i18n("Acção")
-                        description: i18n("Define o tipo, o destino e os detalhes da acção.")
+                        title: i18n("Action")
+                        description: i18n("Define o tipo, o destino e os detalhes da action.")
                     }
 
                     Controls.Frame {
@@ -200,12 +200,12 @@ Kirigami.Page {
                                     Layout.fillWidth: true
                                     model: editor.typeNames
                                     enabled: editor.hasUsableContext
-                                    Accessible.name: i18n("Tipo de acção")
+                                    Accessible.name: i18n("Action type")
                                 }
 
                                 Controls.Label {
                                     visible: editor.typeIds[typeCombo.currentIndex] === "application"
-                                    text: i18n("Aplicação")
+                                    text: i18n("Application")
                                     font.weight: Font.DemiBold
                                 }
                                 Controls.TextField {
@@ -214,7 +214,7 @@ Kirigami.Page {
                                     visible: editor.typeIds[typeCombo.currentIndex] === "application"
                                     placeholderText: i18n("ID .desktop, ex.: org.kde.kate.desktop")
                                     enabled: editor.hasUsableContext
-                                    Accessible.name: i18n("Identificador da aplicação")
+                                    Accessible.name: i18n("Application identifier")
                                 }
 
                                 Controls.Label {
@@ -230,7 +230,7 @@ Kirigami.Page {
                                                      ? i18n("URL http, https, mailto ou file")
                                                      : i18n("Caminho local do ficheiro ou pasta")
                                     enabled: editor.hasUsableContext
-                                    Accessible.name: i18n("Caminho ou URL da acção")
+                                    Accessible.name: i18n("Caminho ou URL da action")
                                 }
 
                                 Controls.Label {
@@ -242,9 +242,9 @@ Kirigami.Page {
                                     id: argsField
                                     Layout.fillWidth: true
                                     visible: editor.typeIds[typeCombo.currentIndex] === "application"
-                                    placeholderText: i18n("Argumentos separados por vírgula")
+                                    placeholderText: i18n("Comma-separated arguments")
                                     enabled: editor.hasUsableContext
-                                    Accessible.name: i18n("Argumentos da aplicação")
+                                    Accessible.name: i18n("Argumentos da application")
                                 }
 
                                 Controls.Label {
@@ -271,7 +271,7 @@ Kirigami.Page {
                                     from: 0
                                     to: 9999
                                     enabled: editor.hasUsableContext
-                                    Accessible.name: i18n("Ordem da acção")
+                                    Accessible.name: i18n("Ordem da action")
                                 }
                             }
 
@@ -289,7 +289,7 @@ Kirigami.Page {
                                 spacing: AppTheme.tightSpacing
 
                                 Controls.Button {
-                                    text: editor.editingId.length > 0 ? i18n("Guardar alterações") : i18n("Adicionar acção")
+                                    text: editor.editingId.length > 0 ? i18n("Save changes") : i18n("Add action")
                                     icon.name: "document-save"
                                     enabled: editor.hasUsableContext
                                     onClicked: editor.saveEntry()
@@ -297,7 +297,7 @@ Kirigami.Page {
                                 }
 
                                 Controls.Button {
-                                    text: i18n("Limpar formulário")
+                                    text: i18n("Clear form")
                                     icon.name: "edit-clear"
                                     onClicked: editor.clearForm()
                                     Accessible.name: text
@@ -306,7 +306,7 @@ Kirigami.Page {
                                 Item { Layout.fillWidth: true }
 
                                 Controls.Button {
-                                    text: i18n("Pré-visualizar")
+                                    text: i18n("Preview")
                                     icon.name: "view-list-details"
                                     enabled: editor.hasUsableContext
                                     onClicked: activationService.showPreview(editor.selectedWorkspaceId())
@@ -323,14 +323,14 @@ Kirigami.Page {
 
                     SectionHeader {
                         Layout.fillWidth: true
-                        title: i18n("Acções configuradas (%1)", entryModel.count)
-                        description: i18n("Edita, remove ou reordena as acções do contexto.")
+                        title: i18n("Configured actions (%1)", entryModel.count)
+                        description: i18n("Edita, remove ou reordena as actions do context.")
                     }
 
                     Controls.Label {
                         Layout.fillWidth: true
                         visible: entryModel.count === 0
-                        text: i18n("Ainda não existem acções neste contexto.")
+                        text: i18n("Ainda not existem actions neste context.")
                         color: AppTheme.textSecondary
                         wrapMode: Text.WordWrap
                     }
@@ -361,7 +361,7 @@ Kirigami.Page {
                                 }
 
                                 Controls.ToolButton {
-                                    text: i18n("Editar acção")
+                                    text: i18n("Edit action")
                                     icon.name: "document-edit"
                                     display: Controls.AbstractButton.IconOnly
                                     onClicked: {
@@ -378,7 +378,7 @@ Kirigami.Page {
                                 }
 
                                 Controls.ToolButton {
-                                    text: i18n("Remover acção")
+                                    text: i18n("Remove action")
                                     icon.name: "list-remove"
                                     display: Controls.AbstractButton.IconOnly
                                     onClicked: {
@@ -402,14 +402,14 @@ Kirigami.Page {
 
                     SectionHeader {
                         Layout.fillWidth: true
-                        title: i18n("Pré-visualização")
-                        description: i18n("Comandos resolvidos antes de activar o contexto.")
+                        title: i18n("Preview")
+                        description: i18n("Commands resolved before activating the context.")
                     }
 
                     Controls.Label {
                         Layout.fillWidth: true
                         visible: activationService.previewStatus === "empty"
-                        text: i18n("Este contexto não tem acções para pré-visualizar.")
+                        text: i18n("Este context not tem actions para preview.")
                         color: AppTheme.textSecondary
                         wrapMode: Text.WordWrap
                     }
@@ -417,7 +417,7 @@ Kirigami.Page {
                     Controls.Label {
                         Layout.fillWidth: true
                         visible: activationService.previewStatus === "error"
-                        text: i18n("Não foi possível pré-visualizar as acções: %1",
+                        text: i18n("Could not preview actions: %1",
                                    activationService.previewList.length > 0
                                    ? activationService.previewList[0] : i18n("erro desconhecido"))
                         color: AppTheme.negative

@@ -36,8 +36,8 @@ struct LayoutCompatibilityResult final {
 
 namespace LayoutCompatibility {
 
-// Puro: compara a topologia guardada em profile.displays (ou normalização legada escalar)
-// com o inventário actual. Não move nada, não infere inventário. Falha fechada.
+// Pure: compares the topology saved in profile.displays (or legacy scalar normalization)
+// with the current inventory. Moves nothing, infers no inventory. Fails closed.
 [[nodiscard]] LayoutCompatibilityResult check(const LayoutProfile& profile,
                                               const QList<DisplayInfo>& displays, int desktopCount);
 

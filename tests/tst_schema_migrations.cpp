@@ -86,9 +86,9 @@ void createHandMadeV1Database(const QString& databasePath) {
         }
         if (!query.exec(QStringLiteral(
                 "INSERT INTO workspaces (id, name, description, created_at) VALUES "
-                "('legacy-id', 'Legado', 'Descrição original', '2024-01-02T03:04:05.000Z'), "
-                "('segundo-id', 'Segundo espaço', '', '2024-02-03T04:05:06.000Z'), "
-                "('terceiro-id', 'Terceiro', 'Acentuação: São Paulo', "
+                "('legacy-id', 'Legacy', 'Original description', '2024-01-02T03:04:05.000Z'), "
+                "('segundo-id', 'Second space', '', '2024-02-03T04:05:06.000Z'), "
+                "('terceiro-id', 'Third', 'Accent: Sao Paulo', "
                 "'2024-03-04T05:06:07.000Z')"))) {
             QFAIL(qPrintable(query.lastError().text()));
         }
@@ -120,7 +120,7 @@ QJsonArray legacyWindows() {
     return QJsonArray{first, second};
 }
 
-// Cria uma base de dados já no esquema 3 ou 4, com um layout legado guardado.
+// Creates a database already at schema 3 or 4, with a saved legacy layout.
 void createV3LayoutDatabase(const QString& databasePath, bool blockRewrite = false, bool v4 = false,
                             bool blockMigration5 = false, bool corruptLayout = false) {
     const QString connection = QStringLiteral("test-v3-layout");
@@ -166,7 +166,7 @@ void createV3LayoutDatabase(const QString& databasePath, bool blockRewrite = fal
             }
         }
         if (!query.exec(QStringLiteral("INSERT INTO workspaces (id, name, created_at) VALUES "
-                                       "('legacy-id', 'Legado', '2024-01-02T03:04:05.000Z')"))) {
+                                       "('legacy-id', 'Legacy', '2024-01-02T03:04:05.000Z')"))) {
             QFAIL(qPrintable(query.lastError().text()));
         }
         query.prepare(QStringLiteral("INSERT INTO window_layouts (id, workspace_id, name, windows) "
@@ -174,7 +174,7 @@ void createV3LayoutDatabase(const QString& databasePath, bool blockRewrite = fal
         query.bindValue(
             QStringLiteral(":windows"),
             corruptLayout
-                ? QStringLiteral("{ disposição corrompida")
+                ? QStringLiteral("{ corrupted layout")
                 : QString::fromUtf8(QJsonDocument(legacyWindows()).toJson(QJsonDocument::Compact)));
         if (!query.exec()) {
             QFAIL(qPrintable(query.lastError().text()));
@@ -185,13 +185,13 @@ void createV3LayoutDatabase(const QString& databasePath, bool blockRewrite = fal
         if (blockMigration5 &&
             !query.exec(QStringLiteral(
                 "CREATE TRIGGER block_migration5 BEFORE INSERT ON schema_migrations "
-                "WHEN NEW.version = 5 BEGIN SELECT RAISE(ABORT, 'migração 5 bloqueada'); END"))) {
+                "WHEN NEW.version = 5 BEGIN SELECT RAISE(ABORT, 'migration 5 blocked'); END"))) {
             QFAIL(qPrintable(query.lastError().text()));
         }
         if (blockRewrite &&
             !query.exec(QStringLiteral(
                 "CREATE TRIGGER block_identity_rewrite BEFORE UPDATE ON window_layouts "
-                "BEGIN SELECT RAISE(ABORT, 'reescrita bloqueada'); END"))) {
+                "BEGIN SELECT RAISE(ABORT, 'rewrite blocked'); END"))) {
             QFAIL(qPrintable(query.lastError().text()));
         }
         database.close();
@@ -265,7 +265,7 @@ void createBlockedMigrationDatabase(const QString& databasePath) {
                                        "version INTEGER PRIMARY KEY, applied_at TEXT)")) ||
             !query.exec(
                 QStringLiteral("CREATE TRIGGER block_migration BEFORE INSERT ON schema_migrations "
-                               "BEGIN SELECT RAISE(ABORT, 'migração bloqueada'); END"))) {
+                               "BEGIN SELECT RAISE(ABORT, 'migration blocked'); END"))) {
             QFAIL(qPrintable(query.lastError().text()));
         }
         database.close();
@@ -273,7 +273,7 @@ void createBlockedMigrationDatabase(const QString& databasePath) {
     QSqlDatabase::removeDatabase(connection);
 }
 
-// Base de dados já no esquema 5, com uma automatização guardada antes das variáveis existirem.
+// Database already at schema 5, with an automation saved before variables existed.
 void createV5AutomationDatabase(const QString& databasePath, bool blockMigration6 = false) {
     const QString connection = QStringLiteral("test-v5-automation");
     {
@@ -315,7 +315,7 @@ void createV5AutomationDatabase(const QString& databasePath, bool blockMigration
             }
         }
         if (!query.exec(QStringLiteral("INSERT INTO workspaces (id, name, created_at) VALUES "
-                                       "('legacy-id', 'Legado', '2024-01-02T03:04:05.000Z')")) ||
+                                       "('legacy-id', 'Legacy', '2024-01-02T03:04:05.000Z')")) ||
             !query.exec(QStringLiteral(
                 "INSERT INTO automations (id, workspace_id, name, trigger, enabled, actions) "
                 "VALUES ('legacy-auto', 'legacy-id', 'Antiga', 'manual', 1, '[{\"id\":\"a\",\"type"
@@ -325,7 +325,7 @@ void createV5AutomationDatabase(const QString& databasePath, bool blockMigration
         if (blockMigration6 &&
             !query.exec(QStringLiteral(
                 "CREATE TRIGGER block_migration6 BEFORE INSERT ON schema_migrations "
-                "WHEN NEW.version = 6 BEGIN SELECT RAISE(ABORT, 'migração 6 bloqueada'); END"))) {
+                "WHEN NEW.version = 6 BEGIN SELECT RAISE(ABORT, 'migration 6 blocked'); END"))) {
             QFAIL(qPrintable(query.lastError().text()));
         }
         database.close();
@@ -333,7 +333,7 @@ void createV5AutomationDatabase(const QString& databasePath, bool blockMigration
     QSqlDatabase::removeDatabase(connection);
 }
 
-// Base de dados já no esquema 6, com um registo de histórico sem colunas de origem.
+// Database already at schema 6, with a history record without origin columns.
 void createV6HistoryDatabase(const QString& databasePath) {
     const QString connection = QStringLiteral("test-v6-history");
     {
@@ -377,7 +377,7 @@ void createV6HistoryDatabase(const QString& databasePath) {
     QSqlDatabase::removeDatabase(connection);
 }
 
-// Base de dados já no esquema 7, com um perfil legado sem coluna displays.
+// Database already at schema 7, with a legacy profile without the displays column.
 void createV7LayoutProfileDatabase(const QString& databasePath, bool blockMigration8 = false) {
     const QString connection = QStringLiteral("test-v7-layout-profile");
     {
@@ -425,18 +425,18 @@ void createV7LayoutProfileDatabase(const QString& databasePath, bool blockMigrat
             }
         }
         if (!query.exec(QStringLiteral("INSERT INTO workspaces (id, name, created_at) VALUES "
-                                       "('ws-legacy', 'Legado', '2024-01-02T03:04:05.000Z')")) ||
+                                       "('ws-legacy', 'Legacy', '2024-01-02T03:04:05.000Z')")) ||
             !query.exec(QStringLiteral(
                 "INSERT INTO layout_profiles (id, workspace_id, name, output_key, output_serial, "
                 "width, height, scale_percent, is_default, rules) VALUES "
-                "('profile-legacy', 'ws-legacy', 'Perfil', 'eDP-1', 'SER123', 1920, 1080, 125, "
+                "('profile-legacy', 'ws-legacy', 'Profile', 'eDP-1', 'SER123', 1920, 1080, 125, "
                 "1, '[]')"))) {
             QFAIL(qPrintable(query.lastError().text()));
         }
         if (blockMigration8 &&
             !query.exec(QStringLiteral(
                 "CREATE TRIGGER block_migration8 BEFORE INSERT ON schema_migrations "
-                "WHEN NEW.version = 8 BEGIN SELECT RAISE(ABORT, 'migração 8 bloqueada'); END"))) {
+                "WHEN NEW.version = 8 BEGIN SELECT RAISE(ABORT, 'migration 8 blocked'); END"))) {
             QFAIL(qPrintable(query.lastError().text()));
         }
         database.close();
@@ -497,8 +497,8 @@ void SchemaMigrationsTest::migratesHandMadeV1DatabaseToV2WithoutDataLoss() {
                        "sort_order, updated_at FROM workspaces WHERE id = 'legacy-id'")));
     QVERIFY(query.next());
     QCOMPARE(query.value(0).toString(), QStringLiteral("legacy-id"));
-    QCOMPARE(query.value(1).toString(), QStringLiteral("Legado"));
-    QCOMPARE(query.value(2).toString(), QStringLiteral("Descrição original"));
+    QCOMPARE(query.value(1).toString(), QStringLiteral("Legacy"));
+    QCOMPARE(query.value(2).toString(), QStringLiteral("Original description"));
     QCOMPARE(query.value(3).toString(), QStringLiteral("2024-01-02T03:04:05.000Z"));
     QCOMPARE(query.value(4).toString(), QStringLiteral(""));
     QCOMPARE(query.value(5).toString(), QStringLiteral(""));
@@ -616,7 +616,7 @@ void SchemaMigrationsTest::addsWorkspaceColumnsWithDefaults() {
 
     QSqlQuery insert(database.database());
     QVERIFY(insert.exec(QStringLiteral("INSERT INTO workspaces (id, name, created_at) VALUES "
-                                       "('minimal', 'Mínimo', '2024-01-01T00:00:00.000Z')")));
+                                       "('minimal', 'Minimal', '2024-01-01T00:00:00.000Z')")));
 
     QSqlQuery query(database.database());
     QVERIFY(query.exec(QStringLiteral("SELECT description, icon_name, accent_color, tags, "
@@ -718,8 +718,8 @@ void SchemaMigrationsTest::migrationFailureReportsRealCause() {
     Database database(databasePath);
     QString error;
     QVERIFY(!database.initialize(&error));
-    QVERIFY2(!error.isEmpty(), "a migração falhada tem de indicar o motivo");
-    QVERIFY2(error.contains(QStringLiteral("migração bloqueada")), qPrintable(error));
+    QVERIFY2(!error.isEmpty(), "failed migration must indicate the reason");
+    QVERIFY2(error.contains(QStringLiteral("migration blocked")), qPrintable(error));
 }
 
 void SchemaMigrationsTest::migratesLegacyLayoutToV4WithoutDataLoss() {
@@ -785,7 +785,7 @@ void SchemaMigrationsTest::migration4RollsBackOnFailure() {
     Database database(databasePath);
     QString error;
     QVERIFY(!database.initialize(&error));
-    QVERIFY2(error.contains(QStringLiteral("reescrita bloqueada")), qPrintable(error));
+    QVERIFY2(error.contains(QStringLiteral("rewrite blocked")), qPrintable(error));
     QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3}));
     QVERIFY(!columnExists(database.database(), QStringLiteral("window_layouts"),
                           QStringLiteral("identity_version")));
@@ -838,11 +838,11 @@ void SchemaMigrationsTest::migration5CreatesProfileAndRuleTablesWithCascade() {
 
     QSqlQuery insert(database.database());
     QVERIFY(insert.exec(QStringLiteral("INSERT INTO workspaces (id, name, created_at) VALUES "
-                                       "('ws1', 'Um', '2026-01-01T00:00:00.000Z')")));
+                                       "('ws1', 'One', '2026-01-01T00:00:00.000Z')")));
     QVERIFY(insert.exec(QStringLiteral(
         "INSERT INTO layout_profiles (id, workspace_id, name, output_key, output_serial, width, "
         "height, scale_percent, is_default, rules) VALUES "
-        "('p1', 'ws1', 'Perfil', 'eDP-1', 'SER-1', 1920, 1080, 125, 1, '[]')")));
+        "('p1', 'ws1', 'Profile', 'eDP-1', 'SER-1', 1920, 1080, 125, 1, '[]')")));
     QVERIFY(insert.exec(QStringLiteral(
         "INSERT INTO match_rules (id, workspace_id, desktop_file_name, resource_class, "
         "window_role, normalized_title, output_name, enabled) VALUES "
@@ -891,7 +891,7 @@ void SchemaMigrationsTest::migration5RollsBackOnFailure() {
     Database database(databasePath);
     QString error;
     QVERIFY(!database.initialize(&error));
-    QVERIFY2(error.contains(QStringLiteral("migração 5 bloqueada")), qPrintable(error));
+    QVERIFY2(error.contains(QStringLiteral("migration 5 blocked")), qPrintable(error));
     QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4}));
     QVERIFY(!tableExists(database.database(), QStringLiteral("layout_profiles")));
     QVERIFY(!tableExists(database.database(), QStringLiteral("match_rules")));
@@ -922,7 +922,7 @@ void SchemaMigrationsTest::profilesSurviveWindowLayoutRecapture() {
     LayoutProfile profileA;
     profileA.id = QStringLiteral("perfil-a");
     profileA.workspaceId = first->id;
-    profileA.name = QStringLiteral("Portátil");
+    profileA.name = QStringLiteral("Laptop");
     profileA.outputKey = QStringLiteral("eDP-1");
     profileA.outputSerial = QStringLiteral("SER-A");
     profileA.width = 1920;
@@ -1043,9 +1043,9 @@ void SchemaMigrationsTest::migration6CreatesAutomationTablesAndColumnsWithCascad
 
     QSqlQuery insert(database.database());
     QVERIFY(insert.exec(QStringLiteral("INSERT INTO workspaces (id, name, created_at) VALUES "
-                                       "('ws1', 'Um', '2026-01-01T00:00:00.000Z')")));
+                                       "('ws1', 'One', '2026-01-01T00:00:00.000Z')")));
     QVERIFY(insert.exec(QStringLiteral("INSERT INTO automations (id, workspace_id, name) VALUES "
-                                       "('a1', 'ws1', 'Automação')")));
+                                       "('a1', 'ws1', 'Automation')")));
     QVERIFY(insert.exec(QStringLiteral(
         "INSERT INTO automation_variables (id, automation_id, name, kind, value) VALUES "
         "('v1', 'a1', 'alvo', 'Text', 'valor')")));
@@ -1094,7 +1094,7 @@ void SchemaMigrationsTest::migration6PreservesV5AutomationsAsLegacy() {
     QCOMPARE(query.value(7).toInt(), 0);
     QCOMPARE(query.value(8).toInt(), -1);
     QCOMPARE(query.value(9).toString(), QStringLiteral("[]"));
-    QCOMPARE(query.value(10).toInt(), 0); // Legado mantém o comportamento anterior.
+    QCOMPARE(query.value(10).toInt(), 0); // Legacy keeps previous behavior.
 }
 
 void SchemaMigrationsTest::migration6RollsBackOnFailure() {
@@ -1106,7 +1106,7 @@ void SchemaMigrationsTest::migration6RollsBackOnFailure() {
     Database database(databasePath);
     QString error;
     QVERIFY(!database.initialize(&error));
-    QVERIFY2(error.contains(QStringLiteral("migração 6 bloqueada")), qPrintable(error));
+    QVERIFY2(error.contains(QStringLiteral("migration 6 blocked")), qPrintable(error));
     QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5}));
     QVERIFY(!tableExists(database.database(), QStringLiteral("automation_variables")));
     QVERIFY(!tableExists(database.database(), QStringLiteral("automation_conditions")));
@@ -1237,7 +1237,7 @@ void SchemaMigrationsTest::migration8RollsBackOnFailure() {
     Database database(databasePath);
     QString error;
     QVERIFY(!database.initialize(&error));
-    QVERIFY2(error.contains(QStringLiteral("migração 8 bloqueada")), qPrintable(error));
+    QVERIFY2(error.contains(QStringLiteral("migration 8 blocked")), qPrintable(error));
     QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3, 4, 5, 6, 7}));
     QVERIFY(!columnExists(database.database(), QStringLiteral("layout_profiles"),
                           QStringLiteral("displays")));
@@ -1271,12 +1271,12 @@ void SchemaMigrationsTest::upgradesRepresentativeV1DatabaseThroughV8() {
         QString createdAt;
     };
     const QList<ExpectedWorkspace> expected{
-        {QStringLiteral("legacy-id"), QStringLiteral("Legado"),
-         QStringLiteral("Descrição original"), QStringLiteral("2024-01-02T03:04:05.000Z")},
-        {QStringLiteral("segundo-id"), QStringLiteral("Segundo espaço"), QString(),
+        {QStringLiteral("legacy-id"), QStringLiteral("Legacy"),
+         QStringLiteral("Original description"), QStringLiteral("2024-01-02T03:04:05.000Z")},
+        {QStringLiteral("segundo-id"), QStringLiteral("Second space"), QString(),
          QStringLiteral("2024-02-03T04:05:06.000Z")},
-        {QStringLiteral("terceiro-id"), QStringLiteral("Terceiro"),
-         QStringLiteral("Acentuação: São Paulo"), QStringLiteral("2024-03-04T05:06:07.000Z")},
+        {QStringLiteral("terceiro-id"), QStringLiteral("Third"),
+         QStringLiteral("Accent: Sao Paulo"), QStringLiteral("2024-03-04T05:06:07.000Z")},
     };
     QCOMPARE(rowCount(database.database(), QStringLiteral("workspaces")), expected.size());
     for (const ExpectedWorkspace& row : expected) {
@@ -1377,13 +1377,13 @@ void SchemaMigrationsTest::recoversFromCorruptLayoutRowWithRollback() {
     QVERIFY(temporaryDirectory.isValid());
     const QString databasePath =
         temporaryDirectory.filePath(QStringLiteral("corrupt-layout.sqlite3"));
-    const QString corruptJson = QStringLiteral("{ disposição corrompida");
+    const QString corruptJson = QStringLiteral("{ corrupted layout");
     createV3LayoutDatabase(databasePath, false, false, false, true);
 
     Database database(databasePath);
     QString error;
     QVERIFY(!database.initialize(&error));
-    QVERIFY2(error.contains(QStringLiteral("Migração 4: JSON inválido")), qPrintable(error));
+    QVERIFY2(error.contains(QStringLiteral("Migration 4: invalid JSON")), qPrintable(error));
     QCOMPARE(appliedVersions(database.database()), (QList<int>{1, 2, 3}));
     QVERIFY(!columnExists(database.database(), QStringLiteral("window_layouts"),
                           QStringLiteral("identity_version")));
@@ -1394,7 +1394,7 @@ void SchemaMigrationsTest::recoversFromCorruptLayoutRowWithRollback() {
                                       "WHERE id = 'legacy-id'")));
     QVERIFY(query.next());
     QCOMPARE(query.value(0).toString(), QStringLiteral("legacy-id"));
-    QCOMPARE(query.value(1).toString(), QStringLiteral("Legado"));
+    QCOMPARE(query.value(1).toString(), QStringLiteral("Legacy"));
     QCOMPARE(query.value(2).toString(), QStringLiteral("2024-01-02T03:04:05.000Z"));
 }
 
@@ -1435,7 +1435,7 @@ void SchemaMigrationsTest::symlinkedDataDirectoryIsRejected() {
     QString error;
     QVERIFY(!database.initialize(&error));
     QVERIFY2(!error.isEmpty(), "a pasta symlink tem de indicar o motivo");
-    QVERIFY2(error.contains(QStringLiteral("pasta")) &&
+    QVERIFY2(error.contains(QStringLiteral("folder")) &&
                  error.contains(QStringLiteral("symlink"), Qt::CaseInsensitive),
              qPrintable(error));
 }

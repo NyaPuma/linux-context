@@ -38,14 +38,14 @@ GlobalShortcutManager::GlobalShortcutManager(QObject* parent, const QString& dae
                         SLOT(onDaemonShortcutChanged(QStringList)));
         }
     }
-    // O daemon pode arrancar depois da app: nesse caso não há sinal a receber.
+    // The daemon may start after the app: in that case there is no signal to receive.
     connect(&m_daemonWatcher, &QDBusServiceWatcher::serviceRegistered, this,
             &GlobalShortcutManager::refreshShortcuts);
 }
 
 GlobalShortcutManager::~GlobalShortcutManager() {
-    // Não desregistar aqui: a destruição da QAction usa o SetInactive do KGlobalAccel e preserva
-    // a configuração do atalho para o próximo arranque.
+    // Do not unregister here: destroying the QAction uses KGlobalAccel's SetInactive and preserves
+    // the shortcut configuration for the next startup.
     for (const QMetaObject::Connection& connection : m_triggerConnections) {
         disconnect(connection);
     }
@@ -87,7 +87,7 @@ void GlobalShortcutManager::setWorkspaceName(const QString& workspaceId, const Q
 bool GlobalShortcutManager::setShortcut(const QString& workspaceId, const QString& sequence) {
     QAction* action = m_actions.value(workspaceId, nullptr);
     if (action == nullptr) {
-        setError(QStringLiteral("Contexto desconhecido."));
+        setError(QStringLiteral("Contexto unknown."));
         return false;
     }
 
@@ -95,30 +95,30 @@ bool GlobalShortcutManager::setShortcut(const QString& workspaceId, const QStrin
     const QKeySequence keySequence =
         QKeySequence::fromString(candidate, QKeySequence::PortableText);
     if (keySequence.isEmpty()) {
-        setError(QStringLiteral("Sequência de teclas inválida."));
+        setError(QStringLiteral("Invalid key sequence."));
         return false;
     }
     const QString normalized = keySequence.toString(QKeySequence::PortableText);
-    // Mesma validação do atalho local: a sequência introduzida deve ser canónica.
+    // Same validation as the local shortcut: the entered sequence must be canonical.
     const auto comparable = [](QString value) {
         value.remove(QLatin1Char(' '));
         return value.toLower();
     };
     if (comparable(normalized) != comparable(candidate)) {
-        setError(QStringLiteral("Sequência de teclas inválida."));
+        setError(QStringLiteral("Invalid key sequence."));
         return false;
     }
-    // Mesmo quando a sequência já está cacheada, o KGlobalAccel pode tê-la alterado
+    // Even when the sequence is already cached, KGlobalAccel may have changed it
     // ou removido entretanto: validar disponibilidade e read-back antes de aceitar.
     for (auto it = m_sequences.constBegin(); it != m_sequences.constEnd(); ++it) {
         if (it.key() != workspaceId && it.value() == normalized) {
-            setError(QStringLiteral("Essa sequência já está atribuída a outro contexto."));
+            setError(QStringLiteral("That shortcut is already assigned to another workspace."));
             return false;
         }
     }
     if (!isGlobalShortcutAvailable(keySequence, componentName())) {
-        // O KGlobalAccel considera "ocupada" até a nossa própria tecla registada. Só a
-        // aceitamos se o valor lido para esta acção confirmar que ainda a detemos.
+        // KGlobalAccel considers it "taken" even for our own registered key. Only the
+        // accept it if the value read for this action confirms we still own it.
         bool ownedByAction = false;
         for (const QKeySequence& stored : storedShortcut(action)) {
             if (stored == keySequence) {
@@ -127,16 +127,16 @@ bool GlobalShortcutManager::setShortcut(const QString& workspaceId, const QStrin
             }
         }
         if (!ownedByAction) {
-            setError(QStringLiteral("Essa sequência está ocupada por outra aplicação."));
+            setError(QStringLiteral("That shortcut is already used by another application."));
             return false;
         }
     }
     if (!registerShortcut(action, keySequence)) {
-        setError(QStringLiteral("Não foi possível registar a sequência global."));
+        setError(QStringLiteral("Could not register the global shortcut."));
         return false;
     }
 
-    // O KGlobalAccel pode devolver uma sequência diferente (ou nenhuma) após um conflito.
+    // KGlobalAccel may return a different sequence (or none) after a conflict.
     QString kept;
     for (const QKeySequence& stored : storedShortcut(action)) {
         if (!stored.isEmpty()) {
@@ -145,7 +145,7 @@ bool GlobalShortcutManager::setShortcut(const QString& workspaceId, const QStrin
         }
     }
     if (kept.isEmpty()) {
-        setError(QStringLiteral("Não foi possível registar a sequência global."));
+        setError(QStringLiteral("Could not register the global shortcut."));
         return false;
     }
 
@@ -159,7 +159,7 @@ bool GlobalShortcutManager::setShortcut(const QString& workspaceId, const QStrin
 bool GlobalShortcutManager::clearShortcut(const QString& workspaceId) {
     QAction* action = m_actions.value(workspaceId, nullptr);
     if (action == nullptr) {
-        setError(QStringLiteral("Contexto desconhecido."));
+        setError(QStringLiteral("Contexto unknown."));
         return false;
     }
 
@@ -193,8 +193,8 @@ void GlobalShortcutManager::sync(const QStringList& workspaceIds) {
                 Q_EMIT globalActivationRequested(workspaceId);
             }));
 
-        // Autoloading restaura a sequência guardada. O KGlobalAccel já resolveu os conflitos
-        // externos: consultar disponibilidade aqui faria o próprio atalho parecer um conflito.
+        // Autoloading restores the saved sequence. KGlobalAccel has already resolved conflicts
+        // external: checking availability here would make the shortcut itself look like a conflict.
         autoloadShortcut(action);
         for (const QKeySequence& stored : storedShortcut(action)) {
             if (stored.isEmpty()) {
@@ -204,7 +204,7 @@ void GlobalShortcutManager::sync(const QStringList& workspaceIds) {
             if (m_sequences.values().contains(normalized)) {
                 removeStoredShortcuts(action);
                 setError(QStringLiteral(
-                    "Sequência guardada em conflito com outro contexto; foi removida."));
+                    "Saved shortcut conflicts with another workspace; it was removed."));
             } else {
                 m_sequences.insert(workspaceId, normalized);
             }
@@ -253,10 +253,10 @@ void GlobalShortcutManager::refreshShortcuts() {
     if (changed) {
         Q_EMIT contextsChanged();
     }
-    // O daemon é a verdade: mantemos o valor espelhado e não apagamos a entrada. Também não
+    // The daemon is the source of truth: we keep the mirrored value and do not erase the entry. We also do not
     // limpamos m_errorMessage — pode pertencer a um setShortcut em curso.
     if (duplicate) {
-        setError(QStringLiteral("Sequências guardadas em conflito com outro contexto; valores do "
+        setError(QStringLiteral("Saved shortcuts conflict with another workspace; values from "
                                 "KGlobalAccel espelhados."));
     }
 }

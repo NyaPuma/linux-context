@@ -6,7 +6,7 @@ import org.linuxcontext.app
 
 Kirigami.Page {
     id: root
-    title: i18n("Visão geral do contexto")
+    title: i18n("Overview do context")
 
     property string workspaceId: ""
 
@@ -22,13 +22,13 @@ Kirigami.Page {
         case "supported":
             return i18n("Backend %1 pronto", activationService.backendId)
         case "unavailable":
-            return i18n("Backend indisponível")
+            return i18n("Backend unavailable")
         case "unsupported":
-            return i18n("Backend não suportado")
+            return i18n("Backend not supported")
         case "permission-required":
-            return i18n("Permissão necessária")
+            return i18n("Permission required")
         default:
-            return i18n("Falha no backend")
+            return i18n("Backend failure")
         }
     }
 
@@ -48,10 +48,10 @@ Kirigami.Page {
         AppHeader {
             Layout.fillWidth: true
             title: root.title
-            subtitle: i18n("Identidade, estado e configuração do contexto seleccionado")
+            subtitle: i18n("Identidade, estado e configuration do context seleccionado")
 
             Controls.ToolButton {
-                text: i18n("Voltar")
+                text: i18n("Back")
                 icon.name: "go-previous"
                 activeFocusOnTab: true
                 onClicked: root.navigateBackRequested()
@@ -89,7 +89,7 @@ Kirigami.Page {
                                         source: model.iconName.length > 0 ? model.iconName : "folder"
                                         Layout.preferredWidth: Kirigami.Units.iconSizes.large
                                         Layout.preferredHeight: Kirigami.Units.iconSizes.large
-                                        Accessible.name: i18n("Ícone do contexto")
+                                        Accessible.name: i18n("Icon do context")
                                     }
 
                                     ColumnLayout {
@@ -108,7 +108,7 @@ Kirigami.Page {
                                         Controls.Label {
                                             Layout.fillWidth: true
                                             text: model.description.length > 0 ? model.description
-                                                                               : i18n("Sem descrição")
+                                                                               : i18n("No description")
                                             color: AppTheme.textSecondary
                                             wrapMode: Text.WordWrap
                                             Accessible.name: text
@@ -116,7 +116,7 @@ Kirigami.Page {
                                     }
 
                                     StatusBadge {
-                                        text: model.archived ? i18n("Arquivado") : i18n("Activo")
+                                        text: model.archived ? i18n("Archived") : i18n("Active")
                                         severity: model.archived ? "warning" : "success"
                                     }
                                 }
@@ -128,7 +128,7 @@ Kirigami.Page {
                                     Controls.Label {
                                         Layout.fillWidth: true
                                         visible: model.tags.length > 0
-                                        text: i18n("Etiquetas: %1", model.tags.join(", "))
+                                        text: i18n("Tags: %1", model.tags.join(", "))
                                         color: AppTheme.textSecondary
                                         wrapMode: Text.WordWrap
                                         Accessible.name: text
@@ -136,7 +136,7 @@ Kirigami.Page {
 
                                     StatusBadge {
                                         visible: model.favorite
-                                        text: i18n("Favorito")
+                                        text: i18n("Favorite")
                                         severity: "info"
                                     }
                                 }
@@ -151,12 +151,12 @@ Kirigami.Page {
                                         radius: AppTheme.radius
                                         color: model.accentColor.length > 0 ? model.accentColor
                                                                             : AppTheme.accent
-                                        Accessible.name: i18n("Cor de destaque do contexto")
+                                        Accessible.name: i18n("Color de destaque do context")
                                     }
 
                                     Controls.Label {
                                         Layout.fillWidth: true
-                                        text: i18n("Cor: %1", model.accentColor.length > 0
+                                        text: i18n("Color: %1", model.accentColor.length > 0
                                                                  ? model.accentColor
                                                                  : i18n("Predefinida"))
                                         color: AppTheme.textSecondary
@@ -170,7 +170,7 @@ Kirigami.Page {
                                     spacing: AppTheme.tightSpacing
 
                                     Controls.Button {
-                                        text: i18n("Activar contexto")
+                                        text: i18n("Activate context")
                                         icon.name: "system-run"
                                         activeFocusOnTab: true
                                         enabled: !activationService.active
@@ -224,13 +224,13 @@ Kirigami.Page {
 
                                 SectionHeader {
                                     Layout.fillWidth: true
-                                    title: i18n("Configuração")
-                                    description: i18n("Contagens lidas dos modelos da aplicação.")
+                                    title: i18n("Configuration")
+                                    description: i18n("Contagens lidas dos modelos da application.")
                                 }
 
                                 Controls.Label {
                                     Layout.fillWidth: true
-                                    text: i18n("Acções: %1 — Perfis de disposição: %2 — Automatizações: %3",
+                                    text: i18n("Actions: %1 — Layout profiles: %2 — Automations: %3",
                                                workspaceModel.launchEntries(model.workspaceId).length,
                                                workspaceModel.profiles(model.workspaceId).length,
                                                automationEngine.savedAutomations(model.workspaceId).length)
@@ -243,7 +243,7 @@ Kirigami.Page {
                                     spacing: AppTheme.tightSpacing
 
                                     Controls.Button {
-                                        text: i18n("Acções do contexto")
+                                        text: i18n("Context actions")
                                         icon.name: "view-list-details"
                                         activeFocusOnTab: true
                                         onClicked: root.openSection("launch", model.workspaceId)
@@ -251,7 +251,7 @@ Kirigami.Page {
                                     }
 
                                     Controls.Button {
-                                        text: i18n("Disposição de janelas")
+                                        text: i18n("Window layout")
                                         icon.name: "window-new"
                                         activeFocusOnTab: true
                                         onClicked: root.openSection("layout", model.workspaceId)
@@ -259,7 +259,7 @@ Kirigami.Page {
                                     }
 
                                     Controls.Button {
-                                        text: i18n("Automatizações")
+                                        text: i18n("Automations")
                                         icon.name: "system-run"
                                         activeFocusOnTab: true
                                         onClicked: root.openSection("automations", model.workspaceId)
@@ -275,9 +275,9 @@ Kirigami.Page {
                     Layout.fillWidth: true
                     Layout.topMargin: AppTheme.spacing
                     visible: root.workspaceId.length === 0
-                    title: i18n("Nenhum contexto seleccionado")
-                    message: i18n("Escolhe um contexto na lista para ver os detalhes.")
-                    actionText: i18n("Ir para contextos")
+                    title: i18n("None context seleccionado")
+                    message: i18n("Select a context from the list to see its details.")
+                    actionText: i18n("Ir para contexts")
                     onActionTriggered: root.openContexts()
                 }
             }

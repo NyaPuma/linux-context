@@ -12,7 +12,7 @@ ProcessLauncher::ProcessLauncher(QObject* parent) : QObject(parent) {
     m_timeout.setSingleShot(true);
     connect(&m_timeout, &QTimer::timeout, this, [this] {
         complete(
-            {LaunchStatus::TimedOut, QStringLiteral("O lançamento demorou mais de 30 segundos.")});
+            {LaunchStatus::TimedOut, QStringLiteral("Launch took more than 30 seconds.")});
     });
 }
 
@@ -25,19 +25,19 @@ void ProcessLauncher::launch(const LaunchEntry& entry, std::function<void(Launch
         return;
     }
     if (m_callback) {
-        callback({LaunchStatus::Failed, QStringLiteral("Já existe um lançamento em curso.")});
+        callback({LaunchStatus::Failed, QStringLiteral("A launch is already in progress.")});
         return;
     }
 
     const auto application = XdgDesktopEntry::find(entry.desktopId);
     if (!application.has_value()) {
         callback({LaunchStatus::MissingApplication,
-                  QStringLiteral("Aplicação não encontrada: %1").arg(entry.desktopId)});
+                  QStringLiteral("Application not found: %1").arg(entry.desktopId)});
         return;
     }
     if (application->tryExecMissing) {
         callback({LaunchStatus::MissingApplication,
-                  QStringLiteral("A aplicação indicada por TryExec não está disponível.")});
+                  QStringLiteral("The application indicated by TryExec is not available.")});
         return;
     }
     if (!application->error.isEmpty()) {
@@ -60,7 +60,7 @@ void ProcessLauncher::launch(const LaunchEntry& entry, std::function<void(Launch
     }
 
     connect(process, &QProcess::started, this,
-            [this] { complete({LaunchStatus::Launched, QStringLiteral("Aplicação iniciada.")}); });
+            [this] { complete({LaunchStatus::Launched, QStringLiteral("Application started.")}); });
     connect(process, &QProcess::errorOccurred, this,
             [this, process] { complete({LaunchStatus::Failed, process->errorString()}); });
     connect(process, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), process,
@@ -71,7 +71,7 @@ void ProcessLauncher::launch(const LaunchEntry& entry, std::function<void(Launch
 }
 
 void ProcessLauncher::cancel() {
-    complete({LaunchStatus::Cancelled, QStringLiteral("Lançamento cancelado.")});
+    complete({LaunchStatus::Cancelled, QStringLiteral("Launch cancelled.")});
 }
 
 void ProcessLauncher::complete(LaunchResult result) {

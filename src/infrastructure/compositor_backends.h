@@ -7,8 +7,8 @@
 
 class CompositorBackends final {
   public:
-    // Capacidades anunciáveis/validadas por compositor (policy A1).
-    // Vazio significa que não existe prova real validada: a interface deve dizer
-    // "por validar", não "suportado". A deteção, init ou IPC falso nunca promovem capacidades.
+    // Announceable/validated capabilities per compositor (A1 policy).
+    // Empty means there is no validated real proof: the UI must say
+    // "to be validated", not "supported". Detection, init, or fake IPC never promote capabilities.
     [[nodiscard]] static QSet<Capability> capabilities(Compositor compositor);
 };

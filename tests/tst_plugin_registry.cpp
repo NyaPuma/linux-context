@@ -140,7 +140,7 @@ void PluginRegistryTest::trustAndEnablePersist() {
 
     registry.trust(QLatin1String(kPluginId));
     QVERIFY(registry.trusted().contains(QLatin1String(kPluginId)));
-    QVERIFY(!registry.isEnabled(QLatin1String(kPluginId))); // confiar não activa
+    QVERIFY(!registry.isEnabled(QLatin1String(kPluginId))); // trusting does not enable
 
     registry.setEnabled(QLatin1String(kPluginId), true);
     QVERIFY(registry.isEnabled(QLatin1String(kPluginId)));

@@ -296,7 +296,7 @@ class ContextsPageTest final : public QObject {
     void onlyArchivedContextsOfferShowArchivedAction() {
         ContextsPageFixture fixture;
         QVERIFY2(fixture.isValid(), qPrintable(fixture.error()));
-        QVERIFY(fixture.workspaceModel()->createWorkspace(QStringLiteral("Arquivado"), QString()));
+        QVERIFY(fixture.workspaceModel()->createWorkspace(QStringLiteral("Archived"), QString()));
         const QString workspaceId =
             fixture.workspaceModel()
                 ->data(fixture.workspaceModel()->index(0, 0), WorkspaceListModel::WorkspaceIdRole)
@@ -310,11 +310,11 @@ class ContextsPageTest final : public QObject {
         QObject* emptyState = findByObjectName(page, QStringLiteral("contextsEmptyState"));
         QVERIFY(emptyState != nullptr);
         QCOMPARE(emptyState->property("title").toString(),
-                 QStringLiteral("Só existem contextos arquivados."));
+                 QStringLiteral("Only archived contexts exist."));
         QCOMPARE(emptyState->property("actionText").toString(),
-                 QStringLiteral("Mostrar arquivados"));
+                 QStringLiteral("Show archived"));
 
-        QObject* showArchived = findByText(page, QStringLiteral("Mostrar arquivados"));
+        QObject* showArchived = findByText(page, QStringLiteral("Show archived"));
         QVERIFY(showArchived != nullptr);
         QVERIFY(fixture.click(showArchived));
         QTRY_VERIFY(fixture.workspaceModel()->showArchived());
@@ -325,8 +325,8 @@ class ContextsPageTest final : public QObject {
     void clearFiltersAlsoHidesArchivedAgain() {
         ContextsPageFixture fixture;
         QVERIFY2(fixture.isValid(), qPrintable(fixture.error()));
-        QVERIFY(fixture.workspaceModel()->createWorkspace(QStringLiteral("Activo"), QString()));
-        QVERIFY(fixture.workspaceModel()->createWorkspace(QStringLiteral("Arquivado"), QString()));
+        QVERIFY(fixture.workspaceModel()->createWorkspace(QStringLiteral("Active"), QString()));
+        QVERIFY(fixture.workspaceModel()->createWorkspace(QStringLiteral("Archived"), QString()));
         const QString archivedId =
             fixture.workspaceModel()
                 ->data(fixture.workspaceModel()->index(1, 0), WorkspaceListModel::WorkspaceIdRole)
@@ -337,15 +337,15 @@ class ContextsPageTest final : public QObject {
 
         QQuickItem* page = fixture.createPage(QSize(720, 600));
         QVERIFY2(page != nullptr, qPrintable(fixture.error()));
-        QQuickItem* searchField = findTextField(page, QStringLiteral("Pesquisar contextos..."));
+        QQuickItem* searchField = findTextField(page, QStringLiteral("Search contexts..."));
         QVERIFY(searchField != nullptr);
-        fixture.typeSearch(searchField, QStringLiteral("sem resultados"));
+        fixture.typeSearch(searchField, QStringLiteral("no results"));
         QTRY_COMPARE(fixture.workspaceModel()->count(), 0);
 
         QObject* emptyState = findByObjectName(page, QStringLiteral("contextsEmptyState"));
         QVERIFY(emptyState != nullptr);
-        QCOMPARE(emptyState->property("actionText").toString(), QStringLiteral("Limpar filtros"));
-        QObject* clearButton = findByText(page, QStringLiteral("Limpar filtros"));
+        QCOMPARE(emptyState->property("actionText").toString(), QStringLiteral("Clear filters"));
+        QObject* clearButton = findByText(page, QStringLiteral("Clear filters"));
         QVERIFY(clearButton != nullptr);
         QVERIFY(fixture.click(clearButton));
 
@@ -358,13 +358,13 @@ class ContextsPageTest final : public QObject {
     void overviewKeepsFavoritesDuringUnmatchedSearch() {
         ContextsPageFixture fixture;
         QVERIFY2(fixture.isValid(), qPrintable(fixture.error()));
-        QVERIFY(fixture.workspaceModel()->createWorkspace(QStringLiteral("Favorito"), QString()));
+        QVERIFY(fixture.workspaceModel()->createWorkspace(QStringLiteral("Favorite"), QString()));
         const QString workspaceId =
             fixture.workspaceModel()
                 ->data(fixture.workspaceModel()->index(0, 0), WorkspaceListModel::WorkspaceIdRole)
                 .toString();
         QVERIFY(fixture.workspaceModel()->toggleFavorite(workspaceId));
-        fixture.workspaceModel()->setSearchFilter(QStringLiteral("sem resultados"));
+        fixture.workspaceModel()->setSearchFilter(QStringLiteral("no results"));
         QCOMPARE(fixture.workspaceModel()->count(), 0);
 
         QQuickItem* page = fixture.createPage(QStringLiteral("OverviewPage"), QSize(720, 600));
@@ -378,7 +378,7 @@ class ContextsPageTest final : public QObject {
         QTRY_VERIFY(favoritesList->property("visible").toBool());
         QObject* favoriteCard = findByObjectName(page, QStringLiteral("overviewFavoriteCard"));
         QTRY_VERIFY(favoriteCard != nullptr);
-        QTRY_VERIFY(findByText(favoriteCard, QStringLiteral("Favorito")) != nullptr);
+        QTRY_VERIFY(findByText(favoriteCard, QStringLiteral("Favorite")) != nullptr);
         QVERIFY(!noFavorites->property("visible").toBool());
         QVERIFY(!noContexts->property("visible").toBool());
     }
@@ -420,11 +420,11 @@ class ContextsPageTest final : public QObject {
         QVERIFY(!noContexts->property("visible").toBool());
         QVERIFY(errorState->property("visible").toBool());
         QCOMPARE(errorState->property("message").toString(), errorMessage);
-        QCOMPARE(errorState->property("actionText").toString(), QStringLiteral("Abrir contextos"));
+        QCOMPARE(errorState->property("actionText").toString(), QStringLiteral("Open contexts"));
 
         QSignalSpy openContextsSpy(page, SIGNAL(openContexts()));
         QVERIFY(openContextsSpy.isValid());
-        QObject* openContexts = findByText(page, QStringLiteral("Abrir contextos"));
+        QObject* openContexts = findByText(page, QStringLiteral("Open contexts"));
         QVERIFY(openContexts != nullptr);
         QVERIFY(fixture.click(openContexts));
         QCOMPARE(openContextsSpy.count(), 1);

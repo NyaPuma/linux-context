@@ -15,8 +15,8 @@ Controls.Control {
 
     activeFocusOnTab: root.interactive
     padding: AppTheme.spacing
-    Accessible.name: i18n("Cartão")
-    Accessible.description: root.interactive ? i18n("Prima Enter ou Espaço para abrir.") : ""
+    Accessible.name: i18n("Card")
+    Accessible.description: root.interactive ? i18n("Press Enter or Space to open.") : ""
 
     background: Rectangle {
         id: surfaceBackground

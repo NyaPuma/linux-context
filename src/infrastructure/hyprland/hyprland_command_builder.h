@@ -16,7 +16,7 @@ inline void setError(QString* error, const QString& message) {
     }
 }
 
-// Endereço Hyprland: "0x" seguido de 1 a 16 dígitos hexadecimais (regra da Task 2).
+// Hyprland address: "0x" followed by 1 to 16 hexadecimal digits (Task 2 rule).
 inline bool validAddress(const QString& address) {
     if (!address.startsWith(QLatin1String("0x")) || address.size() < 3 || address.size() > 18) {
         return false;
@@ -59,19 +59,19 @@ inline bool validDimension(int value) {
 
 } // namespace hyprland_command_builder_detail
 
-// Único local autorizado a construir expressões de escrita Hyprland (`dispatch hl.dsp.*`).
-// Não é QObject, não aceita dispatcher arbitrário nem expõe string Lua pública: cada método
-// emite apenas a sua forma fixa, com todos os dados validados antes de entrar no payload.
+// Only place authorized to build Hyprland write expressions (`dispatch hl.dsp.*`).
+// Not a QObject, does not accept an arbitrary dispatcher and does not expose a public Lua string: each method
+// emits only its fixed form, with all data validated before entering the payload.
 struct HyprlandCommandBuilder {
     [[nodiscard]] static std::optional<QByteArray> moveAbsolute(const QString& address, int x,
                                                                 int y, QString* error = nullptr) {
         using namespace hyprland_command_builder_detail;
         if (!validAddress(address)) {
-            setError(error, QStringLiteral("Hyprland IPC: endereço de janela inválido"));
+            setError(error, QStringLiteral("Hyprland IPC: invalid window address"));
             return std::nullopt;
         }
         if (!validCoordinate(x) || !validCoordinate(y)) {
-            setError(error, QStringLiteral("Hyprland IPC: geometria inválida"));
+            setError(error, QStringLiteral("Hyprland IPC: invalid geometry"));
             return std::nullopt;
         }
         return QStringLiteral("dispatch hl.dsp.window.move({ window = \"address:%1\", "
@@ -86,11 +86,11 @@ struct HyprlandCommandBuilder {
                                                             int height, QString* error = nullptr) {
         using namespace hyprland_command_builder_detail;
         if (!validAddress(address)) {
-            setError(error, QStringLiteral("Hyprland IPC: endereço de janela inválido"));
+            setError(error, QStringLiteral("Hyprland IPC: invalid window address"));
             return std::nullopt;
         }
         if (!validDimension(width) || !validDimension(height)) {
-            setError(error, QStringLiteral("Hyprland IPC: geometria inválida"));
+            setError(error, QStringLiteral("Hyprland IPC: invalid geometry"));
             return std::nullopt;
         }
         return QStringLiteral("dispatch hl.dsp.window.resize({ window = \"address:%1\", "
@@ -105,11 +105,11 @@ struct HyprlandCommandBuilder {
     moveToMonitor(const QString& address, const QString& monitor, QString* error = nullptr) {
         using namespace hyprland_command_builder_detail;
         if (!validAddress(address)) {
-            setError(error, QStringLiteral("Hyprland IPC: endereço de janela inválido"));
+            setError(error, QStringLiteral("Hyprland IPC: invalid window address"));
             return std::nullopt;
         }
         if (!validName(monitor)) {
-            setError(error, QStringLiteral("Hyprland IPC: monitor inválido"));
+            setError(error, QStringLiteral("Hyprland IPC: monitor invalid"));
             return std::nullopt;
         }
         return QStringLiteral("dispatch hl.dsp.window.move({ window = \"address:%1\", "
@@ -122,11 +122,11 @@ struct HyprlandCommandBuilder {
     moveToWorkspace(const QString& address, const QString& workspace, QString* error = nullptr) {
         using namespace hyprland_command_builder_detail;
         if (!validAddress(address)) {
-            setError(error, QStringLiteral("Hyprland IPC: endereço de janela inválido"));
+            setError(error, QStringLiteral("Hyprland IPC: invalid window address"));
             return std::nullopt;
         }
         if (!validName(workspace)) {
-            setError(error, QStringLiteral("Hyprland IPC: workspace inválida"));
+            setError(error, QStringLiteral("Hyprland IPC: workspace invalid"));
             return std::nullopt;
         }
         return QStringLiteral("dispatch hl.dsp.window.move({ window = \"address:%1\", "

@@ -1,13 +1,13 @@
 {
   "id": "org.linuxcontext.exemplo.automacao",
-  "name": "Automação de contexto (exemplo)",
+  "name": "Context automation (example)",
   "version": "0.1.0",
-  "author": "Comunidade Linux Context",
+  "author": "Linux Context Community",
   "license": "MIT",
   "apiVersion": 1,
   "capabilities": [
     "workspace.read",
     "automation.run"
   ],
-  "description": "Exemplo declarativo: descreve uma automação. Não contém nem executa código."
+  "description": "Declarative example: describes an automation. It does not contain or execute code."
 }

@@ -13,11 +13,11 @@ namespace {
 int validate(const QString& path, QTextStream& out, QTextStream& err) {
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly)) {
-        err << QStringLiteral("plugin_tool: não foi possível ler '%1': %2\n")
+        err << QStringLiteral("plugin_tool: could not read '%1': %2\n")
                    .arg(path, file.errorString());
         return 1;
     }
-    // Mesmo limite da descoberta: não ler ficheiros que a aplicação rejeitaria.
+    // Same limit as discovery: do not read files the application would reject.
     if (file.size() > PluginManifest::maxManifestBytes) {
         err << QStringLiteral("plugin_tool: manifesto demasiado grande '%1' (limite: %2 bytes)\n")
                    .arg(path)
@@ -27,13 +27,13 @@ int validate(const QString& path, QTextStream& out, QTextStream& err) {
     QString error;
     const std::optional<PluginManifest> manifest = PluginManifest::parse(file.readAll(), &error);
     if (!manifest) {
-        err << QStringLiteral("plugin_tool: manifesto inválido '%1': %2\n").arg(path, error);
+        err << QStringLiteral("plugin_tool: invalid manifest '%1': %2\n").arg(path, error);
         err << QStringLiteral(
-            "Dica: consulte docs/PLUGIN_DEVELOPMENT.md para campos obrigatórios, apiVersion 1 e "
+            "Tip: see docs/PLUGIN_DEVELOPMENT.md for required fields, apiVersion 1 and "
             "capacidades reconhecidas.\n");
         return 1;
     }
-    out << QStringLiteral("plugin_tool: manifesto válido: %1 (%2)\n").arg(path, manifest->id);
+    out << QStringLiteral("plugin_tool: valid manifest: %1 (%2)\n").arg(path, manifest->id);
     return 0;
 }
 
@@ -44,7 +44,7 @@ int makeTemplate(const QString& id, const QString& name, QTextStream& out, QText
     object.insert(QStringLiteral("name"), name);
     object.insert(QStringLiteral("version"), QStringLiteral("0.1.0"));
     object.insert(QStringLiteral("author"),
-                  user.isEmpty() ? QStringLiteral("desconhecido") : QString::fromLocal8Bit(user));
+                  user.isEmpty() ? QStringLiteral("unknown") : QString::fromLocal8Bit(user));
     object.insert(QStringLiteral("license"), QStringLiteral("MIT"));
     object.insert(QStringLiteral("apiVersion"), PluginManifest::supportedApiVersion);
     object.insert(QStringLiteral("capabilities"),
@@ -54,7 +54,7 @@ int makeTemplate(const QString& id, const QString& name, QTextStream& out, QText
     // Usa o mesmo analisador da descoberta: nunca emitir um template que a app rejeita.
     QString error;
     if (!PluginManifest::parse(json, &error)) {
-        err << QStringLiteral("plugin_tool: não foi possível gerar o template: %1\n").arg(error);
+        err << QStringLiteral("plugin_tool: could not generate template: %1\n").arg(error);
         return 1;
     }
     out << QString::fromUtf8(json);

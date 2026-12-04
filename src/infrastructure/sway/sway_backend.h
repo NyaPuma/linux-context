@@ -42,7 +42,7 @@ struct SwayCommandBuilder {
                                                               QString* error = nullptr);
 };
 
-// Adaptador Sway/i3 IPC somente leitura: sem movimentos e sem registo na fábrica da aplicação.
+// Read-only Sway/i3 IPC adapter: no moves and no registration in the application factory.
 class SwayBackend final : public QObject, public WindowManagerBackend {
   public:
     explicit SwayBackend(QObject* parent = nullptr);
@@ -85,8 +85,8 @@ class SwayBackend final : public QObject, public WindowManagerBackend {
     void closeSocket();
     void diagnostics(const QString& message, std::function<void(BackendResult)> callback);
     void runCommand(const QByteArray& payload, std::function<void(bool, QString)> callback);
-    // Caminho interno deliberado: restaura apenas comandos pré-validados por preflight C1.
-    // Não expõe execução arbitrária de payload.
+    // Deliberate internal path: restores only commands pre-validated by C1 preflight.
+    // Does not expose arbitrary payload execution.
     void restoreLayoutValidated(const WindowLayout& layout,
                                 std::function<void(BackendResult)> callback);
 
@@ -106,6 +106,6 @@ class SwayBackend final : public QObject, public WindowManagerBackend {
     QList<Request> m_queue;
     std::optional<Request> m_current;
     std::optional<quint32> m_expectedLength;
-    // A1: POC desativado por omissão; habilitação apenas por seam de teste explícito.
+    // A1: POC disabled by default; enabled only through an explicit test seam.
     bool m_writePocEnabledForTests = false;
 };

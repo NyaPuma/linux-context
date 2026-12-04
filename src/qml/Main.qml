@@ -265,7 +265,7 @@ Kirigami.ApplicationWindow {
                 display: Controls.AbstractButton.IconOnly
                 activeFocusOnTab: true
                 onClicked: sidebarDrawer.open()
-                Accessible.name: i18n("Abrir navegação")
+                Accessible.name: i18n("Open navigation")
             }
             Controls.Label {
                 Layout.fillWidth: true

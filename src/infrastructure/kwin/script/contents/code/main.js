@@ -30,14 +30,14 @@ function sendResult(id, status, message, extra) {
         displays: [],
         missingWindows: [],
         immutableWindows: [],
-        unavailableMonitors: []
+        unavailableDisplays: []
     };
     if (extra) {
         if (extra.windows) result.windows = extra.windows;
         if (extra.displays) result.displays = extra.displays;
         if (extra.missingWindows) result.missingWindows = extra.missingWindows;
         if (extra.immutableWindows) result.immutableWindows = extra.immutableWindows;
-        if (extra.unavailableMonitors) result.unavailableMonitors = extra.unavailableMonitors;
+        if (extra.unavailableDisplays) result.unavailableDisplays = extra.unavailableDisplays;
     }
     callDBus(SERVICE, OBJECT_PATH, INTERFACE, "PushResult", String(id), JSON.stringify(result),
              function () {});
@@ -205,14 +205,14 @@ function applyTargets(targets, payload) {
     // Resolve everything first: a failed target must not leave earlier windows moved.
     const screens = [];
     const windows = [];
-    const unavailableMonitors = [];
+    const unavailableDisplays = [];
     const missingWindows = [];
     const immutableWindows = [];
     for (const target of targets) {
         const screen = resolveScreen(target, payload);
         screens.push(screen);
         if (screen < 0) {
-            unavailableMonitors.push(bounded(target.outputSerial || target.outputName ||
+            unavailableDisplays.push(bounded(target.outputSerial || target.outputName ||
                                                      targetIndex(target, "screen"), MAX_STRING));
         }
         const window = findWindow(target.windowId);
@@ -223,10 +223,10 @@ function applyTargets(targets, payload) {
             immutableWindows.push(String(target.windowId));
         }
     }
-    if (unavailableMonitors.length > 0 || missingWindows.length > 0 ||
+    if (unavailableDisplays.length > 0 || missingWindows.length > 0 ||
         immutableWindows.length > 0) {
         return {
-            unavailableMonitors: unavailableMonitors,
+            unavailableDisplays: unavailableDisplays,
             missingWindows: missingWindows,
             immutableWindows: immutableWindows
         };
@@ -283,9 +283,9 @@ function handle(command) {
             return;
         }
         const applied = applyTargets(targets, payload);
-        if (applied.unavailableMonitors && applied.unavailableMonitors.length > 0) {
+        if (applied.unavailableDisplays && applied.unavailableDisplays.length > 0) {
             sendResult(command.id, "unavailable", "",
-                       {unavailableMonitors: applied.unavailableMonitors,
+                       {unavailableDisplays: applied.unavailableDisplays,
                         missingWindows: applied.missingWindows,
                         immutableWindows: applied.immutableWindows});
             return;
@@ -346,7 +346,7 @@ try {
     workspace.windowAdded.connect(function (window) { publishState("windowAdded", window); });
     workspace.windowRemoved.connect(function (window) { publishState("windowRemoved", window); });
 } catch (error) {
-    print("linux-context: eventos de ciclo de vida indisponíveis: " + error);
+    print("linux-context: lifecycle events unavailable: " + error);
 }
 
 try {
@@ -355,5 +355,5 @@ try {
     timer.timeout.connect(poll);
     timer.start();
 } catch (error) {
-    print("linux-context: QTimer indisponível, sem polling: " + error);
+    print("linux-context: QTimer unavailable, no polling: " + error);
 }

@@ -310,7 +310,7 @@ class NavigationTest final : public QObject {
         QObject* obj = nullptr;
         QString err;
         QVERIFY2(fx.create(QStringLiteral("NavButton"), &obj, &err), qPrintable(err));
-        obj->setProperty("text", QStringLiteral("Visão geral"));
+        obj->setProperty("text", QStringLiteral("Overview"));
         obj->setProperty("selected", true);
         QCOMPARE(obj->property("selected").toBool(), true);
         obj->setProperty("compact", true);
@@ -337,7 +337,7 @@ class NavigationTest final : public QObject {
         QObject* obj = nullptr;
         QString err;
         QVERIFY2(fx.create(QStringLiteral("EmptyState"), &obj, &err), qPrintable(err));
-        obj->setProperty("actionText", QStringLiteral("Criar"));
+        obj->setProperty("actionText", QStringLiteral("Create"));
         QSignalSpy spy(obj, SIGNAL(actionTriggered()));
         QVERIFY(spy.isValid());
         QMetaObject::invokeMethod(obj, "actionTriggered");
@@ -594,7 +594,7 @@ QtObject {
                                                      QString(), {}, QStringLiteral("folder-code"),
                                                      QStringLiteral("#4488AA")));
 
-        fx.workspaceModel()->setSearchFilter(QStringLiteral("sem resultados"));
+        fx.workspaceModel()->setSearchFilter(QStringLiteral("no results"));
         QCOMPARE(fx.workspaceModel()->rowCount(), 0);
 
         QObject* sidebar = nullptr;
@@ -971,13 +971,13 @@ QtObject {
         QCOMPARE(fx.workspaceModel()->rowCount(), 2);
 
         page->setProperty("favoritesOnly", true);
-        QTRY_VERIFY(findByText(page, QStringLiteral("Limpar filtros")) != nullptr);
-        QVERIFY(findByText(page, QStringLiteral("Ainda não existem contextos")) == nullptr);
-        QVERIFY(findByText(page, QStringLiteral("Não existem contextos favoritos.")) != nullptr ||
-                findByText(page, QStringLiteral("Nenhum contexto corresponde aos filtros.")) !=
+        QTRY_VERIFY(findByText(page, QStringLiteral("Clear filters")) != nullptr);
+        QVERIFY(findByText(page, QStringLiteral("No contexts yet")) == nullptr);
+        QVERIFY(findByText(page, QStringLiteral("There are no favorite contexts.")) != nullptr ||
+                findByText(page, QStringLiteral("None context corresponde aos filtros.")) !=
                     nullptr);
 
-        QObject* clear = findByText(page, QStringLiteral("Limpar filtros"));
+        QObject* clear = findByText(page, QStringLiteral("Clear filters"));
         QVERIFY2(clear != nullptr, "clear filters action not found");
         QMetaObject::invokeMethod(clear, "actionTriggered");
         QTRY_COMPARE(page->property("favoritesOnly").toBool(), false);
@@ -992,9 +992,9 @@ QtObject {
         QString err;
         QVERIFY2(fx.create(QStringLiteral("OverviewPage"), &page, &err), qPrintable(err));
 
-        QTRY_VERIFY(findByText(page, QStringLiteral("Ainda não tens favoritos visíveis")) !=
+        QTRY_VERIFY(findByText(page, QStringLiteral("You don't have visible favorites yet")) !=
                     nullptr);
-        QObject* action = findByText(page, QStringLiteral("Ver contextos"));
+        QObject* action = findByText(page, QStringLiteral("Ver contexts"));
         QVERIFY2(action != nullptr, "open contexts action not found");
     }
 
@@ -1007,7 +1007,7 @@ QtObject {
                 ->data(fx.workspaceModel()->index(0, 0), WorkspaceListModel::WorkspaceIdRole)
                 .toString();
         QVERIFY(!wsId.isEmpty());
-        fx.workspaceModel()->setSearchFilter(QStringLiteral("sem resultados"));
+        fx.workspaceModel()->setSearchFilter(QStringLiteral("no results"));
         QCOMPARE(fx.workspaceModel()->rowCount(), 0);
 
         {
@@ -1029,7 +1029,7 @@ QtObject {
             QVERIFY(QMetaObject::invokeMethod(editor, "selectedWorkspaceId",
                                               Q_RETURN_ARG(QVariant, selected)));
             QCOMPARE(selected.toString(), wsId);
-            QObject* addAction = findByText(editor, QStringLiteral("Adicionar acção"));
+            QObject* addAction = findByText(editor, QStringLiteral("Add action"));
             QVERIFY2(addAction != nullptr, "launch action button not found");
             QCOMPARE(addAction->property("enabled").toBool(), true);
         }
@@ -1052,7 +1052,7 @@ QtObject {
             QVERIFY(QMetaObject::invokeMethod(editor, "selectedWorkspaceId",
                                               Q_RETURN_ARG(QVariant, selected)));
             QCOMPARE(selected.toString(), wsId);
-            QObject* addAction = findByText(editor, QStringLiteral("Adicionar acção"));
+            QObject* addAction = findByText(editor, QStringLiteral("Add action"));
             QVERIFY2(addAction != nullptr, "automation action button not found");
             QCOMPARE(addAction->property("enabled").toBool(), true);
         }
@@ -1072,14 +1072,14 @@ Item {
     width: 800; height: 600
     NavButton {
         id: nav
-        text: "Visão geral"
+        text: "Overview"
         icon.name: "go-home"
     }
     SearchField {
         id: search
         anchors.top: nav.bottom
         width: 300
-        placeholderText: "Pesquisar contextos..."
+        placeholderText: "Search contexts..."
     }
     property alias navBtn: nav
     property alias searchField: search
@@ -1091,14 +1091,14 @@ Item {
                                  &obj, &err),
                  qPrintable(err));
 
-        QCOMPARE(obj->property("navAccessibleName").toString(), QStringLiteral("Visão geral"));
+        QCOMPARE(obj->property("navAccessibleName").toString(), QStringLiteral("Overview"));
         QCOMPARE(obj->property("navFocus").toBool(), true);
         QVERIFY(!obj->property("searchAccessibleName").toString().isEmpty());
 
         // AppSidebar nav buttons should be focusable and named.
         QObject* sidebar = nullptr;
         QVERIFY2(fx.create(QStringLiteral("AppSidebar"), &sidebar, &err), qPrintable(err));
-        QObject* contextsBtn = findByText(sidebar, QStringLiteral("Contextos"));
+        QObject* contextsBtn = findByText(sidebar, QStringLiteral("Contexts"));
         QVERIFY2(contextsBtn != nullptr, "Contexts nav button not found");
         QCOMPARE(contextsBtn->property("activeFocusOnTab").toBool(), true);
 
@@ -1106,14 +1106,14 @@ Item {
         QVERIFY(fx.workspaceModel()->createWorkspace(QStringLiteral("A"), QStringLiteral("")));
         QObject* page = nullptr;
         QVERIFY2(fx.create(QStringLiteral("ContextsPage"), &page, &err), qPrintable(err));
-        QObject* fav = findByText(page, QStringLiteral("Favoritos"));
-        QVERIFY2(fav != nullptr, "Favoritos filter not found");
+        QObject* fav = findByText(page, QStringLiteral("Favorites"));
+        QVERIFY2(fav != nullptr, "Favorites filter not found");
         QCOMPARE(fav->property("activeFocusOnTab").toBool(), true);
-        QObject* archived = findByText(page, QStringLiteral("Arquivados"));
-        QVERIFY2(archived != nullptr, "Arquivados filter not found");
+        QObject* archived = findByText(page, QStringLiteral("Archiveds"));
+        QVERIFY2(archived != nullptr, "Archiveds filter not found");
         QCOMPARE(archived->property("activeFocusOnTab").toBool(), true);
-        QObject* newCtx = findByText(page, QStringLiteral("Novo contexto"));
-        QVERIFY2(newCtx != nullptr, "Novo contexto button not found");
+        QObject* newCtx = findByText(page, QStringLiteral("New context"));
+        QVERIFY2(newCtx != nullptr, "New context button not found");
         QCOMPARE(newCtx->property("activeFocusOnTab").toBool(), true);
     }
 
@@ -1147,19 +1147,19 @@ Item {
         QObject* menu = findByProperty(card, QStringLiteral("count"), 14);
         QVERIFY2(menu != nullptr, "quick actions menu not found");
         QStringList expectedTexts;
-        expectedTexts << QStringLiteral("Abrir contexto") << QStringLiteral("Activar contexto")
+        expectedTexts << QStringLiteral("Open context") << QStringLiteral("Activate context")
                       << QStringLiteral("Capturar janelas") << QStringLiteral("Repor janelas")
-                      << QStringLiteral("Adicionar aos favoritos") << QStringLiteral("Duplicar")
+                      << QStringLiteral("Add aos favoritos") << QStringLiteral("Duplicar")
                       << QStringLiteral("Arquivar") << QStringLiteral("Subir")
-                      << QStringLiteral("Descer") << QStringLiteral("Editar")
-                      << QStringLiteral("Exportar") << QStringLiteral("Pré-visualizar acções")
-                      << QStringLiteral("Editar disposição") << QStringLiteral("Remover");
+                      << QStringLiteral("Descer") << QStringLiteral("Edit")
+                      << QStringLiteral("Exportar") << QStringLiteral("Preview actions")
+                      << QStringLiteral("Edit layout") << QStringLiteral("Remove");
         for (const QString& text : expectedTexts) {
             const QString message = QStringLiteral("menu item not found: %1").arg(text);
             QVERIFY2(findByText(card, text) != nullptr, qPrintable(message));
         }
 
-        QObject* menuButton = findByText(card, QStringLiteral("Acções rápidas"));
+        QObject* menuButton = findByText(card, QStringLiteral("Quick actions"));
         QVERIFY2(menuButton != nullptr, "quick actions button not found");
         QCOMPARE(menu->property("visible").toBool(), false);
         QMetaObject::invokeMethod(menuButton, "clicked");
@@ -1167,7 +1167,7 @@ Item {
         QMetaObject::invokeMethod(menu, "close");
         QTRY_COMPARE(menu->property("visible").toBool(), false);
 
-        QObject* removeItem = findByText(card, QStringLiteral("Remover"));
+        QObject* removeItem = findByText(card, QStringLiteral("Remove"));
         QVERIFY2(removeItem != nullptr, "remove menu item not found");
         QMetaObject::invokeMethod(removeItem, "triggered");
         QObject* removeDialog =
@@ -1177,7 +1177,7 @@ Item {
         QCOMPARE(removeDialog->property("workspaceId").toString(), wsId);
 
         // Cancel keeps the context; the confirmation removes it and closes the dialog.
-        QObject* cancel = findByText(removeDialog, QStringLiteral("Cancelar"));
+        QObject* cancel = findByText(removeDialog, QStringLiteral("Cancel"));
         QVERIFY2(cancel != nullptr, "cancel button not found");
         QMetaObject::invokeMethod(cancel, "clicked");
         QTRY_COMPARE(removeDialog->property("visible").toBool(), false);
@@ -1186,7 +1186,7 @@ Item {
         QVERIFY(QMetaObject::invokeMethod(removeDialog, "openFor", Q_ARG(QVariant, QVariant(wsId)),
                                           Q_ARG(QVariant, QVariant(QStringLiteral("Trabalho")))));
         QTRY_COMPARE(removeDialog->property("visible").toBool(), true);
-        QObject* confirm = findByText(removeDialog, QStringLiteral("Remover"));
+        QObject* confirm = findByText(removeDialog, QStringLiteral("Remove"));
         QVERIFY2(confirm != nullptr, "remove button not found");
         QMetaObject::invokeMethod(confirm, "clicked");
         QTRY_COMPARE(fx.workspaceModel()->rowCount(), 0);
@@ -1215,7 +1215,7 @@ Item {
         QCoreApplication::processEvents();
 
         // Create through the page's own button and dialog.
-        QObject* newContext = findByText(page, QStringLiteral("Novo contexto"));
+        QObject* newContext = findByText(page, QStringLiteral("New context"));
         QVERIFY2(newContext != nullptr, "new context button not found");
         QMetaObject::invokeMethod(newContext, "clicked");
         QObject* createDialog = findByProperty(page, QStringLiteral("editing"), false);
@@ -1225,7 +1225,7 @@ Item {
                                             QStringLiteral("Ex.: Desenvolvimento"));
         QVERIFY2(nameField != nullptr, "context name field not found");
         nameField->setProperty("text", QStringLiteral("Novo"));
-        QObject* create = findByText(createDialog, QStringLiteral("Criar"));
+        QObject* create = findByText(createDialog, QStringLiteral("Create"));
         QVERIFY2(create != nullptr, "create button not found");
         QTRY_COMPARE(create->property("enabled").toBool(), true);
         QMetaObject::invokeMethod(create, "clicked");
@@ -1236,7 +1236,7 @@ Item {
         // the dialog stays open showing the model error.
         QObject* card = findByObjectName(page, QStringLiteral("contextCard"));
         QVERIFY2(card != nullptr, "context card not found");
-        QObject* editItem = findByText(card, QStringLiteral("Editar"));
+        QObject* editItem = findByText(card, QStringLiteral("Edit"));
         QVERIFY2(editItem != nullptr, "edit menu item not found");
         QMetaObject::invokeMethod(editItem, "triggered");
         QObject* editDialog = findByProperty(page, QStringLiteral("editing"), true);
@@ -1248,7 +1248,7 @@ Item {
                                              QStringLiteral("Ex.: #3daee9"));
         QVERIFY2(colorField != nullptr, "accent colour field not found");
         colorField->setProperty("text", QStringLiteral("zzz"));
-        QObject* save = findByText(editDialog, QStringLiteral("Guardar"));
+        QObject* save = findByText(editDialog, QStringLiteral("Save"));
         QVERIFY2(save != nullptr, "save button not found");
         QMetaObject::invokeMethod(save, "clicked");
         QTRY_VERIFY(!fx.workspaceModel()->errorMessage().isEmpty());

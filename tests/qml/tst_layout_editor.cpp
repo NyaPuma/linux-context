@@ -22,7 +22,7 @@
 
 namespace {
 
-// Devolve o texto recebido: os testes verificam comportamento, não traduções.
+// Returns the received text: tests verify behavior, not translations.
 class TranslationStub final : public QObject {
     Q_OBJECT
 
@@ -42,7 +42,7 @@ class TranslationStub final : public QObject {
     }
 };
 
-// Stub mínimo: LayoutEditor chama estes métodos e lê compatibilidades.
+// Minimal stub: LayoutEditor calls these methods and reads compatibilities.
 class ActivationServiceStub final : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantMap profileCompatibilities READ profileCompatibilities NOTIFY
@@ -320,7 +320,7 @@ class LayoutEditorTest final : public QObject {
     void removeUserRuleCardUsesAccessibleName();
     void danglingUserRuleIdShowsError();
     void densityChangesAffectEditorSpacing();
-    void profileShowsAllMonitorsAndMetadata();
+    void profileShowsAllDisplaysAndMetadata();
     void legacyProfileShowsBadge();
     void identityByNameOnlyShowsIndicator();
     void incompatibleProfileDisablesRestoreAndShowsReasons();
@@ -382,18 +382,18 @@ void LayoutEditorTest::removeProfileButtonUsesAccessibleName() {
     QVERIFY(root != nullptr);
     QQuickItem* button = findItem(root, [](QQuickItem* item) {
         return QQmlProperty::read(item, QStringLiteral("text")).toString() ==
-               QStringLiteral("Remover perfil");
+               QStringLiteral("Remove profile");
     });
     QVERIFY(button != nullptr);
     m_fixture->setAux(QStringLiteral("testButton"), button);
     QCOMPARE(m_fixture->evaluateFor(button, QStringLiteral("testButton.Accessible.name"), &error)
                  .toString(),
-             QStringLiteral("Remover perfil"));
+             QStringLiteral("Remove profile"));
     QVERIFY2(error.isEmpty(), qPrintable(error));
     QCOMPARE(
         m_fixture->evaluateFor(button, QStringLiteral("testButton.Accessible.description"), &error)
             .toString(),
-        QStringLiteral("Remove este perfil e recarrega a lista de perfis."));
+        QStringLiteral("Removes this profile and reloads the profile list."));
     QVERIFY2(error.isEmpty(), qPrintable(error));
 
     QVERIFY(QMetaObject::invokeMethod(button, "clicked"));
@@ -417,7 +417,7 @@ void LayoutEditorTest::removeUserRuleCardUsesAccessibleName() {
     QVERIFY(root != nullptr);
     QQuickItem* button = findItem(root, [](QQuickItem* item) {
         return QQmlProperty::read(item, QStringLiteral("text")).toString() ==
-               QStringLiteral("Remover regra do utilizador");
+               QStringLiteral("Remove user rule");
     });
     QVERIFY(button != nullptr);
 
@@ -425,7 +425,7 @@ void LayoutEditorTest::removeUserRuleCardUsesAccessibleName() {
     m_fixture->setAux(QStringLiteral("testButton"), button);
     QCOMPARE(m_fixture->evaluateFor(button, QStringLiteral("testButton.Accessible.name"), &error)
                  .toString(),
-             QStringLiteral("Remover regra do utilizador"));
+             QStringLiteral("Remove user rule"));
     QVERIFY2(error.isEmpty(), qPrintable(error));
 
     QVERIFY(QMetaObject::invokeMethod(button, "clicked"));
@@ -452,7 +452,7 @@ void LayoutEditorTest::danglingUserRuleIdShowsError() {
     QVERIFY2(error.isEmpty(), qPrintable(error));
 
     QVERIFY2(m_fixture->model().errorMessage().contains(QStringLiteral(
-                 "A regra de utilizador referenciada por um perfil não existe neste contexto.")),
+                 "A user rule referenced by a profile does not exist in this context.")),
              qPrintable(m_fixture->model().errorMessage()));
 }
 
@@ -476,7 +476,7 @@ void LayoutEditorTest::densityChangesAffectEditorSpacing() {
              qPrintable(QStringLiteral("compact=%1 comfortable=%2").arg(compact).arg(comfortable)));
 }
 
-void LayoutEditorTest::profileShowsAllMonitorsAndMetadata() {
+void LayoutEditorTest::profileShowsAllDisplaysAndMetadata() {
     const auto workspace =
         m_fixture->repository().create(QStringLiteral("Ws"), QStringLiteral("Desc"));
     QVERIFY(workspace.has_value());
@@ -488,7 +488,7 @@ void LayoutEditorTest::profileShowsAllMonitorsAndMetadata() {
 
     QTRY_VERIFY(findItem(root, [](QQuickItem* item) {
                     return QQmlProperty::read(item, QStringLiteral("text")).toString() ==
-                           QStringLiteral("Monitores (2)");
+                           QStringLiteral("Displays (2)");
                 }) != nullptr);
     QVERIFY(findItem(root, [](QQuickItem* item) {
                 return QQmlProperty::read(item, QStringLiteral("text")).toString() ==
@@ -508,11 +508,11 @@ void LayoutEditorTest::profileShowsAllMonitorsAndMetadata() {
             }) != nullptr);
     QVERIFY(findItem(root, [](QQuickItem* item) {
                 return QQmlProperty::read(item, QStringLiteral("text")).toString() ==
-                       QStringLiteral("Resolução: 1920×1080  Escala: 100%");
+                       QStringLiteral("Resolution: 1920×1080  Scale: 100%");
             }) != nullptr);
     QVERIFY(findItem(root, [](QQuickItem* item) {
                 return QQmlProperty::read(item, QStringLiteral("text")).toString() ==
-                       QStringLiteral("Resolução: 2560×1440  Escala: 100%");
+                       QStringLiteral("Resolution: 2560×1440  Scale: 100%");
             }) != nullptr);
 }
 
@@ -572,31 +572,31 @@ void LayoutEditorTest::incompatibleProfileDisablesRestoreAndShowsReasons() {
     compat.insert(profileId,
                   QVariantMap{{QStringLiteral("compatible"), false},
                               {QStringLiteral("reasons"),
-                               QStringList{QStringLiteral("saída com serial SER2 ausente")}}});
+                               QStringList{QStringLiteral("output with serial SER2 missing")}}});
     m_fixture->activation()->setProfileCompatibilities(compat);
 
     auto* root = qobject_cast<QQuickItem*>(m_fixture->editor());
     QVERIFY(root != nullptr);
     QTRY_VERIFY(findItem(root, [](QQuickItem* item) {
                     return QQmlProperty::read(item, QStringLiteral("text")).toString() ==
-                           QStringLiteral("Compatibilidade: incompatível");
+                           QStringLiteral("Compatibility: incompatible");
                 }) != nullptr);
     QTRY_VERIFY(findItem(root, [](QQuickItem* item) {
                     return QQmlProperty::read(item, QStringLiteral("text"))
                         .toString()
-                        .contains(QStringLiteral("saída com serial SER2 ausente"));
+                        .contains(QStringLiteral("output with serial SER2 missing"));
                 }) != nullptr);
 
     QQuickItem* restoreButton = findItem(root, [](QQuickItem* item) {
         return QQmlProperty::read(item, QStringLiteral("text")).toString() ==
-               QStringLiteral("Restaurar este perfil");
+               QStringLiteral("Restore this profile");
     });
     QVERIFY(restoreButton != nullptr);
     QTRY_VERIFY(!QQmlProperty::read(restoreButton, QStringLiteral("enabled")).toBool());
     QVERIFY(findItem(root, [](QQuickItem* item) {
                 return QQmlProperty::read(item, QStringLiteral("text")).toString() ==
-                       QStringLiteral("O restauro está desativado enquanto o perfil for "
-                                      "incompatível com o inventário actual.");
+                       QStringLiteral("Restore is disabled while the profile is "
+                                      "incompatible with the current inventory.");
             }) != nullptr);
 }
 
@@ -612,14 +612,13 @@ void LayoutEditorTest::unknownCompatibilityDisablesRestore() {
 
     QQuickItem* restoreButton = findItem(root, [](QQuickItem* item) {
         return QQmlProperty::read(item, QStringLiteral("text")).toString() ==
-               QStringLiteral("Restaurar este perfil");
+               QStringLiteral("Restore this profile");
     });
     QVERIFY(restoreButton != nullptr);
     QTRY_VERIFY(!QQmlProperty::read(restoreButton, QStringLiteral("enabled")).toBool());
     QTRY_VERIFY(findItem(root, [](QQuickItem* item) {
                     return QQmlProperty::read(item, QStringLiteral("text")).toString() ==
-                           QStringLiteral("Compatibilidade não verificada: o restauro fica "
-                                          "desativado até a compatibilidade ser revalidada.");
+                           QStringLiteral("Compatibility not verified: restore remains disabled until compatibility is revalidated.");
                 }) != nullptr);
 }
 

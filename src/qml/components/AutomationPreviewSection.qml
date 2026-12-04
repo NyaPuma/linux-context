@@ -11,8 +11,8 @@ ColumnLayout {
 
     SectionHeader {
         Layout.fillWidth: true
-        title: i18n("Pré-visualização e estado")
-        description: i18n("Resultado da pré-visualização e mensagens da última acção.")
+        title: i18n("Preview e estado")
+        description: i18n("Preview result and messages from the last action.")
     }
 
     Repeater {

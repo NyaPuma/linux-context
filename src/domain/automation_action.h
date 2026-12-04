@@ -56,7 +56,7 @@ struct AutomationRun final {
     QDateTime finishedAt;
     QString status;
     QStringList log;
-    // Vazios em rascunhos e registos anteriores à migração 7.
+    // Empty in drafts and records created before migration 7.
     QString sourceWorkspaceId;
     QString sourceAutomationId;
 };

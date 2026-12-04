@@ -6,7 +6,7 @@ import org.kde.kirigami as Kirigami
 Controls.Dialog {
     id: root
 
-    title: i18n("Resultados da activação")
+    title: i18n("Activation results")
     modal: true
     standardButtons: Controls.Dialog.Close
     width: Math.min(parent.width - Kirigami.Units.largeSpacing * 4, 600)
@@ -22,12 +22,12 @@ Controls.Dialog {
 
             Controls.BusyIndicator {
                 running: visible
-                Accessible.name: i18n("A activar contexto")
+                Accessible.name: i18n("Activating context")
             }
 
             Controls.Label {
                 Layout.fillWidth: true
-                text: i18n("A activar as acções do contexto...")
+                text: i18n("Activating context actions...")
                 color: Kirigami.Theme.disabledTextColor
                 wrapMode: Text.WordWrap
                 Accessible.name: text
@@ -43,7 +43,7 @@ Controls.Dialog {
             spacing: Kirigami.Units.smallSpacing
             focus: true
             keyNavigationEnabled: true
-            Accessible.name: i18n("Resultados da activação")
+            Accessible.name: i18n("Activation results")
 
             delegate: Controls.Label {
                 width: ListView.view.width
@@ -56,7 +56,7 @@ Controls.Dialog {
         Controls.Label {
             Layout.fillWidth: true
             visible: !activationService.active && activationService.resultList.length > 0
-            text: i18n("Activação terminada. Cada linha indica sucesso ou falha.")
+            text: i18n("Activation finished. Each line indicates success or failure.")
             color: Kirigami.Theme.disabledTextColor
             wrapMode: Text.WordWrap
             Accessible.name: text
@@ -64,7 +64,7 @@ Controls.Dialog {
 
         Controls.Button {
             Layout.alignment: Qt.AlignRight
-            text: i18n("Cancelar")
+            text: i18n("Cancel")
             icon.name: "dialog-cancel"
             enabled: activationService.active
             onClicked: activationService.cancelActivation()

@@ -41,7 +41,7 @@ Automation makeAutomation(const QString& id, const QString& workspaceId, const Q
     Automation automation;
     automation.id = id;
     automation.workspaceId = workspaceId;
-    automation.name = QStringLiteral("Automatização de teste");
+    automation.name = QStringLiteral("Test automation");
     automation.trigger = trigger;
     automation.enabled = true;
     AutomationAction action;
@@ -121,7 +121,7 @@ void revokeConsent(Fixture& fixture, const QString& id) {
             return;
         }
     }
-    QFAIL("Automatização não encontrada para revogar consentimento.");
+    QFAIL("Automation not found to revoke consent.");
 }
 
 QTimer* timerFor(AutomationTriggerDispatcher& dispatcher, const QString& id) {
@@ -147,7 +147,7 @@ class AutomationTriggersTest final : public QObject {
         Fixture fixture;
         QVERIFY2(fixture.valid, qPrintable(fixture.error));
         const auto other =
-            fixture.repository.create(QStringLiteral("Secundário"), QString(), &fixture.error);
+            fixture.repository.create(QStringLiteral("Secondary"), QString(), &fixture.error);
         QVERIFY2(other.has_value(), qPrintable(fixture.error));
 
         Automation allowed =
@@ -221,7 +221,7 @@ class AutomationTriggersTest final : public QObject {
         QCOMPARE(fixture.launcher.targets,
                  (QStringList{QStringLiteral("app-save-a"), QStringLiteral("app-save-b")}));
 
-        // O arranque da aplicação continua a disparar uma vez por automatização consentida.
+        // App startup still triggers once per consented automation.
         fixture.dispatcher.registerTriggers(true);
         QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 4, 3000);
         QCOMPARE(fixture.launcher.targets.size(), 4);
@@ -248,7 +248,7 @@ class AutomationTriggersTest final : public QObject {
         QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 3000);
         QCOMPARE(finished.at(0).at(0).value<AutomationRun>().status, QStringLiteral("Completed"));
 
-        // Um segundo evento para o mesmo ficheiro não deve gerar outra execução.
+        // A second event for the same file must not generate another run.
         QFileSystemWatcher* watcher = nullptr;
         for (QFileSystemWatcher* candidate :
              fixture.dispatcher.findChildren<QFileSystemWatcher*>()) {
@@ -272,7 +272,7 @@ class AutomationTriggersTest final : public QObject {
                                  QUuid::createUuid().toString(QUuid::WithoutBraces) +
                                  QStringLiteral("/entrada.txt");
         QVERIFY2(!QDir(QFileInfo(automation.triggerPath).absolutePath()).exists(),
-                 "A pasta de teste já existe.");
+                 "Test folder already exists.");
         QVERIFY2(fixture.repository.saveAutomation(automation, &fixture.error),
                  qPrintable(fixture.error));
 
@@ -318,7 +318,7 @@ class AutomationTriggersTest final : public QObject {
         timer->start();
         touch(file.triggerPath);
 
-        // A revogação é detectada antes de sequer submeter a execução ao motor.
+        // Revocation is detected before even submitting the run to the engine.
         QTest::qWait(200);
         QCOMPARE(finished.count(), 0);
         QVERIFY(fixture.launcher.targets.isEmpty());
@@ -334,7 +334,7 @@ class AutomationTriggersTest final : public QObject {
         QVERIFY2(fixture.repository.saveAutomation(automation, &fixture.error),
                  qPrintable(fixture.error));
 
-        // Mede o trabalho síncrono feito na thread da interface sem expor allowedNow() (privado):
+        // Measures synchronous work done on the UI thread without exposing allowedNow() (private):
         // consentValid() e a leitura automations() ao SQLite que o dispatcher executa.
         constexpr int iterations = 50;
         QElapsedTimer timer;
@@ -391,7 +391,7 @@ class AutomationTriggersTest final : public QObject {
         QVERIFY(validTimer != nullptr);
         QCOMPARE(validTimer->interval(), kMinAutomationIntervalMs);
 
-        // Acelera apenas o QTimer real para não esperar 60 s no teste.
+        // Speeds up only the real QTimer to avoid waiting 60 s in the test.
         validTimer->stop();
         validTimer->setSingleShot(true);
         validTimer->setInterval(10);
@@ -472,10 +472,10 @@ class AutomationTriggersTest final : public QObject {
         fixture.dispatcher.registerTriggers();
         QCOMPARE(statusFor(fixture.dispatcher, automation.id), QStringLiteral("active"));
 
-        // A pasta vigiada passa a symlink para fora das raízes permitidas.
+        // The watched folder becomes a symlink outside allowed roots.
         const QString moved = watched.path() + QStringLiteral("-antiga");
-        QVERIFY2(QDir().rename(watched.path(), moved), "Não foi possível mover a pasta vigiada.");
-        QVERIFY2(QFile::link(outside.path(), watched.path()), "Não foi possível criar o symlink.");
+        QVERIFY2(QDir().rename(watched.path(), moved), "Could not move the watched folder.");
+        QVERIFY2(QFile::link(outside.path(), watched.path()), "Could not create the symlink.");
         touch(automation.triggerPath);
 
         QFileSystemWatcher* watcher = nullptr;
@@ -509,7 +509,7 @@ class AutomationTriggersTest final : public QObject {
         QVERIFY2(fixture.valid, qPrintable(fixture.error));
         fixture.engine.setCooldownMs(0);
 
-        // O dispatcher exige o mínimo de 60 s: acelera os QTimer reais como noutros testes.
+        // The dispatcher requires a 60 s minimum: speed up real QTimers like other tests.
         Automation automation =
             makeAutomation(QStringLiteral("timer-rebuild"), fixture.workspaceId,
                            QStringLiteral("timer"), QStringLiteral("app-timer-rebuild"));
@@ -557,8 +557,8 @@ class AutomationTriggersTest final : public QObject {
         QVERIFY(newest->isActive());
         newest->setInterval(200);
 
-        // A identidade e o estado activo verificam a reconstrução sem uma contagem de timeouts
-        // dependente da carga do runner. O disparo válido do temporizador é coberto noutro teste.
+        // Identity and active state verify reconstruction without a timeout count
+        // dependent on runner load. Valid timer firing is covered by another test.
         QCOMPARE(finished.count(), before);
     }
 

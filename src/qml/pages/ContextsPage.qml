@@ -7,7 +7,7 @@ import org.linuxcontext.app
 
 Kirigami.Page {
     id: root
-    title: i18n("Os teus contextos")
+    title: i18n("Os teus contexts")
 
     property string workspaceId: ""
 
@@ -107,7 +107,7 @@ Kirigami.Page {
             }
 
             Controls.ToolButton {
-                text: i18n("Voltar")
+                text: i18n("Back")
                 icon.name: "go-previous"
                 activeFocusOnTab: true
                 onClicked: root.navigateBackRequested()
@@ -127,8 +127,8 @@ Kirigami.Page {
                 width: filterBar.width >= Kirigami.Units.gridUnit * 30
                        ? Math.min(filterBar.width * 0.42, Kirigami.Units.gridUnit * 24)
                        : filterBar.width
-                placeholderText: i18n("Pesquisar contextos...")
-                Accessible.name: i18n("Pesquisar contextos")
+                placeholderText: i18n("Search contexts...")
+                Accessible.name: i18n("Search contexts")
                 onTextChanged: workspaceModel.setSearchFilter(text)
             }
 
@@ -141,31 +141,31 @@ Kirigami.Page {
                 onTextChanged: root.tagFilter = text
                 activeFocusOnTab: true
                 Accessible.name: i18n("Filtrar por etiqueta")
-                Accessible.description: i18n("Mostra apenas contextos com a etiqueta indicada")
+                Accessible.description: i18n("Mostra apenas contexts com a etiqueta indicada")
             }
 
             Controls.CheckBox {
-                text: i18n("Favoritos")
+                text: i18n("Favorites")
                 checked: root.favoritesOnly
                 onToggled: root.favoritesOnly = checked
                 activeFocusOnTab: true
                 Accessible.name: text
-                Accessible.description: i18n("Mostra apenas contextos favoritos")
+                Accessible.description: i18n("Mostra apenas contexts favoritos")
             }
 
             Controls.CheckBox {
                 objectName: "includeArchivedFilter"
-                text: i18n("Arquivados")
+                text: i18n("Archiveds")
                 checked: workspaceModel.showArchived
                 onToggled: workspaceModel.showArchived = checked
                 activeFocusOnTab: true
                 Accessible.name: text
-                Accessible.description: i18n("Inclui contextos arquivados na lista")
+                Accessible.description: i18n("Inclui contexts arquivados na lista")
             }
 
             Controls.Button {
                 id: createButton
-                text: i18n("Novo contexto")
+                text: i18n("New context")
                 icon.name: "list-add"
                 activeFocusOnTab: true
                 onClicked: createDialog.openForCreate()
@@ -199,7 +199,7 @@ Kirigami.Page {
             Layout.fillWidth: true
             visible: activationService.layoutStatus.length > 0
             text: activationService.layoutStatus
-            severity: activationService.layoutStatus.startsWith(i18n("Falha")) ? "error"
+            severity: activationService.layoutStatus.startsWith(i18n("Failure")) ? "error"
                                                                               : "success"
         }
 
@@ -216,7 +216,7 @@ Kirigami.Page {
             Layout.fillHeight: true
             clip: true
             visible: workspaceModel.count > 0 && (!root.hasLocalFilters || root.visibleCount !== 0)
-            Accessible.name: i18n("Lista de contextos")
+            Accessible.name: i18n("Lista de contexts")
 
             Flow {
                 id: cards
@@ -246,14 +246,14 @@ Kirigami.Page {
 
                         menuItems: [
                             Controls.MenuItem {
-                                text: i18n("Abrir contexto")
+                                text: i18n("Open context")
                                 icon.name: "document-open"
                                 activeFocusOnTab: true
                                 Accessible.name: text
                                 onTriggered: root.openContext(workspaceId)
                             },
                             Controls.MenuItem {
-                                text: i18n("Activar contexto")
+                                text: i18n("Activate context")
                                 icon.name: "system-run"
                                 activeFocusOnTab: true
                                 Accessible.name: text
@@ -274,7 +274,7 @@ Kirigami.Page {
                                 onTriggered: activationService.restoreWorkspaceLayout(workspaceId)
                             },
                             Controls.MenuItem {
-                                text: favorite ? i18n("Remover dos favoritos") : i18n("Adicionar aos favoritos")
+                                text: favorite ? i18n("Remove dos favoritos") : i18n("Add aos favoritos")
                                 icon.name: favorite ? "star" : "star-outline"
                                 activeFocusOnTab: true
                                 Accessible.name: text
@@ -311,7 +311,7 @@ Kirigami.Page {
                                 onTriggered: workspaceModel.moveWorkspace(workspaceId, 1)
                             },
                             Controls.MenuItem {
-                                text: i18n("Editar")
+                                text: i18n("Edit")
                                 icon.name: "document-edit"
                                 activeFocusOnTab: true
                                 Accessible.name: text
@@ -329,21 +329,21 @@ Kirigami.Page {
                                 }
                             },
                             Controls.MenuItem {
-                                text: i18n("Pré-visualizar acções")
+                                text: i18n("Preview actions")
                                 icon.name: "view-list-details"
                                 activeFocusOnTab: true
                                 Accessible.name: text
                                 onTriggered: previewDialog.openFor(workspaceId, false)
                             },
                             Controls.MenuItem {
-                                text: i18n("Editar disposição")
+                                text: i18n("Edit layout")
                                 icon.name: "document-edit"
                                 activeFocusOnTab: true
                                 Accessible.name: text
                                 onTriggered: root.openSection("layout", workspaceId)
                             },
                             Controls.MenuItem {
-                                text: i18n("Remover")
+                                text: i18n("Remove")
                                 icon.name: "edit-delete"
                                 activeFocusOnTab: true
                                 Accessible.name: text
@@ -366,36 +366,36 @@ Kirigami.Page {
             title: {
                 if (workspaceModel.count === 0) {
                     if (root.onlyArchived)
-                        return i18n("Só existem contextos arquivados.")
+                        return i18n("Only archived contexts exist.")
                     if (root.hasSearchFilter)
                         return root.hasLocalFilters
-                                ? i18n("Nenhum contexto corresponde aos filtros.")
-                                : i18n("Nenhum contexto corresponde à pesquisa.")
-                    return i18n("Ainda não existem contextos")
+                                ? i18n("None context corresponde aos filtros.")
+                                : i18n("None context corresponde à pesquisa.")
+                    return i18n("No contexts yet")
                 }
                 if (root.hasSearchFilter)
-                    return i18n("Nenhum contexto corresponde aos filtros.")
+                    return i18n("None context corresponde aos filtros.")
                 if (root.favoritesOnly && root.tagFilter.length === 0)
-                    return i18n("Não existem contextos favoritos.")
+                    return i18n("There are no favorite contexts.")
                 if (!root.favoritesOnly && root.tagFilter.length > 0)
-                    return i18n("Nenhum contexto corresponde à etiqueta.")
-                return i18n("Nenhum contexto corresponde aos filtros.")
+                    return i18n("None context corresponde à etiqueta.")
+                return i18n("None context corresponde aos filtros.")
             }
             message: {
                 if (root.onlyArchived)
-                    return i18n("Activa a opção Arquivados para incluir estes contextos na lista.")
+                    return i18n("Enable the Archived option to include these contexts in the list.")
                 if (workspaceModel.totalCount === 0 && !root.hasSearchFilter)
-                    return i18n("Cria o primeiro contexto para começares a organizar o teu trabalho.")
+                    return i18n("Create your first context to start organizing your work.")
                 if (workspaceModel.count === 0 && root.hasSearchFilter)
                     return i18n("Tenta outra pesquisa ou limpa os filtros.")
-                return i18n("Ajusta ou limpa os filtros para ver os contextos existentes.")
+                return i18n("Ajusta ou limpa os filtros para ver os contexts existentes.")
             }
             actionText: {
                 if (root.onlyArchived)
-                    return i18n("Mostrar arquivados")
+                    return i18n("Show archived")
                 if (workspaceModel.totalCount === 0 && !root.hasSearchFilter)
-                    return i18n("Novo contexto")
-                return i18n("Limpar filtros")
+                    return i18n("New context")
+                return i18n("Clear filters")
             }
             onActionTriggered: {
                 if (root.onlyArchived)
@@ -409,7 +409,7 @@ Kirigami.Page {
 
         Controls.Label {
             Layout.fillWidth: true
-            text: i18n("Os contextos podem ser editados, duplicados, ordenados, marcados como favoritos, arquivados, pesquisados, importados, exportados e activados. A captura e reposição de janelas funcionam em Plasma Wayland com KWin 6 e backend validado; noutros ambientes são recusadas com estado explícito.")
+            text: i18n("Contexts can be edited, duplicated, reordered, marked as favorites, archived, searched, imported, exported, and activated. Window capture and restore work on Plasma Wayland with KWin 6 and a validated backend; in other environments they are rejected with an explicit status.")
             color: AppTheme.textSecondary
             font.pixelSize: AppTheme.captionFontSize
             wrapMode: Text.WordWrap
@@ -443,14 +443,14 @@ Kirigami.Page {
 
     Dialogs.FileDialog {
         id: importDialog
-        title: i18n("Importar contexto")
+        title: i18n("Import context")
         nameFilters: [i18n("Ficheiros JSON (*.json)")]
         onAccepted: workspaceModel.importWorkspaceFromFile(selectedFile)
     }
 
     Dialogs.FileDialog {
         id: exportDialog
-        title: i18n("Exportar contexto")
+        title: i18n("Export context")
         fileMode: Dialogs.FileDialog.SaveFile
         nameFilters: [i18n("Ficheiros JSON (*.json)")]
         property string workspaceId: ""

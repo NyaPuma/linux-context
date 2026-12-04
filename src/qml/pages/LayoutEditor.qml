@@ -6,7 +6,7 @@ import org.linuxcontext.app
 
 Kirigami.Page {
     id: editor
-    title: i18n("Editor de disposição")
+    title: i18n("Layout editor")
 
     property string workspaceId: ""
     signal closeRequested()
@@ -76,14 +76,14 @@ Kirigami.Page {
     function validateDraft() {
         editor.notice = workspaceModel.validateLayoutDraft(editor.draftProfiles(),
                                                             editor.draftUserRules())
-                        ? i18n("Rascunho válido. Nada foi guardado.") : ""
+                        ? i18n("Draft is valid. Nothing was saved.") : ""
     }
 
     function saveDraft() {
         if (workspaceModel.saveLayoutDraft(editor.workspaceId, editor.draftProfiles(),
                                            editor.draftUserRules())) {
             editor.load()
-            editor.notice = i18n("Disposição guardada.")
+            editor.notice = i18n("Layout guardada.")
         } else {
             editor.notice = ""
         }
@@ -186,7 +186,7 @@ Kirigami.Page {
 
         Controls.Label {
             Layout.fillWidth: true
-            text: i18n("Contexto: %1", editor.workspaceId)
+            text: i18n("Context: %1", editor.workspaceId)
             color: AppTheme.textSecondary
             elide: Text.ElideMiddle
             Accessible.name: text
@@ -199,7 +199,7 @@ Kirigami.Page {
             Controls.BusyIndicator {
                 visible: editor.loading
                 running: visible
-                Accessible.name: i18n("A carregar a disposição")
+                Accessible.name: i18n("Loading layout")
             }
 
             Controls.Label {
@@ -237,14 +237,14 @@ Kirigami.Page {
 
                     SectionHeader {
                         Layout.fillWidth: true
-                        title: i18n("Perfis de disposição (%1)", profileModel.count)
-                        description: i18n("Cada perfil corresponde a uma configuração de ecrãs e regras de janelas.")
+                        title: i18n("Layout profiles (%1)", profileModel.count)
+                        description: i18n("Each profile corresponds to a screen configuration and window rules.")
                     }
 
                     Controls.Label {
                         Layout.fillWidth: true
                         visible: !editor.loading && profileModel.count === 0
-                        text: i18n("Ainda não existem perfis. Captura as janelas ou adiciona um perfil.")
+                        text: i18n("No profiles yet. Capture windows or add a profile.")
                         color: AppTheme.textSecondary
                         wrapMode: Text.WordWrap
                         Accessible.name: text
@@ -267,7 +267,7 @@ Kirigami.Page {
 
                     Controls.Button {
                         Layout.alignment: Qt.AlignLeft
-                        text: i18n("Adicionar perfil")
+                        text: i18n("Add profile")
                         icon.name: "list-add"
                         onClicked: profileModel.append({profileJson: JSON.stringify({
                                                             id: "", name: "", outputKey: "",
@@ -286,14 +286,14 @@ Kirigami.Page {
 
                     SectionHeader {
                         Layout.fillWidth: true
-                        title: i18n("Regras do utilizador (%1)", userRuleModel.count)
-                        description: i18n("Regras de correspondência para associar janelas a perfis.")
+                        title: i18n("User rules (%1)", userRuleModel.count)
+                        description: i18n("Matching rules to associate windows with profiles.")
                     }
 
                     Controls.Label {
                         Layout.fillWidth: true
                         visible: !editor.loading && userRuleModel.count === 0
-                        text: i18n("Ainda não existem regras de correspondência. Adiciona uma para associar uma janela pelo identificador da aplicação ou classe.")
+                        text: i18n("No matching rules yet. Add one to associate a window by application ID or class.")
                         color: AppTheme.textSecondary
                         wrapMode: Text.WordWrap
                         Accessible.name: text
@@ -310,7 +310,7 @@ Kirigami.Page {
                     }
 
                     Controls.Button {
-                        text: i18n("Adicionar regra de correspondência")
+                        text: i18n("Add matching rule")
                         icon.name: "list-add"
                         onClicked: userRuleModel.append({ruleJson: JSON.stringify({
                                                             id: "", desktopFileName: "",
@@ -327,15 +327,15 @@ Kirigami.Page {
 
                     SectionHeader {
                         Layout.fillWidth: true
-                        title: i18n("Validação e compatibilidade")
-                        description: i18n("Valida o rascunho, captura/reposição e verifica compatibilidade do backend.")
+                        title: i18n("Validation and compatibility")
+                        description: i18n("Validate the draft, capture/restore, and check backend compatibility.")
                     }
 
                     Controls.Label {
                         Layout.fillWidth: true
                         text: (typeof activationService !== "undefined" && activationService.backendStatus !== undefined)
                               ? i18n("Estado do backend: %1 (%2)", activationService.backendStatus, activationService.backendId || "")
-                              : i18n("Estado do backend indisponível neste contexto.")
+                              : i18n("Backend status unavailable in this context.")
                         color: AppTheme.textSecondary
                         wrapMode: Text.WordWrap
                         Accessible.name: text
@@ -347,7 +347,7 @@ Kirigami.Page {
                                  && activationService.profileCompatibilityError !== undefined
                                  && activationService.profileCompatibilityError.length > 0
                         text: typeof activationService !== "undefined"
-                              ? i18n("Erro de compatibilidade: %1", activationService.profileCompatibilityError)
+                              ? i18n("Error de compatibilidade: %1", activationService.profileCompatibilityError)
                               : ""
                         color: AppTheme.negative
                         wrapMode: Text.WordWrap
@@ -359,7 +359,7 @@ Kirigami.Page {
                         spacing: AppTheme.tightSpacing
 
                         Controls.Button {
-                            text: i18n("Capturar disposição")
+                            text: i18n("Capture layout")
                             icon.name: "camera-photo"
                             enabled: !editor.loading && editor.workspaceId.length > 0
                                      && typeof activationService !== "undefined"
@@ -368,7 +368,7 @@ Kirigami.Page {
                         }
 
                         Controls.Button {
-                            text: i18n("Repor disposição")
+                            text: i18n("Restore layout")
                             icon.name: "view-restore"
                             enabled: !editor.loading && editor.workspaceId.length > 0
                                      && typeof activationService !== "undefined"
@@ -379,7 +379,7 @@ Kirigami.Page {
 
                     Controls.Label {
                         Layout.fillWidth: true
-                        text: i18n("A captura e reposição dependem das capacidades do gestor de janelas. Se o backend for limitado, o comportamento pode ser parcial.")
+                        text: i18n("Capture and restore depend on window manager capabilities. If the backend is limited, behavior may be partial.")
                         color: AppTheme.textSecondary
                         wrapMode: Text.WordWrap
                         Accessible.name: text
@@ -395,7 +395,7 @@ Kirigami.Page {
             Item { Layout.fillWidth: true }
 
             Controls.Button {
-                text: i18n("Cancelar")
+                text: i18n("Cancel")
                 icon.name: "dialog-cancel"
                 activeFocusOnTab: true
                 onClicked: {
@@ -414,7 +414,7 @@ Kirigami.Page {
                 Accessible.name: text
             }
             Controls.Button {
-                text: i18n("Guardar")
+                text: i18n("Save")
                 icon.name: "document-save"
                 activeFocusOnTab: true
                 enabled: !editor.loading && editor.workspaceId.length > 0

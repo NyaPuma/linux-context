@@ -58,7 +58,7 @@ void PluginRegistry::discover() {
     for (const QString& fileName : files) {
         QFile file(directory.filePath(fileName));
         if (!file.open(QIODevice::ReadOnly)) {
-            qWarning().noquote() << "Não foi possível ler o manifesto:" << file.fileName();
+            qWarning().noquote() << "Could not ler o manifesto:" << file.fileName();
             continue;
         }
         if (file.size() > PluginManifest::maxManifestBytes) {
@@ -131,7 +131,7 @@ QStringList PluginRegistry::knownCapabilities() const {
 
 void PluginRegistry::trust(const QString& id) {
     if (indexOf(id) < 0) {
-        qWarning().noquote() << "Plugin não descoberto, não é possível confiar:" << id;
+        qWarning().noquote() << "Plugin not discovered, cannot trust it:" << id;
         return;
     }
     KConfigGroup group = stateGroup(m_config, id);
@@ -159,7 +159,7 @@ void PluginRegistry::untrust(const QString& id) {
 
 void PluginRegistry::setEnabled(const QString& id, bool enabled) {
     if (indexOf(id) < 0 || !isTrusted(id)) {
-        qWarning().noquote() << "Plugin não descoberto ou não confiável:" << id;
+        qWarning().noquote() << "Plugin not discovered or not trusted:" << id;
         return;
     }
     KConfigGroup group = stateGroup(m_config, id);

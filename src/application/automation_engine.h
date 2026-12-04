@@ -13,7 +13,7 @@
 #include <QVariantMap>
 #include <functional>
 
-// Estado de leitura exposto às condições como lc.lastRunStatus / lc.lastActionIndex.
+// Read state exposed to conditions as lc.lastRunStatus / lc.lastActionIndex.
 struct EngineState final {
     QString lastRunStatus;
     qsizetype lastActionIndex = -1;
@@ -34,7 +34,7 @@ class AutomationEngine final : public QObject {
 
     [[nodiscard]] QString run(const Automation& automation, Callback callback = {},
                               bool consentGiven = false);
-    // Entrada para gatilhos automáticos: reentrância e cooldown por chave estável.
+    // Entry point for automatic triggers: re-entry and cooldown by stable key.
     [[nodiscard]] QString run(const Automation& automation, const QString& guardKey,
                               Callback callback = {}, bool consentGiven = false);
     Q_INVOKABLE QString repeat(const QString& runId);
@@ -93,7 +93,7 @@ class AutomationEngine final : public QObject {
         bool failed = false;
     };
 
-    // Campos ausentes do mapa significam "preservar" numa edição; presentes são validados.
+    // Fields missing from the map mean "preserve" on edit; present fields are validated.
     struct DraftConfig final {
         QString name;
         QString trigger;

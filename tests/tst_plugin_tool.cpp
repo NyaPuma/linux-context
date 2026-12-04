@@ -70,7 +70,7 @@ void PluginToolTest::validateAcceptsValidManifest() {
     QVERIFY(directory.isValid());
     const QByteArray data = R"({
   "id": "org.exemplo.relatorio",
-  "name": "Relatório",
+  "name": "Report",
   "version": "0.1.0",
   "author": "Ana Example",
   "license": "MIT",
@@ -87,7 +87,7 @@ void PluginToolTest::validateAcceptsValidManifest() {
                     &exitCode));
     QCOMPARE(exitCode, 0);
     QVERIFY2(errors.isEmpty(), errors.constData());
-    QVERIFY(output.contains(QByteArrayLiteral("manifesto válido")));
+    QVERIFY(output.contains(QByteArrayLiteral("valid manifest")));
 }
 
 void PluginToolTest::validateReportsInvalidManifest() {
@@ -102,8 +102,8 @@ void PluginToolTest::validateReportsInvalidManifest() {
     QVERIFY(runTool({QStringLiteral("--validate"), QString::fromUtf8(path)}, &output, &errors,
                     &exitCode));
     QCOMPARE(exitCode, 1);
-    QVERIFY(errors.contains(QByteArrayLiteral("manifesto inválido")));
-    QVERIFY(errors.contains(QByteArrayLiteral("Identificador reverse-DNS inválido")));
+    QVERIFY(errors.contains(QByteArrayLiteral("invalid manifest")));
+    QVERIFY(errors.contains(QByteArrayLiteral("Invalid reverse-DNS identifier")));
     QVERIFY(errors.contains(QByteArrayLiteral("docs/PLUGIN_DEVELOPMENT.md")));
 }
 
@@ -156,7 +156,7 @@ void PluginToolTest::templateRejectsInvalidId() {
         &output, &errors, &exitCode));
     QCOMPARE(exitCode, 1);
     QVERIFY(output.isEmpty());
-    QVERIFY(errors.contains(QByteArrayLiteral("Identificador reverse-DNS inválido")));
+    QVERIFY(errors.contains(QByteArrayLiteral("Invalid reverse-DNS identifier")));
 }
 
 void PluginToolTest::missingArgumentsFail() {

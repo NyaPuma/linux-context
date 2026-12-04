@@ -11,8 +11,8 @@ ColumnLayout {
 
     SectionHeader {
         Layout.fillWidth: true
-        title: i18n("Automatizações guardadas")
-        description: i18n("Carrega, autoriza ou executa automatizações guardadas neste contexto.")
+        title: i18n("Automations guardadas")
+        description: i18n("Load, authorize, or run automations saved in this context.")
     }
 
     Repeater {
@@ -30,7 +30,7 @@ ColumnLayout {
 
                 Controls.Label {
                     Layout.fillWidth: true
-                    text: i18n("Revisão de consentimento: %1 (autorizada na revisão %2).",
+                    text: i18n("Consent review: %1 (authorized in revision %2).",
                                modelData.consentRevision, modelData.consentRevisionAtGrant)
                     color: AppTheme.textSecondary
                     wrapMode: Text.WordWrap
@@ -40,7 +40,7 @@ ColumnLayout {
                 RowLayout {
                     Layout.fillWidth: true
                     Controls.Button {
-                        text: i18n("Editar")
+                        text: i18n("Edit")
                         icon.name: "document-edit"
                         onClicked: root.editor.loadSaved(modelData)
                         activeFocusOnTab: true
@@ -55,7 +55,7 @@ ColumnLayout {
                         Accessible.name: text
                     }
                     Controls.Button {
-                        text: i18n("Executar")
+                        text: i18n("Run")
                         icon.name: "system-run"
                         enabled: modelData.enabled && !automationEngine.running
                         onClicked: root.editor.lastRunId = automationEngine.runSaved(
@@ -73,7 +73,7 @@ ColumnLayout {
     Controls.Label {
         Layout.fillWidth: true
         visible: root.editor.savedList.length === 0
-        text: i18n("Ainda não existem automatizações guardadas neste contexto.")
+        text: i18n("No automations saved in this context yet.")
         color: AppTheme.textSecondary
         wrapMode: Text.WordWrap
         Accessible.name: text

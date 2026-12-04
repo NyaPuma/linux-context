@@ -7,7 +7,7 @@ Controls.GroupBox {
     id: root
     required property var editor
 
-    title: i18n("Permissões concedidas")
+    title: i18n("Permissions concedidas")
 
     ColumnLayout {
         anchors.fill: parent
@@ -23,14 +23,14 @@ Controls.GroupBox {
                     checked: root.editor.grantedPermissions.indexOf(modelData) >= 0
                     onToggled: root.editor.setPermission(modelData, checked)
                     activeFocusOnTab: true
-                    Accessible.name: i18n("Conceder permissão %1", modelData)
+                    Accessible.name: i18n("Grant permission %1", modelData)
                 }
             }
         }
 
         Controls.Label {
             Layout.fillWidth: true
-            text: i18n("Cada acção ainda precisa de declarar as permissões que exige.")
+            text: i18n("Each action still needs to declare the permissions it requires.")
             color: AppTheme.textSecondary
             wrapMode: Text.WordWrap
             Accessible.name: text

@@ -55,7 +55,7 @@ class WindowMatcherTest final : public QObject {
     void denseGraphWithUniqueOptimumDoesNotBecomeAmbiguous();
     void symmetricHighGraphFailsFastWithoutMovingWindows();
 
-    // Fase 4 — regras explícitas do utilizador.
+    // Phase 4 — explicit user rules.
     void activeUserRuleProducesHighAndEchoesId();
     void disabledAndIncompleteUserRulesAreIgnored();
     void unreferencedUserRuleIsIgnored();
@@ -192,8 +192,8 @@ void WindowMatcherTest::ordinalNeverPromotesToHigh() {
     WindowSelector selector = makeSelector(QStringLiteral("org.kde.kate"));
     selector.windowRole = QStringLiteral("mainwindow");
 
-    // Títulos distintos evitam o ramo "app-normalized-title" (High); só a função/ordinal
-    // partilhada pode distinguir as janelas, e isso é no máximo Probable.
+    // Distinct titles avoid the "app-normalized-title" branch (High); only the shared role/ordinal
+    // can distinguish the windows, and that is at most Probable.
     WindowInfo first = makeWindow(QStringLiteral("w-1"), QStringLiteral("org.kde.kate"));
     first.windowRole = QStringLiteral("mainwindow");
     first.title = QStringLiteral("One — Kate");
@@ -201,7 +201,7 @@ void WindowMatcherTest::ordinalNeverPromotesToHigh() {
     second.windowRole = QStringLiteral("mainwindow");
     second.title = QStringLiteral("Two — Kate");
 
-    selector.ordinal = -1; // sem ordinal não há candidato
+    selector.ordinal = -1; // without ordinal there is no candidate
     QList<WindowMatch> matches = WindowMatcher::match({selector}, {first, second});
     QCOMPARE(matches.size(), 1);
     QCOMPARE(matches.at(0).confidence, MatchConfidence::None);
@@ -452,8 +452,8 @@ void WindowMatcherTest::singleContestedWindowUsesSelectorOrderNotExactPriority()
     window.windowRole = QStringLiteral("mainwindow");
     window.resourceClass = QStringLiteral("kate");
 
-    // Uma única janela contestada: o perfil é lexicográfico pela ordem determinística dos
-    // selectores. `legacyWindowId` dá aresta Exact, mas não prioridade sobre um High anterior.
+    // A single contested window: the profile is lexicographic by the deterministic order of the
+    // selectors. `legacyWindowId` gives an Exact edge, but not priority over an earlier High.
     const QList<WindowMatch> legacyFirst = WindowMatcher::match({legacy, high}, {window});
     QCOMPARE(legacyFirst.size(), 2);
     QCOMPARE(legacyFirst.at(0).confidence, MatchConfidence::Exact);
@@ -557,7 +557,7 @@ void WindowMatcherTest::activeUserRuleProducesHighAndEchoesId() {
     QVERIFY(matched.at(0).reason.contains(QStringLiteral("user-rule")));
     QVERIFY(matched.at(0).reason.contains(QStringLiteral("regra-1")));
 
-    // Sem regras, a etiqueta não é evidência: o contrato de dois argumentos mantém-se.
+    // Without rules, the label is not evidence: the two-argument contract remains.
     const QList<WindowMatch> baseline = WindowMatcher::match({selector}, {target, decoy});
     QCOMPARE(baseline.at(0).confidence, MatchConfidence::None);
     QVERIFY(baseline.at(0).matchedWindowId.isEmpty());
@@ -575,7 +575,7 @@ void WindowMatcherTest::disabledAndIncompleteUserRulesAreIgnored() {
     disabled.enabled = false;
     UserMatchRule incomplete;
     incomplete.id = QStringLiteral("regra-incompleta");
-    incomplete.desktopFileName = QStringLiteral("org.kde.kate"); // sem papel nem título
+    incomplete.desktopFileName = QStringLiteral("org.kde.kate"); // no role or title
 
     WindowInfo target = makeWindow(QStringLiteral("w-target"), QStringLiteral("org.kde.kate"));
     target.windowRole = QStringLiteral("mainwindow");

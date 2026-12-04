@@ -9,7 +9,7 @@ Controls.Dialog {
     property string workspaceId: ""
     property string workspaceName: ""
 
-    title: i18n("Remover contexto")
+    title: i18n("Remove context")
     modal: true
     standardButtons: Controls.Dialog.NoButton
     width: Math.min(parent.width - Kirigami.Units.largeSpacing * 4, 520)
@@ -20,7 +20,7 @@ Controls.Dialog {
 
         Controls.Label {
             Layout.fillWidth: true
-            text: i18n("Vais remover o contexto '%1' e todas as suas acções, disposições e automatizações. Esta operação não pode ser anulada.",
+            text: i18n("You are about to remove the context '%1' and all its actions, layouts, and automations. This action cannot be undone.",
                        root.workspaceName)
             wrapMode: Text.WordWrap
             Accessible.name: text
@@ -31,13 +31,13 @@ Controls.Dialog {
             Item { Layout.fillWidth: true }
 
             Controls.Button {
-                text: i18n("Cancelar")
+                text: i18n("Cancel")
                 onClicked: root.close()
                 Accessible.name: text
             }
 
             Controls.Button {
-                text: i18n("Remover")
+                text: i18n("Remove")
                 icon.name: "edit-delete"
                 onClicked: {
                     workspaceModel.removeWorkspace(root.workspaceId)

@@ -36,7 +36,7 @@ quint32 readU32(const QByteArray& data, qsizetype offset) {
     return value;
 }
 
-// Caminho de socket é dados não fiáveis: apenas absoluto, curto e sem travessia de directório.
+// Socket path is untrusted data: absolute, short, and with no directory traversal only.
 bool validSocketPath(const QString& path) {
     if (path.isEmpty() || path.size() > 4096 || !path.startsWith(QLatin1Char('/')) ||
         path.contains(QChar(0))) {
@@ -56,7 +56,7 @@ std::optional<double> readFiniteNumber(const QJsonValue& value) {
     return number;
 }
 
-// Regra explícita: fração finita => qRound; nunca static_cast<int> silencioso em double arbitrário.
+// Explicit rule: finite fraction => qRound; never silent static_cast<int> on an arbitrary double.
 std::optional<int> readRoundedInt(const QJsonValue& value, int min, int max) {
     const auto number = readFiniteNumber(value);
     if (!number.has_value()) {
@@ -257,7 +257,7 @@ void collectWindows(const QJsonObject& node, int desktop, int screen, const QStr
             appIdValue.has_value() || classValue.has_value() || instanceValue.has_value();
         if (hasUsefulIdentity && !isTransientNode(node, properties)) {
             WindowInfo info;
-            // ID do contentor Sway é válido apenas nesta sessão; nunca é usado como chave
+            // Sway container ID is valid only in this session; never used as a key
             // persistida.
             if (!idToString(node.value(QStringLiteral("id")), info.id)) {
                 invalidId = true;
@@ -282,7 +282,7 @@ void collectWindows(const QJsonObject& node, int desktop, int screen, const QStr
                 resourceClass = appId;
                 resourceName = appId;
             }
-            // B1 fail-closed: sem app_id/class utilizável, identidade é insuficiente.
+            // B1 fail-closed: without a usable app_id/class, identity is insufficient.
             if (!appId.isEmpty()) {
                 info.resourceClass = resourceClass;
                 info.resourceName = resourceName;
@@ -326,7 +326,7 @@ QList<WindowInfo> parseWindows(const QByteArray& payload, QString* error) {
     const QJsonDocument document = QJsonDocument::fromJson(payload, &parseError);
     if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
         if (error != nullptr) {
-            *error = QStringLiteral("árvore Sway inválida");
+            *error = QStringLiteral("invalid Sway tree");
         }
         return {};
     }
@@ -338,15 +338,15 @@ QList<WindowInfo> parseWindows(const QByteArray& payload, QString* error) {
     collectWindows(document.object(), -1, -1, {}, windows, 0, visited, invalidId, invalidGeometry,
                    invalidWorkspace);
     if (invalidId) {
-        setError(error, QStringLiteral("ID de janela Sway inválido ou fora do intervalo seguro"));
+        setError(error, QStringLiteral("Sway window ID invalid or out of safe range"));
         return {};
     }
     if (invalidGeometry) {
-        setError(error, QStringLiteral("geometria Sway inválida ou fora do intervalo seguro"));
+        setError(error, QStringLiteral("Sway geometry invalid or out of safe range"));
         return {};
     }
     if (invalidWorkspace) {
-        setError(error, QStringLiteral("número de workspace Sway inválido"));
+        setError(error, QStringLiteral("invalid Sway workspace number"));
         return {};
     }
     return windows;
@@ -356,7 +356,7 @@ QList<DisplayInfo> parseDisplays(const QByteArray& payload, QString* error) {
     QJsonParseError parseError;
     const QJsonDocument document = QJsonDocument::fromJson(payload, &parseError);
     if (parseError.error != QJsonParseError::NoError || !document.isArray()) {
-        setError(error, QStringLiteral("inventário de outputs Sway inválido"));
+        setError(error, QStringLiteral("invalid Sway outputs inventory"));
         return {};
     }
     const QJsonArray outputs = document.array();
@@ -367,62 +367,62 @@ QList<DisplayInfo> parseDisplays(const QByteArray& payload, QString* error) {
     QList<DisplayInfo> displays;
     for (const QJsonValue value : outputs) {
         if (!value.isObject()) {
-            setError(error, QStringLiteral("output Sway inválido"));
+            setError(error, QStringLiteral("invalid Sway output"));
             return {};
         }
         const QJsonObject object = value.toObject();
         DisplayInfo display;
         if (!textOf(object.value(QStringLiteral("name")), display.name)) {
-            setError(error, QStringLiteral("nome de output Sway inválido"));
+            setError(error, QStringLiteral("invalid Sway output name"));
             return {};
         }
         // A1: serial nunca inventado; identity serial not protocol-proven for persistence.
         display.serialNumber.clear();
         const QJsonValue activeValue = object.value(QStringLiteral("active"));
         if (!activeValue.isBool()) {
-            setError(error, QStringLiteral("campo active de output Sway inválido"));
+            setError(error, QStringLiteral("invalid Sway output active field"));
             return {};
         }
         const QJsonValue makeValue = object.value(QStringLiteral("make"));
         if (!makeValue.isString() || makeValue.toString().size() > kMaxTextBytes) {
-            setError(error, QStringLiteral("campo make de output Sway inválido"));
+            setError(error, QStringLiteral("invalid Sway output make field"));
             return {};
         }
         const QJsonValue modelValue = object.value(QStringLiteral("model"));
         if (!modelValue.isString() || modelValue.toString().size() > kMaxTextBytes) {
-            setError(error, QStringLiteral("campo model de output Sway inválido"));
+            setError(error, QStringLiteral("invalid Sway output model field"));
             return {};
         }
         const QJsonValue serialValue = object.value(QStringLiteral("serial"));
         if (!serialValue.isUndefined() && !serialValue.isNull() &&
             (!serialValue.isString() || serialValue.toString().size() > kMaxTextBytes)) {
-            setError(error, QStringLiteral("campo serial de output Sway inválido"));
+            setError(error, QStringLiteral("invalid Sway output serial field"));
             return {};
         }
         const QJsonValue currentWs = object.value(QStringLiteral("current_workspace"));
         if (currentWs.isUndefined() ||
             (!currentWs.isNull() &&
              (!currentWs.isString() || currentWs.toString().size() > kMaxTextBytes))) {
-            setError(error, QStringLiteral("campo current_workspace de output Sway inválido"));
+            setError(error, QStringLiteral("invalid Sway output current_workspace field"));
             return {};
         }
         const QJsonValue rectValue = object.value(QStringLiteral("rect"));
         if (!rectValue.isObject()) {
-            setError(error, QStringLiteral("geometria de output Sway inválida"));
+            setError(error, QStringLiteral("invalid Sway output geometry"));
             return {};
         }
         const QJsonObject rect = rectValue.toObject();
         const auto width = readRoundedInt(rect.value(QStringLiteral("width")), 1, 1000000);
         const auto height = readRoundedInt(rect.value(QStringLiteral("height")), 1, 1000000);
         if (!width.has_value() || !height.has_value()) {
-            setError(error, QStringLiteral("geometria de output Sway inválida"));
+            setError(error, QStringLiteral("invalid Sway output geometry"));
             return {};
         }
         display.width = *width;
         display.height = *height;
         const auto scale = readFiniteNumber(object.value(QStringLiteral("scale")));
         if (!scale.has_value() || *scale <= 0.0 || *scale > 100.0) {
-            setError(error, QStringLiteral("escala de output Sway inválida"));
+            setError(error, QStringLiteral("invalid Sway output scale"));
             return {};
         }
         display.scale = *scale;
@@ -436,7 +436,7 @@ bool countWorkspaces(const QByteArray& payload, QList<DisplayInfo>& displays, QS
     QJsonParseError parseError;
     const QJsonDocument document = QJsonDocument::fromJson(payload, &parseError);
     if (parseError.error != QJsonParseError::NoError || !document.isArray()) {
-        setError(error, QStringLiteral("lista de workspaces Sway inválida"));
+        setError(error, QStringLiteral("invalid Sway workspaces list"));
         return false;
     }
     const QJsonArray workspaces = document.array();
@@ -446,32 +446,32 @@ bool countWorkspaces(const QByteArray& payload, QList<DisplayInfo>& displays, QS
     }
     for (const QJsonValue value : workspaces) {
         if (!value.isObject()) {
-            setError(error, QStringLiteral("workspace Sway inválida"));
+            setError(error, QStringLiteral("invalid Sway workspace"));
             return false;
         }
         const QJsonObject object = value.toObject();
         const auto numNumber = readFiniteNumber(object.value(QStringLiteral("num")));
         if (!numNumber.has_value() || *numNumber != std::floor(*numNumber) || *numNumber < -1.0 ||
             *numNumber > 1000000.0) {
-            setError(error, QStringLiteral("número de workspace Sway inválido"));
+            setError(error, QStringLiteral("invalid Sway workspace number"));
             return false;
         }
         QString name;
         if (!textOf(object.value(QStringLiteral("name")), name)) {
-            setError(error, QStringLiteral("nome de workspace Sway inválido"));
+            setError(error, QStringLiteral("invalid Sway workspace name"));
             return false;
         }
         QString output;
         if (!textOf(object.value(QStringLiteral("output")), output)) {
-            setError(error, QStringLiteral("output de workspace Sway inválido"));
+            setError(error, QStringLiteral("invalid Sway workspace output"));
             return false;
         }
         if (!object.value(QStringLiteral("visible")).isBool()) {
-            setError(error, QStringLiteral("campo visible de workspace Sway inválido"));
+            setError(error, QStringLiteral("invalid Sway workspace visible field"));
             return false;
         }
         if (!object.value(QStringLiteral("focused")).isBool()) {
-            setError(error, QStringLiteral("campo focused de workspace Sway inválido"));
+            setError(error, QStringLiteral("invalid Sway workspace focused field"));
             return false;
         }
         if (workspaceNames != nullptr) {
@@ -516,7 +516,7 @@ void SwayBackend::closeSocket() {
     if (socket == nullptr) {
         return;
     }
-    // abort() pode emitir sinais síncronos: desligá-los antes evita reentrada em failAll().
+    // abort() may emit synchronous signals: disconnect them first to avoid re-entering failAll().
     m_socket = nullptr;
     disconnect(socket, nullptr, this, nullptr);
     socket->abort();
@@ -565,14 +565,14 @@ void SwayBackend::readResponse() {
                 return;
             }
             if (!m_buffer.startsWith(QByteArrayView("i3-ipc"))) {
-                failAll(QStringLiteral("Sway IPC: framing inválido"));
+                failAll(QStringLiteral("Sway IPC: invalid framing"));
                 return;
             }
             const quint32 length = readU32(m_buffer, 6);
             const quint32 type = readU32(m_buffer, 10);
             if (length == 0 || length > kMaxPayloadBytes ||
                 type != static_cast<quint32>(m_current->type)) {
-                failAll(QStringLiteral("Sway IPC: cabeçalho inválido"));
+                failAll(QStringLiteral("Sway IPC: invalid header"));
                 return;
             }
             m_buffer.remove(0, kHeaderSize);
@@ -606,7 +606,7 @@ void SwayBackend::writeRequest() {
     appendU32(static_cast<quint32>(m_current->type));
     frame.append(payload);
     if (m_socket->write(frame) != frame.size() || !m_socket->flush()) {
-        failAll(QStringLiteral("Sway IPC: falha ao escrever pedido"));
+        failAll(QStringLiteral("Sway IPC: failed to write request"));
         return;
     }
     m_timeout->start(kTimeoutMs);
@@ -624,7 +624,7 @@ void SwayBackend::openSocket() {
     });
     connect(m_socket, &QLocalSocket::disconnected, this, [this] {
         if (m_current.has_value() || !m_queue.isEmpty()) {
-            failAll(QStringLiteral("Sway IPC: ligação fechada"));
+            failAll(QStringLiteral("Sway IPC: connection closed"));
         }
     });
     m_timeout->start(kTimeoutMs);
@@ -636,7 +636,7 @@ void SwayBackend::pump() {
         return;
     }
     if (m_socketPath.isEmpty()) {
-        failAll(QStringLiteral("SWAYSOCK não definido"));
+        failAll(QStringLiteral("SWAYSOCK not set"));
         return;
     }
     if (m_socket == nullptr || m_socket->state() != QLocalSocket::ConnectedState) {
@@ -658,7 +658,7 @@ void SwayBackend::initialize(std::function<void(CapabilityStatus)> callback) {
     m_socketPath = QString::fromLocal8Bit(qgetenv("SWAYSOCK"));
     if (!validSocketPath(m_socketPath)) {
         m_socketPath.clear();
-        failAll(QStringLiteral("SWAYSOCK inválido ou ausente"));
+        failAll(QStringLiteral("SWAYSOCK invalid or missing"));
         callback(CapabilityStatus::Unavailable);
         return;
     }
@@ -678,7 +678,7 @@ void SwayBackend::initialize(std::function<void(CapabilityStatus)> callback) {
                     patch.isUndefined() || patch.isNull() || saneVersionPart(patch);
                 if (parseError.error != QJsonParseError::NoError || !document.isObject() ||
                     !saneVersionPart(major) || !saneVersionPart(minor) || !patchOk) {
-                    m_lastError = QStringLiteral("versão Sway ilegível");
+                    m_lastError = QStringLiteral("unreadable Sway version");
                     callback(CapabilityStatus::Unavailable);
                     return;
                 }
@@ -699,14 +699,14 @@ void SwayBackend::initialize(std::function<void(CapabilityStatus)> callback) {
 void SwayBackend::listWindows(std::function<void(BackendResult)> callback) {
     if (!m_capabilities.contains(Capability::EnumerateWindows)) {
         callback(
-            {CapabilityStatus::Unavailable, QStringLiteral("backend Sway não inicializado"), {}});
+            {CapabilityStatus::Unavailable, QStringLiteral("Sway backend not initialized"), {}});
         return;
     }
     request(RequestType::GetTree,
             [callback = std::move(callback)](bool ok, const QByteArray& payload) {
                 if (!ok) {
                     callback({CapabilityStatus::Failed,
-                              QStringLiteral("Sway IPC: não foi possível ler a árvore"),
+                              QStringLiteral("Sway IPC: could not read the tree"),
                               {}});
                     return;
                 }
@@ -723,14 +723,14 @@ void SwayBackend::listWindows(std::function<void(BackendResult)> callback) {
 void SwayBackend::listDisplays(std::function<void(BackendResult)> callback) {
     if (!m_capabilities.contains(Capability::IdentifyDisplays)) {
         callback(
-            {CapabilityStatus::Unavailable, QStringLiteral("backend Sway não inicializado"), {}});
+            {CapabilityStatus::Unavailable, QStringLiteral("Sway backend not initialized"), {}});
         return;
     }
     request(RequestType::GetOutputs,
             [this, callback = std::move(callback)](bool ok, const QByteArray& payload) {
                 if (!ok) {
                     callback({CapabilityStatus::Failed,
-                              QStringLiteral("Sway IPC: não foi possível ler outputs"),
+                              QStringLiteral("Sway IPC: could not read outputs"),
                               {}});
                     return;
                 }
@@ -740,13 +740,13 @@ void SwayBackend::listDisplays(std::function<void(BackendResult)> callback) {
                     callback({CapabilityStatus::Failed, error, {}});
                     return;
                 }
-                // Um pedido de cada vez: as workspaces só são pedidas depois dos outputs.
+                // One request at a time: workspaces are only requested after outputs.
                 request(RequestType::GetWorkspaces, [callback = std::move(callback), displays](
                                                         bool workspacesOk,
                                                         const QByteArray& workspaces) mutable {
                     if (!workspacesOk) {
                         callback({CapabilityStatus::Failed,
-                                  QStringLiteral("Sway IPC: não foi possível ler workspaces"),
+                                  QStringLiteral("Sway IPC: could not read workspaces"),
                                   {}});
                         return;
                     }
@@ -781,7 +781,7 @@ void SwayBackend::captureLayout(std::function<void(BackendResult)> callback) {
                     std::move(callback));
         return;
     }
-    // POC habilitado apenas por seam de teste: reutiliza inventário de leitura.
+    // POC enabled only by test seam: reuses the read inventory.
     listWindows(std::move(callback));
 }
 
@@ -800,17 +800,17 @@ void SwayBackend::restoreLayoutValidated(const WindowLayout& layout,
                                          std::function<void(BackendResult)> callback) {
     if (!m_capabilities.contains(Capability::EnumerateWindows)) {
         callback({CapabilityStatus::Unavailable,
-                  QStringLiteral("Sway IPC: backend não inicializado para restauro POC"),
+                  QStringLiteral("Sway IPC: backend not initialized for POC restore"),
                   {}});
         return;
     }
 
-    // C1: preflight completo antes do primeiro envio - obtém inventário atual.
+    // C1: full preflight before the first send - fetch current inventory.
     request(RequestType::GetTree, [this, layout, callback = std::move(callback)](
                                       bool treeOk, const QByteArray& treePayload) mutable {
         if (!treeOk) {
             callback({CapabilityStatus::Failed,
-                      QStringLiteral("Sway IPC: preflight de restauro falhou ao ler árvore"),
+                      QStringLiteral("Sway IPC: restore preflight failed to read tree"),
                       {}});
             return;
         }
@@ -818,7 +818,7 @@ void SwayBackend::restoreLayoutValidated(const WindowLayout& layout,
         const QList<WindowInfo> currentWindows = parseWindows(treePayload, &treeError);
         if (!treeError.isEmpty()) {
             callback({CapabilityStatus::Failed,
-                      QStringLiteral("Sway IPC: preflight de restauro rejeitou árvore: %1")
+                      QStringLiteral("Sway IPC: restore preflight rejected tree: %1")
                           .arg(treeError),
                       {}});
             return;
@@ -886,14 +886,14 @@ void SwayBackend::restoreLayoutValidated(const WindowLayout& layout,
                 QList<PlannedCommand> commands;
                 commands.reserve(layout.windows.size() * 4);
 
-                // C1: valida tudo e constrói todos os comandos antes do primeiro
+                // C1: validate everything and build all commands before the first
                 // envio. Qualquer falha => zero RUN_COMMAND.
                 for (int i = 0; i < layout.windows.size(); ++i) {
                     const WindowRule& rule = layout.windows.at(i);
                     if (rule.windowId.isEmpty()) {
                         callback({CapabilityStatus::Failed,
                                   QStringLiteral("Sway IPC: preflight de restauro rejeitou regra "
-                                                 "%1: target de sessão sem janela resolvida")
+                                                 "%1: session target without resolved window")
                                       .arg(i),
                                   {}});
                         return;
@@ -902,7 +902,7 @@ void SwayBackend::restoreLayoutValidated(const WindowLayout& layout,
                     if (windowIt == windowsById.constEnd()) {
                         callback({CapabilityStatus::Failed,
                                   QStringLiteral("Sway IPC: preflight de restauro rejeitou regra "
-                                                 "%1: janela resolvida %2 ausente do inventário")
+                                                 "%1: resolved window %2 missing from inventory")
                                       .arg(i)
                                       .arg(rule.windowId),
                                   {}});
@@ -916,7 +916,7 @@ void SwayBackend::restoreLayoutValidated(const WindowLayout& layout,
                     if (!moveCmd.has_value()) {
                         callback({CapabilityStatus::Failed,
                                   QStringLiteral("Sway IPC: preflight de restauro rejeitou "
-                                                 "regra %1: comando inválido (%2)")
+                                                 "rule %1: invalid command (%2)")
                                       .arg(i)
                                       .arg(commandError),
                                   {}});
@@ -930,7 +930,7 @@ void SwayBackend::restoreLayoutValidated(const WindowLayout& layout,
                     if (!resizeCmd.has_value()) {
                         callback({CapabilityStatus::Failed,
                                   QStringLiteral("Sway IPC: preflight de restauro rejeitou "
-                                                 "regra %1: comando inválido (%2)")
+                                                 "rule %1: invalid command (%2)")
                                       .arg(i)
                                       .arg(commandError),
                                   {}});
@@ -980,7 +980,7 @@ void SwayBackend::restoreLayoutValidated(const WindowLayout& layout,
                     return;
                 }
 
-                // C1: execução sequencial após preflight completo. Falha após
+                // C1: sequential execution after full preflight. Failed after
                 // primeiro envio => parar, reportar parcial, sem rollback.
                 auto completed = std::make_shared<int>(0);
                 auto commandsPtr = std::make_shared<QList<PlannedCommand>>(std::move(commands));
@@ -997,13 +997,13 @@ void SwayBackend::restoreLayoutValidated(const WindowLayout& layout,
                             callback({CapabilityStatus::Failed,
                                       QStringLiteral("Sway IPC: restauro POC falha "
                                                      "parcial, sem rollback: %1 de %2 "
-                                                     "comandos concluídos; falhou %3 "
+                                                     "commands completed; failed %3 "
                                                      "(%4): %5")
                                           .arg(*completed)
                                           .arg(commandsPtr->size())
                                           .arg(index + 1)
                                           .arg(planned.description)
-                                          .arg(error.isEmpty() ? QStringLiteral("erro desconhecido")
+                                          .arg(error.isEmpty() ? QStringLiteral("unknown error")
                                                                : error),
                                       {}});
                             return;
@@ -1078,11 +1078,11 @@ bool isSafeDimension(int value) {
 std::optional<QByteArray> buildConIdCommand(const QString& conId, const QString& command,
                                             QString* error) {
     if (!isSafeConId(conId)) {
-        setBuilderError(error, QStringLiteral("Sway IPC: con_id inválido"));
+        setBuilderError(error, QStringLiteral("Sway IPC: invalid con_id"));
         return std::nullopt;
     }
     if (command.isEmpty()) {
-        setBuilderError(error, QStringLiteral("Sway IPC: comando inválido"));
+        setBuilderError(error, QStringLiteral("Sway IPC: invalid command"));
         return std::nullopt;
     }
     return QByteArrayLiteral("[con_id=") + conId.toUtf8() + QByteArrayLiteral("] ") +
@@ -1094,7 +1094,7 @@ std::optional<QByteArray> buildConIdCommand(const QString& conId, const QString&
 void SwayBackend::runCommand(const QByteArray& payload,
                              std::function<void(bool, QString)> callback) {
     if (payload.isEmpty()) {
-        callback(false, QStringLiteral("Sway IPC: comando RUN_COMMAND vazio"));
+        callback(false, QStringLiteral("Sway IPC: empty RUN_COMMAND command"));
         return;
     }
     request(
@@ -1107,23 +1107,23 @@ void SwayBackend::runCommand(const QByteArray& payload,
             QJsonParseError parseError;
             const QJsonDocument document = QJsonDocument::fromJson(responsePayload, &parseError);
             if (parseError.error != QJsonParseError::NoError || !document.isArray()) {
-                callback(false, QStringLiteral("Sway IPC: resposta RUN_COMMAND inválida"));
+                callback(false, QStringLiteral("Sway IPC: invalid RUN_COMMAND response"));
                 return;
             }
             const QJsonArray results = document.array();
             if (results.isEmpty()) {
-                callback(false, QStringLiteral("Sway IPC: resposta RUN_COMMAND vazia"));
+                callback(false, QStringLiteral("Sway IPC: empty RUN_COMMAND response"));
                 return;
             }
             for (const QJsonValue value : results) {
                 if (!value.isObject()) {
-                    callback(false, QStringLiteral("Sway IPC: resposta RUN_COMMAND inválida"));
+                    callback(false, QStringLiteral("Sway IPC: invalid RUN_COMMAND response"));
                     return;
                 }
                 const QJsonObject object = value.toObject();
                 const QJsonValue successValue = object.value(QStringLiteral("success"));
                 if (!successValue.isBool()) {
-                    callback(false, QStringLiteral("Sway IPC: resposta RUN_COMMAND inválida"));
+                    callback(false, QStringLiteral("Sway IPC: invalid RUN_COMMAND response"));
                     return;
                 }
                 if (!successValue.toBool()) {
@@ -1142,7 +1142,7 @@ void SwayBackend::runCommand(const QByteArray& payload,
 std::optional<int> SwayCommandBuilder::geometryIntFromDouble(double value, int min, int max,
                                                              QString* error) {
     if (!std::isfinite(value)) {
-        setBuilderError(error, QStringLiteral("Sway IPC: geometria não-finita"));
+        setBuilderError(error, QStringLiteral("Sway IPC: non-finite geometry"));
         return std::nullopt;
     }
     if (value < static_cast<double>(min) || value > static_cast<double>(max)) {
@@ -1160,7 +1160,7 @@ std::optional<int> SwayCommandBuilder::geometryIntFromDouble(double value, int m
 std::optional<QByteArray> SwayCommandBuilder::moveAbsolutePosition(const QString& conId, int x,
                                                                    int y, QString* error) {
     if (!isSafeCoordinate(x) || !isSafeCoordinate(y)) {
-        setBuilderError(error, QStringLiteral("Sway IPC: geometria inválida"));
+        setBuilderError(error, QStringLiteral("Sway IPC: invalid geometry"));
         return std::nullopt;
     }
     const QString command = QStringLiteral("move absolute position %1 px %2 px").arg(x).arg(y);
@@ -1170,7 +1170,7 @@ std::optional<QByteArray> SwayCommandBuilder::moveAbsolutePosition(const QString
 std::optional<QByteArray> SwayCommandBuilder::resizeSetPx(const QString& conId, int width,
                                                           int height, QString* error) {
     if (!isSafeDimension(width) || !isSafeDimension(height)) {
-        setBuilderError(error, QStringLiteral("Sway IPC: geometria inválida"));
+        setBuilderError(error, QStringLiteral("Sway IPC: invalid geometry"));
         return std::nullopt;
     }
     const QString command =
@@ -1182,7 +1182,7 @@ std::optional<QByteArray> SwayCommandBuilder::moveContainerToOutput(const QStrin
                                                                     const QString& output,
                                                                     QString* error) {
     if (!isSafeCommandName(output)) {
-        setBuilderError(error, QStringLiteral("Sway IPC: output inválido"));
+        setBuilderError(error, QStringLiteral("Sway IPC: invalid output"));
         return std::nullopt;
     }
     const QString command = QStringLiteral("move container to output %1").arg(output);
@@ -1193,7 +1193,7 @@ std::optional<QByteArray> SwayCommandBuilder::moveContainerToWorkspace(const QSt
                                                                        const QString& workspace,
                                                                        QString* error) {
     if (!isSafeCommandName(workspace)) {
-        setBuilderError(error, QStringLiteral("Sway IPC: workspace inválida"));
+        setBuilderError(error, QStringLiteral("Sway IPC: invalid workspace"));
         return std::nullopt;
     }
     const QString command = QStringLiteral("move container to workspace %1").arg(workspace);
@@ -1205,7 +1205,7 @@ SwayCommandBuilder::moveContainerToOutput(const QString& conId, const QString& o
                                           const QSet<QString>& knownOutputs, QString* error) {
     if (!knownOutputs.contains(output)) {
         setBuilderError(error,
-                        QStringLiteral("Sway IPC: output ausente do inventário de preflight"));
+                        QStringLiteral("Sway IPC: output missing from preflight inventory"));
         return std::nullopt;
     }
     return moveContainerToOutput(conId, output, error);
@@ -1216,7 +1216,7 @@ SwayCommandBuilder::moveContainerToWorkspace(const QString& conId, const QString
                                              const QSet<QString>& knownWorkspaces, QString* error) {
     if (!knownWorkspaces.contains(workspace)) {
         setBuilderError(error,
-                        QStringLiteral("Sway IPC: workspace ausente do inventário de preflight"));
+                        QStringLiteral("Sway IPC: workspace missing from preflight inventory"));
         return std::nullopt;
     }
     return moveContainerToWorkspace(conId, workspace, error);

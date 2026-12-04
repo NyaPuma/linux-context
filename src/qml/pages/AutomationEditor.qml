@@ -6,18 +6,18 @@ import org.linuxcontext.app
 
 Kirigami.Page {
     id: editor
-    title: i18n("Automatizações")
+    title: i18n("Automations")
 
-    property var actionTypes: [i18n("Atraso"), i18n("Lançar aplicação"), i18n("Abrir URL"),
-                               i18n("Área de trabalho")]
+    property var actionTypes: [i18n("Delay"), i18n("Launch application"), i18n("Open URL"),
+                               i18n("Desktop")]
     property var typeIds: ["delay", "launch", "openUrl", "setDesktop"]
-    property var triggerTypes: [i18n("Manual"), i18n("Início de sessão"),
+    property var triggerTypes: [i18n("Manual"), i18n("Session start"),
                                 i18n("Ficheiro criado"), i18n("Temporizador")]
     property var triggerIds: ["manual", "sessionStart", "fileAppeared", "timer"]
     property var variableKinds: ["Text", "Number", "Path"]
     property var conditionOps: ["Equals", "NotEquals", "IsSet", "IsUnset"]
     property var permissionNames: ["launch", "openUrl", "setDesktop"]
-    // Quando definido pela página wrapper, pré-selecciona este contexto; vazio mantém o ComboBox.
+    // When set by the wrapper page, preselects this context; empty keeps the ComboBox.
     property string workspaceId: ""
     readonly property bool hasUsableContext: editor.contextMode
                                              ? workspaceModel.containsWorkspace(editor.workspaceId)
@@ -124,8 +124,8 @@ Kirigami.Page {
         automationEngine.clearError()
     }
 
-    // ListModel guarda listas aninhadas como QQmlListModel: identificadores e permissões
-    // viajam como texto separado por vírgulas para manter a codificação em 6 campos.
+    // ListModel stores nested lists as QQmlListModel: identifiers and permissions
+    // travel as comma-separated text to keep the encoding in 6 fields.
     function splitIds(value) {
         return typeof value === "string" && value.length > 0 ? value.split(",") : []
     }
@@ -196,16 +196,16 @@ Kirigami.Page {
                                                         editor.buildDraft(), editor.encodedActions())
         if (id.length > 0) {
             editor.savedId = id
-            // O motor revoga consentimento em qualquer alteração de configuração: mostra o
+            // The engine revokes consent on any configuration change: show the
             // estado gravado e exige um segundo guardar para voltar a consentir.
             const consentOk = automationEngine.consentValid(editor.selectedWorkspaceId(), id)
             editor.automationConsentChecked = consentOk
             editor.statusMessage = consentOk || !automationEngine.triggerRequiresConsent(editor.triggerValue())
-                                   ? i18n("Automatização guardada.")
-                                   : i18n("Configuração alterada: consentimento revogado. Autoriza e guarda novamente.")
+                                   ? i18n("Automation saved.")
+                                   : i18n("Configuration alterada: consentimento revogado. Autoriza e guarda novamente.")
             editor.refreshSaved()
             // Alterar gatilho/caminho/intervalo exige voltar a registar os observadores,
-            // sem voltar a disparar SessionStart das automatizações já consentidas.
+            // without re-triggering SessionStart for already consented automations.
             automationTriggers.registerTriggers(false)
         } else {
             editor.statusMessage = ""
@@ -215,7 +215,7 @@ Kirigami.Page {
     function loadSaved(row) {
         editor.savedId = row.id
         editor.draftId = automationEngine.createId()
-        editor.statusMessage = i18n("Revisão de consentimento: %1 (autorizada na revisão %2).",
+        editor.statusMessage = i18n("Consent review: %1 (authorized in revision %2).",
                                     row.consentRevision, row.consentRevisionAtGrant)
         editor.automationName = row.name
         editor.automationTriggerIndex = editor.indexOfTrigger(row.trigger)
@@ -254,7 +254,7 @@ Kirigami.Page {
 
     function repeatRun(runId) {
         editor.lastRunId = automationEngine.repeat(runId)
-        editor.statusMessage = editor.lastRunId.length > 0 ? i18n("Repetição iniciada.")
+        editor.statusMessage = editor.lastRunId.length > 0 ? i18n("Rerun started.")
                                                            : ""
     }
 

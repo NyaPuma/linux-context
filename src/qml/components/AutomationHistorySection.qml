@@ -11,8 +11,8 @@ ColumnLayout {
 
     SectionHeader {
         Layout.fillWidth: true
-        title: i18n("Gatilhos registados")
-        description: i18n("Gatilhos automáticos actualmente registados.")
+        title: i18n("Triggers registados")
+        description: i18n("Automatic triggers currently registered.")
     }
 
     Repeater {
@@ -30,7 +30,7 @@ ColumnLayout {
     Controls.Label {
         Layout.fillWidth: true
         visible: automationTriggers.registeredTriggers.length === 0
-        text: i18n("Nenhum gatilho automático registado.")
+        text: i18n("No automatic trigger registered.")
         color: AppTheme.textSecondary
         wrapMode: Text.WordWrap
         Accessible.name: text
@@ -38,8 +38,8 @@ ColumnLayout {
 
     SectionHeader {
         Layout.fillWidth: true
-        title: i18n("Histórico de execuções")
-        description: i18n("Execuções recentes e respetivos registos.")
+        title: i18n("Execution history")
+        description: i18n("Recent runs and their logs.")
     }
 
     Repeater {
@@ -67,7 +67,7 @@ ColumnLayout {
                         enabled: modelData.repeatable && !automationEngine.running
                         onClicked: root.editor.repeatRun(modelData.id)
                         activeFocusOnTab: true
-                        Accessible.name: i18n("Repetir execução de %1", modelData.startedAt)
+                        Accessible.name: i18n("Repeat run from %1", modelData.startedAt)
                     }
                 }
 
@@ -86,7 +86,7 @@ ColumnLayout {
     Controls.Label {
         Layout.fillWidth: true
         visible: automationEngine.runHistory.length === 0
-        text: i18n("Sem execuções registadas.")
+        text: i18n("No runs recorded.")
         color: AppTheme.textSecondary
         wrapMode: Text.WordWrap
         Accessible.name: text

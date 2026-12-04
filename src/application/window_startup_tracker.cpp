@@ -22,7 +22,7 @@ void upsertWindow(QList<WindowInfo>& windows, const WindowInfo& info) {
 }
 
 [[nodiscard]] QString selectorLabel(const WindowSelector& selector, int index) {
-    // O ID da sessão anterior é a pista menos útil depois do relançamento da aplicação.
+    // The previous session ID is the least useful hint after the application relaunches.
     QString leaf = selector.normalizedTitle;
     if (leaf.isEmpty()) {
         leaf = selector.windowRole;
@@ -60,7 +60,7 @@ WindowStartupTracker::WindowStartupTracker(WindowManagerBackend* backend, QObjec
             }
         }
         finish(false,
-               QStringLiteral("tempo esgotado (%1 ms): janelas em falta: %2")
+               QStringLiteral("timed out (%1 ms): missing windows: %2")
                    .arg(m_timeoutMs)
                    .arg(missing.join(QStringLiteral(", "))),
                matches);
@@ -84,7 +84,7 @@ void WindowStartupTracker::start(const QList<WindowSelector>& selectors, int tim
     m_timeout->start(m_timeoutMs);
 
     if (m_backend == nullptr) {
-        finish(false, QStringLiteral("backend de janelas indisponível"), {});
+        finish(false, QStringLiteral("window backend unavailable"), {});
         return;
     }
     QPointer<WindowStartupTracker> guard(this);
@@ -100,13 +100,13 @@ void WindowStartupTracker::start(const QList<WindowSelector>& selectors, int tim
         }
         if (result.status != CapabilityStatus::Supported) {
             finish(false,
-                   QStringLiteral("falha ao listar janelas: %1")
-                       .arg(result.message.isEmpty() ? QStringLiteral("sem detalhe do backend")
+                   QStringLiteral("failed to list windows: %1")
+                       .arg(result.message.isEmpty() ? QStringLiteral("no backend detail")
                                                      : result.message),
                    {});
             return;
         }
-        // O snapshot pode ser anterior a eventos já recebidos: eventos ganham ao snapshot.
+        // The snapshot may be older than events already received: events win over the snapshot.
         for (const WindowInfo& info : result.windows) {
             if (!m_removedIds.contains(info.id)) {
                 upsertWindow(m_windows, info);
@@ -140,7 +140,7 @@ void WindowStartupTracker::evaluate() {
         Q_EMIT progress(matched, static_cast<int>(m_selectors.size()));
     }
     if (matched == m_selectors.size()) {
-        finish(true, QStringLiteral("janelas encontradas"), matches);
+        finish(true, QStringLiteral("windows found"), matches);
     }
 }
 

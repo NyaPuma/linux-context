@@ -54,7 +54,7 @@ void addIssue(LayoutCompatibilityResult& result, CompatibilityReason reason,
     const bool hasIdentity = hasUsableIdentity(legacy);
     if (!hasIdentity) {
         addIssue(result, CompatibilityReason::Unknown,
-                 QStringLiteral("perfil sem identidade de saída"));
+                 QStringLiteral("profile without output identity"));
         return {};
     }
     if (!hasValidGeometry(legacy)) {
@@ -118,7 +118,7 @@ LayoutCompatibilityResult check(const LayoutProfile& profile, const QList<Displa
 
     if (displays.isEmpty()) {
         addIssue(result, CompatibilityReason::Unknown,
-                 QStringLiteral("inventário de ecrãs indisponível"));
+                 QStringLiteral("display inventory unavailable"));
         return result;
     }
 
@@ -135,7 +135,7 @@ LayoutCompatibilityResult check(const LayoutProfile& profile, const QList<Displa
         const DisplaySnapshot& snapshot = expected.at(i);
         if (!hasUsableIdentity(snapshot)) {
             addIssue(result, CompatibilityReason::InvalidTopology,
-                     QStringLiteral("topologia do perfil tem monitor sem identidade na posição %1")
+                     QStringLiteral("profile topology has a monitor without identity at position %1")
                          .arg(i));
             topologyUsable = false;
             continue;
@@ -190,12 +190,12 @@ LayoutCompatibilityResult check(const LayoutProfile& profile, const QList<Displa
             }
             if (matches == 0) {
                 addIssue(result, CompatibilityReason::MissingOutput,
-                         QStringLiteral("saída com serial %1 ausente").arg(snapshot.serialNumber));
+                         QStringLiteral("output with serial %1 missing").arg(snapshot.serialNumber));
                 continue;
             }
             if (matches > 1) {
                 addIssue(result, CompatibilityReason::AmbiguousOutput,
-                         QStringLiteral("serial %1 ambíguo no inventário (%2 saídas)")
+                         QStringLiteral("serial %1 ambiguous in inventory (%2 outputs)")
                              .arg(snapshot.serialNumber)
                              .arg(matches));
                 topologyUsable = false;
@@ -210,12 +210,12 @@ LayoutCompatibilityResult check(const LayoutProfile& profile, const QList<Displa
             }
             if (matches == 0) {
                 addIssue(result, CompatibilityReason::MissingOutput,
-                         QStringLiteral("saída %1 ausente").arg(snapshot.name));
+                         QStringLiteral("output %1 missing").arg(snapshot.name));
                 continue;
             }
             if (matches > 1) {
                 addIssue(result, CompatibilityReason::AmbiguousOutput,
-                         QStringLiteral("nome %1 ambíguo no inventário (%2 saídas)")
+                         QStringLiteral("name %1 ambiguous in inventory (%2 outputs)")
                              .arg(snapshot.name)
                              .arg(matches));
                 topologyUsable = false;
@@ -225,7 +225,7 @@ LayoutCompatibilityResult check(const LayoutProfile& profile, const QList<Displa
 
         if (matchedInventory.contains(matchIndex)) {
             addIssue(result, CompatibilityReason::DuplicateIdentity,
-                     QStringLiteral("monitor %1 corresponde a múltiplos monitores do perfil")
+                     QStringLiteral("monitor %1 matches multiple profile monitors")
                          .arg(displayLabel(displays.at(matchIndex))));
             topologyUsable = false;
             continue;
@@ -235,7 +235,7 @@ LayoutCompatibilityResult check(const LayoutProfile& profile, const QList<Displa
         const DisplayInfo& actual = displays.at(matchIndex);
         if (actual.width != snapshot.width || actual.height != snapshot.height) {
             addIssue(result, CompatibilityReason::ResolutionMismatch,
-                     QStringLiteral("resolução diferente em %1: perfil %2x%3, actual %4x%5")
+                     QStringLiteral("different resolution on %1: profile %2x%3, current %4x%5")
                          .arg(displayLabel(snapshot))
                          .arg(snapshot.width)
                          .arg(snapshot.height)
@@ -256,7 +256,7 @@ LayoutCompatibilityResult check(const LayoutProfile& profile, const QList<Displa
         for (int j = 0; j < displays.size(); ++j) {
             if (!matchedInventory.contains(j)) {
                 addIssue(result, CompatibilityReason::ExtraOutput,
-                         QStringLiteral("saída extra no inventário: %1")
+                         QStringLiteral("extra output in inventory: %1")
                              .arg(displayLabel(displays.at(j))));
             }
         }
@@ -273,12 +273,12 @@ LayoutCompatibilityResult check(const LayoutProfile& profile, const QList<Displa
         if (hasRuleOutput) {
             if (!ruleSerial.isEmpty() && inventorySerialCount(displays, ruleSerial) > 1) {
                 addIssue(result, CompatibilityReason::AmbiguousOutput,
-                         QStringLiteral("monitor da regra %1 ambíguo: %2")
+                         QStringLiteral("monitor da regra %1 ambiguous: %2")
                              .arg(rule.windowId, ruleSerial));
             } else if (ruleSerial.isEmpty() && inventoryNameCount(displays, ruleName) > 1) {
                 addIssue(
                     result, CompatibilityReason::AmbiguousOutput,
-                    QStringLiteral("monitor da regra %1 ambíguo: %2").arg(rule.windowId, ruleName));
+                    QStringLiteral("monitor da regra %1 ambiguous: %2").arg(rule.windowId, ruleName));
             } else if (!inventoryHasRuleOutput(displays, ruleSerial, ruleName)) {
                 addIssue(result, CompatibilityReason::MissingRuleOutput,
                          QStringLiteral("monitor da regra %1 ausente: %2")
@@ -300,13 +300,13 @@ LayoutCompatibilityResult check(const LayoutProfile& profile, const QList<Displa
                 if (!inTopology) {
                     addIssue(
                         result, CompatibilityReason::RuleWithoutOutput,
-                        QStringLiteral("regra %1 referencia saída %2 fora da topologia do perfil")
+                        QStringLiteral("rule %1 references output %2 outside the profile topology")
                             .arg(rule.windowId, ruleOutput));
                 }
             }
         } else {
             addIssue(result, CompatibilityReason::RuleWithoutOutput,
-                     QStringLiteral("regra %1 sem saída identificável").arg(rule.windowId));
+                     QStringLiteral("rule %1 without identifiable output").arg(rule.windowId));
         }
 
         if (rule.desktop < -1 || rule.desktop >= desktopCount) {
@@ -317,7 +317,7 @@ LayoutCompatibilityResult check(const LayoutProfile& profile, const QList<Displa
         }
         if (rule.selector.desktopFileName.isEmpty() && rule.selector.resourceClass.isEmpty()) {
             addIssue(result, CompatibilityReason::RulesWithoutApplication,
-                     QStringLiteral("regra sem aplicação para %1").arg(rule.windowId));
+                     QStringLiteral("rule without application for %1").arg(rule.windowId));
         }
     }
 
