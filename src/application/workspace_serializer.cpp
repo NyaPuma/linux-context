@@ -192,7 +192,7 @@ bool validateEntry(const QJsonValue& value, QString* error) {
     for (const QJsonValue& argument : entry.value(QStringLiteral("arguments")).toArray()) {
         if (!safeArgument(argument.toString())) {
             return invalid(error, fieldError(where, QStringLiteral("argument contains a "
-                                                                   "caracter de shell")));
+                                                                   "shell metacharacter")));
         }
     }
     return true;
@@ -261,7 +261,7 @@ bool validateWindowRule(const QJsonValue& value, const QString& where, bool allo
         if (rule.contains(key) &&
             (!isInteger(rule, key, where, error) || rule.value(key).toInt() < -1)) {
             return invalid(error,
-                           fieldError(where, QStringLiteral("'%1' fora do intervalo").arg(key)));
+                           fieldError(where, QStringLiteral("'%1' is out of range").arg(key)));
         }
     }
     return true;
@@ -439,7 +439,7 @@ bool validateTriggerConfig(const QJsonValue& value, const QSet<QString>& variabl
         if (!variableNames.contains(name)) {
             return invalid(error,
                            fieldError(where, QStringLiteral("the trigger path refers to a variable "
-                                                            "inexistente: %1")
+                                                            "nonexistent: %1")
                                                  .arg(name)));
         }
     }

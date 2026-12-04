@@ -42,7 +42,7 @@ plugin_tool --validate examples/plugins/read-only.json   # exit 0 if valid, 1 if
 plugin_tool --template org.example.report "Report"      # writes JSON to standard output
 ```
 
-`--validate` prints the error and file path to standard error when it fails, including files larger than 256 KiB (the CLI checks the size before `readAll()`). `--template` validates `id` and `name` with the same parser, uses `version=0.1.0`, `license=MIT`, `apiVersion=1`, `capabilities=["workspace.read"]`, and `author=$USER` (or `desconhecido` if `USER` is empty). No arguments or an invalid argument ends with `exit 1`. The tool does not load or run plugin code. **Duplicate ID** rejection happens only during discovery, which compares multiple files; the CLI validates one manifest at a time and does not keep that set.
+`--validate` prints the error and file path to standard error when it fails, including files larger than 256 KiB (the CLI checks the size before `readAll()`). `--template` validates `id` and `name` with the same parser, uses `version=0.1.0`, `license=MIT`, `apiVersion=1`, `capabilities=["workspace.read"]`, and `author=$USER` (or `unknown` if `USER` is empty). No arguments or an invalid argument ends with `exit 1`. The tool does not load or run plugin code. **Duplicate ID** rejection happens only during discovery, which compares multiple files; the CLI validates one manifest at a time and does not keep that set.
 
 ## Install and trust
 

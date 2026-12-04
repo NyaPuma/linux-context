@@ -517,7 +517,7 @@ bool AutomationEngine::validTriggerConfig(const Automation& automation, QString*
     if (automation.triggerIntervalMs > 0 &&
         (automation.triggerIntervalMs < kMinAutomationIntervalMs ||
          automation.triggerIntervalMs > kMaxAutomationIntervalMs)) {
-        return rejectDraft(error, QStringLiteral("Intervalo do temporizador invalid."));
+        return rejectDraft(error, QStringLiteral("Invalid timer interval."));
     }
     return true;
 }
@@ -686,7 +686,7 @@ bool AutomationEngine::readDraft(const QVariantMap& draft, const QStringList& en
         }
         if (candidate.type == QStringLiteral("delay")) {
             if (candidate.delayMs < 0 || candidate.delayMs > kMaxAutomationDelayMs) {
-                return rejectDraft(error, QStringLiteral("Atraso fora do intervalo permitido."));
+                return rejectDraft(error, QStringLiteral("Delay is outside the allowed range."));
             }
             if (!candidate.target.isEmpty()) {
                 return rejectDraft(error, QStringLiteral("Delay action cannot have a target."));
@@ -1196,7 +1196,7 @@ void AutomationEngine::executeNext(const QString& runId) {
     }
     // setDesktop already always requires its own confirmation: do not ask twice.
     if (action.confirmBeforeRun && action.type != QStringLiteral("setDesktop")) {
-        const QString description = QStringLiteral("Executar %1: %2?").arg(action.type, target);
+        const QString description = QStringLiteral("Run %1: %2?").arg(action.type, target);
         if (!m_confirmation || !m_confirmation(description)) {
             recordStep(runId, QStringLiteral("Failed: action without confirmation."), true);
             continueAfter(runId, 0);
@@ -1206,7 +1206,7 @@ void AutomationEngine::executeNext(const QString& runId) {
 
     if (action.type == QStringLiteral("delay")) {
         if (action.delayMs < 0 || action.delayMs > kMaxAutomationDelayMs) {
-            recordStep(runId, QStringLiteral("Failed: atraso fora do intervalo permitido."), true);
+            recordStep(runId, QStringLiteral("Failed: delay is outside the allowed range."), true);
             continueAfter(runId, 0);
             return;
         }

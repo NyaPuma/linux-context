@@ -26,7 +26,7 @@ The **Preferences** page already lets you choose:
 - context view: `List` or `Grid`;
 - confirmation before activating a context;
 - local shortcut to activate the first context;
-- global shortcut per context (saved with `KF6::GlobalAccel`), in the "Atalhos globais por contexto" section in Preferences — no default shortcut.
+- global shortcut per context (saved with `KF6::GlobalAccel`), in the "Global shortcuts per context" section in Preferences — no default shortcut.
 
 Each context card also has an "Quick actions" button and a right-click context menu with activate, capture, restore, favorite, duplicate, archive/restore, and remove. The actions use the same dialogs and invokables as the buttons, including activation and removal confirmation. See ADR-0010.
 

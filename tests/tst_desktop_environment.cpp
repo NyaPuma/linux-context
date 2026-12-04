@@ -190,7 +190,7 @@ void DesktopEnvironmentTest::unprovenCompositorsHaveNoCapabilities() {
     for (Compositor compositor : {Compositor::PlasmaX11, Compositor::GnomeWayland, Compositor::Sway,
                                   Compositor::Hyprland, Compositor::Unknown}) {
         QVERIFY2(CompositorBackends::capabilities(compositor).isEmpty(),
-                 "sem prova de conceito, nenhuma capacidade de janela pode ser anunciada");
+                 "without a proof of concept, no window capability can be advertised");
     }
 }
 

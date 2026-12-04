@@ -856,7 +856,7 @@ void SwayBackend::restoreLayoutValidated(const WindowLayout& layout,
                 if (!workspacesOk) {
                     callback({CapabilityStatus::Failed,
                               QStringLiteral("Sway IPC: restore preflight "
-                                             "falhou ao ler workspaces"),
+                                             "failed to read workspaces"),
                               {}});
                     return;
                 }
@@ -995,10 +995,8 @@ void SwayBackend::restoreLayoutValidated(const WindowLayout& layout,
                                                  planned](bool ok, QString error) {
                         if (!ok) {
                             callback({CapabilityStatus::Failed,
-                                      QStringLiteral("Sway IPC: restauro POC falha "
-                                                     "parcial, sem rollback: %1 de %2 "
-                                                     "commands completed; failed %3 "
-                                                     "(%4): %5")
+                                      QStringLiteral("Sway IPC: POC restore partially failed, without rollback: %1 of %2 "
+                                                     "commands completed; command %3 (%4) failed: %5")
                                           .arg(*completed)
                                           .arg(commandsPtr->size())
                                           .arg(index + 1)
@@ -1146,12 +1144,12 @@ std::optional<int> SwayCommandBuilder::geometryIntFromDouble(double value, int m
         return std::nullopt;
     }
     if (value < static_cast<double>(min) || value > static_cast<double>(max)) {
-        setBuilderError(error, QStringLiteral("Sway IPC: geometria fora do intervalo"));
+        setBuilderError(error, QStringLiteral("Sway IPC: geometry is out of range"));
         return std::nullopt;
     }
     const int rounded = qRound(value);
     if (rounded < min || rounded > max) {
-        setBuilderError(error, QStringLiteral("Sway IPC: geometria fora do intervalo"));
+        setBuilderError(error, QStringLiteral("Sway IPC: geometry is out of range"));
         return std::nullopt;
     }
     return rounded;

@@ -1629,7 +1629,7 @@ void HyprlandBackendTest::restorePreflightSendsZeroCommandsOnFailure() {
     invalid.y = 0;
     invalid.width = 100;
     invalid.height = 100;
-    invalid.selector.outputName = QStringLiteral("MISSING-1"); // falha de preflight
+    invalid.selector.outputName = QStringLiteral("MISSING-1"); // preflight failure
     layout.windows.append(invalid);
 
     const BackendResult restored = restore(backend, layout);

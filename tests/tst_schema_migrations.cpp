@@ -87,8 +87,8 @@ void createHandMadeV1Database(const QString& databasePath) {
         if (!query.exec(QStringLiteral(
                 "INSERT INTO workspaces (id, name, description, created_at) VALUES "
                 "('legacy-id', 'Legacy', 'Original description', '2024-01-02T03:04:05.000Z'), "
-                "('segundo-id', 'Second space', '', '2024-02-03T04:05:06.000Z'), "
-                "('terceiro-id', 'Third', 'Accent: Sao Paulo', "
+                "('second-id', 'Second space', '', '2024-02-03T04:05:06.000Z'), "
+                "('third-id', 'Third', 'Accent: Sao Paulo', "
                 "'2024-03-04T05:06:07.000Z')"))) {
             QFAIL(qPrintable(query.lastError().text()));
         }
@@ -170,7 +170,7 @@ void createV3LayoutDatabase(const QString& databasePath, bool blockRewrite = fal
             QFAIL(qPrintable(query.lastError().text()));
         }
         query.prepare(QStringLiteral("INSERT INTO window_layouts (id, workspace_id, name, windows) "
-                                     "VALUES ('legacy-layout', 'legacy-id', 'Antigo', :windows)"));
+                                     "VALUES ('legacy-layout', 'legacy-id', 'Old', :windows)"));
         query.bindValue(
             QStringLiteral(":windows"),
             corruptLayout
@@ -318,7 +318,7 @@ void createV5AutomationDatabase(const QString& databasePath, bool blockMigration
                                        "('legacy-id', 'Legacy', '2024-01-02T03:04:05.000Z')")) ||
             !query.exec(QStringLiteral(
                 "INSERT INTO automations (id, workspace_id, name, trigger, enabled, actions) "
-                "VALUES ('legacy-auto', 'legacy-id', 'Antiga', 'manual', 1, '[{\"id\":\"a\",\"type"
+                "VALUES ('legacy-auto', 'legacy-id', 'Old', 'manual', 1, '[{\"id\":\"a\",\"type"
                 "\":\"delay\",\"target\":\"\",\"delayMs\":10}]')"))) {
             QFAIL(qPrintable(query.lastError().text()));
         }
@@ -369,7 +369,7 @@ void createV6HistoryDatabase(const QString& databasePath) {
         if (!query.exec(QStringLiteral(
                 "INSERT INTO automation_history (id, started_at, finished_at, status, log) VALUES "
                 "('legado', '2024-01-01T00:00:00.000Z', '2024-01-01T00:00:01.000Z', 'Completed', "
-                "'[\"linha antiga\"]')"))) {
+                "'[\"old line\"]')"))) {
             QFAIL(qPrintable(query.lastError().text()));
         }
         database.close();
@@ -521,7 +521,7 @@ void SchemaMigrationsTest::migrationIsIdempotent() {
     QSqlQuery query(database.database());
     QVERIFY(query.exec(
         QStringLiteral("INSERT INTO workspaces (id, name, description, created_at) VALUES ("
-                       "'kept', 'Mantido', '', '2024-05-06T07:08:09.000Z')")));
+                       "'kept', 'Kept', '', '2024-05-06T07:08:09.000Z')")));
 
     const QStringList stampsBefore = appliedAtStamps(database.database());
 
@@ -712,7 +712,7 @@ void SchemaMigrationsTest::workspaceRepositoryUsesExtendedModelOnDatabase() {
 void SchemaMigrationsTest::migrationFailureReportsRealCause() {
     QTemporaryDir temporaryDirectory;
     QVERIFY(temporaryDirectory.isValid());
-    const QString databasePath = temporaryDirectory.filePath(QStringLiteral("bloqueada.sqlite3"));
+    const QString databasePath = temporaryDirectory.filePath(QStringLiteral("locked.sqlite3"));
     createBlockedMigrationDatabase(databasePath);
 
     Database database(databasePath);
@@ -913,14 +913,14 @@ void SchemaMigrationsTest::profilesSurviveWindowLayoutRecapture() {
     QVERIFY2(second.has_value(), qPrintable(error));
 
     WindowRule rule;
-    rule.windowId = QStringLiteral("janela-1");
+    rule.windowId = QStringLiteral("window-1");
     rule.x = 10;
     rule.y = 20;
     rule.width = 800;
     rule.height = 600;
 
     LayoutProfile profileA;
-    profileA.id = QStringLiteral("perfil-a");
+    profileA.id = QStringLiteral("profile-a");
     profileA.workspaceId = first->id;
     profileA.name = QStringLiteral("Laptop");
     profileA.outputKey = QStringLiteral("eDP-1");
@@ -932,7 +932,7 @@ void SchemaMigrationsTest::profilesSurviveWindowLayoutRecapture() {
     profileA.rules = {rule};
 
     LayoutProfile profileB = profileA;
-    profileB.id = QStringLiteral("perfil-b");
+    profileB.id = QStringLiteral("profile-b");
     profileB.workspaceId = second->id;
     profileB.name = QStringLiteral("Monitor");
     profileB.outputKey = QStringLiteral("HDMI-1");
@@ -943,7 +943,7 @@ void SchemaMigrationsTest::profilesSurviveWindowLayoutRecapture() {
     QVERIFY2(repository.saveProfile(profileB, &error), qPrintable(error));
 
     UserMatchRule userRuleA;
-    userRuleA.id = QStringLiteral("regra-a");
+    userRuleA.id = QStringLiteral("rule-a");
     userRuleA.workspaceId = first->id;
     userRuleA.desktopFileName = QStringLiteral("org.kde.kate");
     userRuleA.resourceClass = QStringLiteral("kate");
@@ -953,7 +953,7 @@ void SchemaMigrationsTest::profilesSurviveWindowLayoutRecapture() {
     userRuleA.enabled = true;
 
     UserMatchRule userRuleB = userRuleA;
-    userRuleB.id = QStringLiteral("regra-b");
+    userRuleB.id = QStringLiteral("rule-b");
     userRuleB.workspaceId = second->id;
     userRuleB.resourceClass = QStringLiteral("konqueror");
     userRuleB.enabled = false;
@@ -963,7 +963,7 @@ void SchemaMigrationsTest::profilesSurviveWindowLayoutRecapture() {
 
     WindowLayout layout;
     layout.id = QStringLiteral("layout-bruto");
-    layout.name = QStringLiteral("Captura");
+    layout.name = QStringLiteral("Capture");
     layout.windows = {rule};
     QVERIFY2(repository.saveWindowLayout(first->id, layout, &error), qPrintable(error));
 
@@ -1048,18 +1048,18 @@ void SchemaMigrationsTest::migration6CreatesAutomationTablesAndColumnsWithCascad
                                        "('a1', 'ws1', 'Automation')")));
     QVERIFY(insert.exec(QStringLiteral(
         "INSERT INTO automation_variables (id, automation_id, name, kind, value) VALUES "
-        "('v1', 'a1', 'alvo', 'Text', 'valor')")));
+        "('v1', 'a1', 'target', 'Text', 'value')")));
     QVERIFY(insert.exec(QStringLiteral(
         "INSERT INTO automation_conditions (id, automation_id, variable_name, op, value) VALUES "
-        "('c1', 'a1', 'alvo', 'Equals', 'valor')")));
+        "('c1', 'a1', 'target', 'Equals', 'value')")));
 
     QSqlQuery duplicate(database.database());
     QVERIFY(!duplicate.exec(QStringLiteral(
         "INSERT INTO automation_conditions (id, automation_id, variable_name, op, value) VALUES "
-        "('c1', 'a1', 'alvo', 'Equals', 'outro')")));
+        "('c1', 'a1', 'target', 'Equals', 'other')")));
     QVERIFY(!duplicate.exec(QStringLiteral(
         "INSERT INTO automation_variables (id, automation_id, name, kind, value) VALUES "
-        "('v2', 'a1', 'alvo', 'Text', 'outro')")));
+        "('v2', 'a1', 'target', 'Text', 'other')")));
 
     QVERIFY(insert.exec(QStringLiteral("DELETE FROM automations WHERE id = 'a1'")));
     QCOMPARE(rowCount(database.database(), QStringLiteral("automation_variables")), 0);
@@ -1084,7 +1084,7 @@ void SchemaMigrationsTest::migration6PreservesV5AutomationsAsLegacy() {
         "consent_revision, consent_revision_at_grant, granted_permissions, permissions_version "
         "FROM automations WHERE id = 'legacy-auto'")));
     QVERIFY(query.next());
-    QCOMPARE(query.value(0).toString(), QStringLiteral("Antiga"));
+    QCOMPARE(query.value(0).toString(), QStringLiteral("Old"));
     QCOMPARE(query.value(1).toString(), QStringLiteral("manual"));
     QCOMPARE(query.value(2).toInt(), 1);
     QVERIFY(query.value(3).toString().contains(QStringLiteral("delay")));
@@ -1148,10 +1148,10 @@ void SchemaMigrationsTest::migration7AddsRunSourceColumnsWithDefaults() {
     QSqlQuery insert(database.database());
     QVERIFY(insert.exec(QStringLiteral(
         "INSERT INTO automation_history (id, started_at, finished_at, status) VALUES "
-        "('sem-origem', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:01.000Z', 'Completed')")));
+        "('no-origin', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:01.000Z', 'Completed')")));
     QSqlQuery query(database.database());
     QVERIFY(query.exec(QStringLiteral("SELECT source_workspace_id, source_automation_id "
-                                      "FROM automation_history WHERE id = 'sem-origem'")));
+                                      "FROM automation_history WHERE id = 'no-origin'")));
     QVERIFY(query.next());
     QCOMPARE(query.value(0).toString(), QStringLiteral(""));
     QCOMPARE(query.value(1).toString(), QStringLiteral(""));
@@ -1182,7 +1182,7 @@ void SchemaMigrationsTest::migration7PreservesLegacyHistory() {
     QCOMPARE(query.value(1).toString(), QStringLiteral("2024-01-01T00:00:00.000Z"));
     QCOMPARE(query.value(2).toString(), QStringLiteral("2024-01-01T00:00:01.000Z"));
     QCOMPARE(query.value(3).toString(), QStringLiteral("Completed"));
-    QCOMPARE(query.value(4).toString(), QStringLiteral("[\"linha antiga\"]"));
+    QCOMPARE(query.value(4).toString(), QStringLiteral("[\"old line\"]"));
     QCOMPARE(query.value(5).toString(), QStringLiteral(""));
     QCOMPARE(query.value(6).toString(), QStringLiteral(""));
 }
@@ -1273,9 +1273,9 @@ void SchemaMigrationsTest::upgradesRepresentativeV1DatabaseThroughV8() {
     const QList<ExpectedWorkspace> expected{
         {QStringLiteral("legacy-id"), QStringLiteral("Legacy"),
          QStringLiteral("Original description"), QStringLiteral("2024-01-02T03:04:05.000Z")},
-        {QStringLiteral("segundo-id"), QStringLiteral("Second space"), QString(),
+        {QStringLiteral("second-id"), QStringLiteral("Second space"), QString(),
          QStringLiteral("2024-02-03T04:05:06.000Z")},
-        {QStringLiteral("terceiro-id"), QStringLiteral("Third"),
+        {QStringLiteral("third-id"), QStringLiteral("Third"),
          QStringLiteral("Accent: Sao Paulo"), QStringLiteral("2024-03-04T05:06:07.000Z")},
     };
     QCOMPARE(rowCount(database.database(), QStringLiteral("workspaces")), expected.size());
@@ -1324,9 +1324,9 @@ void SchemaMigrationsTest::upgradesRepresentativeV1DatabaseThroughV8() {
     QVERIFY(insert.exec(QStringLiteral("INSERT INTO window_layouts (id, workspace_id) VALUES "
                                        "('layout-v1', 'legacy-id')")));
     QVERIFY(insert.exec(QStringLiteral(
-        "INSERT INTO layout_profiles (id, workspace_id) VALUES ('perfil-v1', 'legacy-id')")));
+        "INSERT INTO layout_profiles (id, workspace_id) VALUES ('profile-v1', 'legacy-id')")));
     QVERIFY(insert.exec(QStringLiteral(
-        "INSERT INTO match_rules (id, workspace_id) VALUES ('regra-v1', 'legacy-id')")));
+        "INSERT INTO match_rules (id, workspace_id) VALUES ('rule-v1', 'legacy-id')")));
     QVERIFY(insert.exec(QStringLiteral("INSERT INTO automations (id, workspace_id, name) VALUES "
                                        "('auto-v1', 'legacy-id', 'Nova')")));
 
@@ -1340,7 +1340,7 @@ void SchemaMigrationsTest::upgradesRepresentativeV1DatabaseThroughV8() {
     QSqlQuery profile(database.database());
     QVERIFY(profile.exec(QStringLiteral(
         "SELECT width, height, scale_percent, is_default, rules, displays FROM layout_profiles "
-        "WHERE id = 'perfil-v1'")));
+        "WHERE id = 'profile-v1'")));
     QVERIFY(profile.next());
     QCOMPARE(profile.value(0).toInt(), 0);
     QCOMPARE(profile.value(1).toInt(), 0);
@@ -1351,7 +1351,7 @@ void SchemaMigrationsTest::upgradesRepresentativeV1DatabaseThroughV8() {
 
     QSqlQuery rule(database.database());
     QVERIFY(rule.exec(QStringLiteral("SELECT resource_class, normalized_title, enabled "
-                                     "FROM match_rules WHERE id = 'regra-v1'")));
+                                     "FROM match_rules WHERE id = 'rule-v1'")));
     QVERIFY(rule.next());
     QCOMPARE(rule.value(0).toString(), QStringLiteral(""));
     QCOMPARE(rule.value(1).toString(), QStringLiteral(""));
@@ -1403,7 +1403,7 @@ void SchemaMigrationsTest::databaseFilesAreOwnerOnly() {
     QVERIFY(temporaryDirectory.isValid());
     const QString databasePath = temporaryDirectory.filePath(QStringLiteral("permissions.sqlite3"));
     const QString dataDirectory = QFileInfo(databasePath).absolutePath();
-    // Simular uma pasta deixada permissiva: a abertura tem de a apertar para 0700.
+    // Simulate a folder left permissive: opening must tighten it to 0700.
     QVERIFY(QFile::setPermissions(dataDirectory,
                                   QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner |
                                       QFile::ReadGroup | QFile::WriteGroup | QFile::ExeGroup |
@@ -1434,7 +1434,7 @@ void SchemaMigrationsTest::symlinkedDataDirectoryIsRejected() {
     Database database(QDir(linkPath).filePath(QStringLiteral("linked.sqlite3")));
     QString error;
     QVERIFY(!database.initialize(&error));
-    QVERIFY2(!error.isEmpty(), "a pasta symlink tem de indicar o motivo");
+    QVERIFY2(!error.isEmpty(), "the symlink folder must indicate the reason");
     QVERIFY2(error.contains(QStringLiteral("folder")) &&
                  error.contains(QStringLiteral("symlink"), Qt::CaseInsensitive),
              qPrintable(error));

@@ -131,7 +131,7 @@ class FakeWindowBackend final : public WindowManagerBackend {
     }
 
     [[nodiscard]] QString lastError() const override {
-        return QStringLiteral("motivo de teste");
+        return QStringLiteral("test reason");
     }
 
     void complete(CapabilityStatus status) {
@@ -203,7 +203,7 @@ LaunchEntry entry(const QString& id, const QString& desktopId, const QString& ty
 bool seed(WorkspaceRepository& repository, const QList<LaunchEntry>& entries, QString* error) {
     Workspace workspace;
     workspace.id = QStringLiteral("ws-1");
-    workspace.name = QStringLiteral("Contexto de teste");
+    workspace.name = QStringLiteral("Test context");
     workspace.createdAt = QDateTime::currentDateTimeUtc();
     workspace.updatedAt = workspace.createdAt;
     return repository.importWorkspaceData(workspace, entries, std::nullopt, {}, error);
@@ -307,7 +307,7 @@ LayoutProfile profileFor(const QString& id, const QString& serial, const WindowR
     return profile;
 }
 
-// Banco falso, validado e com timeout curto para os casos de espera.
+// Fake database, validated and with a short timeout for wait cases.
 class RestoreFixture final {
   public:
     RestoreFixture()
@@ -392,7 +392,7 @@ void createV3LayoutDatabase(const QString& path, bool blockRewrite) {
         if (blockRewrite &&
             !query.exec(QStringLiteral(
                 "CREATE TRIGGER block_identity_rewrite BEFORE UPDATE ON window_layouts "
-                "BEGIN SELECT RAISE(ABORT, 'reescrita bloqueada'); END"))) {
+                "BEGIN SELECT RAISE(ABORT, 'rewrite blocked'); END"))) {
             QFAIL(qPrintable(query.lastError().text()));
         }
         database.close();
@@ -466,7 +466,7 @@ class ActivationServiceTest final : public QObject {
     void savedUserRuleIdIsConsumedByMatcher();
     void automaticActivationUsesOnlyAutoSelection();
 
-    // Fase 16 — captura transaccional e recaptura de topologia.
+    // Phase 16 — transactional capture and topology recapture.
     void captureTwoMonitorsCreatesOneProfileWithAllDisplays();
     void captureIncludesMonitorWithoutWindows();
     void captureFailsWhenWindowCannotBeAssociatedToInventoryMonitor();
@@ -499,7 +499,7 @@ void ActivationServiceTest::previewListsActionsInOrder() {
     const QList<LaunchEntry> entries{
         entry(QStringLiteral("a"), QStringLiteral("fake.desktop"), QStringLiteral("application")),
         entry(QStringLiteral("b"), QStringLiteral("file.desktop"), QStringLiteral("file"),
-              QStringLiteral("/tmp/em-falta.txt")),
+              QStringLiteral("/tmp/missing.txt")),
         entry(QStringLiteral("c"), QStringLiteral("url.desktop"), QStringLiteral("url"),
               QStringLiteral("https://example.org"))};
     QVERIFY2(seed(repository, entries, &error), qPrintable(error));
@@ -528,10 +528,10 @@ void ActivationServiceTest::previewShowsResolvedCommand() {
                      "Exec=myapp --name=%c --file=%f\n");
 
     const QString document =
-        QDir(temporaryDirectory.path()).filePath(QStringLiteral("documento.txt"));
+        QDir(temporaryDirectory.path()).filePath(QStringLiteral("document.txt"));
     QFile file(document);
     QVERIFY(file.open(QIODevice::WriteOnly));
-    file.write("conteudo");
+    file.write("content");
     file.close();
 
     WorkspaceRepository repository(temporaryDirectory.filePath(QStringLiteral("test.sqlite3")));
@@ -567,7 +567,7 @@ void ActivationServiceTest::previewStatusDistinguishesEmptyReadyAndError() {
     WorkspaceRepository repository(temporaryDirectory.filePath(QStringLiteral("test.sqlite3")));
     QString error;
     QVERIFY2(repository.initialize(&error), qPrintable(error));
-    const auto created = repository.create(QStringLiteral("Vazio"), QString(), &error);
+    const auto created = repository.create(QStringLiteral("Empty"), QString(), &error);
     QVERIFY2(created.has_value(), qPrintable(error));
 
     FakeLauncher fake;
@@ -632,7 +632,7 @@ void ActivationServiceTest::backendStatusReflectsRealProbe() {
 
     backend.complete(CapabilityStatus::Unavailable);
     QCOMPARE(service.backendStatus(), QStringLiteral("unavailable"));
-    QCOMPARE(service.backendMessage(), QStringLiteral("motivo de teste"));
+    QCOMPARE(service.backendMessage(), QStringLiteral("test reason"));
     for (const QVariant& capability : service.backendCapabilities()) {
         QVERIFY(!capability.toMap().value(QStringLiteral("supported")).toBool());
     }
@@ -695,7 +695,7 @@ void ActivationServiceTest::missingApplicationAndInvalidExec() {
     QVERIFY(temporaryDirectory.isValid());
     ScopedXdg xdg(temporaryDirectory);
     xdg.writeDesktop(QStringLiteral("shell.desktop"),
-                     "[Desktop Entry]\nName=Shell\nExec=sh -c \"echo ola\"\n");
+                     "[Desktop Entry]\nName=Shell\nExec=sh -c \"echo hello\"\n");
     xdg.writeDesktop(QStringLiteral("unknown.desktop"),
                      "[Desktop Entry]\nName=Unknown\nExec=myapp %Z\n");
 
@@ -735,7 +735,7 @@ void ActivationServiceTest::fieldCodesPreservePathsAndArguments() {
         QDir(temporaryDirectory.path()).filePath(QStringLiteral("report \"final\".txt"));
     QFile file(document);
     QVERIFY(file.open(QIODevice::WriteOnly));
-    file.write("conteudo");
+    file.write("content");
     file.close();
 
     const auto app = XdgDesktopEntry::find(QStringLiteral("app.desktop"));
@@ -803,10 +803,10 @@ void ActivationServiceTest::embeddedFieldCodesExpandInToken() {
     QVERIFY(!location.isEmpty());
 
     const QString document =
-        QDir(temporaryDirectory.path()).filePath(QStringLiteral("documento.txt"));
+        QDir(temporaryDirectory.path()).filePath(QStringLiteral("document.txt"));
     QFile file(document);
     QVERIFY(file.open(QIODevice::WriteOnly));
-    file.write("conteudo");
+    file.write("content");
     file.close();
 
     const auto app = XdgDesktopEntry::find(QStringLiteral("embedded.desktop"));
@@ -831,9 +831,9 @@ void ActivationServiceTest::shellWrappersAndCommandArgumentRejected() {
     QVERIFY(temporaryDirectory.isValid());
     ScopedXdg xdg(temporaryDirectory);
     xdg.writeDesktop(QStringLiteral("wrapped.desktop"),
-                     "[Desktop Entry]\nName=Wrapped\nExec=env sh -c \"echo ola\"\n");
+                     "[Desktop Entry]\nName=Wrapped\nExec=env sh -c \"echo hello\"\n");
     xdg.writeDesktop(QStringLiteral("dashc.desktop"),
-                     "[Desktop Entry]\nName=DashC\nExec=myapp -c \"echo ola\"\n");
+                     "[Desktop Entry]\nName=DashC\nExec=myapp -c \"echo hello\"\n");
     xdg.writeDesktop(QStringLiteral("pkexec.desktop"),
                      "[Desktop Entry]\nName=Privileged\nExec=pkexec myapp\n");
 
@@ -894,8 +894,8 @@ void ActivationServiceTest::relaysTimeoutAndCancel() {
              qPrintable(error));
 
     FakeLauncher fake;
-    fake.scripted = {{LaunchStatus::TimedOut, QStringLiteral("demorou mais de 30 s")},
-                     {LaunchStatus::InvalidEntry, QStringLiteral("Exec inseguro")}};
+    fake.scripted = {{LaunchStatus::TimedOut, QStringLiteral("took more than 30 s")},
+                     {LaunchStatus::InvalidEntry, QStringLiteral("Unsafe Exec")}};
     ActivationService service(&repository, &fake);
     QList<QPair<LaunchStatus, int>> results;
     service.activate(QStringLiteral("ws-1"), [&results](LaunchResult result, int index) {
@@ -968,7 +968,7 @@ void ActivationServiceTest::capturesAndRestoresLayoutThroughValidatedBackend() {
     WorkspaceRepository repository(temporaryDirectory.filePath(QStringLiteral("test.sqlite3")));
     QString error;
     QVERIFY2(repository.initialize(&error), qPrintable(error));
-    const auto created = repository.create(QStringLiteral("Janelas"), QString(), &error);
+    const auto created = repository.create(QStringLiteral("Windows"), QString(), &error);
     QVERIFY2(created.has_value(), qPrintable(error));
 
     FakeLauncher fake;
@@ -988,7 +988,7 @@ void ActivationServiceTest::capturesAndRestoresLayoutThroughValidatedBackend() {
 
     QCOMPARE(backend.captureCount, 1);
     WindowInfo info;
-    info.id = QStringLiteral("janela-1");
+    info.id = QStringLiteral("window-1");
     info.desktopFileName = kTestApp;
     info.resourceClass = kTestApp;
     info.resourceName = kTestApp;
@@ -1019,10 +1019,10 @@ void ActivationServiceTest::capturesAndRestoresLayoutThroughValidatedBackend() {
     backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
     QCOMPARE(backend.listCount, 1);
     backend.deliverList(
-        {liveWindow(QStringLiteral("janela-nova"), kTestApp, QStringLiteral("mainWindow"),
+        {liveWindow(QStringLiteral("window-nova"), kTestApp, QStringLiteral("mainWindow"),
                     QStringLiteral("Untitled — Kate"), QStringLiteral("eDP-1"))});
     QCOMPARE(backend.restoreCount, 1);
-    QCOMPARE(backend.restoredLayout.windows.first().windowId, QStringLiteral("janela-nova"));
+    QCOMPARE(backend.restoredLayout.windows.first().windowId, QStringLiteral("window-nova"));
     backend.completeRestore({CapabilityStatus::Supported, {}, {}});
     QVERIFY2(service.layoutStatus().startsWith(QStringLiteral("Layout restored")),
              qPrintable(service.layoutStatus()));
@@ -1035,7 +1035,7 @@ void ActivationServiceTest::layoutBackendUnavailableIsNeverReportedAsSuccess() {
     WorkspaceRepository repository(temporaryDirectory.filePath(QStringLiteral("test.sqlite3")));
     QString error;
     QVERIFY2(repository.initialize(&error), qPrintable(error));
-    const auto created = repository.create(QStringLiteral("Sem backend"), QString(), &error);
+    const auto created = repository.create(QStringLiteral("No backend"), QString(), &error);
     QVERIFY2(created.has_value(), qPrintable(error));
 
     FakeLauncher fake;
@@ -1049,7 +1049,7 @@ void ActivationServiceTest::layoutBackendUnavailableIsNeverReportedAsSuccess() {
     other.setCompositor(Compositor::GnomeWayland);
     other.refreshBackendStatus();
     other.captureWorkspaceLayout(created->id);
-    QVERIFY(other.layoutStatus().contains(QStringLiteral("backend em estado 'unsupported'")));
+    QVERIFY(other.layoutStatus().contains(QStringLiteral("backend is in state 'unsupported'")));
     QCOMPARE(unvalidated.captureCount, 0);
     other.restoreWorkspaceLayout(created->id);
     QVERIFY(other.layoutStatus().contains(QStringLiteral("Failed to restore windows")));
@@ -1065,14 +1065,14 @@ void ActivationServiceTest::activationRestoresLayoutWithExplicitBackendStatus() 
     QString error;
     QVERIFY2(repository.initialize(&error), qPrintable(error));
     WindowRule rule;
-    rule.windowId = QStringLiteral("janela-tardia");
+    rule.windowId = QStringLiteral("window-tardia");
     rule.x = 10;
     WindowLayout layout;
     layout.id = QStringLiteral("layout-1");
     layout.windows = {rule};
     Workspace workspace;
     workspace.id = QStringLiteral("ws-1");
-    workspace.name = QStringLiteral("Contexto de teste");
+    workspace.name = QStringLiteral("Test context");
     workspace.createdAt = QDateTime::currentDateTimeUtc();
     workspace.updatedAt = workspace.createdAt;
     QVERIFY2(
@@ -1083,7 +1083,7 @@ void ActivationServiceTest::activationRestoresLayoutWithExplicitBackendStatus() 
         qPrintable(error));
 
     FakeLauncher fake;
-    fake.scripted = {{LaunchStatus::Launched, QStringLiteral("iniciado")}};
+    fake.scripted = {{LaunchStatus::Launched, QStringLiteral("started")}};
     FakeWindowBackend backend;
     backend.m_capabilities = {Capability::EnumerateWindows, Capability::MoveResizeWindows};
     ActivationService service(&repository, &fake, &backend);
@@ -1139,7 +1139,7 @@ void ActivationServiceTest::processLauncherReportsFailedForMissingProgram() {
     QVERIFY(temporaryDirectory.isValid());
     ScopedXdg xdg(temporaryDirectory);
     xdg.writeDesktop(QStringLiteral("broken.desktop"),
-                     "[Desktop Entry]\nName=Broken\nExec=/nao/existe/activation-app\n");
+                     "[Desktop Entry]\nName=Broken\nExec=/does/not/exist/activation-app\n");
 
     ProcessLauncher launcher;
     bool called = false;
@@ -1213,13 +1213,13 @@ void ActivationServiceTest::restoreAfterApplicationRelaunched() {
 
     fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
     WindowInfo relaunched =
-        liveWindow(QStringLiteral("pid-novo"), kTestApp, QStringLiteral("mainWindow"),
+        liveWindow(QStringLiteral("new-pid"), kTestApp, QStringLiteral("mainWindow"),
                    QStringLiteral("Untitled — Kate"));
     relaunched.pid = 4242; // PID is never a match key.
     fixture.backend.deliverList({relaunched});
 
     QCOMPARE(fixture.backend.restoreCount, 1);
-    QCOMPARE(fixture.backend.restoredLayout.windows.first().windowId, QStringLiteral("pid-novo"));
+    QCOMPARE(fixture.backend.restoredLayout.windows.first().windowId, QStringLiteral("new-pid"));
     fixture.backend.completeRestore({CapabilityStatus::Supported, {}, {}});
     QVERIFY2(fixture.service.layoutStatus().startsWith(QStringLiteral("Layout restored")),
              qPrintable(fixture.service.layoutStatus()));
@@ -1528,7 +1528,7 @@ void ActivationServiceTest::lateWindowStartIsTrackedWithoutBlocking() {
     QSignalSpy progressSpy(&fixture.service, &ActivationService::layoutProgressChanged);
     fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
     fixture.backend.deliverList({});
-    QCOMPARE(fixture.service.layoutProgress(), QStringLiteral("Janelas: 0/1"));
+    QCOMPARE(fixture.service.layoutProgress(), QStringLiteral("Windows: 0/1"));
     QCOMPARE(fixture.backend.restoreCount, 0);
 
     fixture.backend.emitAdded(liveWindow(QStringLiteral("w-late"), kTestApp,
@@ -1556,7 +1556,7 @@ void ActivationServiceTest::cancelWhileWaitingClearsReasonAndProgress() {
 
     fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
     fixture.backend.deliverList({});
-    QCOMPARE(fixture.service.layoutProgress(), QStringLiteral("Janelas: 0/1"));
+    QCOMPARE(fixture.service.layoutProgress(), QStringLiteral("Windows: 0/1"));
     fixture.service.cancelActivation();
 
     QCOMPARE(fixture.service.layoutProgress(), QString());
@@ -1628,7 +1628,7 @@ void ActivationServiceTest::reentrantRestoreDoesNotReportPreviousCancellation() 
 
     fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
     fixture.backend.deliverList({});
-    QCOMPARE(fixture.service.layoutProgress(), QStringLiteral("Janelas: 0/1"));
+    QCOMPARE(fixture.service.layoutProgress(), QStringLiteral("Windows: 0/1"));
 
     // The previous tracker's 'finished(false, "cancelled")' must not reach the new request.
     fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
@@ -1753,7 +1753,7 @@ void ActivationServiceTest::migration4AddsSelectorsAndRollsBack() {
         QString error;
         Database database(blockedPath);
         QVERIFY(!database.initialize(&error));
-        QVERIFY2(error.contains(QStringLiteral("reescrita bloqueada")), qPrintable(error));
+        QVERIFY2(error.contains(QStringLiteral("rewrite blocked")), qPrintable(error));
         QSqlQuery query(database.database());
         QVERIFY(query.exec(QStringLiteral("SELECT COUNT(*) FROM schema_migrations")));
         QVERIFY(query.next());
@@ -1766,7 +1766,7 @@ void ActivationServiceTest::originalInstanceKeepsLegacyBehaviour() {
     QString error;
     WindowLayout layout;
     layout.id = QStringLiteral("layout-legacy");
-    layout.windows = {ruleFor(QStringLiteral("janela-viva"), {})};
+    layout.windows = {ruleFor(QStringLiteral("window-viva"), {})};
     QVERIFY2(fixture.seedLayout(layout, &error), qPrintable(error));
 
     fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
@@ -1775,7 +1775,7 @@ void ActivationServiceTest::originalInstanceKeepsLegacyBehaviour() {
     QCOMPARE(fixture.backend.listCount, 0);
     QCOMPARE(fixture.backend.restoreCount, 1);
     QCOMPARE(fixture.backend.restoredLayout.windows.first().windowId,
-             QStringLiteral("janela-viva"));
+             QStringLiteral("window-viva"));
     fixture.backend.completeRestore({CapabilityStatus::Supported, {}, {}});
     QVERIFY(fixture.service.layoutStatus().startsWith(QStringLiteral("Layout restored")));
 }
@@ -1786,7 +1786,7 @@ void ActivationServiceTest::userRuleIdLabelIsNotATrustSignal() {
     WindowSelector selector;
     selector.desktopFileName = kTestApp;
     selector.normalizedTitle = normalizeTitle(QStringLiteral("Esperada — Kate"));
-    selector.userRuleId = QStringLiteral("regra-1"); // apenas etiqueta, sem regras fornecidas
+    selector.userRuleId = QStringLiteral("rule-1"); // label only, no rules provided
     WindowLayout layout;
     layout.id = QStringLiteral("layout-label-only");
     layout.windows = {ruleFor(QStringLiteral("old-id"), selector)};
@@ -1808,7 +1808,7 @@ void ActivationServiceTest::legacyExactStillWorksWithUserRuleLabel() {
     WindowSelector selector =
         identitySelector(kTestApp, QStringLiteral("mainWindow"), QStringLiteral("Untitled — Kate"),
                          QStringLiteral("old-id"));
-    selector.userRuleId = QStringLiteral("regra-1"); // etiqueta sem regra correspondente
+    selector.userRuleId = QStringLiteral("rule-1"); // label with no matching rule
     WindowLayout layout;
     layout.id = QStringLiteral("layout-label-legacy");
     layout.windows = {ruleFor(QStringLiteral("old-id"), selector)};
@@ -1872,7 +1872,7 @@ void ActivationServiceTest::captureUpdatesCurrentProfileWithoutDeletingOthers() 
     QCOMPARE(updated.rules.first().x, 30);
     QCOMPARE(updated.rules.first().desktop, 2);
 
-    // Uma recaptura da mesma topologia actualiza o perfil existente, sem criar outro.
+    // Recapturing the same topology updates the existing profile without creating another.
     fixture.service.captureWorkspaceLayout(fixture.workspaceId);
     fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
     captured.geometry = QRect(50, 60, 1000, 720);
@@ -1995,7 +1995,7 @@ void ActivationServiceTest::ambiguityAndManualProfileRetryAfterEdit() {
     QCOMPARE(fixture.backend.restoredLayout.windows.first().windowId, QStringLiteral("new-b"));
 
     fixture.service.restoreWorkspaceLayoutForProfile(fixture.workspaceId,
-                                                     QStringLiteral("inexistente"));
+                                                     QStringLiteral("nonexistent"));
     QVERIFY2(fixture.service.layoutStatus().contains(QStringLiteral("does not exist")),
              qPrintable(fixture.service.layoutStatus()));
     QCOMPARE(fixture.backend.restoreCount, 1);
@@ -2008,7 +2008,7 @@ void ActivationServiceTest::ruleWithMissingMonitorRefusesRestore() {
         identitySelector(kTestApp, QStringLiteral("mainWindow"), QStringLiteral("One — Kate"),
                          QStringLiteral("old-id"));
     selector.outputName = QStringLiteral("HDMI-9");
-    selector.outputSerial = QStringLiteral("serial-ausente");
+    selector.outputSerial = QStringLiteral("serial-missing");
     LayoutProfile profile = profileFor(QStringLiteral("monitor"), QStringLiteral("serial-1"),
                                        ruleFor(QStringLiteral("old-id"), selector), true);
     QVERIFY2(fixture.repository.saveProfile(profile, &error), qPrintable(error));
@@ -2017,7 +2017,7 @@ void ActivationServiceTest::ruleWithMissingMonitorRefusesRestore() {
     fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
     QCOMPARE(fixture.backend.restoreCount, 0);
     const QString status = fixture.service.layoutStatus();
-    QVERIFY2(status.contains(QStringLiteral("serial-ausente")), qPrintable(status));
+    QVERIFY2(status.contains(QStringLiteral("serial-missing")), qPrintable(status));
     QVERIFY2(status.contains(QStringLiteral("missing")), qPrintable(status));
 }
 
@@ -2055,7 +2055,7 @@ void ActivationServiceTest::zeroRuleProfileIsANoOp() {
     RestoreFixture fixture;
     QString error;
     LayoutProfile profile =
-        profileFor(QStringLiteral("vazio"), QStringLiteral("serial-1"), {}, true);
+        profileFor(QStringLiteral("empty"), QStringLiteral("serial-1"), {}, true);
     profile.rules.clear();
     QVERIFY2(fixture.repository.saveProfile(profile, &error), qPrintable(error));
 
@@ -2072,11 +2072,11 @@ void ActivationServiceTest::userRulesArePassedToMatcher() {
     QString error;
     WindowSelector selector;
     selector.resourceClass = kTestApp;
-    selector.userRuleId = QStringLiteral("regra-1");
+    selector.userRuleId = QStringLiteral("rule-1");
     selector.outputName = QStringLiteral("eDP-1");
     selector.outputSerial = QStringLiteral("serial-1");
     QVERIFY2(fixture.repository.saveProfile(
-                 profileFor(QStringLiteral("regras"), QStringLiteral("serial-1"),
+                 profileFor(QStringLiteral("rules"), QStringLiteral("serial-1"),
                             ruleFor(QStringLiteral("old-id"), selector), true),
                  &error),
              qPrintable(error));
@@ -2091,7 +2091,7 @@ void ActivationServiceTest::userRulesArePassedToMatcher() {
     QCOMPARE(fixture.backend.restoreCount, 0);
 
     UserMatchRule userRule;
-    userRule.id = QStringLiteral("regra-1");
+    userRule.id = QStringLiteral("rule-1");
     userRule.workspaceId = fixture.workspaceId;
     userRule.desktopFileName = kTestApp;
     userRule.normalizedTitle = normalizeTitle(QStringLiteral("Esperada — Kate"));
@@ -2109,14 +2109,14 @@ void ActivationServiceTest::savedUserRuleIdIsConsumedByMatcher() {
     QString error;
     WindowSelector selector;
     selector.desktopFileName = kTestApp;
-    selector.userRuleId = QStringLiteral("regra-1");
+    selector.userRuleId = QStringLiteral("rule-1");
     QVERIFY2(fixture.repository.saveProfile(
                  profileFor(QStringLiteral("ligacao"), QStringLiteral("serial-1"),
                             ruleFor(QStringLiteral("old-id"), selector), true),
                  &error),
              qPrintable(error));
     UserMatchRule userRule;
-    userRule.id = QStringLiteral("regra-1");
+    userRule.id = QStringLiteral("rule-1");
     userRule.workspaceId = fixture.workspaceId;
     userRule.desktopFileName = kTestApp;
     userRule.resourceClass = kTestApp;
@@ -2125,7 +2125,7 @@ void ActivationServiceTest::savedUserRuleIdIsConsumedByMatcher() {
 
     const QList<LayoutProfile> stored = fixture.repository.profiles(fixture.workspaceId, &error);
     QCOMPARE(stored.size(), 1);
-    QCOMPARE(stored.constFirst().rules.constFirst().selector.userRuleId, QStringLiteral("regra-1"));
+    QCOMPARE(stored.constFirst().rules.constFirst().selector.userRuleId, QStringLiteral("rule-1"));
     const QList<UserMatchRule> rules = fixture.repository.userRules(fixture.workspaceId, &error);
 
     const WindowInfo window =
@@ -2136,7 +2136,7 @@ void ActivationServiceTest::savedUserRuleIdIsConsumedByMatcher() {
     QCOMPARE(matches.size(), 1);
     QCOMPARE(matches.constFirst().confidence, MatchConfidence::High);
     QCOMPARE(matches.constFirst().matchedWindowId, QStringLiteral("w-1"));
-    QCOMPARE(matches.constFirst().reason, QStringLiteral("user-rule:regra-1"));
+    QCOMPARE(matches.constFirst().reason, QStringLiteral("user-rule:rule-1"));
 }
 
 void ActivationServiceTest::automaticActivationUsesOnlyAutoSelection() {
@@ -2156,7 +2156,7 @@ void ActivationServiceTest::automaticActivationUsesOnlyAutoSelection() {
                                                 QStringLiteral("application")),
                                           &error),
         qPrintable(error));
-    fixture.launcher.scripted = {{LaunchStatus::Launched, QStringLiteral("iniciado")}};
+    fixture.launcher.scripted = {{LaunchStatus::Launched, QStringLiteral("started")}};
 
     fixture.service.activateWorkspace(fixture.workspaceId);
     QCOMPARE(fixture.launcher.launchCount, 1);
@@ -2394,7 +2394,7 @@ void ActivationServiceTest::recaptureSameTopologyUpdatesMatchingProfileDifferent
     const QList<DisplayInfo> topoAB{laptopDisplay(), hdmiDisplay()};
     const QList<DisplayInfo> topoBA{hdmiDisplay(), laptopDisplay()};
 
-    // Captura inicial com topologia A+B.
+    // Initial capture with A+B topology.
     fixture.service.captureWorkspaceLayout(fixture.workspaceId);
     fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, topoAB});
     WindowInfo onLaptop = liveWindow(QStringLiteral("w-1"), kTestApp, QStringLiteral("mainWindow"),
@@ -2411,7 +2411,7 @@ void ActivationServiceTest::recaptureSameTopologyUpdatesMatchingProfileDifferent
     const QString profileABId = profiles.constFirst().id;
     QCOMPARE(profiles.constFirst().displays.size(), 2);
 
-    // Recaptura com mesma topologia em ordem diferente: actualiza o mesmo perfil.
+    // Recapture with same topology in different order: updates the same profile.
     fixture.service.captureWorkspaceLayout(fixture.workspaceId);
     fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, topoBA});
     onLaptop.geometry = QRect(55, 66, 901, 701);
@@ -2427,7 +2427,7 @@ void ActivationServiceTest::recaptureSameTopologyUpdatesMatchingProfileDifferent
     QCOMPARE(profiles.constFirst().rules.size(), 1);
     QCOMPARE(profiles.constFirst().rules.constFirst().x, 55);
 
-    // Topologia diferente: preserva o perfil anterior e cria/actualiza o da nova topologia.
+    // Different topology: preserves the previous profile and creates/updates the one for the new topology.
     fixture.service.captureWorkspaceLayout(fixture.workspaceId);
     fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
     fixture.backend.completeCapture({CapabilityStatus::Supported, {}, {onLaptop}});
@@ -2606,7 +2606,7 @@ void ActivationServiceTest::restoreLegacyProfileWithoutOriginKeepsAbsoluteCoordi
     display.width = 1920;
     display.height = 1080;
     display.scalePercent = 125;
-    display.hasLogicalOrigin = false; // legado sem origem
+    display.hasLogicalOrigin = false; // legacy without origin
     profile.displays = {display};
 
     WindowRule rule =
@@ -2840,7 +2840,7 @@ void ActivationServiceTest::manualRestoreRevalidatesProfile() {
                                  QStringLiteral("One — Kate"), QStringLiteral("old-id")));
     LayoutProfile p =
         profileFor(QStringLiteral("p-manual"), QStringLiteral("serial-1"), rule, true);
-    p.width = 1280; // incompatible com laptopDisplay 1920x1080
+    p.width = 1280; // incompatible with laptopDisplay 1920x1080
     p.height = 720;
     QVERIFY2(fixture.repository.saveProfile(p, &error), qPrintable(error));
 
@@ -2857,7 +2857,7 @@ void ActivationServiceTest::restoreWithoutNewProfilesUsesLegacyWindowLayouts() {
     RestoreFixture fixture;
     QString error;
 
-    // Sem perfis, mas com window_layout legado - deve usar caminho legado.
+    // No profiles, but with legacy window_layout - should use legacy path.
     WindowLayout layout;
     layout.id = QStringLiteral("legacy-layout");
     layout.workspaceId = fixture.workspaceId;
@@ -2872,7 +2872,7 @@ void ActivationServiceTest::restoreWithoutNewProfilesUsesLegacyWindowLayouts() {
 
     fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
     // Legacy path does not ask listDisplays for profile selection; goes straight to
-    // applyLayoutRestore. applyLayoutRestore pode listar janelas para matching.
+    // applyLayoutRestore. applyLayoutRestore may list windows for matching.
     QCOMPARE(fixture.backend.displayListCount, 0);
     QCOMPARE(fixture.backend.listCount, 1);
     fixture.backend.deliverList(

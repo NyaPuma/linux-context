@@ -25,7 +25,7 @@ class FakeLauncher final : public ApplicationLauncher {
   public:
     void launch(const LaunchEntry& entry, std::function<void(LaunchResult)> callback) override {
         targets.append(entry.desktopId);
-        callback({LaunchStatus::Launched, QStringLiteral("iniciado")});
+        callback({LaunchStatus::Launched, QStringLiteral("started")});
     }
 
     void cancel() override {}
@@ -255,8 +255,8 @@ class AutomationEngineTest final : public QObject {
         QSignalSpy finished(&engine, &AutomationEngine::runFinished);
 
         const QString firstId = engine.saveAutomation(
-            workspace->id, {}, QStringLiteral("Inicial"), QStringLiteral("manual"),
-            encode(action(QStringLiteral("launch"), QStringLiteral("app-inicial"))));
+            workspace->id, {}, QStringLiteral("Initial"), QStringLiteral("manual"),
+            encode(action(QStringLiteral("launch"), QStringLiteral("app-initial"))));
         QVERIFY2(!firstId.isEmpty(), qPrintable(engine.saveError()));
         (void)engine.runSaved(workspace->id, firstId, false);
         QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 3000);
@@ -264,7 +264,7 @@ class AutomationEngineTest final : public QObject {
 
         Automation disabled =
             automation(QStringLiteral("manual"),
-                       {action(QStringLiteral("launch"), QStringLiteral("app-recusada"))});
+                       {action(QStringLiteral("launch"), QStringLiteral("app-rejected"))});
         disabled.workspaceId = workspace->id;
         disabled.enabled = false;
         QVERIFY2(repository.saveAutomation(disabled, &error), qPrintable(error));
@@ -285,7 +285,7 @@ class AutomationEngineTest final : public QObject {
         QVERIFY(thirdRun.status != QStringLiteral("Refused"));
         QVERIFY(!thirdRun.log.join(u' ').contains(QStringLiteral("cooldown")));
         QCOMPARE(launcher.targets,
-                 (QStringList{QStringLiteral("app-inicial"), QStringLiteral("app-final")}));
+                 (QStringList{QStringLiteral("app-initial"), QStringLiteral("app-final")}));
     }
 
     void refusalCallbackIsInvoked() {
@@ -296,7 +296,7 @@ class AutomationEngineTest final : public QObject {
 
         Automation disabled =
             automation(QStringLiteral("manual"),
-                       {action(QStringLiteral("launch"), QStringLiteral("app-recusada"))});
+                       {action(QStringLiteral("launch"), QStringLiteral("app-rejected"))});
         disabled.enabled = false;
         const QString disabledId = fixture.engine.run(disabled, countCallback);
         QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 3000);
@@ -428,7 +428,7 @@ class AutomationEngineTest final : public QObject {
         AutomationEngine engine(&repository, &launcher, &history);
         QSignalSpy finished(&engine, &AutomationEngine::runFinished);
         const QString id = engine.saveAutomation(
-            workspace->id, {}, QStringLiteral("Arranque"), QStringLiteral("manual"),
+            workspace->id, {}, QStringLiteral("Startup"), QStringLiteral("manual"),
             {QStringLiteral("launch|app-9|0"), QStringLiteral("delay||250")});
         QVERIFY2(!id.isEmpty(), qPrintable(engine.saveError()));
         QVERIFY(engine.saveError().isEmpty());
@@ -436,7 +436,7 @@ class AutomationEngineTest final : public QObject {
         const QVariantList saved = engine.savedAutomations(workspace->id);
         QCOMPARE(saved.size(), 1);
         QCOMPARE(saved.constFirst().toMap().value(QStringLiteral("name")).toString(),
-                 QStringLiteral("Arranque"));
+                 QStringLiteral("Startup"));
         const QList<Automation> stored = repository.automations(workspace->id, &error);
         QVERIFY2(error.isEmpty(), qPrintable(error));
         QCOMPARE(stored.size(), 1);
@@ -467,7 +467,7 @@ class AutomationEngineTest final : public QObject {
         QVERIFY2(history.initialize(&error), qPrintable(error));
         WorkspaceRepository repository(&database);
         QVERIFY2(repository.initialize(&error), qPrintable(error));
-        const auto workspace = repository.create(QStringLiteral("Atrasos"), QString(), &error);
+        const auto workspace = repository.create(QStringLiteral("Delays"), QString(), &error);
         QVERIFY2(workspace.has_value(), qPrintable(error));
 
         FakeLauncher launcher;
@@ -501,18 +501,18 @@ class AutomationEngineTest final : public QObject {
 
         AutomationVariable variable;
         variable.id = QStringLiteral("var-1");
-        variable.name = QStringLiteral("alvo");
+        variable.name = QStringLiteral("target");
         variable.kind = AutomationVariableKind::Path;
-        variable.value = QStringLiteral("/home/user/alvo");
+        variable.value = QStringLiteral("/home/user/target");
         AutomationCondition condition;
         condition.id = QStringLiteral("cond-1");
-        condition.variableName = QStringLiteral("alvo");
+        condition.variableName = QStringLiteral("target");
         condition.op = AutomationConditionOp::IsSet;
 
         Automation legacy;
         legacy.id = QStringLiteral("legacy-id");
         legacy.workspaceId = workspace->id;
-        legacy.name = QStringLiteral("Legada");
+        legacy.name = QStringLiteral("Legacy");
         legacy.trigger = QStringLiteral("manual");
         legacy.enabled = false;
         legacy.actions = {action(QStringLiteral("delay"), QString(), 100)};
@@ -520,7 +520,7 @@ class AutomationEngineTest final : public QObject {
         legacy.conditions = {condition};
         legacy.grantedPermissions = {QStringLiteral("setDesktop")};
         legacy.permissionsVersion = 0;
-        legacy.triggerPath = QStringLiteral("/home/user/entrada");
+        legacy.triggerPath = QStringLiteral("/home/user/input");
         legacy.triggerIntervalMs = 60000;
         legacy.consentGiven = true;
         legacy.consentRevision = 5;
@@ -572,8 +572,8 @@ class AutomationEngineTest final : public QObject {
 
         Automation sequence =
             automation(QStringLiteral("manual"),
-                       {action(QStringLiteral("launch"), QStringLiteral("${alvo}"))});
-        sequence.variables = {variable(QStringLiteral("alvo"), AutomationVariableKind::Text,
+                       {action(QStringLiteral("launch"), QStringLiteral("${target}"))});
+        sequence.variables = {variable(QStringLiteral("target"), AutomationVariableKind::Text,
                                        QStringLiteral("app-10"))};
 
         (void)fixture.engine.run(sequence);
@@ -583,7 +583,7 @@ class AutomationEngineTest final : public QObject {
         QCOMPARE(fixture.launcher.targets, QStringList{QStringLiteral("app-10")});
 
         Automation unknown = sequence;
-        unknown.actions = {action(QStringLiteral("launch"), QStringLiteral("${inexistente}"))};
+        unknown.actions = {action(QStringLiteral("launch"), QStringLiteral("${nonexistent}"))};
         (void)fixture.engine.run(unknown);
         QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 2, 3000);
         const AutomationRun failed = finished.at(1).at(0).value<AutomationRun>();
@@ -611,45 +611,45 @@ class AutomationEngineTest final : public QObject {
             sequence.variables = {value};
             (void)fixture.engine.run(sequence);
         };
-        const QString placeholder = QStringLiteral("${alvo}");
+        const QString placeholder = QStringLiteral("${target}");
         const auto lastRun = [&finished]() { return finished.last().at(0).value<AutomationRun>(); };
 
-        launchWith(variable(QStringLiteral("alvo"), AutomationVariableKind::Text,
+        launchWith(variable(QStringLiteral("target"), AutomationVariableKind::Text,
                             QStringLiteral("../evil")),
                    placeholder);
         QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 3000);
         QCOMPARE(lastRun().status, QStringLiteral("Failed"));
 
-        launchWith(variable(QStringLiteral("alvo"), AutomationVariableKind::Text,
+        launchWith(variable(QStringLiteral("target"), AutomationVariableKind::Text,
                             QStringLiteral("app;rm")),
                    placeholder);
         QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 2, 3000);
         QCOMPARE(lastRun().status, QStringLiteral("Failed"));
 
         launchWith(
-            variable(QStringLiteral("alvo"), AutomationVariableKind::Number, QStringLiteral("abc")),
+            variable(QStringLiteral("target"), AutomationVariableKind::Number, QStringLiteral("abc")),
             placeholder);
         QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 3, 3000);
         QCOMPARE(lastRun().status, QStringLiteral("Failed"));
 
-        launchWith(variable(QStringLiteral("alvo"), AutomationVariableKind::Path,
+        launchWith(variable(QStringLiteral("target"), AutomationVariableKind::Path,
                             QStringLiteral("/etc/passwd")),
                    placeholder);
         QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 4, 3000);
         QCOMPARE(lastRun().status, QStringLiteral("Failed"));
 
-        launchWith(variable(QStringLiteral("alvo"), AutomationVariableKind::Path,
+        launchWith(variable(QStringLiteral("target"), AutomationVariableKind::Path,
                             home + QStringLiteral("/../etc/passwd")),
                    placeholder);
         QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 5, 3000);
         QCOMPARE(lastRun().status, QStringLiteral("Failed"));
 
-        launchWith(variable(QStringLiteral("alvo"), AutomationVariableKind::Path,
-                            home + QStringLiteral("/alvo")),
+        launchWith(variable(QStringLiteral("target"), AutomationVariableKind::Path,
+                            home + QStringLiteral("/target")),
                    placeholder);
         QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 6, 3000);
         QCOMPARE(lastRun().status, QStringLiteral("Completed"));
-        QCOMPARE(fixture.launcher.targets, QStringList{home + QStringLiteral("/alvo")});
+        QCOMPARE(fixture.launcher.targets, QStringList{home + QStringLiteral("/target")});
     }
 
     void conditionsGateActionsAndEngineStateIsReadOnly() {
@@ -669,7 +669,7 @@ class AutomationEngineTest final : public QObject {
                         action(QStringLiteral("launch"), QStringLiteral("${lc.lastActionIndex}"))});
         sequence.variables = {
             variable(QStringLiteral("modo"), AutomationVariableKind::Text, QStringLiteral("off")),
-            variable(QStringLiteral("vazia"), AutomationVariableKind::Text, {}),
+            variable(QStringLiteral("empty"), AutomationVariableKind::Text, {}),
             variable(QStringLiteral("lc.lastRunStatus"), AutomationVariableKind::Text,
                      QStringLiteral("bogus"))};
         sequence.conditions = {
@@ -681,7 +681,7 @@ class AutomationEngineTest final : public QObject {
                       AutomationConditionOp::Equals, QStringLiteral("2")),
             condition(QStringLiteral("c-set"), QStringLiteral("modo"),
                       AutomationConditionOp::IsSet),
-            condition(QStringLiteral("c-unset"), QStringLiteral("vazia"),
+            condition(QStringLiteral("c-unset"), QStringLiteral("empty"),
                       AutomationConditionOp::IsUnset),
             condition(QStringLiteral("c-false"), QStringLiteral("lc.lastRunStatus"),
                       AutomationConditionOp::Equals, QStringLiteral("Failed"))};
@@ -729,7 +729,7 @@ class AutomationEngineTest final : public QObject {
         sequence.actions = {action(QStringLiteral("launch"), QStringLiteral("app-c3"))};
         sequence.conditions.append(condition(QStringLiteral("c3"), QStringLiteral("modo"),
                                              AutomationConditionOp::Equals,
-                                             QStringLiteral("${inexistente}")));
+                                             QStringLiteral("${nonexistent}")));
         sequence.actions.first().conditions = {QStringLiteral("c3")};
         (void)fixture.engine.run(sequence);
         QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 2, 3000);
@@ -880,12 +880,12 @@ class AutomationEngineTest final : public QObject {
         QSqlQuery insert(database.database());
         QVERIFY(insert.exec(QStringLiteral(
             "INSERT INTO automation_history (id, started_at, finished_at, status, log) VALUES "
-            "('legado', '2024-01-01T00:00:00.000Z', '2024-01-01T00:00:01.000Z', 'Completed', "
+            "('legacy', '2024-01-01T00:00:00.000Z', '2024-01-01T00:00:01.000Z', 'Completed', "
             "'[]')")));
 
         FakeLauncher launcher;
         AutomationEngine engine(nullptr, &launcher, &history);
-        QVERIFY(engine.repeat(QStringLiteral("legado")).isEmpty());
+        QVERIFY(engine.repeat(QStringLiteral("legacy")).isEmpty());
         QVERIFY2(engine.saveError().contains(QStringLiteral("source")),
                  qPrintable(engine.saveError()));
         QVERIFY(
@@ -903,7 +903,7 @@ class AutomationEngineTest final : public QObject {
         WorkspaceRepository repository(&database);
         QVERIFY2(repository.initialize(&error), qPrintable(error));
         const auto workspace =
-            repository.create(QStringLiteral("Identificadores"), QString(), &error);
+            repository.create(QStringLiteral("Identifiers"), QString(), &error);
         QVERIFY2(workspace.has_value(), qPrintable(error));
 
         FakeLauncher launcher;
@@ -946,7 +946,7 @@ class AutomationEngineTest final : public QObject {
         QTimer::singleShot(10, &engine, [&engine, cancelledId] { engine.cancel(cancelledId); });
         QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 5, 3000);
         QVERIFY(engine.repeat(cancelledId).isEmpty());
-        QVERIFY(engine.repeat(QStringLiteral("desconhecido")).isEmpty());
+        QVERIFY(engine.repeat(QStringLiteral("unknown")).isEmpty());
     }
 
     void guardedRunsEnforceReentrancyAndCooldown() {
@@ -971,11 +971,11 @@ class AutomationEngineTest final : public QObject {
 
         QVERIFY(fixture.engine.repeat(first).isEmpty()); // cooldown de 5 s
         const QString draftFirst = fixture.engine.runDraft(
-            QStringLiteral("ws-1"), QStringLiteral("Rascunho"), QStringLiteral("manual"),
+            QStringLiteral("ws-1"), QStringLiteral("Draft"), QStringLiteral("manual"),
             encode(action(QStringLiteral("delay"), {}, 150)), false,
             QStringLiteral("draft-estavel"));
         const QString draftSecond = fixture.engine.runDraft(
-            QStringLiteral("ws-1"), QStringLiteral("Rascunho"), QStringLiteral("manual"),
+            QStringLiteral("ws-1"), QStringLiteral("Draft"), QStringLiteral("manual"),
             encode(action(QStringLiteral("delay"), {}, 150)), false,
             QStringLiteral("draft-estavel"));
         QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 4, 3000);
@@ -1076,7 +1076,7 @@ class AutomationEngineTest final : public QObject {
         QVERIFY(finished.at(4).at(0).value<AutomationRun>().log.join(u' ').contains(
             QStringLiteral("consent")));
 
-        // Revogar e voltar a consentir explicitamente permite repetir de novo.
+        // Revoking and explicitly consenting again allows repeating again.
         stored = repository.automations(workspace->id, &error);
         Automation regranted = stored.constFirst();
         for (const Automation& candidate : stored) {
@@ -1122,7 +1122,7 @@ class AutomationEngineTest final : public QObject {
         const quint64 revision = first.consentRevision;
 
         QVERIFY(!engine
-                     .saveAutomation(workspace->id, id, QStringLiteral("Renomeada"),
+                     .saveAutomation(workspace->id, id, QStringLiteral("Renamed"),
                                      QStringLiteral("manual"), encode(encoded))
                      .isEmpty());
         stored = repository.automations(workspace->id, &error);
@@ -1133,7 +1133,7 @@ class AutomationEngineTest final : public QObject {
         AutomationAction changed = encoded;
         changed.requiredPermissions = {QStringLiteral("openUrl")};
         QVERIFY(!engine
-                     .saveAutomation(workspace->id, id, QStringLiteral("Renomeada"),
+                     .saveAutomation(workspace->id, id, QStringLiteral("Renamed"),
                                      QStringLiteral("manual"), encode(changed))
                      .isEmpty());
         stored = repository.automations(workspace->id, &error);
@@ -1185,7 +1185,7 @@ class AutomationEngineTest final : public QObject {
         QVERIFY(thirdRun->log.join(u' ').contains(QStringLiteral("cooldown")));
 
         const QString savedId = engine.saveAutomation(
-            workspace->id, {}, QStringLiteral("Guardada"), QStringLiteral("manual"),
+            workspace->id, {}, QStringLiteral("Saved"), QStringLiteral("manual"),
             encode(action(QStringLiteral("delay"), {}, 50)));
         QVERIFY2(!savedId.isEmpty(), qPrintable(engine.saveError()));
         const QString savedFirst = engine.runSaved(workspace->id, savedId, false);
@@ -1280,7 +1280,7 @@ class AutomationEngineTest final : public QObject {
             encode(action(QStringLiteral("launch"), QStringLiteral("app-v")));
         QVariantMap valid = draftMap(QStringLiteral("Valid"), QStringLiteral("manual"));
         valid.insert(QStringLiteral("variables"),
-                     QVariantList{QVariantMap{{QStringLiteral("name"), QStringLiteral("alvo")},
+                     QVariantList{QVariantMap{{QStringLiteral("name"), QStringLiteral("target")},
                                               {QStringLiteral("kind"), QStringLiteral("Text")},
                                               {QStringLiteral("value"), QStringLiteral("abc")}}});
         QVERIFY2(engine.validateAutomationDraft(valid, actions), qPrintable(engine.saveError()));
@@ -1295,12 +1295,12 @@ class AutomationEngineTest final : public QObject {
         };
         QVERIFY(
             rejected(QStringLiteral("variables"),
-                     QVariantList{QVariantMap{{QStringLiteral("name"), QStringLiteral("1alvo")},
+                     QVariantList{QVariantMap{{QStringLiteral("name"), QStringLiteral("1target")},
                                               {QStringLiteral("kind"), QStringLiteral("Text")},
                                               {QStringLiteral("value"), QStringLiteral("abc")}}}));
         QVERIFY(
             rejected(QStringLiteral("variables"),
-                     QVariantList{QVariantMap{{QStringLiteral("name"), QStringLiteral("alvo")},
+                     QVariantList{QVariantMap{{QStringLiteral("name"), QStringLiteral("target")},
                                               {QStringLiteral("kind"), QStringLiteral("Text")},
                                               {QStringLiteral("value"), QStringLiteral("a;b")}}}));
         QVERIFY(rejected(
@@ -1310,24 +1310,24 @@ class AutomationEngineTest final : public QObject {
                                      {QStringLiteral("value"), QStringLiteral("not-a-number")}}}));
         QVERIFY(
             rejected(QStringLiteral("variables"),
-                     QVariantList{QVariantMap{{QStringLiteral("name"), QStringLiteral("pasta")},
+                     QVariantList{QVariantMap{{QStringLiteral("name"), QStringLiteral("folder")},
                                               {QStringLiteral("kind"), QStringLiteral("Path")},
                                               {QStringLiteral("value"), QStringLiteral("/etc")}}}));
         QVERIFY(rejected(
             QStringLiteral("conditions"),
             QVariantList{QVariantMap{{QStringLiteral("id"), QStringLiteral("c-1")},
-                                     {QStringLiteral("variableName"), QStringLiteral("alvo")},
+                                     {QStringLiteral("variableName"), QStringLiteral("target")},
                                      {QStringLiteral("op"), QStringLiteral("Regex")},
                                      {QStringLiteral("value"), QString()}}}));
         QVERIFY(rejected(QStringLiteral("conditions"),
                          QVariantList{QVariantMap{
                              {QStringLiteral("id"), QStringLiteral("c-1")},
-                             {QStringLiteral("variableName"), QStringLiteral("desconhecida")},
+                             {QStringLiteral("variableName"), QStringLiteral("unknown")},
                              {QStringLiteral("op"), QStringLiteral("Equals")},
                              {QStringLiteral("value"), QString()}}}));
         QVERIFY(
             rejected(QStringLiteral("grantedPermissions"), QStringList{QStringLiteral("root")}));
-        QVERIFY(rejected(QStringLiteral("triggerPath"), QStringLiteral("/etc/alvo.txt")));
+        QVERIFY(rejected(QStringLiteral("triggerPath"), QStringLiteral("/etc/target.txt")));
         QVERIFY(!engine.validateAutomationDraft(
             draftMap(QStringLiteral("Temporizado"), QStringLiteral("timer"), 1000), actions));
         QVERIFY(!engine.saveError().isEmpty());
@@ -1345,14 +1345,14 @@ class AutomationEngineTest final : public QObject {
         QVariantMap draft =
             draftMap(QStringLiteral("Condition with variable"), QStringLiteral("manual"));
         draft.insert(QStringLiteral("variables"),
-                     QVariantList{QVariantMap{{QStringLiteral("name"), QStringLiteral("alvo")},
+                     QVariantList{QVariantMap{{QStringLiteral("name"), QStringLiteral("target")},
                                               {QStringLiteral("kind"), QStringLiteral("Text")},
                                               {QStringLiteral("value"), QStringLiteral("abc")}}});
         const QVariantMap conditionValue =
             QVariantMap{{QStringLiteral("id"), QStringLiteral("c-ph")},
-                        {QStringLiteral("variableName"), QStringLiteral("alvo")},
+                        {QStringLiteral("variableName"), QStringLiteral("target")},
                         {QStringLiteral("op"), QStringLiteral("Equals")},
-                        {QStringLiteral("value"), QStringLiteral("${alvo}")}};
+                        {QStringLiteral("value"), QStringLiteral("${target}")}};
         draft.insert(QStringLiteral("conditions"), QVariantList{conditionValue});
         AutomationAction encoded = action(QStringLiteral("launch"), QStringLiteral("app-ph"));
         encoded.conditions = {QStringLiteral("c-ph")};
@@ -1398,9 +1398,9 @@ class AutomationEngineTest final : public QObject {
             draftMap(QStringLiteral("Temporizada"), QStringLiteral("timer"), 120000, true);
         draft.insert(QStringLiteral("workspaceId"), second->id);
         draft.insert(QStringLiteral("triggerPath"),
-                     QString(QDir::homePath() + QStringLiteral("/lc-draft-entrada.txt")));
+                     QString(QDir::homePath() + QStringLiteral("/lc-draft-input.txt")));
         draft.insert(QStringLiteral("variables"),
-                     QVariantList{QVariantMap{{QStringLiteral("name"), QStringLiteral("pasta")},
+                     QVariantList{QVariantMap{{QStringLiteral("name"), QStringLiteral("folder")},
                                               {QStringLiteral("kind"), QStringLiteral("Path")},
                                               {QStringLiteral("value"), QDir::homePath()}}});
         draft.insert(QStringLiteral("conditions"),
@@ -1423,7 +1423,7 @@ class AutomationEngineTest final : public QObject {
         QCOMPARE(stored.size(), 1);
         const Automation& saved = stored.constFirst();
         QCOMPARE(saved.triggerPath,
-                 QString(QDir::homePath() + QStringLiteral("/lc-draft-entrada.txt")));
+                 QString(QDir::homePath() + QStringLiteral("/lc-draft-input.txt")));
         QCOMPARE(saved.triggerIntervalMs, 120000);
         QVERIFY(saved.consentGiven);
         QCOMPARE(saved.consentRevisionAtGrant, static_cast<qint64>(saved.consentRevision));
@@ -1464,7 +1464,7 @@ class AutomationEngineTest final : public QObject {
                                           Q_ARG(QString, QStringLiteral("timer"))));
         QVERIFY(needsConsent);
 
-        QVariantMap draft = draftMap(QStringLiteral("Rascunho"), QStringLiteral("manual"));
+        QVariantMap draft = draftMap(QStringLiteral("Draft"), QStringLiteral("manual"));
         const QStringList actions =
             encode(action(QStringLiteral("launch"), QStringLiteral("app-qml")));
         bool accepted = false;
@@ -1477,7 +1477,7 @@ class AutomationEngineTest final : public QObject {
         QString runId;
         QVERIFY(QMetaObject::invokeMethod(
             &fixture.engine, "runDraft", Q_RETURN_ARG(QString, runId),
-            Q_ARG(QString, QStringLiteral("ws-qml")), Q_ARG(QString, QStringLiteral("Rascunho")),
+            Q_ARG(QString, QStringLiteral("ws-qml")), Q_ARG(QString, QStringLiteral("Draft")),
             Q_ARG(QString, QStringLiteral("manual")), Q_ARG(QStringList, actions),
             Q_ARG(bool, false), Q_ARG(QString, stableId)));
         QVERIFY(!runId.isEmpty());
@@ -1508,7 +1508,7 @@ class AutomationEngineTest final : public QObject {
         QVERIFY(!repeatedId.isEmpty());
         QVERIFY(QMetaObject::invokeMethod(&fixture.engine, "repeat",
                                           Q_RETURN_ARG(QString, repeatedId),
-                                          Q_ARG(QString, QStringLiteral("inexistente"))));
+                                          Q_ARG(QString, QStringLiteral("nonexistent"))));
         QVERIFY(repeatedId.isEmpty());
         QVERIFY(!fixture.engine.saveError().isEmpty());
     }
@@ -1551,7 +1551,7 @@ class AutomationEngineTest final : public QObject {
         QCOMPARE(stored.constFirst().consentRevisionAtGrant,
                  static_cast<qint64>(stored.constFirst().consentRevision));
         QVERIFY(engine.consentValid(workspace->id, id));
-        QVERIFY(!engine.consentValid(workspace->id, QStringLiteral("desconhecida")));
+        QVERIFY(!engine.consentValid(workspace->id, QStringLiteral("unknown")));
     }
 
     void conditionIdsAreValidatedAndRoundTrip() {
@@ -1570,15 +1570,15 @@ class AutomationEngineTest final : public QObject {
         draft.insert(
             QStringLiteral("conditions"),
             QVariantList{QVariantMap{{QStringLiteral("id"), QStringLiteral("c-1")},
-                                     {QStringLiteral("variableName"), QStringLiteral("alvo")},
+                                     {QStringLiteral("variableName"), QStringLiteral("target")},
                                      {QStringLiteral("op"), QStringLiteral("IsSet")},
                                      {QStringLiteral("value"), QString()}},
                          QVariantMap{{QStringLiteral("id"), QStringLiteral("c-2")},
-                                     {QStringLiteral("variableName"), QStringLiteral("alvo")},
+                                     {QStringLiteral("variableName"), QStringLiteral("target")},
                                      {QStringLiteral("op"), QStringLiteral("IsUnset")},
                                      {QStringLiteral("value"), QString()}}});
         draft.insert(QStringLiteral("variables"),
-                     QVariantList{QVariantMap{{QStringLiteral("name"), QStringLiteral("alvo")},
+                     QVariantList{QVariantMap{{QStringLiteral("name"), QStringLiteral("target")},
                                               {QStringLiteral("kind"), QStringLiteral("Text")},
                                               {QStringLiteral("value"), QStringLiteral("abc")}}});
         AutomationAction encoded = action(QStringLiteral("launch"), QStringLiteral("app-cond"));
@@ -1599,7 +1599,7 @@ class AutomationEngineTest final : public QObject {
                      .join(u','),
                  (QStringLiteral("c-1,c-2")));
 
-        // round-trip: o editor volta a enviar exactamente o que leu.
+        // round-trip: the editor sends back exactly what it read.
         QVERIFY(!engine.saveAutomationDraft(workspace->id, id, draft, actions).isEmpty());
         QCOMPARE(
             repository.automations(workspace->id, &error).constFirst().actions.first().conditions,
@@ -1633,7 +1633,7 @@ class AutomationEngineTest final : public QObject {
         QSignalSpy finished(&engine, &AutomationEngine::runFinished);
 
         const QString draftId = engine.runDraft(
-            workspace->id, QStringLiteral("Rascunho"), QStringLiteral("manual"),
+            workspace->id, QStringLiteral("Draft"), QStringLiteral("manual"),
             encode(action(QStringLiteral("launch"), QStringLiteral("app-draft-run"))), false,
             QStringLiteral("draft-production"));
         QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 3000);

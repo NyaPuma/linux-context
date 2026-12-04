@@ -108,7 +108,7 @@ class FakeI3Server final : public QObject {
             return;
         }
         QByteArray payload = m_responses.value(
-            type, QByteArrayLiteral("{\"success\":false,\"error\":\"resposta ausente\"}"));
+            type, QByteArrayLiteral("{\"success\":false,\"error\":\"missing response\"}"));
         if (m_responseSequences.contains(type)) {
             QList<QByteArray>& seq = m_responseSequences[type];
             if (!seq.isEmpty()) {
@@ -670,16 +670,16 @@ void SwayBackendTest::captureAndRestoreAreUnsupported() {
     QCOMPARE(captured.status, CapabilityStatus::Unsupported);
     QCOMPARE(captured.windows.size(), 2);
     QVERIFY2(captured.message.contains(QStringLiteral("unverified"), Qt::CaseInsensitive) ||
-                 captured.message.contains(QStringLiteral("sem POC real"), Qt::CaseInsensitive) ||
-                 captured.message.contains(QStringLiteral("sem prova de conceito real"),
+                 captured.message.contains(QStringLiteral("no real POC"), Qt::CaseInsensitive) ||
+                 captured.message.contains(QStringLiteral("no real proof of concept"),
                                            Qt::CaseInsensitive),
              qPrintable(captured.message));
 
     const BackendResult restored = restore(backend, {});
     QCOMPARE(restored.status, CapabilityStatus::Unsupported);
     QVERIFY2(restored.message.contains(QStringLiteral("unverified"), Qt::CaseInsensitive) ||
-                 restored.message.contains(QStringLiteral("sem POC real"), Qt::CaseInsensitive) ||
-                 restored.message.contains(QStringLiteral("sem prova de conceito real"),
+                 restored.message.contains(QStringLiteral("no real POC"), Qt::CaseInsensitive) ||
+                 restored.message.contains(QStringLiteral("no real proof of concept"),
                                            Qt::CaseInsensitive),
              qPrintable(restored.message));
     QCOMPARE(m_server.requestCount(kGetTree), 2);
@@ -693,8 +693,8 @@ void SwayBackendTest::capturePocDisabledReturnsUnverifiedUnsupported() {
     const BackendResult captured = capture(backend);
     QCOMPARE(captured.status, CapabilityStatus::Unsupported);
     QVERIFY(captured.message.contains(QStringLiteral("unverified"), Qt::CaseInsensitive) ||
-            captured.message.contains(QStringLiteral("sem POC real"), Qt::CaseInsensitive) ||
-            captured.message.contains(QStringLiteral("sem prova de conceito real"),
+            captured.message.contains(QStringLiteral("no real POC"), Qt::CaseInsensitive) ||
+            captured.message.contains(QStringLiteral("no real proof of concept"),
                                       Qt::CaseInsensitive));
 
     WindowLayout layout;
@@ -709,8 +709,8 @@ void SwayBackendTest::capturePocDisabledReturnsUnverifiedUnsupported() {
     const BackendResult restored = restore(backend, layout);
     QCOMPARE(restored.status, CapabilityStatus::Unsupported);
     QVERIFY(restored.message.contains(QStringLiteral("unverified"), Qt::CaseInsensitive) ||
-            restored.message.contains(QStringLiteral("sem POC real"), Qt::CaseInsensitive) ||
-            restored.message.contains(QStringLiteral("sem prova de conceito real"),
+            restored.message.contains(QStringLiteral("no real POC"), Qt::CaseInsensitive) ||
+            restored.message.contains(QStringLiteral("no real proof of concept"),
                                       Qt::CaseInsensitive));
     QCOMPARE(m_server.requestCount(kRunCommand), 0);
 }
@@ -769,7 +769,7 @@ void SwayBackendTest::restorePreflightRejectsWithoutSendingCommands() {
         QCOMPARE(m_server.requestCount(kRunCommand), before);
     };
 
-    // windowId vazio (guard de preflight)
+    // empty windowId (preflight guard)
     {
         WindowLayout layout;
         WindowRule rule;
@@ -782,7 +782,7 @@ void SwayBackendTest::restorePreflightRejectsWithoutSendingCommands() {
         runPreflightFailure(layout);
     }
 
-    // Target sem janela resolvida
+    // Target without a resolved window
     {
         WindowLayout layout;
         WindowRule rule;
@@ -898,9 +898,9 @@ void SwayBackendTest::restoreStopsOnPartialFailure() {
 
     const BackendResult restored = restore(backend, layout);
     QCOMPARE(restored.status, CapabilityStatus::Failed);
-    QVERIFY2(restored.message.contains(QStringLiteral("parcial"), Qt::CaseInsensitive),
+    QVERIFY2(restored.message.contains(QStringLiteral("partially"), Qt::CaseInsensitive),
              qPrintable(restored.message));
-    QVERIFY2(restored.message.contains(QStringLiteral("sem rollback"), Qt::CaseInsensitive),
+    QVERIFY2(restored.message.contains(QStringLiteral("without rollback"), Qt::CaseInsensitive),
              qPrintable(restored.message));
     // 2 commands for first rule + 1st of second fails => 3 total, 4th never sent
     QVERIFY(m_server.requestCount(kRunCommand) < 4);

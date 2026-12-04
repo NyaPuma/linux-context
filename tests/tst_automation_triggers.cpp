@@ -28,7 +28,7 @@ class FakeLauncher final : public ApplicationLauncher {
   public:
     void launch(const LaunchEntry& entry, std::function<void(LaunchResult)> callback) override {
         targets.append(entry.desktopId);
-        callback({LaunchStatus::Launched, QStringLiteral("iniciado")});
+        callback({LaunchStatus::Launched, QStringLiteral("started")});
     }
 
     void cancel() override {}
@@ -64,7 +64,7 @@ struct Fixture final {
         if (!valid) {
             return;
         }
-        const auto workspace = repository.create(QStringLiteral("Principal"), QString(), &error);
+        const auto workspace = repository.create(QStringLiteral("Main"), QString(), &error);
         if (workspace.has_value()) {
             workspaceId = workspace->id;
         }
@@ -196,7 +196,7 @@ class AutomationTriggersTest final : public QObject {
         QVERIFY2(fixture.valid, qPrintable(fixture.error));
         fixture.engine.setCooldownMs(0);
         const auto other =
-            fixture.repository.create(QStringLiteral("Outro"), QString(), &fixture.error);
+            fixture.repository.create(QStringLiteral("Other"), QString(), &fixture.error);
         QVERIFY2(other.has_value(), qPrintable(fixture.error));
 
         Automation first =
@@ -214,7 +214,7 @@ class AutomationTriggersTest final : public QObject {
         fixture.dispatcher.registerTriggers();
         QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 2, 3000);
 
-        // O editor chama registerTriggers(false) depois de gravar: observadores novos, sem disparo.
+        // The editor calls registerTriggers(false) after saving: new watchers, no trigger.
         fixture.dispatcher.registerTriggers(false);
         QTest::qWait(200);
         QCOMPARE(finished.count(), 2);
@@ -236,7 +236,7 @@ class AutomationTriggersTest final : public QObject {
         Automation automation =
             makeAutomation(QStringLiteral("file-once"), fixture.workspaceId,
                            QStringLiteral("fileAppeared"), QStringLiteral("app-file"));
-        automation.triggerPath = watched.path() + QStringLiteral("/novo.txt");
+        automation.triggerPath = watched.path() + QStringLiteral("/new.txt");
         QVERIFY2(fixture.repository.saveAutomation(automation, &fixture.error),
                  qPrintable(fixture.error));
 
@@ -268,9 +268,9 @@ class AutomationTriggersTest final : public QObject {
         Automation automation =
             makeAutomation(QStringLiteral("file-missing"), fixture.workspaceId,
                            QStringLiteral("fileAppeared"), QStringLiteral("app-missing"));
-        automation.triggerPath = QDir::homePath() + QStringLiteral("/lc-inexistente-") +
+        automation.triggerPath = QDir::homePath() + QStringLiteral("/lc-missing-") +
                                  QUuid::createUuid().toString(QUuid::WithoutBraces) +
-                                 QStringLiteral("/entrada.txt");
+                                 QStringLiteral("/input.txt");
         QVERIFY2(!QDir(QFileInfo(automation.triggerPath).absolutePath()).exists(),
                  "Test folder already exists.");
         QVERIFY2(fixture.repository.saveAutomation(automation, &fixture.error),
@@ -294,7 +294,7 @@ class AutomationTriggersTest final : public QObject {
         Automation file =
             makeAutomation(QStringLiteral("file-revoked"), fixture.workspaceId,
                            QStringLiteral("fileAppeared"), QStringLiteral("app-revoked"));
-        file.triggerPath = watched.path() + QStringLiteral("/entrada.txt");
+        file.triggerPath = watched.path() + QStringLiteral("/input.txt");
         QVERIFY2(fixture.repository.saveAutomation(file, &fixture.error),
                  qPrintable(fixture.error));
         Automation timerAutomation =
@@ -335,7 +335,7 @@ class AutomationTriggersTest final : public QObject {
                  qPrintable(fixture.error));
 
         // Measures synchronous work done on the UI thread without exposing allowedNow() (private):
-        // consentValid() e a leitura automations() ao SQLite que o dispatcher executa.
+        // consentValid() and the automations() SQLite read that the dispatcher performs.
         constexpr int iterations = 50;
         QElapsedTimer timer;
         timer.start();
@@ -411,11 +411,11 @@ class AutomationTriggersTest final : public QObject {
             makeAutomation(QStringLiteral("file-substituted"), fixture.workspaceId,
                            QStringLiteral("fileAppeared"), QStringLiteral("app-substituted"));
         AutomationVariable folder;
-        folder.name = QStringLiteral("pasta");
+        folder.name = QStringLiteral("folder");
         folder.kind = AutomationVariableKind::Path;
         folder.value = watched.path();
         valid.variables = {folder};
-        valid.triggerPath = QStringLiteral("${pasta}/entrada.txt");
+        valid.triggerPath = QStringLiteral("${folder}/input.txt");
         QVERIFY2(fixture.repository.saveAutomation(valid, &fixture.error),
                  qPrintable(fixture.error));
 
@@ -427,14 +427,14 @@ class AutomationTriggersTest final : public QObject {
         foreign.kind = AutomationVariableKind::Text;
         foreign.value = QStringLiteral("/tmp");
         outside.variables = {foreign};
-        outside.triggerPath = QStringLiteral("${fora}/entrada.txt");
+        outside.triggerPath = QStringLiteral("${outside}/input.txt");
         QVERIFY2(fixture.repository.saveAutomation(outside, &fixture.error),
                  qPrintable(fixture.error));
 
         Automation undefined =
             makeAutomation(QStringLiteral("file-undefined"), fixture.workspaceId,
                            QStringLiteral("fileAppeared"), QStringLiteral("app-undefined"));
-        undefined.triggerPath = QStringLiteral("${desconhecida}/entrada.txt");
+        undefined.triggerPath = QStringLiteral("${unknown}/input.txt");
         QVERIFY2(fixture.repository.saveAutomation(undefined, &fixture.error),
                  qPrintable(fixture.error));
 
@@ -446,11 +446,11 @@ class AutomationTriggersTest final : public QObject {
                  QStringLiteral("trigger path invalid"));
         QCOMPARE(fixture.dispatcher.findChildren<QFileSystemWatcher*>().size(), 1);
 
-        touch(watched.path() + QStringLiteral("/entrada.txt"));
-        touch(QStringLiteral("/tmp/entrada.txt"));
+        touch(watched.path() + QStringLiteral("/input.txt"));
+        touch(QStringLiteral("/tmp/input.txt"));
         QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 3000);
         QCOMPARE(fixture.launcher.targets, (QStringList{QStringLiteral("app-substituted")}));
-        QFile::remove(QStringLiteral("/tmp/entrada.txt"));
+        QFile::remove(QStringLiteral("/tmp/input.txt"));
     }
 
     void fileTriggerRejectsParentSymlinkSwap() {
@@ -464,7 +464,7 @@ class AutomationTriggersTest final : public QObject {
         Automation automation =
             makeAutomation(QStringLiteral("file-swap"), fixture.workspaceId,
                            QStringLiteral("fileAppeared"), QStringLiteral("app-file-swap"));
-        automation.triggerPath = watched.path() + QStringLiteral("/entrada.txt");
+        automation.triggerPath = watched.path() + QStringLiteral("/input.txt");
         QVERIFY2(fixture.repository.saveAutomation(automation, &fixture.error),
                  qPrintable(fixture.error));
 
@@ -473,7 +473,7 @@ class AutomationTriggersTest final : public QObject {
         QCOMPARE(statusFor(fixture.dispatcher, automation.id), QStringLiteral("active"));
 
         // The watched folder becomes a symlink outside allowed roots.
-        const QString moved = watched.path() + QStringLiteral("-antiga");
+        const QString moved = watched.path() + QStringLiteral("-old");
         QVERIFY2(QDir().rename(watched.path(), moved), "Could not move the watched folder.");
         QVERIFY2(QFile::link(outside.path(), watched.path()), "Could not create the symlink.");
         touch(automation.triggerPath);
@@ -484,7 +484,7 @@ class AutomationTriggersTest final : public QObject {
             watcher = candidate;
         }
         QVERIFY(watcher != nullptr);
-        // O inotify vigiava o inode antigo: reproduz o evento na nova pasta manualmente.
+        // O inotify vigiava o inode antigo: reproduz o evento na nova folder manualmente.
         QVERIFY(
             QMetaObject::invokeMethod(watcher, "directoryChanged", Q_ARG(QString, watched.path())));
         QTest::qWait(200);
@@ -492,7 +492,7 @@ class AutomationTriggersTest final : public QObject {
         const int runs = finished.count();
         const QString status = statusFor(fixture.dispatcher, automation.id);
 
-        // Restaura a pasta real antes de o QTemporaryDir apagar o alvo do symlink.
+        // Restaura a folder real antes de o QTemporaryDir apagar o alvo do symlink.
         QFile::remove(automation.triggerPath);
         QFile::remove(watched.path());
         QDir().rename(moved, watched.path());
@@ -571,7 +571,7 @@ class AutomationTriggersTest final : public QObject {
         Automation file =
             makeAutomation(QStringLiteral("file-stop"), fixture.workspaceId,
                            QStringLiteral("fileAppeared"), QStringLiteral("app-stop"));
-        file.triggerPath = watched.path() + QStringLiteral("/entrada.txt");
+        file.triggerPath = watched.path() + QStringLiteral("/input.txt");
         QVERIFY2(fixture.repository.saveAutomation(file, &fixture.error),
                  qPrintable(fixture.error));
         Automation timerAutomation =
@@ -604,7 +604,7 @@ class AutomationTriggersTest final : public QObject {
         Automation first =
             makeAutomation(QStringLiteral("file-shared-a"), fixture.workspaceId,
                            QStringLiteral("fileAppeared"), QStringLiteral("app-shared-a"));
-        first.triggerPath = watched.path() + QStringLiteral("/entrada.txt");
+        first.triggerPath = watched.path() + QStringLiteral("/input.txt");
         Automation second = first;
         second.id = QStringLiteral("file-shared-b");
         second.actions.first().target = QStringLiteral("app-shared-b");
@@ -631,13 +631,13 @@ class AutomationTriggersTest final : public QObject {
         QVERIFY(outside.isValid());
         QTemporaryDir linkDirectory(QDir::homePath() + QStringLiteral("/lc-link-XXXXXX"));
         QVERIFY(linkDirectory.isValid());
-        const QString linkPath = linkDirectory.path() + QStringLiteral("/atalho");
+        const QString linkPath = linkDirectory.path() + QStringLiteral("/shortcut");
         QVERIFY2(QFile::link(outside.path(), linkPath), qPrintable(linkDirectory.errorString()));
 
         Automation automation =
             makeAutomation(QStringLiteral("file-symlink"), fixture.workspaceId,
                            QStringLiteral("fileAppeared"), QStringLiteral("app-symlink"));
-        automation.triggerPath = linkPath + QStringLiteral("/entrada.txt");
+        automation.triggerPath = linkPath + QStringLiteral("/input.txt");
         QVERIFY2(fixture.repository.saveAutomation(automation, &fixture.error),
                  qPrintable(fixture.error));
 

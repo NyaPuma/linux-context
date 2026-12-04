@@ -468,7 +468,7 @@ void HyprlandBackend::finishResponse() {
     if (m_buffer.startsWith("error:")) {
         const QByteArray detail = m_buffer.mid(6).trimmed();
         failAll(QStringLiteral("Hyprland IPC: %1")
-                    .arg(QString::fromUtf8(detail.isEmpty() ? QByteArrayLiteral("erro") : detail)));
+                    .arg(QString::fromUtf8(detail.isEmpty() ? QByteArrayLiteral("error") : detail)));
         return;
     }
     complete();
@@ -520,7 +520,7 @@ void HyprlandBackend::pump() {
         return;
     }
     if (m_socketPath.isEmpty()) {
-        failAll(QStringLiteral("Hyprland IPC: socket invalid ou ausente"));
+        failAll(QStringLiteral("Hyprland IPC: socket is invalid or missing"));
         return;
     }
     if (m_socket == nullptr || m_socket->state() != QLocalSocket::ConnectedState) {
@@ -830,7 +830,7 @@ void HyprlandBackend::restoreValidated(const WindowLayout& layout,
                 if (!workspacesOk) {
                     callback({CapabilityStatus::Failed,
                               QStringLiteral("Hyprland IPC: restore preflight "
-                                             "falhou ao ler workspaces"),
+                                             "failed to read workspaces"),
                               {}});
                     return;
                 }
@@ -1013,7 +1013,7 @@ void HyprlandBackend::restoreValidated(const WindowLayout& layout,
                             callback({CapabilityStatus::Failed,
                                       QStringLiteral("Hyprland IPC: restore POC partial failure, "
                                                      "no rollback: %1 of %2 commands completed; "
-                                                     "falhou %3 (%4): %5")
+                                                     "command %3 (%4) failed: %5")
                                           .arg(*completed)
                                           .arg(commandsPtr->size())
                                           .arg(index + 1)

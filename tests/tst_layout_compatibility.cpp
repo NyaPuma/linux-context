@@ -302,14 +302,14 @@ void LayoutCompatibilityTest::incompatibleProfileNeverSucceeds() {
 
 void LayoutCompatibilityTest::ruleWithMissingMonitorIsExplicit() {
     LayoutProfile profile = laptopProfile();
-    profile.rules.first().selector.outputSerial = QStringLiteral("serial-ausente");
+    profile.rules.first().selector.outputSerial = QStringLiteral("serial-missing");
     profile.rules.first().selector.outputName = QStringLiteral("HDMI-9");
 
     const LayoutCompatibilityResult result =
         LayoutCompatibility::check(profile, {laptopDisplay()}, 2);
     QVERIFY(!result.compatible);
     QVERIFY(result.hasReason(CompatibilityReason::MissingRuleOutput));
-    QVERIFY2(result.issues.first().message.contains(QStringLiteral("serial-ausente")),
+    QVERIFY2(result.issues.first().message.contains(QStringLiteral("serial-missing")),
              qPrintable(result.issues.first().message));
 }
 

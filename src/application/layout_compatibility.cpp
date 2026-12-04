@@ -312,7 +312,7 @@ LayoutCompatibilityResult check(const LayoutProfile& profile, const QList<Displa
 
         if (rule.desktop < -1 || rule.desktop >= desktopCount) {
             addIssue(result, CompatibilityReason::DesktopOutOfRange,
-                     QStringLiteral("desktop %1 fora do intervalo (0..%2)")
+                     QStringLiteral("desktop %1 is out of range (0..%2)")
                          .arg(rule.desktop)
                          .arg(qMax(0, desktopCount - 1)));
         }
