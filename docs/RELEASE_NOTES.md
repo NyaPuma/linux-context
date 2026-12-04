@@ -1,123 +1,47 @@
-# Notas de versão — Linux Context 0.1.0
+# Release notes — Linux Context 0.1.0
 
-- Data: 2026-11-30 (actualizado com a release candidate, a Fase 10 e a Fase 11; sem alteração de versão)
-- Estado: **pré-visualização técnica**, não versão final. Número de versão mantido por
-  decisão explícita; não há artefactos publicados, assinados ou pacotes nativos.
-- Ambiente de validação: CachyOS/Arch, Qt 6.12.1, KDE Frameworks 6.32.0, Plasma Wayland,
-  KWin 6.8.3, GCC 16.2.1, CMake 4.5.1, Ninja 1.13.2.
+- Date: 2026-11-30 (updated with the release candidate, Phase 10, and Phase 11; no version change)
+- Status: **technical preview**, not a final release. Version number kept by explicit decision; no published, signed, or native-package artifacts.
+- Validation environment: CachyOS/Arch, Qt 6.12.1, KDE Frameworks 6.32.0, Plasma Wayland, KWin 6.8.3, GCC 16.2.1, CMake 4.5.1, Ninja 1.13.2.
 
-## O que esta versão inclui
+## What this version includes
 
-Gestão local de contextos (criar, editar, duplicar, ordenar, pesquisar, favoritar,
-arquivar, remover com confirmação); entradas de lançamento para aplicações `.desktop`,
-ficheiros e URLs com pré-visualização; importação/exportação JSON versionada
-(`org.linuxcontext.workspace`, esquema 4, aceita 1–4); editor visual de disposições com
-perfis por saída e regras de correspondência; captura/restauro de janelas em Plasma
-Wayland via script `org.linuxcontext.kwin.v3`; personalização (tema, densidade, vista,
-confirmação, atalho local); atalhos globais por contexto com `KF6::GlobalAccel`;
-automatizações com variáveis, condições, gatilhos com consentimento, permissões e
-histórico; API de plugins declarativa e CLI `plugin_tool`; instância única, limites D-Bus
-e permissões `0600` em SQLite/KConfig (best-effort: se `QFile::setPermissions` falhar, regista
-o aviso `Falha ao aplicar 0600: <caminho>` e continua). A Fase 9 acrescentou pasta de dados
-`0700` com symlink rejeitado e falha explícita (ADR-0012 A2).
+Local context management (create, edit, duplicate, reorder, search, favorite, archive, remove with confirmation); launch entries for `.desktop` apps, files, and URLs with preview; versioned JSON import/export (`org.linuxcontext.workspace`, schema 4, accepts 1–4); visual layout editor with profiles per output and match rules; window capture/restore on Plasma Wayland through the `org.linuxcontext.kwin.v3` script; customization (theme, density, view, confirmation, local shortcut); global shortcuts per context with `KF6::GlobalAccel`; automations with variables, conditions, consent-gated triggers, permissions, and history; declarative plugin API and `plugin_tool` CLI; single instance, D-Bus limits, and `0600` on SQLite/KConfig (best-effort: if `QFile::setPermissions` fails, the app logs the warning `Falha ao aplicar 0600: <caminho>` and continues). Phase 9 added a `0700` data folder with symlink rejection and explicit failure (ADR-0012 A2).
 
-Qualidade nesta versão: `ctest --preset dev` **21/21** na Fase 8, **22/22** após a Fase 10
-acrescentar o harness JS ao CTest e **23/23** em dev e release após a Fase 11 acrescentar
-`qml-layout-editor` (3 casos de teste QML); teste completo de upgrade de
-uma base de dados v1 representativa até v6 e de rollback em linha de layout corrompida;
-auditoria de dependências com saída real de `pacman -Qi` em `docs/DEPENDENCIES.md`.
-Comandos e saídas completos de build, estática e validadores em `docs/TESTING.md` e
-`docs/evidence/`; o estado item a item está em `docs/RELEASE_CHECKLIST.md`.
+Quality in this version: `ctest --preset dev` **21/21** in Phase 8, **22/22** after Phase 10 added the JS harness to CTest, and **23/23** in dev and release after Phase 11 added `qml-layout-editor` (3 QML test cases); full upgrade test from a representative v1 database to v6 and rollback on a corrupt layout row; dependency audit with real `pacman -Qi` output in `docs/DEPENDENCIES.md`. Full build/static/validator commands and output are in `docs/TESTING.md` and `docs/evidence/`; item-by-item status is in `docs/RELEASE_CHECKLIST.md`.
 
-## Capacidades validadas
+## Validated capabilities
 
-- **Gestão e persistência:** modelos e repositório SQLite com migrações transaccionais
-  1→6; serialize/importação versionada; `unit-tested` e interface exercitada em
-  sessão Plasma Wayland real (estados vazios, edição, confirmações, menu de acções rápidas).
-- **Lançamento:** comandos resolvidos sem shell; sucesso, falha, aplicação em falta e
-  timeout reportados por item.
-- **Janelas:** ciclo real fechar→reabrir→restaurar em Plasma Wayland (KWin 6.8.3) com
-  títulos estáveis; sondagem num KWin **virtual** com dois ecrãs (`output.name`,
-  `unavailable` com nome ausente, reordenação espacial); atribuição global um-para-um
-  e recusa de mover janelas ambíguas com backend falso.
-- **Automatizações/plugins/atalhos:** editor e fluxo de gravação/repetição vistos em
-  Wayland real; menu de acções rápidas e diálogos em Wayland real; persistência de
-  atalhos `unit-tested` com `kglobalacceld`; manifestos validados pela CLI. Nenhum
-  código de plugin é executado.
-- **Repetição (Fase 9):** execuções guardadas com a origem persistida (migração 7) são
-  repetíveis após reinício do motor, relendo a automatização e o consentimento correntes
-  da BD (`unit-tested`); rascunhos e histórico legado sem origem continuam não repetíveis.
-- **Perfis em KWin real (Fase 9, Task 7):** `listDisplays` e o restauro por perfil (por
-  selecção automática e por ID) foram verificados num **único ecrã físico** (`eDP-1`,
-  serial vazio), com geometria exacta e captura da mensagem «Disposição guardada.»
-  (`p7-01-capture-success-real.png`, `docs/evidence/p7-real-kwin-*.log`).
-- **Fase 10 (2026-11-29):** `verified` — inventário/restauro multi-saída em KWin **virtual**,
-  gatilhos automáticos na aplicação real, conflito/persistência de atalhos com diálogo de
-  confirmação, matriz de temas amostrada em Wayland live e descrições AT-SPI nos botões de
-  remoção. `unverified` — dois monitores físicos, escala mista, `outputSerial` não vazio,
-  `Weak`/`Probable`/ambiguidade em sessão real, kcm em execução, QuickTest/pixel-diff e nova
-  execução do CI **até ao fim da Fase 10** (ver o ponto da Fase 11 abaixo para o que mudou).
-  A run `https://github.com/NyaPuma/linux-context/actions/runs/46283717225`
-  (19/19 `success`) precedeu estes commits. Nenhuma versão, tag ou publicação alterada.
-- **Fase 11 (2026-11-30):** `verified` — sincronização em runtime de atalhos externos pelos
-  sinais do `KGlobalAccel` no código de produto compilado num helper (`virtual`, sem polling nem
-  escrita no daemon; ADR-0013), QuickTest `qml-layout-editor` no CTest (3 casos; **23/23** em dev
-  e release) e árvore AT-SPI lida com `pyatspi` em KWin isolado (`virtual`). `kscreen-doctor -o`
-  e `wayland-info` na sessão real confirmaram **um** ecrã físico `eDP-1`, `1920x1080@60`, escala 1
-  (`docs/evidence/p11-hardware.md`); nenhuma saída virtual foi criada. `unverified` — dois
-  monitores físicos, escala mista, `outputSerial` não vazio, topologia dinâmica, AT-SPI na sessão
-  live, espelho no processo GUI, `setShortcut` sem sinal e pixel-diff. As runs
-  `https://github.com/NyaPuma/linux-context/actions/runs/46283717225` e
-  `https://github.com/NyaPuma/linux-context/actions/runs/46306674576` (19/19 `success` cada)
-  **precedem esta fase**; o CI do código actual não correu. Versão, identidade, tag, assinatura e
-  publicação inalterados.
+- **Management and persistence:** models and SQLite repository with transactional migrations 1→6; versioned serializer/import; `unit-tested` and UI exercised in a real Plasma Wayland session (empty states, editing, confirmations, quick-actions menu).
+- **Launch:** resolved commands without a shell; success, failure, missing app, and timeout reported per item.
+- **Windows:** real close→reopen→restore cycle on Plasma Wayland (KWin 6.8.3) with stable titles; probe in a **virtual** KWin with two screens (`output.name`, `unavailable` with missing name, spatial reorder); global one-to-one assignment and refusal to move ambiguous windows with a fake backend.
+- **Automations/plugins/shortcuts:** editor and save/repeat flow seen in real Wayland; quick-actions menu and dialogs in real Wayland; shortcut persistence `unit-tested` with `kglobalacceld`; manifests validated by the CLI. No plugin code is executed.
+- **Repeat (Phase 9):** stored runs with a persisted source (migration 7) are repeatable after an engine restart, re-reading the current automation and consent from the DB (`unit-tested`); drafts and legacy history with no source remain non-repeatable.
+- **Profiles on real KWin (Phase 9, Task 7):** `listDisplays` and profile restore (automatic selection and by ID) were verified on a **single physical screen** (`eDP-1`, empty serial), with exact geometry and the captured "Disposição guardada." message (`p7-01-capture-success-real.png`, `docs/evidence/p7-real-kwin-*.log`).
+- **Phase 10 (2026-11-29):** `verified` — multi-output inventory/restore in **virtual** KWin, automatic triggers in the real app, shortcut conflict/persistence with confirmation dialog, sampled theme matrix in live Wayland, and AT-SPI descriptions on remove buttons. `unverified` — two physical monitors, mixed scaling, non-empty `outputSerial`, `Weak`/`Probable`/ambiguity in a real session, kcm while running, QuickTest/pixel-diff, and a new CI run **by the end of Phase 10** (see the Phase 11 point below for what changed). Run `https://github.com/NyaPuma/linux-context/actions/runs/46283717225` (19/19 `success`) predates these commits. No version, tag, or publication changed.
+- **Phase 11 (2026-11-30):** `verified` — runtime sync of external shortcuts through `KGlobalAccel` signals in product code compiled in a helper (`virtual`, no polling and no write to the daemon; ADR-0013), QuickTest `qml-layout-editor` in CTest (3 cases; **23/23** in dev and release), and AT-SPI tree read with `pyatspi` in isolated KWin (`virtual`). `kscreen-doctor -o` and `wayland-info` on the real session confirmed **one** physical `eDP-1` output, `1920x1080@60`, scale 1 (`docs/evidence/p11-hardware.md`); no virtual output was created. `unverified` — two physical monitors, mixed scaling, non-empty `outputSerial`, dynamic topology, live-session AT-SPI, GUI-process mirror, `setShortcut` without a signal, and pixel-diff. Runs `https://github.com/NyaPuma/linux-context/actions/runs/46283717225` and `https://github.com/NyaPuma/linux-context/actions/runs/46306674576` (19/19 `success` each) **predate this phase**; CI for the current code did not run. Version, identity, tag, signing, and publication unchanged.
 
-## Capacidades por validar (não reivindicar como suporte)
+## Capabilities to validate (do not claim as support)
 
-- Dois monitores físicos, escala mista, alteração da ordem numérica dos ecrãs,
-  desconexão e serial de saída não vazio continuam `unverified` — inclusive para
-  `listDisplays` e restauro por perfil, verificados apenas num ecrã físico. Janelas GTK,
-  XWayland e transitórias com perfis e troca real entre vários desktops também permanecem
-  por validar.
-- Disparo automático de gatilhos de automatização num compositor real **até Fase 10**; na Fase 10
-  Task 7 `SessionStart`, `FileAppeared` e `Timer` dispararam na aplicação real em Plasma Wayland
-  live, com histórico SQLite bruto em `docs/evidence/p10-automation-triggers.md` (`actual
-  compositor verification` para esses casos; rótulos de UI, reentrância < 60 s e alguns sub-casos
-  continuam `unverified`/`unit-tested`). Continuam por verificar: conflito real de atalho entre
-  processos na sessão live (só `virtual`/`unit-tested` na Task 8), alterações no kcm do Plasma
-  enquanto a aplicação corre (os sinais são espelhados desde a Fase 11, mas o kcm em live e o
-  estado interno da GUI permanecem `unverified`), menu em tema escuro/escala 150 % e navegação
-  por setas.
-- Sway/i3, Hyprland e GNOME: apenas adaptadores **de investigação** e testes com
-  servidor IPC falso (`unit-tested`), sem prova de conceito em sessão real. Nenhum é
-  seleccionado em produção. Plasma X11 e outros ambientes: `por validar`.
-- Flatpak (manifesto esqueleto), GitHub Actions (não executado localmente), outros
-  compositores/distribuições, artefactos assinados, revisão jurídica formal das licenças e
-  redistribuição de dependências. O termo «topic» (usado em versões anteriores destas notas)
-  referia-se a estes tickets/assuntos em aberto — nenhum deles está resolvido nesta versão.
+- Two physical monitors, mixed scaling, numeric screen-order changes, disconnect, and non-empty output serial remain `unverified` — including for `listDisplays` and profile restore, which were verified only on one physical screen. GTK, XWayland, and transient windows with profiles and real switching between multiple desktops also remain to validate.
+- Automatic automation triggers in a real compositor **until Phase 10**; in Phase 10 Task 7 `SessionStart`, `FileAppeared`, and `Timer` fired in the real app on Plasma Wayland live, with raw SQLite history in `docs/evidence/p10-automation-triggers.md` (`actual compositor verification` for those cases; UI labels, re-entry < 60 s, and some sub-cases remain `unverified`/`unit-tested`). Still to verify: real cross-process shortcut conflict in the live session (only `virtual`/`unit-tested` in Task 8), changes in Plasma kcm while the app runs (signals are mirrored since Phase 11, but the live-session kcm and in-process GUI state remain `unverified`), menu in dark theme/150% scaling, and arrow navigation.
+- Sway/i3, Hyprland, and GNOME: only **investigation** adapters and tests with a fake IPC server (`unit-tested`), with no real-session proof of concept. None is selected in production. Plasma X11 and other environments: `to validate`.
+- Flatpak (skeleton manifest), GitHub Actions (not run locally), other compositors/distributions, signed artifacts, formal legal license review, and dependency redistribution. The term "topic" (used in earlier versions of these notes) referred to these open tickets/items — none of them is solved in this version.
 
-## Graus de evidência (quatro níveis explícitos)
+## Evidence levels (four explicit levels)
 
-| Grau | O que é | O que prova | O que não prova |
+| Level | What it is | What it proves | What it does not prove |
 |---|---|---|---|
-| `unit-tested` | C++/Qt Test com backend e compositor simulados; **21/21** alvos CTest na Fase 8 (histórico), **22/22** na Fase 10, **23/23** na Fase 11 (inclui `qml-layout-editor`, 3 casos) | Contratos de protocolo, validação, restauro tudo-ou-nada, migrações 1–6, esquemas 1–4, serialização, motor/gatilhos/consentimento/permissões/repetição, atalhos e CLI; em Fase 7, framing IPC contra `QLocalServer` falso | Comportamento de compositor real em geral; `listDisplays` e o restauro por perfil têm evidência real separada na Fase 9 (um ecrã físico), não proveniente deste grau; disparo automático de gatilhos, conflito de atalho entre processos; **servidor IPC falso não prova Sway/Hyprland/GNOME reais** |
-| `simulated backend` | `tests/js/kwin-restore-atomicity.cjs` com `workspace`/`callDBus` falsos e adaptadores/launcher/repositório falsos em C++ | Lógica do `main.js`, dos adaptadores e do motor sem compositor | Geometria, `output.name` e D-Bus reais |
-| `actual compositor verification` | KWin 6.8.3 real: sessão com 1 ecrã físico (`eDP-1`); o KWin isolado com dois ecrãs (`--output-count 2`) é classificado `virtual` fora destes quatro graus; na Fase 9, `listDisplays`, restauro por perfil e captura «Disposição guardada.» em KWin real (`p7-01-capture-success-real.png`); para a interface, abertura de editores, menu, diálogos e fluxo de gravação/repetição em Plasma Wayland | Ciclo real fechar→reabrir→restaurar, `workspace.screens`, `output.name`, movimento por nome, `unavailable`, reordenação espacial, `listDisplays` em KWin real (um ecrã), restauro por perfil por auto-selecção e por ID, captura da escrita «Disposição guardada.»; navegação e validação das interfaces; disparo automático de `SessionStart`, `FileAppeared` e `Timer` na aplicação real (Fase 10 Task 7) | Dois monitores físicos, escala mista, `outputSerial` não vazio, janela activa após `Raise()`, rótulos de estado na UI, reentrância de `Timer` com intervalo < 60 s e `Weak`/`Probable` em sessão real |
-| `unverified` | Sem execução observada neste ambiente | Nada — não deve ser apresentado como suporte | Tudo o que depende de sessão real não executada, incluindo todas as sessões Sway/Hyprland/GNOME, Flatpak/CI e artefactos assinados |
+| `unit-tested` | C++/Qt Test with a fake backend and simulated compositor; **21/21** CTest targets in Phase 8 (historical), **22/22** in Phase 10, **23/23** in Phase 11 (includes `qml-layout-editor`, 3 cases) | Protocol contracts, validation, all-or-nothing restore, migrations 1–6, schemas 1–4, serialization, automation engine/triggers/consent/permissions/repeat, shortcuts and CLI; in Phase 7, IPC framing against a fake `QLocalServer` | Real compositor behavior in general; `listDisplays` and profile restore have separate real evidence in Phase 9 (one physical screen), not from this level; automatic trigger firing, cross-process shortcut conflict; **fake IPC server does not prove real Sway/Hyprland/GNOME** |
+| `simulated backend` | `tests/js/kwin-restore-atomicity.cjs` with fake `workspace`/`callDBus` and fake C++ adapters/launcher/repository | Logic of `main.js`, adapters, and automation engine/dispatcher without a compositor | Real geometry, `output.name`, and D-Bus |
+| `actual compositor verification` | Real KWin 6.8.3: session with 1 physical screen (`eDP-1`); the isolated `--output-count 2` KWin is classified `virtual` outside these four levels; in Phase 9, `listDisplays`, profile restore, and "Disposição guardada." capture on real KWin (`p7-01-capture-success-real.png`); for the UI, opening editors, menu, dialogs, and save/repeat flow on real Plasma Wayland | Real close→reopen→restore cycle, `workspace.screens`, `output.name`, move by name, `unavailable`, spatial reorder, `listDisplays` on real KWin (one screen), profile restore by auto-select and by ID, capture of the "Disposição guardada." write; UI navigation and validation; automatic firing of `SessionStart`, `FileAppeared`, and `Timer` in the real app (Phase 10 Task 7) | Two physical monitors, mixed scaling, non-empty `outputSerial`, active window after `Raise()`, UI status labels, `Timer` re-entry with interval < 60 s, and `Weak`/`Probable` in a real session |
+| `unverified` | No observed run in this environment | Nothing — must not be presented as support | Everything that depends on a real session not run, including all real Sway/Hyprland/GNOME sessions, Flatpak/CI, and signed artifacts |
 
-Estes quatro graus são definidos em `docs/decisions/ADR-0007-instance-and-hardening.md`
-e aplicados em `docs/capability-matrix.md`. Nenhum resultado de backend falso é
-apresentado como prova de compositor.
+These four levels are defined in `docs/decisions/ADR-0007-instance-and-hardening.md` and applied in `docs/capability-matrix.md`. No fake-backend result is presented as compositor proof.
 
-## Privacidade, identidade e suporte
+## Privacy, identity, and support
 
-- Sem conta, subscrição, serviço remoto ou telemetria: nenhuma chamada de rede no
-  código. Os dados (incluindo logs de execução de automatizações) ficam no computador.
-- O nome **Linux Context** é provisório. O identificador `org.linuxcontext.LinuxContext`,
-  o domínio `linuxcontext.org` e o identificador de developer AppStream são
-  **provisórios/bloqueados** até confirmação de domínio, marca e colisão de nomes —
-  não são apresentados como resolvidos nesta versão.
-- Canal de bugs: `https://github.com/NyaPuma/linux-context/issues` (derivado do remote
-  real do repositório). Âmbito e forma de reportar em `docs/SUPPORT_POLICY.md`.
-- Migração e compatibilidade de formatos em `docs/MIGRATION.md`; guia de utilização em
-  `docs/USER_GUIDE.md`.
+- No account, subscription, remote service, or telemetry: no network calls in the code. Data (including automation run logs) stays on the computer.
+- The name **Linux Context** is provisional. The identifier `org.linuxcontext.LinuxContext`, the domain `linuxcontext.org`, and the AppStream developer identifier are **provisional/blocked** until domain, trademark, and name-collision checks are confirmed — they are not presented as settled in this version.
+- Bug channel: `https://github.com/NyaPuma/linux-context/issues` (derived from the repository's real remote). Scope and reporting instructions are in `docs/SUPPORT_POLICY.md`.
+- Format migration and compatibility are in `docs/MIGRATION.md`; the usage guide is in `docs/USER_GUIDE.md`.

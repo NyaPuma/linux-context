@@ -1,67 +1,44 @@
-# Processo de release — Linux Context 0.1.0
+# Release process — Linux Context 0.1.0
 
-- Data: 2026-11-28 (actualizado em 2026-11-29 para a release candidate)
-- Estado: **pré-visualização técnica**. Nenhum artefacto foi publicado ou assinado; sem tag,
-  assinatura, mudança de identidade ou mudança de versão na Fase 9.
-- Ambiente de validação: CachyOS/Arch, Qt 6.12.1, KF6 6.32.0, Plasma Wayland, KWin 6.8.3,
-  GCC 16.2.1, CMake 4.5.1, Ninja 1.13.2.
+- Date: 2026-11-28 (updated on 2026-11-29 for the release candidate)
+- Status: **technical preview**. No artifact was published or signed; no tag, signing, identity change, or version change in Phase 9.
+- Validation environment: CachyOS/Arch, Qt 6.12.1, KF6 6.32.0, Plasma Wayland, KWin 6.8.3, GCC 16.2.1, CMake 4.5.1, Ninja 1.13.2.
 
-Este documento descreve o que é reproduzível nesta máquina e separa isso do que ficou
-**bloqueado**. O número `0.1.0` mantém-se por decisão explícita (design da Fase 8); uma
-mudança de versão exigiria outra decisão. A identidade da aplicação
-(`org.linuxcontext.LinuxContext`, domínio `linuxcontext.org`) permanece **provisória/bloqueada**
-até confirmação de domínio, marca e colisão de nomes — a publicação formal não pode avançar
-enquanto isso não estiver resolvido.
+This document describes what is reproducible on this machine and separates that from what is still **blocked**. The `0.1.0` number stays the same by explicit decision (Phase 8 design); a version change would need another decision. The app identity (`org.linuxcontext.LinuxContext`, domain `linuxcontext.org`) remains **provisional/blocked** until domain, trademark, and name-collision checks are confirmed — formal publication cannot move ahead while that is unresolved.
 
-## 1. Configurar, compilar e testar
+## 1. Configure, build, and test
 
-Os presets `dev` (Debug) e `release` (Release) estão em `CMakePresets.json`. Configure e
-compile cada um antes de confiar nos testes:
+The `dev` (Debug) and `release` (Release) presets are in `CMakePresets.json`. Configure and build each one before trusting the tests:
 
 ```sh
 cmake --preset dev && cmake --build --preset dev -j 4 && ctest --preset dev --output-on-failure
 cmake --preset release && cmake --build --preset release -j 4 && ctest --preset release --output-on-failure
 ```
 
-Saída real obtida nesta verificação (2026-11-28, branch `phase8-release`):
+Real output from this check (2026-11-28, `phase8-release` branch):
 
 ```text
 dev:     100% tests passed out of 21   (Total Test time (real) =  16.87 sec)
 release: 100% tests passed out of 21   (Total Test time (real) =  18.91 sec)
 ```
 
-Os 21 alvos são os mesmos em dev e release; os slots de upgrade/recuperação da Fase 8 foram
-acrescentados ao alvo existente `schema-migrations`, sem novo alvo CTest. Saídas completas em
-`docs/TESTING.md` (secção da Fase 8); a transcrição versionada está em
-`docs/evidence/phase8-final-qa.log`. Os logs crus ficam em `/tmp/opencode/phase8qa/` e não são
-versionados.
+The 21 targets are the same in dev and release; the Phase 8 upgrade/recovery slots were added to the existing `schema-migrations` target, with no new CTest target. Full output is in `docs/TESTING.md` (Phase 8 section); the versioned transcript is in `docs/evidence/phase8-final-qa.log`. Raw logs stayed in `/tmp/opencode/phase8qa/` and are not versioned.
 
-Na Fase 9 (Task 8, 2026-11-29) o workflow `.github/workflows/ci.yml` passou a configurar, compilar
-e testar também o preset `release`; as execuções locais dos dois presets voltaram a **21/21**, com
-um build release completo (76 alvos). A Fase 10 acrescentou o harness JS ao CTest (**22/22**) e a
-Fase 11 acrescentou `qml-layout-editor` (**23/23** em dev e release). As execuções remotas
-`https://github.com/NyaPuma/linux-context/actions/runs/46283717225` e
-`https://github.com/NyaPuma/linux-context/actions/runs/46306674576` terminaram 19/19 passos
-`success`, mas **precedem os commits da Fase 11**; o CI do código actual deste branch não correu
-e nenhuma nova run foi pedida.
+In Phase 9 (Task 8, 2026-11-29) the `.github/workflows/ci.yml` workflow also started configuring, building, and testing the `release` preset; local runs of both presets went back to **21/21**, with a full release build (76 targets). Phase 10 added the JS harness to CTest (**22/22**) and Phase 11 added `qml-layout-editor` (**23/23** in dev and release). The remote runs `https://github.com/NyaPuma/linux-context/actions/runs/46283717225` and `https://github.com/NyaPuma/linux-context/actions/runs/46306674576` finished 19/19 steps as `success`, but they **predate the Phase 11 commits**; CI for the current code on this branch has not run and no new run was requested.
 
-## 2. Formatação e análise estática
+## 2. Formatting and static analysis
 
-A formatação usa o estilo do repositório; as linhas alteradas têm de passar no *dry-run*:
+Formatting uses the repo style; changed lines must pass the dry run:
 
 ```sh
-clang-format --dry-run --Werror <ficheiros C++ alterados>
+clang-format --dry-run --Werror <changed C++ files>
 git clang-format --diff HEAD
 git diff --check
 ```
 
-Nesta verificação: `clang-format --dry-run --Werror tests/tst_schema_migrations.cpp`
-(exit 0), `git clang-format --diff HEAD` → `no modified files to format` (exit 0) e
-`git diff --check` (exit 0).
+In this check: `clang-format --dry-run --Werror tests/tst_schema_migrations.cpp` (exit 0), `git clang-format --diff HEAD` → `no modified files to format` (exit 0), and `git diff --check` (exit 0).
 
-O `clang-tidy` e o `clazy-standalone` exigem uma compile database filtrada: esta máquina usa
-GCC 16 e a flag `-mno-direct-extern-access` não é reconhecida pelo clang. A filtragem é a mesma
-do workflow de CI (remover essa flag de todas as entradas):
+`clang-tidy` and `clazy-standalone` need a filtered compile database: this machine uses GCC 16 and the `-mno-direct-extern-access` flag is not recognized by clang. The filtering is the same as the CI workflow (remove that flag from every entry):
 
 ```sh
 python3 - <<'PY'
@@ -77,48 +54,19 @@ clang-tidy -p /tmp/opencode/phase8qa/compile-db --quiet --warnings-as-errors= $F
 clazy-standalone -p /tmp/opencode/phase8qa/compile-db $FILES
 ```
 
-Nesta máquina a invocação única do `clang-tidy` com os 26 ficheiros é demasiado lenta. A variante
-reproduzível usada na verificação final analisa um ficheiro por invocação, em quatro grupos
-paralelos, sem alterar CHECKS nem compile database:
+On this machine a single `clang-tidy` run over all 26 files is too slow. The reproducible variant used in the final check analyzes one file per invocation, in four parallel groups, without changing CHECKS or the compile database. In this check the compile database had 126 entries (126 filtered); all 26 `src/**/*.cpp` files were analyzed: `clang-tidy` and `clazy-standalone` finished with exit 0 and **0 errors**, only pre-existing style/complexity warnings and GCC-flag noise (`clang-tidy`: 283 warning lines; `clazy-standalone`: 418). Counts and method are in `docs/TESTING.md`. With the **original** compile database, clang rejects only `-mno-direct-extern-access` — a tool limitation, not a code issue.
 
-```sh
-FILES=$(find src -name '*.cpp' | sort)
-printf '%s\n' $FILES | split -n l/4 -d - /tmp/opencode/phase8qa/tidy-group-
-for group in /tmp/opencode/phase8qa/tidy-group-*; do
-  while read -r file; do
-    clang-tidy -p /tmp/opencode/phase8qa/compile-db --quiet --warnings-as-errors= "$file" \
-      >> /tmp/opencode/phase8qa/clang-tidy-final-summary.log 2>&1
-  done < "$group" &
-done
-wait
-# Repetir isoladamente os ficheiros interrompidos por sinal (4 nesta verificação)
-```
+The `clazy` 1.17 wrapper does not accept `-p`/`--quiet` in this environment; use `clazy-standalone`.
 
-Nesta verificação a compile database tinha 126 entradas (126 filtradas); os 26 ficheiros
-`src/**/*.cpp` foram analisados: `clang-tidy` e `clazy-standalone` terminaram com exit 0 e
-**0 erros**, apenas avisos pré-existentes de estilo/complexidade e ruído de flags do GCC
-(`clang-tidy`: 283 linhas de aviso; `clazy-standalone`: 418). Contagens e metodologia em
-`docs/TESTING.md`. Com a compile database **original**, o clang rejeita
-apenas `-mno-direct-extern-access` — é uma limitação de ferramenta, não do código. Nesta
-máquina, a análise dos 26 ficheiros numa só invocação do `clang-tidy` foi excessivamente lenta;
-a verificação final dividiu a mesma lista em quatro grupos paralelos (sem alterar CHECKS nem
-compile database), para cobrir todos os ficheiros com a mesma configuração.
-
-O wrapper `clazy` 1.17 não aceita `-p`/`--quiet` neste ambiente; usa-se `clazy-standalone`.
-
-O `qmllint` não está no `PATH`; o executável real é `/usr/lib/qt6/bin/qmllint`:
+`qmllint` is not on `PATH`; the real executable is `/usr/lib/qt6/bin/qmllint`:
 
 ```sh
 /usr/lib/qt6/bin/qmllint -E src/qml/*.qml
 ```
 
-Nesta verificação: exit 0, **0 erros de sintaxe** e avisos `unqualified` de propriedades
-injectadas por C++ (contagem em `docs/TESTING.md`). A validação definitiva é a geração da cache
-QML pelos builds dev/release e a execução em Wayland real. Desde a Task 8 o `qmllint` (com
-fallback para `/usr/lib/qt6/bin/qmllint`) e `plugin_tool --validate examples/plugins/*.json` são
-passos do CI; os avisos não são suprimidos e as contagens da Fase 9 estão em `docs/TESTING.md`.
+In this check: exit 0, **0 syntax errors**, and `unqualified` warnings for properties injected by C++ (count in `docs/TESTING.md`). The final validation is QML cache generation in dev/release builds and running in real Wayland. Since Task 8, `qmllint` (with fallback to `/usr/lib/qt6/bin/qmllint`) and `plugin_tool --validate examples/plugins/*.json` are CI steps; warnings are not suppressed and Phase 9 counts are in `docs/TESTING.md`.
 
-## 3. Validadores de metadados, tradução e plugins
+## 3. Metadata, translation, and plugin validators
 
 ```sh
 appstreamcli validate --no-net org.linuxcontext.LinuxContext.metainfo.xml
@@ -129,95 +77,61 @@ python3 -c 'import json; json.load(open("CMakePresets.json"))'
 build/dev/bin/plugin_tool --validate examples/plugins/*.json
 ```
 
-Saída real nesta verificação: `appstreamcli` → `✔ Validação bem sucedida: redundante: 1`
-(exit 0); `desktop-file-validate` → sem saída (exit 0); `msgfmt` → exit 0 com 4 avisos de
-cabeçalho ainda com valores iniciais (`PO-Revision-Date`, `Last-Translator`, `Language-Team`,
-`Language`); `node --check` → exit 0; `CMakePresets.json` → JSON válido; `plugin_tool` →
-exit 0 para `automation.json` (`org.linuxcontext.exemplo.automacao`) e `read-only.json`
-(`org.linuxcontext.exemplo.leitura`).
+Real output in this check: `appstreamcli` → `✔ Validation successful: pedantic: 1` (exit 0); `desktop-file-validate` → no output (exit 0); `msgfmt` → exit 0 with 4 header warnings still using placeholder values (`PO-Revision-Date`, `Last-Translator`, `Language-Team`, `Language`); `node --check` → exit 0; `CMakePresets.json` → valid JSON; `plugin_tool` → exit 0 for `automation.json` (`org.linuxcontext.exemplo.automacao`) and `read-only.json` (`org.linuxcontext.exemplo.leitura`).
 
-A validação YAML dos ficheiros `.github/workflows/ci.yml` e `flatpak/...` não foi possível
-nesta máquina: o módulo Python `yaml` não está instalado (`ModuleNotFoundError`), embora o CI
-o instale. Não é apresentada como validada.
+Local YAML validation for `.github/workflows/ci.yml` and `flatpak/...` was not possible on this machine: the Python `yaml` module is not installed (`ModuleNotFoundError`), even though CI installs it. It is not presented as validated.
 
-## 4. Tag assinada e checksums — procedimento, NÃO executado
+## 4. Signed tag and checksums — procedure, NOT run
 
-Quando existir uma versão publicável, identidade confirmada e chave de assinatura decidida:
+When there is a publishable release, confirmed identity, and a signing key decision:
 
 ```sh
 git tag -s vX.Y.Z -m 'Linux Context vX.Y.Z'
 git tag -v vX.Y.Z
 git push origin vX.Y.Z
-sha256sum <artefactos publicados> > SHA256SUMS
+sha256sum <published artifacts> > SHA256SUMS
 sha256sum -c SHA256SUMS
 ```
 
-**Não executado nesta fase.** Não existe chave/identidade de assinatura decidida, não há
-artefactos publicados e o domínio/marca ainda não foram confirmados. Criar uma tag assinada
-aqui exigiria credenciais que o utilizador não forneceu e faria passar por resolvida uma
-identidade que está bloqueada. O `git tag -s` acima é o comando a usar **no momento da
-publicação**, não uma evidência desta entrega. O mesmo se aplica ao `sha256sum`: há comandos
-reproduzíveis, mas nenhum ficheiro publicado para os aplicar.
+**Not run in this phase.** There is no decided signing key/identity, no published artifacts, and the domain/trademark has not been confirmed. Creating a signed tag here would require credentials the user did not provide and would make a blocked identity look resolved. The `git tag -s` command above is the one to use **at publication time**, not evidence from this delivery. Same for `sha256sum`: the commands are reproducible, but there are no published files to apply them to.
 
-## 5. Publicação
+## 5. Publication
 
-A publicação formal está bloqueada por: (a) identidade/reverse-DNS/domínio provisórios;
-(b) ausência de prova de conceito real em GNOME/Sway/Hyprland (Fase 7); (c) flatpak-builder,
-CI remoto e chave de assinatura indisponíveis; (d) pacotes nativos testados apenas em
-Arch/CachyOS. Até lá, `0.1.0` é apenas uma pré-visualização técnica construída a partir do
-código-fonte.
+Formal publication is blocked by: (a) provisional identity/reverse-DNS/domain; (b) no real proof of concept on GNOME/Sway/Hyprland (Phase 7); (c) missing flatpak-builder, remote CI, and signing key; (d) native packages tested only on Arch/CachyOS. Until then, `0.1.0` is just a technical preview built from source.
 
-## 5.1 Classificação dos bloqueios na RC (2026-11-29)
+## 5.1 RC blocker classification (2026-11-29)
 
-A evidência da Fase 9 não remove os bloqueios acima: apenas dá estado real a alguns deles. A
-classificação usa `verified`, `partial` e `blocked`, sem promover `unit-tested` a prova de
-compositor nem um ecrã físico a dois monitores. O detalhe item a item está em
-`docs/RELEASE_CHECKLIST.md`.
+Phase 9 evidence does not remove the blockers above: it only gives some of them a real status. Classification uses `verified`, `partial`, and `blocked`, without promoting `unit-tested` to compositor proof or one physical screen to two monitors. Item-by-item detail is in `docs/RELEASE_CHECKLIST.md`.
 
-| Bloqueio / critério | Classificação | Evidência da Fase 9 e limite |
+| Blocker / criterion | Classification | Phase 9 evidence and limit |
 |---|---|---|
-| Build/teste dev + release e verificações locais do CI | `verified` | 21/21 na RC, 22/22 após a Fase 10 e **23/23** após a Fase 11 em cada preset; passos locais do workflow (qmllint, manifestos, metadados) executados. O CI remoto tem apenas as runs `46283717225` e `46306674576` (19/19 cada, anteriores à Fase 11), não uma execução do código actual. |
-| Rascunho atómico, `0700`/`0600`, migração 7/repetição, gatilhos e custo de consentimento | `verified` (`unit-tested`) | Tasks 1–5; rollback por gatilho SQLite, symlink rejeitado e `strace`, repetição após reinício com consentimento corrente, 0,115 ms/leitura. |
-| Ciclo real em Plasma Wayland | `verified` (`actual compositor verification`) | Task 7: novos IDs/PIDs, geometria exacta e logs D-Bus em `docs/evidence/p7-real-kwin-*.log`. |
-| `listDisplays` e restauro por perfil | `partial` | Task 7 num único ecrã (`eDP-1`, serial vazio, `desktopCount:1`, 5 regras); por auto-selecção e por ID. |
-| Dois monitores físicos, escala mista, serial não vazio, topologia e restauro multi-ecrã | `blocked` (`unverified`) | Sem sessão com dois monitores físicos; o KWin virtual de dois ecrãs permanece `virtual`. |
-| `Weak`/`Probable`/ambiguidade em sessão real | `partial` | Falha fechada apenas `unit-tested`; nenhum caso promovido em sessão real. |
-| Gatilhos automáticos no compositor | `verified` | Fase 10 Task 7: `SessionStart`, `FileAppeared` e `Timer` dispararam na aplicação real em Plasma Wayland (`actual compositor verification`); limites documentados: rótulos de estado na UI e reentrância de `Timer` < 60 s permanecem `unverified`/`unit-tested`. |
-| Tema `Light` | `partial` | Sintoma histórico não reproduzido; paleta global declarada, sem mudança visual atribuível. |
-| Identidade/domínio, assinatura/tag/artefactos, Flatpak/pacotes nativos e POCs de outros compositores | `blocked` | Inalterado face à Fase 8; ver secções 4 e 5 e a tabela «O que NÃO foi executado». |
+| Build/test dev + release and local CI checks | `verified` | 21/21 in RC, 22/22 after Phase 10, and **23/23** after Phase 11 in each preset; local workflow steps (qmllint, manifests, metadata) run. Remote CI only has runs `46283717225` and `46306674576` (19/19 each, before Phase 11), not a run of the current code. |
+| Atomic draft, `0700`/`0600`, migration 7/repeat, triggers, and consent cost | `verified` (`unit-tested`) | Tasks 1–5; SQLite trigger rollback, symlink rejected and `strace`, repeat after restart with current consent, 0.115 ms/read. |
+| Real cycle on Plasma Wayland | `verified` (`actual compositor verification`) | Task 7: new IDs/PIDs, exact geometry, and D-Bus logs in `docs/evidence/p7-real-kwin-*.log`. |
+| `listDisplays` and profile restore | `partial` | Task 7 on one screen (`eDP-1`, empty serial, `desktopCount:1`, 5 rules); by auto-select and by ID. |
+| Two physical monitors, mixed scaling, non-empty serial, topology, and multi-screen restore | `blocked` (`unverified`) | No session with two physical monitors; the two-screen virtual KWin remains `virtual`. |
+| `Weak`/`Probable`/ambiguity in a real session | `partial` | Fail-closed only `unit-tested`; no case promoted in a real session. |
+| Automatic triggers in the compositor | `verified` | Phase 10 Task 7: `SessionStart`, `FileAppeared`, and `Timer` fired in the real app on Plasma Wayland (`actual compositor verification`); documented limits: UI state labels and `Timer` re-entry < 60 s remain `unverified`/`unit-tested`. |
+| `Light` theme | `partial` | Historical symptom not reproduced; global palette declared, no attributable visual change. |
+| Identity/domain, signing/tag/artifacts, Flatpak/native packages, and POCs on other compositors | `blocked` | Unchanged from Phase 8; see sections 4 and 5 and the "What was NOT run" table. |
 
-### Reconciliação da Fase 11 (2026-11-30)
+### Phase 11 reconciliation (2026-11-30)
 
-- **Atalhos externos:** os sinais `yourShortcutGotChanged`/`yourShortcutsChanged` passaram a ser
-  espelhados em runtime sem polling nem escrita no daemon (ADR-0013). Evidência `virtual` no
-  código de produto compilado num helper (`docs/evidence/p11-shortcut-external-change.md`);
-  `unverified` dentro do processo GUI, no kcm da sessão live e no `setShortcut` sem sinal.
-- **QuickTest:** `qml-layout-editor` no CTest (3 casos; 23/23 em dev e release), sem pixel-diff;
-  a tabela acima reflecte a contagem actual.
-- **AT-SPI:** árvore lida com `pyatspi` em KWin isolado (`virtual`,
-  `docs/evidence/p11-atspi.md`); diálogo de confirmação e «Remover regra» de janela não
-  exercitados/não alcançados; AT-SPI na sessão live continua `unverified`.
-- **Hardware:** uma única saída física `eDP-1` (`1920x1080@60`, escala 1) observada com
-  `kscreen-doctor -o` e `wayland-info` (`docs/evidence/p11-hardware.md`); dois monitores físicos,
-  escala mista, serial não vazio e topologia dinâmica permanecem `unverified`/`blocked`. Nenhuma
-  saída virtual criada na Fase 11 e nenhuma promoção de `virtual` a `actual compositor
-  verification`. Os quatro graus de ADR-0007 mantêm-se.
+- **External shortcuts:** `yourShortcutGotChanged`/`yourShortcutsChanged` are now mirrored at runtime with no polling and no write to the daemon (ADR-0013). `virtual` evidence in product code compiled in a helper (`docs/evidence/p11-shortcut-external-change.md`); `unverified` inside the GUI process, in the live-session kcm, and for `setShortcut` without a signal.
+- **QuickTest:** `qml-layout-editor` in CTest (3 cases; 23/23 in dev and release), no pixel-diff; the table above reflects the current count.
+- **AT-SPI:** tree read with `pyatspi` in an isolated KWin (`virtual`, `docs/evidence/p11-atspi.md`); confirmation dialog and window "Remover regra" not exercised/not reached; live-session AT-SPI remains `unverified`.
+- **Hardware:** one physical output `eDP-1` (`1920x1080@60`, scale 1) observed with `kscreen-doctor -o` and `wayland-info` (`docs/evidence/p11-hardware.md`); two physical monitors, mixed scaling, non-empty serial, and dynamic topology remain `unverified`/`blocked`. No virtual output was created in Phase 11 and no `virtual` run was promoted to `actual compositor verification`. The four ADR-0007 levels remain.
 
-## O que NÃO foi executado nesta máquina (e porquê)
+## What was NOT run on this machine (and why)
 
-| Item | Estado | Razão factual |
+| Item | Status | Factual reason |
 |---|---|---|
-| Assinatura de artefactos / `git tag -s` | **não executado** | Sem chave, credenciais ou identidade decidida; nenhum artefacto publicado |
-| Build Flatpak | **não executado** | `flatpak-builder` não está instalado; o manifesto em `flatpak/` é um esqueleto (o controlo de janelas não está disponível na sandbox) |
-| GitHub Actions (CI remoto) | **não executado** | Só corre no GitHub; a execução local não foi reproduzida. `ci.yml` existe, mas a validação YAML local falhou por falta do módulo `yaml` |
-| Outras distribuições | **não executado** | Apenas Arch/CachyOS está disponível nesta máquina; Debian/Fedora/etc. permanecem `unverified` |
-| Outros compositores (X11, GNOME, Sway, Hyprland) | **não executado** | Sem sessões reais; apenas adaptadores de investigação e servidores IPC falsos (`unit-tested`) |
-| Suíte QML automatizada | **executada na Fase 11** (`qml-layout-editor`, 3 casos, 23/23) | O bloqueio da Fase 10 foi superado com context properties antes de `create()`; corre `offscreen` no CTest. Não há pixel-diff nem verificação de renderização em ecrã físico — a interface continua exercitada em sessões Wayland reais |
-| Revisão jurídica formal / redistribuição de licenças | **não executada** | A revisão das licenças **declaradas pelos pacotes** está concluída em `docs/DEPENDENCIES.md`; a leitura dos textos legais e a decisão sobre redistribuir dependências exigem decisão separada |
+| Artifact signing / `git tag -s` | **not run** | No key, credentials, or decided identity; no published artifact |
+| Flatpak build | **not run** | `flatpak-builder` is not installed; the manifest in `flatpak/` is a skeleton (window control is not available in the sandbox) |
+| GitHub Actions (remote CI) | **not run** | It only runs on GitHub; local execution was not reproduced. `ci.yml` exists, but local YAML validation failed because the `yaml` module is missing |
+| Other distributions | **not run** | Only Arch/CachyOS is available on this machine; Debian/Fedora/etc. remain `unverified` |
+| Other compositors (X11, GNOME, Sway, Hyprland) | **not run** | No real sessions; only investigation adapters and fake IPC servers (`unit-tested`) |
+| Automated QML suite | **run in Phase 11** (`qml-layout-editor`, 3 cases, 23/23) | The Phase 10 blocker was overcome with context properties before `create()`; it runs `offscreen` in CTest. There is no pixel-diff and no on-physical-screen render proof — the UI is still exercised in real Wayland sessions |
+| Formal legal review / license redistribution | **not run** | The **package-declared license** review is done in `docs/DEPENDENCIES.md`; reading the legal texts and deciding on redistributing dependencies needs a separate decision |
 
-Os quatro graus de evidência (`unit-tested`, `simulated backend`, `actual compositor
-verification`, `unverified`) mantêm o significado definido em
-`docs/decisions/ADR-0007-instance-and-hardening.md`. Nenhum resultado de backend falso é
-apresentado como prova de compositor. O estado item a item está em
-`docs/RELEASE_CHECKLIST.md`; os comandos e saídas completos desta verificação estão em
-`docs/TESTING.md`.
+The four evidence levels (`unit-tested`, `simulated backend`, `actual compositor verification`, `unverified`) keep the meaning defined in `docs/decisions/ADR-0007-instance-and-hardening.md`. No fake-backend result is presented as compositor proof. Item-by-item status is in `docs/RELEASE_CHECKLIST.md`; the commands and full output from this check are in `docs/TESTING.md`.

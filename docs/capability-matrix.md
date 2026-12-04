@@ -1,317 +1,316 @@
-# Matriz de capacidades — KDE Plasma 6 / Wayland
+# Capability matrix — KDE Plasma 6 / Wayland
 
-Estado verificado em 2026-11-29 (Fase 9; o estado original de 2026-11-27 das Fases 3.1/3.2
-permanece registado abaixo): KWin 6.8.3, Qt 6.12.1, Plasma Wayland. Sessão real do
-utilizador com 1 ecrã (`eDP-1`, 1920x1080, escala 1), 1 área de trabalho virtual; sessão KWin
-**virtual isolada com 2 ecrãs** (`Virtual-0`/`Virtual-1`, 1280x800 cada, escala 1) usada apenas
-para investigação multi-monitor (evidência em `docs/evidence/p32-two-output-kwin-virtual.md`).
-A Fase 10 (Task 5) acrescentou `listDisplays()` real nesse mesmo tipo de sessão com duas
-saídas — sempre com o rótulo **`virtual`** (`docs/evidence/p10-two-output-kwin-virtual.md`),
-nunca `actual compositor verification`. A Task 8 acrescentou registo/conflito/persistência reais
-de `KGlobalAccel` e a confirmação por atalho na aplicação real, também em KWin virtual com o
-rótulo **`virtual`** (`docs/evidence/p10t8-global-shortcuts.md`).
-A Fase 3.1 elevou o protocolo para a versão 2 e a Fase 3.2 acrescentou instância única, limites
-D-Bus e atribuição global. A Fase 4 acrescentou `listDisplays`, perfis por workspace/escala, regras
-do utilizador por igualdade exacta, editor visual e compatibilidade falha fechada — `unit-tested`
-mais interface do editor em Wayland real. Desde 2026-11-29 (Fase 9, Task 7), **`listDisplays` e o
-restauro por perfil passaram a ter evidência `actual compositor verification` em KWin real com
-**um ecrã físico** (`eDP-1`, 1920x1080, escala 1); continua sem evidência de restauro por perfil
-com dois monitores físicos.
-A Fase 5 acrescenta automatizações com variáveis/condições, gatilhos com consentimento, permissões
-e repetição: `unit-tested` (17/17 alvos em dev e release), com a interface do editor exercitada em
-Wayland real na Task 4 (`p5-automation-*.png`); **nenhum gatilho automático foi observado a
-disparar no compositor**. A Fase 6 acrescenta atalhos globais (`KF6::GlobalAccel`), acções rápidas
-e ferramentas/exemplos declarativos de plugins: o menu foi exercitado em Wayland real
-(`task2-*.png`) e a lógica do manager/CLI é `unit-tested`; **um conflito real entre processos na
-sessão live, a leitura de alterações do kcm dentro do processo GUI e a execução de plugins não
-foram verificados**. Na Fase 11, os sinais D-Bus do `KGlobalAccel` passaram a ser espelhados em
-runtime sem polling (`virtual`, helper de código de produto), e o QuickTest entrou no CTest
-(`qml-layout-editor`, **23/23**) — ver as secções da Fase 11 no fim deste ficheiro. A matriz continua
-limitada ao que foi realmente exercitado — ver os quatro graus de evidência no fim deste ficheiro,
-ADR-0008, ADR-0009 e `docs/decisions/ADR-0010-extensibility.md`.
+Status verified on 2026-11-29 (Phase 9; the original 2026-11-27 status for Phases 3.1/3.2
+remains recorded below): KWin 6.8.3, Qt 6.12.1, Plasma Wayland. Real user session with 1 screen
+(`eDP-1`, 1920x1080, scale 1), 1 virtual desktop; an **isolated virtual KWin session with 2 screens**
+(`Virtual-0`/`Virtual-1`, 1280x800 each, scale 1) used only for multi-monitor investigation (evidence
+in `docs/evidence/p32-two-output-kwin-virtual.md`).
+Phase 10 (Task 5) added real `listDisplays()` in that same kind of two-output session — always
+labeled **`virtual`** (`docs/evidence/p10-two-output-kwin-virtual.md`), never
+`actual compositor verification`. Task 8 added real `KGlobalAccel` registration/conflict/persistence
+and confirmation via shortcut in the real app, also in virtual KWin with the **`virtual`** label
+(`docs/evidence/p10t8-global-shortcuts.md`).
+Phase 3.1 raised the protocol to version 2 and Phase 3.2 added single-instance, D-Bus limits, and
+global assignment. Phase 4 added `listDisplays`, profiles by workspace/scale, user rules by exact
+equality, a visual editor, and fail-closed compatibility — `unit-tested` plus editor UI exercised on
+real Wayland. Since 2026-11-29 (Phase 9, Task 7), **`listDisplays` and profile restore now have
+`actual compositor verification` evidence in real KWin with one physical screen** (`eDP-1`,
+1920x1080, scale 1); there is still no evidence for profile restore with two physical monitors.
+Phase 5 adds automations with variables/conditions, consent-gated triggers, permissions, and
+repetition: `unit-tested` (17/17 targets in dev and release), with the editor UI exercised on real
+Wayland in Task 4 (`p5-automation-*.png`); **no automatic trigger was observed firing in the
+compositor**. Phase 6 adds global shortcuts (`KF6::GlobalAccel`), quick actions, and declarative
+plugin tools/examples: the menu was exercised on real Wayland (`task2-*.png`) and the manager/CLI
+logic is `unit-tested`; **a real cross-process conflict in the live session, reading kcm changes
+inside the GUI process, and plugin execution were not verified**. In Phase 11, `KGlobalAccel` D-Bus
+signals became mirrored at runtime without polling (`virtual`, product-code helper), and QuickTest
+entered CTest (`qml-layout-editor`, **23/23**) — see the Phase 11 sections at the end of this file.
+The matrix remains limited to what was actually exercised — see the four evidence levels at the end
+of this file, ADR-0008, ADR-0009, and `docs/decisions/ADR-0010-extensibility.md`.
 
-## Matriz por compositor detectado
+## Matrix by detected compositor
 
-A detecção usa apenas variáveis de ambiente locais (`docs/PLATFORM_SUPPORT.md`). O conjunto
-devolvido por `CompositorBackends::capabilities()` é explícito e não é inferido da existência de
-um IPC qualquer.
+Detection uses only local environment variables (`docs/PLATFORM_SUPPORT.md`). The set returned by
+`CompositorBackends::capabilities()` is explicit and is not inferred from the existence of any IPC.
 
-| Compositor detectado | Backend validado | Capacidades anunciadas | Apresentação na interface |
+| Detected compositor | Validated backend | Advertised capabilities | UI presentation |
 |---|---|---|---|
-| `PlasmaWayland` | Sim — KWin Script `org.linuxcontext.kwin.v3` | As cinco capacidades abaixo, em interseção com as declaradas pelo backend | Estado real da sondagem D-Bus |
-| `PlasmaX11` | Não | Nenhuma | «sem backend validado — capacidades por validar» |
-| `GnomeWayland` | Não | Nenhuma | «sem backend validado — capacidades por validar» |
-| `Sway` | Não | Nenhuma | «sem backend validado — capacidades por validar» |
-| `Hyprland` | Não | Nenhuma | «sem backend validado — capacidades por validar» |
-| `Unknown` | Não | Nenhuma | «sem backend validado — capacidades por validar» |
+| `PlasmaWayland` | Yes — KWin Script `org.linuxcontext.kwin.v3` | The five capabilities below, intersected with those declared by the backend | Real D-Bus probe status |
+| `PlasmaX11` | No | None | “no validated backend — capabilities not verified” |
+| `GnomeWayland` | No | None | “no validated backend — capabilities not verified” |
+| `Sway` | No | None | “no validated backend — capabilities not verified” |
+| `Hyprland` | No | None | “no validated backend — capabilities not verified” |
+| `Unknown` | No | None | “no validated backend — capabilities not verified” |
 
-Nenhuma operação de janela (`listWindows`, `captureLayout`, `restoreLayout`) é iniciada para um
-compositor sem backend validado. GNOME, Sway e Hyprland **não** têm prova de conceito nesta versão:
-não devem ser anunciados como suporte completo. As linhas abaixo descrevem apenas Plasma Wayland
-e, quando uma capacidade não foi exercitada em sessão múltipla, o limite está indicado.
+No window operation (`listWindows`, `captureLayout`, `restoreLayout`) is started for a compositor
+without a validated backend. GNOME, Sway, and Hyprland **do not** have a proof of concept in this
+version: they must not be advertised as full support. The rows below describe only Plasma Wayland
+and, when a capability was not exercised in a multi-session setup, the limit is stated.
 
-## Matriz Fase 7 — compositor / versão / capacidade
+## Phase 7 matrix — compositor / version / capability
 
-Os quatro graus de evidência usados abaixo são os definidos em `## Graus de evidência` e em
-ADR-0007: `unit-tested`, `simulated backend`, `actual compositor verification` e `unverified`.
-Um servidor IPC falso em QtTest prova apenas o protocolo implementado; **nenhum** servidor falso é
-evidência de Sway, Hyprland ou GNOME reais. `backendVersion()` expõe apenas a versão sondada pelo
-adaptador (Sway/Hyprland via IPC; GNOME devolve vazio) — nenhuma versão destes compositores foi
-observada em sessão real nesta máquina.
+The four evidence levels used below are the ones defined in `## Evidence levels (do not confuse)`
+and in ADR-0007: `unit-tested`, `simulated backend`, `actual compositor verification`, and
+`unverified`. A fake QtTest IPC server proves only the implemented protocol; **no** fake server is
+evidence of real Sway, Hyprland, or GNOME. `backendVersion()` exposes only the version probed by
+the adapter (Sway/Hyprland via IPC; GNOME returns empty) — no version of these compositors was
+observed in a real session on this machine.
 
-| Compositor / versão observada | Capacidade | Grau de evidência | Próximo passo para POC |
+| Compositor / observed version | Capability | Evidence level | Next step for POC |
 |---|---|---|---|
-| KWin 6.8.3, protocolo `org.linuxcontext.kwin.v3` (Plasma Wayland) | `EnumerateWindows`, `MoveResizeWindows`, `SwitchVirtualDesktop`, `MoveWindowBetweenDesktops`, `IdentifyDisplays` | `actual compositor verification` para 1 monitor físico; 2 ecrãs apenas em KWin virtual com rótulo **`virtual`**; `listDisplays` e restauro por perfil verificados em KWin real num ecrã físico (Task 7) e `listDisplays` com duas saídas virtuais (Task 5). Fase 16: topologia completa, origem lógica, compatibilidade estrita, captura transaccional e remapeamento por delta `unit-tested`; evidência física multi-monitor continua `unverified` neste host (1 saída `eDP-1`) | Validar em 2 monitores físicos e escala mista, incluindo perfil com `outputSerial` não vazio e topologia dinâmica |
-| Sway/i3 IPC — versão lida por `GET_VERSION`, **nenhuma versão real observada** | Leitura (`EnumerateWindows`/`IdentifyDisplays` via `GET_TREE`, `GET_OUTPUTS`, `GET_WORKSPACES`), mapeamento B1, parsing fail-closed, `SwayCommandBuilder` tipado e preflight C1 de captura/restauro POC-gated | `unit-tested` contra IPC falso; compositor real `unverified`; **produção não anunciada (A1)** | Abrir sessão Sway real, validar semântica IPC/`RUN_COMMAND`, outputs/workspaces e identidade B1; só depois propor alteração explícita da policy A1 com evidência |
-| Sway/i3 IPC (idem) | Escrita/captura/restauro no compositor (`MoveResizeWindows`, `SwitchVirtualDesktop`, `MoveWindowBetweenDesktops`, `captureLayout`/`restoreLayout`) | `unverified` em compositor real; caminho POC-gated exercitado apenas por seam de teste com IPC falso; **não anunciado em produção** | POC controlada em sessão Sway real, com evidência reproduzível, antes de qualquer anúncio de capacidade |
-| Hyprland IPC — versão lida por `j/version`, **nenhuma versão real observada** | Leitura (`EnumerateWindows`/`IdentifyDisplays` via `j/clients`, `j/monitors`, `j/workspaces`), parsing fail-closed, `HyprlandCommandBuilder` tipado e preflight C1 de captura/restauro POC-gated | `unit-tested` contra IPC falso; compositor real `unverified`; **produção não anunciada (A1)** | Abrir sessão Hyprland real, validar semântica IPC/`dispatch hl.dsp.*`, outputs/workspaces e identidade B1; só depois propor alteração explícita da policy A1 com evidência |
-| Hyprland IPC (idem) | Escrita/captura/restauro no compositor (`MoveResizeWindows`, `SwitchVirtualDesktop`, `MoveWindowBetweenDesktops`, `captureLayout`/`restoreLayout`) | `unverified` em compositor real; caminho POC-gated exercitado apenas por seam de teste com IPC falso; **não anunciado em produção** | POC controlada em sessão Hyprland real, com evidência reproduzível, antes de qualquer anúncio de capacidade |
-| GNOME Shell (sem versão sondada; sem API documentada de janelas sem extensão) | Todas: `initialize` e todas as operações devolvem `Unsupported` com `backendId()` `gnome-unsupported` | `unverified`; nenhuma prova de conceito realizada e nenhum serviço D-Bus registado ou chamado | Decidir e validar uma extensão do Shell com API documentada e consentimento explícito; repetir POC em sessão GNOME real |
+| KWin 6.8.3, protocol `org.linuxcontext.kwin.v3` (Plasma Wayland) | `EnumerateWindows`, `MoveResizeWindows`, `SwitchVirtualDesktop`, `MoveWindowBetweenDesktops`, `IdentifyDisplays` | `actual compositor verification` for 1 physical monitor; 2 screens only in virtual KWin with a **`virtual`** label; `listDisplays` and profile restore verified in real KWin on one physical screen (Task 7) and `listDisplays` with two virtual outputs (Task 5). Phase 16: full topology, logical origin, strict compatibility, transactional capture, and logical-origin delta remap are `unit-tested`; physical multi-monitor evidence remains `unverified` on this host (1 output `eDP-1`) | Validate on 2 physical monitors and mixed scale, including a profile with a non-empty `outputSerial` and dynamic topology |
+| Sway/i3 IPC — version read by `GET_VERSION`, **no real version observed** | Read (`EnumerateWindows`/`IdentifyDisplays` via `GET_TREE`, `GET_OUTPUTS`, `GET_WORKSPACES`), B1 mapping, fail-closed parsing, typed `SwayCommandBuilder`, and C1 preflight for POC-gated capture/restore | `unit-tested` against fake IPC; real compositor `unverified`; **not advertised in production (A1)** | Open a real Sway session, validate IPC/`RUN_COMMAND` semantics, outputs/workspaces, and B1 identity; only then propose an explicit A1 policy change with evidence |
+| Sway/i3 IPC (same) | Compositor write/capture/restore (`MoveResizeWindows`, `SwitchVirtualDesktop`, `MoveWindowBetweenDesktops`, `captureLayout`/`restoreLayout`) | `unverified` on a real compositor; POC-gated path exercised only by a test seam with fake IPC; **not advertised in production** | Controlled POC in a real Sway session, with reproducible evidence, before any capability announcement |
+| Hyprland IPC — version read by `j/version`, **no real version observed** | Read (`EnumerateWindows`/`IdentifyDisplays` via `j/clients`, `j/monitors`, `j/workspaces`), fail-closed parsing, typed `HyprlandCommandBuilder`, and C1 preflight for POC-gated capture/restore | `unit-tested` against fake IPC; real compositor `unverified`; **not advertised in production (A1)** | Open a real Hyprland session, validate IPC/`dispatch hl.dsp.*` semantics, outputs/workspaces, and B1 identity; only then propose an explicit A1 policy change with evidence |
+| Hyprland IPC (same) | Compositor write/capture/restore (`MoveResizeWindows`, `SwitchVirtualDesktop`, `MoveWindowBetweenDesktops`, `captureLayout`/`restoreLayout`) | `unverified` on a real compositor; POC-gated path exercised only by a test seam with fake IPC; **not advertised in production** | Controlled POC in a real Hyprland session, with reproducible evidence, before any capability announcement |
+| GNOME Shell (no probed version; no documented window API without an extension) | All: `initialize` and all operations return `Unsupported` with backendId() `gnome-unsupported` | `unverified`; no proof of concept performed and no D-Bus service registered or called | Decide on and validate a Shell extension with a documented API and explicit consent; repeat POC in a real GNOME session |
+| 
+No Phase 7 row has `simulated backend`: the only new simulator is the local IPC server in tests
+(`unit-tested`). `CompositorBackends::capabilities()` continues to return an empty set for
+Sway/Hyprland/GNOME and other non-Plasma compositors (A1). Sway and Hyprland can be selected by
+detection, but with no advertised capabilities there is no window-action initialization; GNOME
+keeps an explicit `Unsupported` adapter.
 
-Não há linha Fase 7 com `simulated backend`: o único simulador novo é o servidor IPC local dos
-testes (`unit-tested`). `CompositorBackends::capabilities()` continua a devolver conjunto vazio
-para Sway/Hyprland/GNOME e outros não-Plasma (A1). Sway e Hyprland podem ser seleccionados por
-detecção, mas sem capabilities anunciadas não há inicialização de acções de janela; GNOME mantém
-adaptador explícito `Unsupported`.
+**Required reading of the Phase 7 / Phase 14 / Phase 15 rows:** `unit-tested` here means only that
+framing, parsing, B1 mapping, typed builders (Sway `RUN_COMMAND`, Hyprland `dispatch hl.dsp.*`), and
+C1 preflight are covered against a fake `QLocalServer`/IPC. It is **not** evidence of real Sway,
+Hyprland, or GNOME: no session of these compositors ran on this machine, so the real compositor
+remains `unverified` and no real capture/restore is claimed. In Phase 14 (Sway) and Phase 15
+(Hyprland) there are POC-gated write paths and selection in `main.cpp`, but policy A1 keeps **no
+capabilities advertised in production**; test seams do not promote capabilities. The four levels
+(`unit-tested`, `simulated backend`, `actual compositor verification`, `unverified`) keep the
+meaning from ADR-0007.
 
-**Leitura obrigatória das linhas Fase 7 / Phase 14 / Phase 15:** `unit-tested` aqui significa
-apenas que o framing, parsing, mapeamento B1, builders tipados (`RUN_COMMAND` Sway,
-`dispatch hl.dsp.*` Hyprland) e preflight C1 estão cobertos contra `QLocalServer`/IPC falso.
-**Não** é evidência de Sway, Hyprland ou GNOME reais: nenhuma sessão destes compositores correu
-nesta máquina, logo o compositor real continua `unverified` e nenhuma captura/restauro real é
-reivindicada. Na Phase 14 (Sway) e Phase 15 (Hyprland) existem caminhos de escrita POC-gated e
-selecção em `main.cpp`, mas a policy A1 mantém **nenhuma capacidade anunciada em produção**; seams
-de teste não promovem capacidades. Os quatro graus (`unit-tested`, `simulated backend`,
-`actual compositor verification`, `unverified`) mantêm o significado de ADR-0007.
+Known limitations that come with the matrix (ADR-0011, updated by Phase 14 in ADR-0014 and Phase 15
+in ADR-0015): Sway validates geometry/numeric values explicitly (finite, `qRound`, limits; no
+silent truncation) and rejects IDs outside `[0, 2^53-1]` as a whole batch; `RUN_COMMAND` is only
+typed/validated (`SwayCommandBuilder`), with no shell and no arbitrary payload, with all-or-nothing
+C1 preflight and a POC-gated test seam — **not** advertised in production (A1) and **not** verified
+on a real compositor. Hyprland uses the `.socket.sock` transport (never `.socket2.sock`), fail-closed
+parsing, and a typed `HyprlandCommandBuilder` (`dispatch hl.dsp.*`), with no shell/`exec_cmd`/
+`exec_raw`/`keyword`/arbitrary Lua; writes require a documented version >= 0.57.0, monitor serial is
+not invented, names with spaces are rejected by the `[A-Za-z0-9_.:-]` allowlist, and capture/restore
+are POC-gated with all-or-nothing C1 — **not** advertised in production (A1) and **not** verified on
+a real compositor. Hyprland fills `resourceName` with the same value as `resourceClass` (there is no
+`instance` in the IPC). GNOME was not observed with a spy D-Bus bus — the absence of D-Bus is
+guaranteed by code and by the synchronous-callback test. Sway/Hyprland IDs are session-only and
+never persisted keys.
 
-Limitações conhecidas que acompanham a matriz (ADR-0011, actualizadas pela Phase 14 em ADR-0014 e
-Phase 15 em ADR-0015): o Sway valida geometria/numéricos de forma explícita (finito, `qRound`,
-limites; sem truncamento silencioso) e rejeita em bloco IDs fora de `[0, 2^53-1]`; `RUN_COMMAND` é
-apenas tipado/validado (`SwayCommandBuilder`), sem shell nem payload arbitrário, com preflight C1
-tudo-ou-nada e seam de teste POC-gated — **não** anunciado em produção (A1) e **não** verificado em
-compositor real. O Hyprland usa transporte `.socket.sock` (nunca `.socket2.sock`), parsing
-fail-closed e `HyprlandCommandBuilder` tipado (`dispatch hl.dsp.*`), sem shell/`exec_cmd`/
-`exec_raw`/`keyword`/Lua arbitrário; escrita exige versão documentada >= 0.57.0, monitor serial não
-é inventado, nomes com espaços são rejeitados pela allowlist `[A-Za-z0-9_.:-]`, e
-captura/restauro são POC-gated com C1 tudo-ou-nada — **não** anunciado em produção (A1) e **não**
-verificado em compositor real. O Hyprland preenche `resourceName` com o mesmo valor de
-`resourceClass` (não há `instance` no IPC). O GNOME não foi observado com barramento D-Bus espião
-— a ausência de D-Bus é garantida pelo código e pelo teste de callbacks síncronos. IDs de
-Sway/Hyprland são apenas de sessão e nunca chaves persistidas.
+## Protocol
 
-## Protocolo
+- Name/version: `org.linuxcontext.kwin.v3`, version `3`. Earlier versions are rejected on both sides
+  (no silent downgrade); the script and the agent must be updated together.
+- Transport: session D-Bus bus (always local). The app exposes `org.linuxcontext.Agent`, object
+  `/linuxcontext`, interface `org.linuxcontext.Agent1`: the three entries below check the caller UID
+  against the process UID and reject payloads larger than 64 KiB before parsing them (`NextCommand`
+  also consumes the queue only after that check). Same-UID processes remain authorized — decision
+  documented in ADR-0007.
+  - `NextCommand() -> s`: returns the next JSON command (or `""`).
+  - `PushResult(id, json)` (`ss`): **completes** requests.
+  - `PushState(id, json)` (`ss`): publishes only state events
+    `{"kind":"windowAdded"|"windowRemoved","window":{...}}`; the agent routes them to launch tracking,
+    never to command completion. Malformed events are rejected.
+- Each `WindowInfo` includes `internalId`, `caption`, `appId`, `desktopFileName`, `resourceClass`,
+  `resourceName`, `windowRole`, `normalWindow`, `transient`, `pid`, `geometry`, `desktop`, `screen`,
+  `output.name`, and `output.serialNumber` (size-limited fields).
+- Each `WindowTarget` for `restore`/`move` can carry `outputName` and `outputSerial` in addition to
+  the legacy index. The script resolves the screen by `serialNumber` or `name` first; if the target
+  does not exist, it returns `unavailable` with the missing name/serial and does not move the window.
+- Commands: `list`, `capture`, `restore`, `move`, `switchDesktop`, and `listDisplays` (Phase 4), with
+  `id`, `protocol`, `version`, and `payload` validated on both sides. `listDisplays` returns
+  `{name, serialNumber, width, height, scale, desktopCount, x, y, hasLogicalOrigin}`; `desktopCount`
+  comes from `workspace.desktops.length`. Old results without `displays` remain valid but produce no
+  inventory.
+- Results: `ok`, `unsupported`, `unavailable`, `permission-required`, `failed`, `timeout`. `timeout`
+  is exposed to the app as `Failed`, never as success.
+- Request timeout: 3 s. Restore with persisted selectors adds a central 20 s wait (configurable)
+  with `matched/total` progress and cancellation; if any selector remains missing, weak, probable, or
+  ambiguous, **no** window is moved.
+- Every command sent is revalidated by the same validator before entering the queue; an invalid
+  command returns `Failed` without reaching the script. The script requires `targets` to be a list
+  (max 256), finite coordinates, and positive width/height.
+- Restore/move with windows still missing resends the command up to 3 times (150 ms between
+  attempts, without blocking the UI); each attempt is logged and the final result is only `Failed`
+  with the missing IDs if the windows never appear.
+- The script is installed per user at `$XDG_DATA_HOME/kwin/scripts/linux-context/` (`metadata.json` +
+  `contents/code/main.js`), without root, and refuses symlinks. It does not run external commands: it
+  uses only `callDBus`, `workspace.stackingOrder`, the documented `window` API (`internalId`,
+  `desktopFileName`, `resourceClass`, `resourceName`, `windowRole`, `caption`, `normalWindow`,
+  `transient`, `pid`, `frameGeometry`, `desktops`, `moveable`, `resizeable`), `output.name`/
+  `output.serialNumber`, `sendClientToScreen`, and `setCurrentDesktopForScreen`.
 
-- Nome/versão: `org.linuxcontext.kwin.v3`, versão `3`. Versões anteriores são recusadas nos dois lados
-  (sem degrade silencioso); o script e o agente têm de ser actualizados em conjunto.
-- Transporte: barramento D-Bus de sessão (sempre local). A aplicação expõe
-  `org.linuxcontext.Agent`, objecto `/linuxcontext`, interface `org.linuxcontext.Agent1`:
-  as três entradas abaixo verificam o UID do chamador contra o UID do processo e rejeitam payloads
-  com mais de 64 KiB antes de os analisar (`NextCommand` também consome a fila apenas após essa
-  verificação). Processos com o mesmo UID continuam autorizados — decisão documentada em ADR-0007.
-  - `NextCommand() -> s`: devolve o próximo comando JSON (ou `""`).
-  - `PushResult(id, json)` (`ss`): **conclui** pedidos.
-  - `PushState(id, json)` (`ss`): publica apenas eventos de estado
-    `{"kind":"windowAdded"|"windowRemoved","window":{...}}`; o agente encaminha-os para o
-    acompanhamento de arranque, nunca para a conclusão de comandos. Eventos malformados são
-    rejeitados.
-- Cada `WindowInfo` inclui `internalId`, `caption`, `appId`, `desktopFileName`,
-  `resourceClass`, `resourceName`, `windowRole`, `normalWindow`, `transient`, `pid`, `geometry`,
-  `desktop`, `screen`, `output.name` e `output.serialNumber` (campos limitados por tamanho).
-- Cada `WindowTarget` de `restore`/`move` pode transportar `outputName` e `outputSerial` além do
-  índice legado. O script resolve o ecrã por `serialNumber` ou `name` primeiro; se o alvo não
-  existir, devolve `unavailable` com o nome/serial em falta e não move a janela.
-- Comandos: `list`, `capture`, `restore`, `move`, `switchDesktop` e `listDisplays` (Fase 4), com
-  `id`, `protocol`, `version` e `payload` validados nos dois lados. `listDisplays` devolve
-  `{name, serialNumber, width, height, scale, desktopCount, x, y, hasLogicalOrigin}`; `desktopCount` vem de
-  `workspace.desktops.length`. Resultados antigos sem `displays` continuam válidos, mas não produzem inventário.
-- Resultados: `ok`, `unsupported`, `unavailable`, `permission-required`, `failed`, `timeout`.
-  `timeout` é exposto à aplicação como `Failed`, nunca como sucesso.
-- Timeout de pedido: 3 s. O restauro com selectores persistentes acrescenta uma espera central
-  de 20 s (configurável) com progresso `matched/total` e cancelamento; se algum selector ficar em
-  falta, fraco, provável ou ambíguo, **nenhuma** janela é movida.
-- Todo o comando enviado é revalidado pelo mesmo validador antes de entrar na fila; um comando
-  inválido devolve `Failed` sem chegar ao script. O script exige `targets` como lista (máx. 256),
-  coordenadas finitas e largura/altura positivas.
-- Restauro/move com janelas ainda ausentes reenvia o comando até 3 vezes (150 ms entre tentativas,
-  sem bloquear a interface); cada tentativa é registada no log e o resultado final só é `Failed`
-  com os IDs em falta se as janelas nunca aparecerem.
-- O script é instalado por utilizador em `$XDG_DATA_HOME/kwin/scripts/linux-context/`
-  (`metadata.json` + `contents/code/main.js`), sem root, recusa symlinks. Não executa comandos externos:
-  usa apenas `callDBus`, `workspace.stackingOrder`, a API documentada de `window`
-  (`internalId`, `desktopFileName`, `resourceClass`, `resourceName`, `windowRole`, `caption`,
-  `normalWindow`, `transient`, `pid`, `frameGeometry`, `desktops`, `moveable`, `resizeable`),
-  `output.name`/`output.serialNumber`, `sendClientToScreen` e `setCurrentDesktopForScreen`.
+## Capabilities
 
-## Capacidades
-
-| Capacidade | Estado | Evidência | Limites reais |
+| Capability | Status | Evidence | Real limits |
 |---|---|---|---|
-| `EnumerateWindows` | `Supported` | Sessão real devolveu 2 janelas com `internalId`, `appId`, título, geometria, desktop e ecrã | Exclui janelas apagadas, `outline`, fundo de ecrã e painéis (`dock`); IDs são `{uuid}` válidos apenas durante a sessão |
-| `MoveResizeWindows` | `Supported` por janela | `move` com a geometria actual de uma janela Dolphin devolveu `ok` | `moveable === false` ou `resizeable === false` (ex.: painéis Plasmashell) devolve `Failed` com `immutableWindows`; não é ignorado |
-| `SwitchVirtualDesktop` | `Supported` | `switchDesktop(0, ecrã actual)` devolveu `ok` | Sessão de teste tem apenas 1 desktop; troca entre vários desktops não foi exercitada |
-| `MoveWindowBetweenDesktops` | `Supported` por API; não verificado em sessão múltipla | Script usa `window.desktops = [workspace.desktops[i]]` | Índice de desktop é posicional e pode mudar se a topologia virtual mudar; sessão de teste tem 1 desktop |
-| `IdentifyDisplays` | `Supported` por `output.name` | Sessão real: `screen = 0` = `eDP-1`. KWin virtual com 2 ecrãs: `workspace.screens` devolveu `Virtual-0` (0,0 1280x800) e `Virtual-1` (1280,0 1280x800); `list` no script v2 reportou `screen`/`outputName` correctos por janela; `move` por nome com coordenadas dentro do outro ecrã e com nome ausente (`unavailable`) observados no compositor; reordenação espacial com `kscreen-doctor` e novo `move` por nome verificado (`p32-two-outputs-final-geometry.log`). Em 2026-11-29 (Task 7), `listDisplays` foi corrido em **KWin real** e devolveu `eDP-1`, `1920x1080`, `scale:1`, `desktopCount:1`, `serialNumber:""` (id `ad0edb0a-…`, `docs/evidence/p7-real-kwin-dbus.log`). Task 5 (Fase 10): no mesmo backend real mas em **KWin virtual com duas saídas**, `listDisplays` devolveu `Virtual-0` e `Virtual-1`, ambos `1280x800`, `scale:1`, `desktopCount:1`, `serialNumber:""`, em três execuções e após troca espacial das posições; `PushResult` bruto capturado em `docs/evidence/p10-two-output-list-displays.log` — rótulo **`virtual`**, não `actual compositor verification`. Fase 16 (v3, `unit-tested`): `listDisplays` inclui `x,y,hasLogicalOrigin`; captura/restauro usam topologia completa e delta de origem lógica com fail-closed. | `output.serialNumber` veio **vazio** nos ecrãs virtuais e também no ecrã físico observado, pelo que matching por serial não foi verificado em execução com serial real; escala mista, desconexão e **dois monitores físicos** permanecem `unverified`; evidência multi-monitor física continua necessária. |
-| Perfis, regras do utilizador e compatibilidade (Fase 4/16) | Implementado; falha fechada antes de mover janelas | `ctest` 16/16 na Fase 4 (17/17 na QA da Fase 5): migração 5, esquema 3, `LayoutCompatibility` (15 casos), regras no matcher, restauro por perfil e edição com validação em C++ (`docs/screenshots/task5-*.png`). Task 7 (2026-11-29): restauro por perfil em **KWin real com um ecrã físico**, tanto por selecção automática (`Repor janelas`) como por ID (`Restaurar este perfil`), com geometria antes/depois e rótulo `Disposição reposta: 5 janela(s) [backend: supported]` (`docs/evidence/p7-real-kwin-geometry.log`, `p7-04`/`p7-05`). Task 6 (Fase 10): restauro por perfil com **duas saídas virtuais** reais, por selecção automática e por ID, com geometria/output observados e negativos em `docs/evidence/p10t6-two-output-restore-virtual.log` — rótulo **`virtual`**, não `actual compositor verification`. Fase 16 (`unit-tested`, dev/release 26/26): topologia completa `displays`, migração 8, schema 5, compatibilidade estrita exact-topology, captura transaccional A/B, remap por delta de origem lógica com legado sem delta, UI com todos os monitores e razões. | Sem restauro por perfil em **dois** monitores físicos, escala mista, `outputSerial` não vazio em hardware real, topologia dinâmica/desconexão real e GTK/XWayland com perfis; `Weak`/`Probable` não foram promovidos; ambiguidade e timeout com selector em falta foram observados apenas no KWin virtual (Task 6), não em KWin real com monitor físico |
-| Automatizações (Fase 5) | Implementadas; permissões v1 *fail-closed*, consentimento por revisão e repetição só de `Completed` | `ctest` 17/17 na Fase 5: `automation-engine` 32 casos, `automation-triggers` 12 casos (15 slots após a Fase 9 Task 5 acrescentar `synchronousConsentChecksStayCheap()`), migração 6, esquema 4 e importação com verificação de referências; editor de automatizações e botão "Repetir" vistos em Wayland real (`docs/screenshots/p5-automation-*.png`, capturas da Task 4); repetição após reinício `unit-tested` na Fase 9 (migração 7) | Gatilhos automáticos não observados a disparar no compositor **até Fase 10**; na Fase 10 Task 7 a execução de `SessionStart`/`FileAppeared`/`Timer` foi observada em Plasma Wayland live com linhas brutas de `automation_history` (`docs/evidence/p10-automation-triggers.md`) — rótulo `actual compositor verification` para esses casos; `setDesktop` sem backend de áreas de trabalho; rascunhos e histórico legado sem origem gravada não repetíveis; ids órfãos em registos legados recusados ao regravar |
-| Atalhos globais e acções rápidas (Fase 6; evidência real na Fase 10 Task 8) | Registo explícito via `KF6::GlobalAccel`; activação pelo diálogo de confirmação; menu com sete acções sobre invokables existentes | `ctest` 22/22 em dev; `global-shortcuts` com `kglobalaccel` vivo (KWin virtual, PID 46378): **13/13, 0 `QSKIP`**, `invokeShortcut` D-Bus ao ID único em F31. Task 8: conflito real com processo independente (sonda PID 46728 a deter F35) rejeitado por `Essa sequência está ocupada por outra aplicação.`; duplicado F33 recusado e F29 aceite; F30 restaurado após **reinício do daemon** (KWin 46676 → 46761); limpeza por `clearShortcut`/`sync({})` observada no `kglobalshortcutsrc` isolado. Aplicação real PID 47314 com `confirmBeforeActivate=true`, F28 e AT-SPI: diálogo «Confirmar acções», cancelamento sem activar, acção sem entradas com botão desactivado e confirmação com «Iniciado: Aplicação iniciada.» + Konsole PID 47436 (`docs/evidence/p10t8-global-shortcuts.md`, `p10t8-gui-transcript.log` — transcrição literal, e `p10t8-*.png`). Menu e confirmações em Plasma Wayland real (`task2-*.png`). Fase 11 Task 2: `yourShortcutsChanged` espelhado pelo código de produto num helper (`virtual`), sem polling | Persistência depende do `kglobalacceld` (agora KWin, não binário autónomo); toda a evidência nova de atalho é em KWin **virtual** — nenhuma repetição em Plasma live com monitor físico; a API crua do `KGlobalAccel` aceitou F35 em dois componentes (a protecção está no `GlobalShortcutManager`, não no daemon); alterações no kcm **dentro do processo GUI** e espelho por `setShortcut` continuam `unverified` (Fase 11); tema escuro, escala 150 % e setas/Enter no menu não exercitados; nenhum plugin executado |
-| Ferramentas de plugins (Fase 6) | API declarativa; `plugin_tool` reutiliza o analisador e o limite de 256 KiB | `plugin-tool` valida exemplos e rejeita manifesto inválido/oversizado; nenhum código de plugin é carregado | IDs duplicados rejeitados só na descoberta (a CLI valida um ficheiro); nenhuma prova de plugin nativo, que exigiria nova decisão |
-| Tema e acessibilidade (Fase 10 Task 9) | Preferência `System`/`Light`/`Dark` e estilo `org.kde.desktop`; descrições AT-SPI nos botões de remoção | Matriz amostrada em Plasma Wayland live com `XDG_CONFIG_HOME` isolado: `BreezeLight`+`System`, `BreezeDark`+`System`, `Light` explícito e mudança em runtime `System`→`Dark`, com `TextField`/`SpinBox`/`ComboBox`/botões/diálogos em estados vazio e povoado (`docs/evidence/p10-theme-a11y.md`, `p10t9-*.png`). `qmllint` 0 erros; descrições e nomes/estados/foco lidos por AT-SPI em KWin isolado com registryd (`p10t9-a11y-transcript.log`). Fase 11 Task 4: árvore lida directamente com `pyatspi` 1.9.0 num `dbus-run-session` + `kwin_wayland --virtual --output-count 2`, com socket AT-SPI isolado (`/tmp/opencode/p11-atspi-runtime/at-spi/bus_0`, distinto de `/run/user/1000/at-spi/bus_0`); probe `timeout 60s` exit 0 na primeira tentativa, `# SUMMARY nodes=193` (**soma de dois snapshots**, não nós simultâneos) com nomes/descrições/estados/ações, botões «Remover perfil» e «Remover regra do utilizador» presentes; diálogo de confirmação **não exercitado** e «Remover regra» de janela **não alcançado** (`rules=[]`) (`docs/evidence/p11-atspi.md`, `p11-atspi-tree.log`, `tests/qml/p11_atspi_probe.py`) — rótulo **`virtual`** | Fundos dos campos não mudaram com a paleta; bug histórico do `Light` não reproduzido e não afirmado como corrigido; AT-SPI em sessão live falhou (`worker exited -6`); `Fusion` só comparação; sem pixel-diff, leitor de ecrã real, traduções ou escala 150 %; QuickTest: o bloqueio histórico (`i18n`/`workspaceModel`/`settingsModel` sem wiring) foi superado na Fase 11 Task 3 — `qml-layout-editor` no CTest, 3 casos, suíte **23/23** em dev e release |
+| `EnumerateWindows` | `Supported` | Real session returned 2 windows with `internalId`, `appId`, title, geometry, desktop, and screen | Excludes deleted windows, `outline`, desktop background, and panels (`dock`); IDs are `{uuid}` values valid only for the session |
+| `MoveResizeWindows` | `Supported` per window | `move` with the current geometry of a Dolphin window returned `ok` | `moveable === false` or `resizeable === false` (e.g., Plasmashell panels) returns `Failed` with `immutableWindows`; it is not ignored |
+| `SwitchVirtualDesktop` | `Supported` | `switchDesktop(0, current screen)` returned `ok` | Test session has only 1 desktop; switching across multiple desktops was not exercised |
+| `MoveWindowBetweenDesktops` | `Supported` by API; not verified in a multi-session setup | Script uses `window.desktops = [workspace.desktops[i]]` | Desktop index is positional and may change if the virtual topology changes; test session has 1 desktop |
+| `IdentifyDisplays` | `Supported` by `output.name` | Real session: `screen = 0` = `eDP-1`. Virtual KWin with 2 screens: `workspace.screens` returned `Virtual-0` (0,0 1280x800) and `Virtual-1` (1280,0 1280x800); `list` in script v2 reported correct `screen`/`outputName` per window; `move` by name with coordinates inside the other screen and with a missing name (`unavailable`) observed in the compositor; spatial reorder with `kscreen-doctor` and a new `move` by name verified (`p32-two-outputs-final-geometry.log`). On 2026-11-29 (Task 7), `listDisplays` was run in **real KWin** and returned `eDP-1`, `1920x1080`, `scale:1`, `desktopCount:1`, `serialNumber:""` (id `ad0edb0a-…`, `docs/evidence/p7-real-kwin-dbus.log`). Task 5 (Phase 10): in the same real backend but in **virtual KWin with two outputs**, `listDisplays` returned `Virtual-0` and `Virtual-1`, both `1280x800`, `scale:1`, `desktopCount:1`, `serialNumber:""`, across three runs and after swapping spatial positions; raw `PushResult` captured in `docs/evidence/p10-two-output-list-displays.log` — **`virtual`** label, not `actual compositor verification`. Phase 16 (v3, `unit-tested`): `listDisplays` includes `x,y,hasLogicalOrigin`; capture/restore use full topology and logical-origin delta with fail-closed behavior. | `output.serialNumber` came back **empty** on virtual screens and also on the observed physical screen, so serial matching was not verified at runtime with a real serial; mixed scale, disconnect, and **two physical monitors** remain `unverified`; physical multi-monitor evidence is still needed. |
+| Profiles, user rules, and compatibility (Phase 4/16) | Implemented; fail-closed before moving windows | `ctest` 16/16 in Phase 4 (17/17 in Phase 5 QA): migration 5, schema 3, `LayoutCompatibility` (15 cases), rules in the matcher, profile restore, and editing with C++ validation (`docs/screenshots/task5-*.png`). Task 7 (2026-11-29): profile restore in **real KWin with one physical screen**, both by automatic selection (`Repor janelas`) and by ID (`Restaurar este perfil`), with before/after geometry and the label `Disposição reposta: 5 janela(s) [backend: supported]` (`docs/evidence/p7-real-kwin-geometry.log`, `p7-04`/`p7-05`). Task 6 (Phase 10): profile restore with **two real virtual outputs**, by automatic selection and by ID, with observed geometry/output and negatives in `docs/evidence/p10t6-two-output-restore-virtual.log` — **`virtual`** label, not `actual compositor verification`. Phase 16 (`unit-tested`, dev/release 26/26): full `displays` topology, migration 8, schema 5, strict exact-topology compatibility, transactional A/B capture, origin-logical-delta remap with legacy no-delta, UI with all monitors and reasons. | No profile restore on **two** physical monitors, mixed scale, non-empty `outputSerial` on real hardware, dynamic topology/real disconnect, and GTK/XWayland with profiles; `Weak`/`Probable` were not promoted; ambiguity and timeout with a missing selector were observed only in virtual KWin (Task 6), not in real KWin with a physical monitor |
+| Automations (Phase 5) | Implemented; v1 permissions *fail-closed*, review-gated consent, and repetition only for `Completed` | `ctest` 17/17 in Phase 5: `automation-engine` 32 cases, `automation-triggers` 12 cases (15 slots after Phase 9 Task 5 added `synchronousConsentChecksStayCheap()`), migration 6, schema 4, and import with reference verification; automations editor and "Repeat" button seen on real Wayland (`docs/screenshots/p5-automation-*.png`, Task 4 captures); repeat after restart `unit-tested` in Phase 9 (migration 7) | Automatic triggers not observed firing in the compositor **through Phase 10**; in Phase 10 Task 7, execution of `SessionStart`/`FileAppeared`/`Timer` was observed on live Plasma Wayland with raw `automation_history` lines (`docs/evidence/p10-automation-triggers.md`) — `actual compositor verification` label for those cases; `setDesktop` has no desktop/workspace backend; drafts and legacy history without recorded origin are not repeatable; orphan ids in legacy records are rejected on re-save |
+| Global shortcuts and quick actions (Phase 6; real evidence in Phase 10 Task 8) | Explicit registration via `KF6::GlobalAccel`; activation via confirmation dialog; menu with seven actions over existing invokables | `ctest` 22/22 in dev; `global-shortcuts` with live `kglobalaccel` (virtual KWin, PID 46378): **13/13, 0 `QSKIP`**, `invokeShortcut` D-Bus to the unique ID in F31. Task 8: real conflict with an independent process (probe PID 46728 holding F35) rejected with `Essa sequência está ocupada por outra aplicação.`; duplicate F33 rejected and F29 accepted; F30 restored after **daemon restart** (KWin 46676 → 46761); cleanup via `clearShortcut`/`sync({})` observed in the isolated `kglobalshortcutsrc`. Real app PID 47314 with `confirmBeforeActivate=true`, F28 and AT-SPI: «Confirmar acções» dialog, cancel without activating, action with no entries showing a disabled button, and confirmation with `Iniciado: Aplicação iniciada.` + Konsole PID 47436 (`docs/evidence/p10t8-global-shortcuts.md`, `p10t8-gui-transcript.log` — literal transcript, and `p10t8-*.png`). Menu and confirmations on real Plasma Wayland (`task2-*.png`). Phase 11 Task 2: `yourShortcutsChanged` mirrored by product code in a helper (`virtual`), without polling | Persistence depends on `kglobalacceld` (now KWin, not a standalone binary); all new shortcut evidence is in **virtual** KWin — no repeat on live Plasma with a physical monitor; the raw `KGlobalAccel` API accepted F35 in two components (protection is in `GlobalShortcutManager`, not the daemon); kcm changes **inside the GUI process** and mirroring via `setShortcut` remain `unverified` (Phase 11); dark theme, 150% scale, and arrow/Enter navigation in the menu not exercised; no plugin executed |
+| Plugin tools (Phase 6) | Declarative API; `plugin_tool` reuses the parser and the 256 KiB limit | `plugin-tool` validates examples and rejects invalid/oversized manifest; no plugin code is loaded | Duplicate IDs rejected only at discovery (the CLI validates one file); no proof of a native plugin, which would require a new decision |
+| Theme and accessibility (Phase 10 Task 9) | `System`/`Light`/`Dark` preference and `org.kde.desktop` style; AT-SPI descriptions on remove buttons | Matrix sampled on live Plasma Wayland with isolated `XDG_CONFIG_HOME`: `BreezeLight`+`System`, `BreezeDark`+`System`, explicit `Light`, and runtime change `System`→`Dark`, with `TextField`/`SpinBox`/`ComboBox`/buttons/dialogs in empty and populated states (`docs/evidence/p10-theme-a11y.md`, `p10t9-*.png`). `qmllint` 0 errors; descriptions and names/states/focus read by AT-SPI in isolated KWin with registryd (`p10t9-a11y-transcript.log`). Phase 11 Task 4: tree read directly with `pyatspi` 1.9.0 in a `dbus-run-session` + `kwin_wayland --virtual --output-count 2`, with isolated AT-SPI socket (`/tmp/opencode/p11-atspi-runtime/at-spi/bus_0`, distinct from `/run/user/1000/at-spi/bus_0`); probe `timeout 60s` exit 0 on the first attempt, `# SUMMARY nodes=193` (**sum of two snapshots**, not simultaneous nodes) with names/descriptions/states/actions, «Remover perfil» and «Remover regra do utilizador» buttons present; confirmation dialog **not exercised** and window «Remover regra» **not reached** (`rules=[]`) (`docs/evidence/p11-atspi.md`, `p11-atspi-tree.log`, `tests/qml/p11_atspi_probe.py`) — **`virtual`** label | Field backgrounds did not change with the palette; historical `Light` bug not reproduced and not claimed fixed; AT-SPI on the live session failed (`worker exited -6`); `Fusion` only a comparison; no pixel diff, real screen reader, translations, or 150% scale; QuickTest: the historical blocker (`i18n`/`workspaceModel`/`settingsModel` without wiring) was overcome in Phase 11 Task 3 — `qml-layout-editor` in CTest, 3 cases, suite **23/23** in dev and release |
 
-- `desktop` e `screen` de cada janela são opcionais no formato exportado (compatível com exports
-  antigos) e reaplicados por janela no restauro; valores inválidos falham em vez de serem ignorados.
-- O esquema 2 acrescenta `selector` por janela. Layouts antigos (esquema 1) são migrados na
-  importação e pela migração SQLite 4; quando todas as regras só têm `legacyWindowId`, o restauro
-  mantém o caminho directo original. Confiança: `Exact`/`High` movem; `Weak`/`Probable`/ambíguo
-  bloqueiam. Ver `docs/decisions/ADR-0006-window-identity.md`.
-- Esquema 3 (Fase 4) acrescenta `profiles` e `matchRules`; a importação aceita 1/2/3 e rejeita
-  versões futuras. Migração SQLite 5 cria `layout_profiles`/`match_rules` com FK apenas para
-  `workspaces`. Regras do utilizador usam igualdade exacta; o motivo `user-rule:<id>` é um contrato
-  de facto (consumidores usam `startsWith`). Ver ADR-0008.
+- `desktop` and `screen` for each window are optional in the exported format (compatible with old
+  exports) and reapplied per window on restore; invalid values fail instead of being ignored.
+- Schema 2 adds a `selector` per window. Old layouts (schema 1) are migrated on import and by SQLite
+  migration 4; when all rules only have `legacyWindowId`, restore keeps the original direct path.
+  Confidence: `Exact`/`High` move; `Weak`/`Probable`/ambiguous block. See
+  `docs/decisions/ADR-0006-window-identity.md`.
+- Schema 3 (Phase 4) adds `profiles` and `matchRules`; import accepts 1/2/3 and rejects future
+  versions. SQLite migration 5 creates `layout_profiles`/`match_rules` with FK only for `workspaces`.
+  User rules use exact equality; the `user-rule:<id>` reason is a de facto contract (consumers use
+  `startsWith`). See ADR-0008.
 
-## Estados explícitos
+## Explicit states
 
-- `Unsupported`: sessão não Plasma Wayland, KWin < 6, versão de protocolo diferente ou capacidade
-  ausente do conjunto anunciado pelo backend.
-- `Unavailable`: sessão/compositor não detectado, KWin sem resposta D-Bus, script não instalado
-  ou não carregado, serviço de agente não registado.
-- `PermissionRequired`: reservado para futuras capacidades que exijam consentimento; o KWin
-  não exige uma autorização adicional para as operações acima.
-- `Failed`: timeout, payload inválido, janela desaparecida, janela não movível ou erro do compositor.
+- `Unsupported`: session not Plasma Wayland, KWin < 6, different protocol version, or capability
+  missing from the set advertised by the backend.
+- `Unavailable`: session/compositor not detected, KWin not responding on D-Bus, script not installed
+  or not loaded, agent service not registered.
+- `PermissionRequired`: reserved for future capabilities that require consent; KWin does not require
+  an extra authorization for the operations above.
+- `Failed`: timeout, invalid payload, window disappeared, non-movable window, or compositor error.
 
-## Limitações documentadas
+## Documented limitations
 
-- A aplicação não controla janelas arbitrárias fora do script KWin; Wayland não oferece uma API
-  universal para isso.
-- A captura guarda geometria da moldura (`frameGeometry`), não o estado completo (minimizada,
-  ecrã inteiro, maximização, actividades ou estado de tiling).
-- Fase 16: a captura guarda topologia completa (`displays`) com origem lógica; a compatibilidade é
-  estrita/fail-closed (topologia exacta, serial autoritário, sem fallback por nome quando há serial,
-  1-para-1, resolução/escala por monitor) e o restauro aplica delta de origem lógica apenas quando
-  ambos os lados têm origem conhecida (legado sem origem mantém coordenadas absolutas). Isto está
-  **`unit-tested`**. Continua **`unverified`** em dois monitores físicos, escala mista,
-  `outputSerial` não vazio em hardware real e topologia dinâmica/desconexão em compositor real.
-- Janelas XWayland, diálogos transitórios, GTK e aplicações Qt não foram todas exercitadas; a matriz
-  acima não afirma compatibilidade para esses casos. O matcher exclui janelas transitórias e não
-  normais em vez de arriscar movê-las.
-- O nome D-Bus `org.linuxcontext.Agent` é exclusivo por sessão. Desde a Fase 3.2, uma **segunda
-  instância** chama `org.linuxcontext.App.Raise()`, levanta a primeira janela e termina com código 0
-  sem registar o agente nem mostrar «Backend indisponível» (ADR-0007). A captura histórica
-  `p3-light-150-scale.png` mostra o comportamento **anterior** a essa política; não é uma prova de
-  restauro nem do comportamento actual. O KWin pode recusar a mudança de foco por prevenção de roubo
-  de foco: o efeito garantido é sinal + `show`/`raise`, não janela activa.
-- A sonda ao vivo de 2026-11-27 confirmou o registo de `org.linuxcontext.Agent` e o script v2
-  instalado ao nível do utilizador, com «Backend kwin-wayland pronto» na primeira instância. A Fase
-  16 actualizou o contrato para `org.linuxcontext.kwin.v3` (origem lógica em `listDisplays`); versões
-  anteriores são recusadas sem degrade silencioso.
-- O script pode permanecer carregado no KWin se o agente terminar abruptamente; nesse caso faz
-  polling de `NextCommand` sem efeito. Pode ser descarregado com
-  `org.kde.kwin.Scripting.unloadScript`.
-- `org.kde.kwin.Scripting.start()` inicia todos os scripts carregados, não apenas este.
-- Não há telemetria, sincronização remota, root ou comandos de shell no protocolo.
-- Fase 4: `listDisplays`, perfis e regras não tinham sido exercitados contra um compositor real
-  **até 2026-11-29**. A Task 7 (Fase 9) cobriu `listDisplays` e o restauro por perfil em KWin real,
-  mas apenas com **um** ecrã físico (`eDP-1`, serial vazio, escala 1). A Task 5 acrescentou
-  inventário real com **duas saídas virtuais**, rótulo `virtual`; não prova dois monitores
-  físicos, escala mista, matching por serial, GTK/XWayland/transitórias com perfis nem troca real
-  entre vários desktops — esses casos continuam `unverified` (ADR-0008).
-- Fase 4 (UX): apagar perfis/regras persistentes está ligado na interface e limitado ao workspace
-  da chamada; o botão **Restaurar este perfil** foi revalidado por AT-SPI em Wayland real na
-  Task 7, mas os botões de remoção e o campo `userRuleId` não foram. `saveLayoutDraft` passou a
-  gravar numa única transacção na Fase 9 (Task 1), sem apagar omissos. No tema `Light` o sintoma
-  histórico (`task5-editor-light.png`) não se reproduziu na Task 6; a paleta global é protecção
-  declarativa, sem mudança visual atribuível com `org.kde.desktop` (ADR-0012).
-- Fase 5: os gatilhos automáticos foram exercitados com repositório SQLite, pasteiras e timers
-  reais em testes C++, e a lista de registos aparece na interface em Wayland real, mas **nenhum
-  disparo automático foi provocado no compositor** nesta fase (`unverified`). `SessionStart`
-  regista todas as automações activas com consentimento válido em todos os workspaces; a interface
-  mostra o workspace de cada registo. `FileAppeared` vigia a pasta-mãe e filtra pelo nome do
-  ficheiro; se a pasta não existir, fica `trigger path unavailable` sem watcher.
-- Fase 5: `repeat()` só aceita runs `Completed` e cria sempre novo UUID; rascunhos são recusados
-  por decisão de segurança. Desde a Fase 9 (migração 7, ADR-0012), as execuções guardadas com
-  origem persistida são repetíveis após reinício do motor: a automatização e o consentimento
-  correntes são relidos da BD (`unit-tested`). O histórico legado sem origem gravada continua
-  recusado. `setDesktop` continua sem backend de áreas de trabalho e falha explicitamente após
-  confirmação. Ids de condição órfãos em registos legados são recusados ao regravar (sem migração
-  de saneamento), o aviso de consentimento é impreciso para automatização nova e `consentValid()`
-  faz leitura SQLite na thread da interface. Ver ADR-0009 e ADR-0012.
+- The app does not control arbitrary windows outside the KWin script; Wayland does not offer a
+  universal API for that.
+- Capture stores frame geometry (`frameGeometry`), not full state (minimized, fullscreen, maximized,
+  activities, or tiling state).
+- Phase 16: capture stores full topology (`displays`) with logical origin; compatibility is strict/
+  fail-closed (exact topology, authoritative serial, no name fallback when a serial exists, 1-to-1,
+  per-monitor resolution/scale) and restore applies logical-origin delta only when both sides have a
+  known origin (legacy without origin keeps absolute coordinates). This is **`unit-tested`**. It
+  remains **`unverified`** on two physical monitors, mixed scale, non-empty `outputSerial` on real
+  hardware, and dynamic topology/disconnect on a real compositor.
+- XWayland windows, transient dialogs, GTK, and Qt apps were not all exercised; the matrix above
+  does not claim compatibility for those cases. The matcher excludes transient and non-normal windows
+  instead of risking moving them.
+- The D-Bus name `org.linuxcontext.Agent` is exclusive per session. Since Phase 3.2, a **second
+  instance** calls `org.linuxcontext.App.Raise()`, brings the first window to front, and exits with
+  code 0 without registering the agent or showing “Backend indisponível” (ADR-0007). The historical
+  capture `p3-light-150-scale.png` shows the behavior **before** that policy; it is not proof of
+  restore or of current behavior. KWin may refuse focus change due to focus-stealing prevention: the
+  guaranteed effect is signal + `show`/`raise`, not an active window.
+- The live probe on 2026-11-27 confirmed registration of `org.linuxcontext.Agent` and the v2 script
+  installed at user level, with “Backend kwin-wayland pronto” in the first instance. Phase 16
+  updated the contract to `org.linuxcontext.kwin.v3` (logical origin in `listDisplays`); earlier
+  versions are rejected without silent downgrade.
+- The script may remain loaded in KWin if the agent exits abruptly; in that case it polls
+  `NextCommand` with no effect. It can be unloaded with `org.kde.kwin.Scripting.unloadScript`.
+- `org.kde.kwin.Scripting.start()` starts all loaded scripts, not just this one.
+- There is no telemetry, remote sync, root, or shell commands in the protocol.
+- Phase 4: `listDisplays`, profiles, and rules had not been exercised against a real compositor
+  **until 2026-11-29**. Task 7 (Phase 9) covered `listDisplays` and profile restore in real KWin, but
+  only with **one** physical screen (`eDP-1`, empty serial, scale 1). Task 5 added real inventory
+  with **two virtual outputs**, `virtual` label; it does not prove two physical monitors, mixed
+  scale, serial matching, GTK/XWayland/transient windows with profiles, or real switching across
+  multiple desktops — those cases remain `unverified` (ADR-0008).
+- Phase 4 (UX): deleting persistent profiles/rules is wired in the UI and limited to the workspace in
+  the call; the **Restaurar este perfil** button was revalidated via AT-SPI on real Wayland in Task 7,
+  but the remove buttons and the `userRuleId` field were not. `saveLayoutDraft` was changed to write
+  in a single transaction in Phase 9 (Task 1), without deleting omitted items. In the `Light` theme,
+  the historical symptom (`task5-editor-light.png`) did not reproduce in Task 6; the global palette is
+  declarative protection, with no attributable visual change under `org.kde.desktop` (ADR-0012).
+- Phase 5: automatic triggers were exercised with a real SQLite repository, real folders, and real
+  timers in C++ tests, and the run list appears in the UI on real Wayland, but **no automatic fire
+  was triggered in the compositor** in that phase (`unverified`). `SessionStart` records all active
+  automations with valid consent in all workspaces; the UI shows the workspace of each record.
+  `FileAppeared` watches the parent folder and filters by file name; if the folder does not exist, it
+  becomes `trigger path unavailable` with no watcher.
+- Phase 5: `repeat()` accepts only `Completed` runs and always creates a new UUID; drafts are
+  rejected as a security decision. Since Phase 9 (migration 7, ADR-0012), runs saved with persisted
+  origin are repeatable after engine restart: the current automation and consent are re-read from the
+  DB (`unit-tested`). Legacy history without recorded origin remains rejected. `setDesktop` still has
+  no desktop/workspace backend and fails explicitly after confirmation. Orphan condition IDs in
+  legacy records are rejected on re-save (no cleanup migration), the consent warning is inaccurate
+  for a new automation, and `consentValid()` does a SQLite read on the UI thread. See ADR-0009 and
+  ADR-0012.
 
-## Graus de evidência (não confundir)
+## Evidence levels (do not confuse)
 
-Os quatro nomes abaixo são os definidos em
-`docs/decisions/ADR-0007-instance-and-hardening.md` e devem ser usados em qualquer relatório.
+The four names below are the ones defined in
+`docs/decisions/ADR-0007-instance-and-hardening.md` and must be used in any report.
 
-| Grau | O que é | O que prova | O que **não** prova |
+| Level | What it is | What it proves | What it **does not** prove |
 |---|---|---|---|
-| `unit-tested` | C++/Qt Test com backend falso e compositor simulado (`ctest`: 16/16 na Fase 4, 17/17 na Fase 5, 19/19 na Fase 6, **21/21** em dev e release na Fase 7, **22/22** em dev na Fase 10 Task 6, **23/23** em dev e release na Fase 11 com `qml-layout-editor`) | Contratos, validação, tudo-ou-nada, matching global, `Raise()`, UID/limite D-Bus, `0600`, monitor ausente por serial/nome, migrações 5/6, esquemas 3/4, `listDisplays`, compatibilidade, restauro por perfil, automatizações (motor, gatilhos, consentimento, permissões, repetição), atalhos/CLI (persistência, conflito por seam, despacho D-Bus e limite de manifesto) e, na Fase 7, o framing IPC e o mapeamento de campos contra servidor `QLocalServer` falso | Comportamento do compositor real; em particular os gatilhos automáticos e os casos `Weak`/`Probable`/ambíguos não foram corridos no compositor. `listDisplays` e o restauro por perfil **passaram** a ter evidência real em 2026-11-29 (Task 7) num ecrã físico; a Task 5 acrescentou `listDisplays` real com duas saídas **virtuais** e a Task 6 acrescentou o restauro por perfil multi-saída e os negativos de selector nesse mesmo rótulo `virtual` (não `actual compositor verification`); conflito de atalho entre processos reais passou a ter evidência `virtual` na Task 8 (deixou de ser apenas costura `unit-tested`); **nenhum servidor IPC falso prova Sway, Hyprland ou GNOME reais** |
-| `simulated backend` | `tests/js/kwin-restore-atomicity.cjs` com `workspace`/`callDBus` falsos e adaptadores D-Bus/launcher/repositório falsos nos testes C++ | Lógica do `main.js`, dos adaptadores e do motor/dispatcher de automatizações sem compositor | Geometria, `output.name` e D-Bus reais; disparo de `FileAppeared`/`Timer` no compositor |
-| `actual compositor verification` | KWin 6.8.3 real: sessão live com 1 ecrã físico `eDP-1`. O KWin isolado `--virtual --output-count 2` é real mas, desde a Fase 10, é sempre rotulado **`virtual`** e não é promovido a este grau (na Fase 3.2 a fonte de comandos Python do teste de dois ecrãs era simulada e está identificada como tal); nas Fases 4/5, apenas a **interface dos editores** foi aberta em Wayland real (`task5-*.png`, `p5-automation-*.png`, AT-SPI na Task 4); na Fase 6, apenas o menu de acções rápidas e as confirmações (`task2-*.png`); na Fase 9 Task 7, ciclo completo com `listDisplays` e restauro por perfil em live, um ecrã físico (`p7-*.png`, `p7-real-kwin-*.log`) | Ciclo real fechar→reabrir→restaurar (legado e por perfil), `listDisplays` em KWin real (`eDP-1`, serial vazio, `desktopCount:1`), restauro por perfil por selecção automática e por ID, navegação/validação das interfaces e fluxo de gravação/repetição da automatização, abertura do menu e diálogos | Dois monitores físicos, escala mista, ordem numérica dos ecrãs, desconexão, serial não vazio, `Weak`/`Probable`/ambiguidade em sessão real, janela activa após `Raise()`, escrita «Disposição guardada.» capturada, rótulos de estado na UI e reentrância de `Timer` com intervalo < 60 s |
-| `unverified` | Sem execução observada neste ambiente | Nada: não deve ser apresentado como suporte | Dois monitores físicos, escala mista, `outputSerial` não vazio, topologia dinâmica, GTK/XWayland/transitórias, chamador D-Bus com UID estrangeiro real, Flatpak/CI, restauro por perfil com **dois monitores físicos** e casos `Weak`/`Probable` no compositor (ambiguidade observada apenas em KWin virtual), remoção de registos na interface, plugins executados, alterações no kcm em tempo real observadas dentro do processo GUI (o espelho por sinais do `KGlobalAccel` foi observado no helper de código de produto em `virtual`, mas o estado interno da GUI não foi introspectado), espelho por `org.kde.KGlobalAccel.setShortcut` (sem sinal no daemon desta sessão), confirmação por atalho em Plasma live com monitor físico, menu em tema escuro/escala 150 % e navegação por setas no menu, e **todas as sessões reais Sway/Hyprland/GNOME** (incluindo qualquer observação de D-Bus no GNOME), e AT-SPI na sessão live do utilizador (o worker morreu com `-6` na Fase 10; o socket isolado da Task 4 é `virtual` e não revalida a sessão live) |
+| `unit-tested` | C++/Qt Test with a fake backend and simulated compositor (`ctest`: 16/16 in Phase 4, 17/17 in Phase 5, 19/19 in Phase 6, **21/21** in dev and release in Phase 7, **22/22** in dev in Phase 10 Task 6, **23/23** in dev and release in Phase 11 with `qml-layout-editor`) | Contracts, validation, all-or-nothing behavior, global matching, `Raise()`, D-Bus UID/limit, `0600`, missing monitor by serial/name, migrations 5/6, schemas 3/4, `listDisplays`, compatibility, profile restore, automations (engine, triggers, consent, permissions, repetition), shortcuts/CLI (persistence, conflict by seam, D-Bus dispatch, and manifest limit) and, in Phase 7, IPC framing and field mapping against a fake `QLocalServer` server | Real compositor behavior; in particular automatic triggers and `Weak`/`Probable`/ambiguous cases were not run in the compositor. `listDisplays` and profile restore **did** gain real evidence on 2026-11-29 (Task 7) on one physical screen; Task 5 added real `listDisplays` with two **virtual** outputs and Task 6 added multi-output profile restore and selector negatives in that same `virtual` label (not `actual compositor verification`); real cross-process shortcut conflict gained `virtual` evidence in Task 8 (no longer only a `unit-tested` seam); **no fake IPC server proves real Sway, Hyprland, or GNOME** |
+| `simulated backend` | `tests/js/kwin-restore-atomicity.cjs` with fake `workspace`/`callDBus` and fake D-Bus/launcher/repository adapters in C++ tests | `main.js` logic, adapters, and automation engine/dispatcher logic without a compositor | Real geometry, `output.name`, and D-Bus; `FileAppeared`/`Timer` firing in the compositor |
+| `actual compositor verification` | Real KWin 6.8.3: live session with 1 physical screen `eDP-1`. The isolated `--virtual --output-count 2` KWin is real but, since Phase 10, is always labeled **`virtual`** and is not promoted to this level (in Phase 3.2 the Python command source for the two-screen test was simulated and is identified as such); in Phases 4/5, only the **editor UIs** were opened on real Wayland (`task5-*.png`, `p5-automation-*.png`, AT-SPI in Task 4); in Phase 6, only the quick actions menu and confirmations (`task2-*.png`); in Phase 9 Task 7, full cycle with `listDisplays` and profile restore on live, one physical screen (`p7-*.png`, `p7-real-kwin-*.log`) | Real close→reopen→restore cycle (legacy and profile), `listDisplays` in real KWin (`eDP-1`, empty serial, `desktopCount:1`), profile restore by automatic selection and by ID, editor navigation/validation, and automation save/repeat flow, menu opening and dialogs | Two physical monitors, mixed scale, screen numeric order, disconnect, non-empty serial, `Weak`/`Probable`/ambiguity in a real session, active window after `Raise()`, captured “Disposição guardada.” write, UI status labels, and `Timer` reentrancy with interval < 60 s |
+| `unverified` | No execution observed in this environment | Nothing: it must not be presented as support | Two physical monitors, mixed scale, non-empty `outputSerial`, dynamic topology, GTK/XWayland/transient windows, real foreign-UID D-Bus caller, Flatpak/CI, profile restore with **two physical monitors** and `Weak`/`Probable` cases in the compositor (ambiguity observed only in virtual KWin), record deletion in the UI, plugins executed, kcm changes observed in real time inside the GUI process (mirroring via `KGlobalAccel` signals was observed in the product-code helper in `virtual`, but GUI internal state was not introspected), mirroring via `org.kde.KGlobalAccel.setShortcut` (no signal on this session's daemon), shortcut confirmation on live Plasma with a physical monitor, menu in dark theme/150% scale and arrow navigation in the menu, and **all real Sway/Hyprland/GNOME sessions** (including any D-Bus observation on GNOME), and AT-SPI on the user's live session (the worker died with `-6` in Phase 10; the isolated socket from Task 4 is `virtual` and does not revalidate the live session) |
 
-**Rótulo `virtual` (Fase 10, Task 5):** sessão KWin 6.8.3 real com
-`--virtual --output-count 2`, script v2 e protocolo reais, mas ecrãs `Virtual-0`/`Virtual-1`
-**virtuais**. `listDisplays()` devolveu duas entradas válidas e estáveis em três execuções e
-após troca espacial, com `PushResult` bruto capturado
-(`docs/evidence/p10-two-output-kwin-virtual.md`,
-`docs/evidence/p10-two-output-list-displays.log`). A Task 6 acrescentou, no mesmo rótulo,
-o ciclo fechar→reabrir→restaurar com duas janelas em saídas diferentes (auto e por ID),
-a troca de ordem das saídas e os negativos de selector/compatibilidade
-(`docs/evidence/p10t6-two-output-restore-virtual.log`). `virtual` é apenas a classificação
-desta sessão de dois ecrãs, não um quinto grau: os quatro nomes acima mantêm-se. As
-observações históricas de `workspace.screens`, `output.name` por janela, `move` por nome
-com coordenadas no outro ecrã, `unavailable` com nome ausente e reordenação espacial por
-`kscreen-doctor` também pertencem a esta classe `virtual` (Fase 3.2,
-`docs/evidence/p32-two-output-kwin-virtual.md` e
-`docs/evidence/p32-two-outputs-final-geometry.log`; a reordenação foi repetida na Task 5),
-nunca ao grau `actual compositor verification`. A Task 8 acrescentou, no mesmo rótulo
-`virtual`, o daemon `org.kde.kglobalaccel` real (KWin 46378/46676/46761/46921), o conflito
-com processo independente, a persistência após reinício do daemon e a confirmação por atalho
-na aplicação real com AT-SPI (`docs/evidence/p10t8-global-shortcuts.md`). Nada aqui prova serial
-não vazio, escala mista ou dois monitores físicos.
+**`virtual` label (Phase 10, Task 5):** real KWin 6.8.3 session with `--virtual --output-count 2`,
+real v2 script and protocol, but **virtual** screens `Virtual-0`/`Virtual-1`. `listDisplays()`
+returned two valid and stable entries across three runs and after a spatial swap, with raw
+`PushResult` captured (`docs/evidence/p10-two-output-kwin-virtual.md`,
+`docs/evidence/p10-two-output-list-displays.log`). Task 6 added, in the same label, the close→
+reopen→restore cycle with two windows on different outputs (auto and by ID), output-order swap, and
+selector/compatibility negatives (`docs/evidence/p10t6-two-output-restore-virtual.log`). `virtual`
+is only the classification of this two-screen session, not a fifth level: the four names above
+remain. The historical observations of `workspace.screens`, `output.name` per window, `move` by name
+with coordinates on the other screen, `unavailable` with a missing name, and spatial reorder via
+`kscreen-doctor` also belong to this `virtual` class (Phase 3.2,
+`docs/evidence/p32-two-output-kwin-virtual.md` and
+`docs/evidence/p32-two-outputs-final-geometry.log`; the reorder was repeated in Task 5), never to
+the `actual compositor verification` level. Task 8 added, in the same `virtual` label, the real
+`org.kde.kglobalaccel` daemon (KWin 46378/46676/46761/46921), conflict with an independent process,
+persistence after daemon restart, and shortcut confirmation in the real app with AT-SPI
+(`docs/evidence/p10t8-global-shortcuts.md`). None of this proves a non-empty serial, mixed scale,
+or two physical monitors.
 
-**Rótulo `virtual` (Fase 11, Task 2):** num `dbus-run-session` isolado com KWin 6.8.3
-`--virtual --output-count 2` (PID 8482, socket `p11-kwin`), o `GlobalShortcutManager` de produto
-compilado num helper (`docs/evidence/p11-shortcut-probe.cpp`) registou `Ctrl+Alt+Shift+F33` e
-recebeu `yourShortcutsChanged` quando uma ligação D-Bus **independente** chamou
-`org.kde.KGlobalAccel.setForeignShortcut` com F35 e depois com a lista de keys vazia; emitiu
-`shortcutChanged`/`contextsChanged` nos dois casos (`docs/evidence/p11-shortcut-external-change.md`).
-Isto cobre o código de produto usado pela GUI, **não** o estado interno do processo GUI (PID 9434):
-esse sub-claim continua `unverified`. `org.kde.KGlobalAccel.setShortcut` alterou o valor no daemon
-mas não emitiu sinal nesta sessão, pelo que o espelho por esse método também é `unverified`.
-Nada aqui é monitor físico ou `actual compositor verification`.
+**`virtual` label (Phase 11, Task 2):** in an isolated `dbus-run-session` with KWin 6.8.3
+`--virtual --output-count 2` (PID 8482, socket `p11-kwin`), the product `GlobalShortcutManager`
+compiled in a helper (`docs/evidence/p11-shortcut-probe.cpp`) registered `Ctrl+Alt+Shift+F33` and
+received `yourShortcutsChanged` when an **independent** D-Bus connection called
+`org.kde.KGlobalAccel.setForeignShortcut` with F35 and then with an empty keys list; it emitted
+`shortcutChanged`/`contextsChanged` in both cases
+(`docs/evidence/p11-shortcut-external-change.md`). This covers the product code used by the GUI,
+**not** the GUI process internal state (PID 9434): that sub-claim remains `unverified`.
+`org.kde.KGlobalAccel.setShortcut` changed the value in the daemon but emitted no signal in this
+session, so mirroring via that method is also `unverified`. None of this is a physical monitor or
+`actual compositor verification`.
 
-**Rótulo `virtual` (Fase 11, Task 4):** num `dbus-run-session` isolado com KWin 6.8.3
-`--virtual --output-count 2` (socket `p11-atspi-kwin`), `at-spi-bus-launcher
---launch-immediately` criou `unix:path=/tmp/opencode/p11-atspi-runtime/at-spi/bus_0`, distinto
-do socket da sessão do utilizador `/run/user/1000/at-spi/bus_0`. Com `at-spi2-registryd` no
-mesmo bus, o script `tests/qml/p11_atspi_probe.py` leu via `pyatspi` a árvore da aplicação
-isolada (`timeout 60s`, exit 0, uma tentativa, `# SUMMARY nodes=193` = soma de dois snapshots), incluindo os botões «Remover perfil» e
-«Remover regra do utilizador» com descrições e estados (`docs/evidence/p11-atspi.md`,
-`p11-atspi-tree.log`). Não houve worker `-6` nem repetição. Não é monitor físico, não prova
-AT-SPI na sessão live e não é `actual compositor verification`.
+**`virtual` label (Phase 11, Task 4):** in an isolated `dbus-run-session` with KWin 6.8.3
+`--virtual --output-count 2` (socket `p11-atspi-kwin`), `at-spi-bus-launcher --launch-immediately`
+created `unix:path=/tmp/opencode/p11-atspi-runtime/at-spi/bus_0`, distinct from the user session
+socket `/run/user/1000/at-spi/bus_0`. With `at-spi2-registryd` on the same bus, the
+`tests/qml/p11_atspi_probe.py` script read the isolated app's tree via `pyatspi` (`timeout 60s`,
+exit 0, one attempt, `# SUMMARY nodes=193` = sum of two snapshots), including the «Remover perfil»
+and «Remover regra do utilizador» buttons with descriptions and states
+(`docs/evidence/p11-atspi.md`, `p11-atspi-tree.log`). There was no `-6` worker and no retry. This
+is not a physical monitor, does not prove AT-SPI on the live session, and is not
+`actual compositor verification`.
 
-**Fase 11, Task 5 — hardware real (2026-11-30):** `kscreen-doctor -o` e `wayland-info` na
-sessão do utilizador mostram **uma** saída física `eDP-1`, `1920x1080@60.05`, `Scale: 1`,
-`Built-in Screen` (`docs/evidence/p11-hardware.md`, com as saídas brutas). É o único caso novo
-com grau `actual compositor verification`, e apenas para esta saída: nenhuma saída virtual foi
-criada na Task 5 e `Virtual-0`/`Virtual-1` das fases anteriores continuam `virtual`. Dois
-monitores físicos, escala mista, `outputSerial` não vazio e topologia dinâmica permanecem
-`unverified`/`blocked`.
+**Phase 11, Task 5 — real hardware (2026-11-30):** `kscreen-doctor -o` and `wayland-info` in the
+user session show **one** physical output `eDP-1`, `1920x1080@60.05`, `Scale: 1`, `Built-in Screen`
+(`docs/evidence/p11-hardware.md`, with the raw outputs). This is the only new case with
+`actual compositor verification` level, and only for this output: no virtual output was created in
+Task 5 and `Virtual-0`/`Virtual-1` from earlier phases remain `virtual`. Two physical monitors,
+mixed scale, non-empty `outputSerial`, and dynamic topology remain `unverified`/`blocked`.
 
-**Fase 11, Task 3 — QuickTest:** `qml-layout-editor` (`tests/qml/tst_layout_editor.cpp`) corre
-no CTest com `WorkspaceListModel` real sobre SQLite temporário e context properties fornecidos
-antes de `create()`; 3 casos, suíte **23/23** em dev e release. Grau `unit-tested`/`virtual`
-(com `offscreen`), sem pixel-diff e sem `actual compositor verification`.
+**Phase 11, Task 3 — QuickTest:** `qml-layout-editor` (`tests/qml/tst_layout_editor.cpp`) runs in
+CTest with a real `WorkspaceListModel` over a temporary SQLite and context properties provided
+before `create()`; 3 cases, suite **23/23** in dev and release. `unit-tested`/`virtual` level
+(with `offscreen`), no pixel diff and no `actual compositor verification`.
 
-**CI remoto (facto observado):** as runs
-`https://github.com/NyaPuma/linux-context/actions/runs/46283717225` e
-`https://github.com/NyaPuma/linux-context/actions/runs/46306674576` terminaram `success` com
-19/19 passos, mas precedem a Fase 11; o CI do código actual deste branch **não correu**. Os
-quatro graus acima mantêm-se — `virtual` é rótulo de sessão, não um quinto grau.
+**Remote CI (observed fact):** runs `https://github.com/NyaPuma/linux-context/actions/runs/46283717225`
+and `https://github.com/NyaPuma/linux-context/actions/runs/46306674576` finished `success` with
+19/19 steps, but they predate Phase 11; the CI for the current code on this branch **did not run**.
+The four levels above remain — `virtual` is a session label, not a fifth level.
 
-**Não é `actual compositor verification`:** o smoke de arranque da Fase 6 (`timeout -s TERM 8s`, saída vazia, exit 124) prova apenas ausência de erros de runtime. Na Task 8, o daemon `org.kde.kglobalaccel` é o próprio KWin virtual e a persistência/conflito/confirmação foram exercitados com ele (`p10t8-*.log`, `p10t8-*.png`), mas o rótulo continua **`virtual`**: não houve repetição em Plasma live com ecrã físico. O nome `kglobalacceld` não existe como binário autónomo nesta máquina.
+**Not `actual compositor verification`:** the Phase 6 startup smoke (`timeout -s TERM 8s`, empty
+output, exit 124) proves only absence of runtime errors. In Task 8, the `org.kde.kglobalaccel`
+daemon is the virtual KWin itself and persistence/conflict/confirmation were exercised with it
+(`p10t8-*.log`, `p10t8-*.png`), but the label remains **`virtual`**: there was no repeat on live
+Plasma with a physical screen. The `kglobalacceld` name does not exist as a standalone binary on
+this machine.
 
-O MCP `kwin-mcp` instalado não expõe `output_count` em `session_start` (o parâmetro é
-ignorado); os dois ecrãs foram obtidos com `kwin_wayland --virtual --output-count 2`
-e ligados por `session_connect` (com o caminho absoluto do socket quando este não está em
-`/run/user/1000/`). A Task 5 repetiu o inventário com duas saídas nesse tipo de sessão e
-classificou-o como `virtual`. Nenhum resultado é apresentado como prova de monitores físicos.
+The installed `kwin-mcp` MCP does not expose `output_count` in `session_start` (the parameter is
+ignored); the two screens were obtained with `kwin_wayland --virtual --output-count 2` and connected
+via `session_connect` (using the socket's absolute path when it is not under `/run/user/1000/`).
+Task 5 repeated the inventory with two outputs in that kind of session and classified it as
+`virtual`. No result is presented as proof of physical monitors.

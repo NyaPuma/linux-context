@@ -1,213 +1,210 @@
-# Testes e validação
+# Testing and validation
 
-> As secções de evidência mais recentes ficam no fim deste ficheiro: Fase 9 (Task 7), Fase 10
-> (Tasks 5–9), Fase 11 (Tasks 1–5), Fase 12 e Fase 13. As secções anteriores são o histórico
-> das fases 0–6; a QA final da Fase 6 está na secção «Fase 6 — conclusão da extensibilidade».
+> The most recent evidence sections are at the end of this file: Phase 9 (Task 7), Phase 10
+> (Tasks 5–9), Phase 11 (Tasks 1–5), Phase 12, and Phase 13. The sections before that are the
+> history of phases 0–6; the final Phase 6 QA is in the "Phase 6 — extensibility completion" section.
 
-## Camadas de teste
+## Test layers
 
-### Unidade C++
+### C++ unit tests
 
-Usar Qt Test para entidades, regras de validação, repositórios, serialização e serviços. Cada teste deve ser independente e usar dados temporários.
+Use Qt Test for entities, validation rules, repositories, serialization, and services. Each test should be independent and use temporary data.
 
-O teste incluído cobre criação, listagem, validação de nome vazio e remoção de contextos através de uma base SQLite temporária.
+The included test covers creating, listing, empty-name validation, and removing contexts through a temporary SQLite database.
 
 ### QML
 
-Usar Qt Quick Test para:
+Use Qt Quick Test for:
 
-- estado vazio;
-- abertura/fecho de diálogos;
-- validação de formulários;
-- apresentação de erros;
-- acessibilidade e foco de teclado;
-- adaptação a diferentes dimensões.
+- empty state;
+- opening/closing dialogs;
+- form validation;
+- error display;
+- accessibility and keyboard focus;
+- adaptation to different sizes.
 
-Evitar colocar regras de negócio complexas em funções JavaScript dentro de QML; testar a camada C++ sempre que possível.
+Avoid putting complex business rules in JavaScript functions inside QML; test the C++ layer whenever possible.
 
-### Integração KDE/Wayland
+### KDE/Wayland integration
 
-Executar em sessão real, com diferentes configurações:
+Run in a real session, with different setups:
 
-- um monitor e dois monitores;
-- escalonamento 100%, 125%, 150% e 200%;
-- Plasma Wayland em versão suportada;
-- aplicações nativas Wayland e aplicações XWayland;
-- janelas maximizada, minimizada, fullscreen e diálogo;
-- mudança de monitor durante uma sessão;
-- desconexão/reconexão de monitor;
-- áreas de trabalho virtuais múltiplas.
+- one monitor and two monitors;
+- 100%, 125%, 150%, and 200% scaling;
+- supported Plasma Wayland version;
+- native Wayland apps and XWayland apps;
+- maximized, minimized, fullscreen, and dialog windows;
+- monitor changes during a session;
+- monitor disconnect/reconnect;
+- multiple virtual desktops.
 
-A automação de janelas deve ser testada com o KWin real. Não aceitar sucesso com base apenas em mocks.
+Window automation must be tested with real KWin. Do not accept success based only on mocks.
 
-## Critérios para uma alteração visual
+## Criteria for a visual change
 
-- [x] Tema claro e escuro (Fase 9 Task 6; Fase 10 Task 9 — não se afirma correcção do `Light`).
-- [ ] Texto longo e traduções maiores — texto longo exercitado; traduções alternativas `unverified`.
-- [ ] Escala de interface e ecrã pequeno — 150 % e ecrã pequeno não revalidados.
-- [x] Navegação completa por teclado (36 passos de `Tab` medidos na Fase 10 Task 9).
-- [x] Ordem de tabulação coerente — 36 passos de `Tab` com nomes acessíveis observados por AT-SPI em KWin virtual (Task 9).
-- [ ] Indicador visual de foco em cada passo — `unverified` (não medido; a ordem de tabulação acima não implica foco visível confirmado).
-- [x] Nomes/descrições/estados acessíveis lidos por AT-SPI em KWin virtual (Task 9) — inclui as descrições acrescentadas aos botões de remoção.
-- [ ] Leitor de ecrã físico — `unverified`; apenas a árvore AT-SPI foi inspeccionada, sem leitor de ecrã real.
-- [x] Estados vazio, carregamento, erro e sucesso (capturas `p9-*`, `p10t9-*`; carregamento/erro em fases anteriores).
-- [x] Sem clipping nem sobreposição (nome longo de 61 caracteres lido por inteiro).
-- [x] Captura de ecrã guardada para comparação quando útil (`docs/screenshots/`).
+- [x] Light and dark theme (Phase 9 Task 6; Phase 10 Task 9 — no claim is made that `Light` is fully correct).
+- [ ] Long text and larger translations — long text exercised; alternative translations `unverified`.
+- [ ] UI scaling and small screen — 150% and small screen not revalidated.
+- [x] Full keyboard navigation (36 `Tab` steps measured in Phase 10 Task 9).
+- [x] Consistent tab order — 36 `Tab` steps with accessible names observed via AT-SPI in a virtual KWin session (Task 9).
+- [ ] Visible focus indicator on each step — `unverified` (not measured; the tab order above does not imply a confirmed visible focus).
+- [x] Accessible names/descriptions/states read via AT-SPI in a virtual KWin session (Task 9) — includes the descriptions added to the removal buttons.
+- [ ] Physical screen reader — `unverified`; only the AT-SPI tree was inspected, with no real screen reader.
+- [x] Empty, loading, error, and success states (screenshots `p9-*`, `p10t9-*`; loading/error in earlier phases).
+- [x] No clipping or overlap (a 61-character long name was read in full).
+- [x] Screenshot saved for comparison when useful (`docs/screenshots/`).
 
-## Execução
+## How to run
 
 ```bash
 cmake --build --preset dev
 ctest --preset dev --output-on-failure
 ```
 
-## Desempenho
+## Performance
 
-Medir antes de optimizar. Usar `perf` para CPU, `heaptrack` para alocações e o profiler do Qt Creator para aplicações Qt/QML. Evitar micro-optmizações sem medição reproduzível.
+Measure before optimizing. Use `perf` for CPU, `heaptrack` for allocations, and the Qt Creator profiler for Qt/QML apps. Avoid micro-optimizations without a reproducible measurement.
 
-## Validação da gestão completa (2026-11-26)
+## Full management validation (2026-11-26)
 
-### Testes C++ (TDD)
+### C++ tests (TDD)
 
-Foram acrescentados testes primeiro em `tests/tst_workspace_list_model.cpp` e
-`tests/tst_activation_service.cpp`, antes da implementação:
+Tests were added first in `tests/tst_workspace_list_model.cpp` and
+`tests/tst_activation_service.cpp`, before the implementation:
 
-- papéis `iconName`, `accentColor`, `tags`, `favorite`, `archived`, `sortOrder`;
-- edição de aparência com rejeição de cor inválida e de nome de ícone com caminho;
-- sinais `countChanged` (só quando a conta muda), `errorMessageChanged`,
-  `statusMessageChanged` e `showArchivedChanged`;
-- pesquisa por descrição e etiquetas, com ignorar de espaços e estado vazio;
-- favorito, arquivar/restaurar, duplicar e exportação com mensagem de sucesso;
-- pré-visualização com estados `empty`, `ready` e `error`, sem lançar aplicações;
-- painel de capacidades com backend falso: `checking`, `supported`, `unavailable`,
-  mensagem de erro e lista de capacidades reais; sem backend, nunca `supported`.
+- roles `iconName`, `accentColor`, `tags`, `favorite`, `archived`, `sortOrder`;
+- appearance editing with rejection of an invalid color and of an icon name containing a path;
+- signals `countChanged` (only when the count changes), `errorMessageChanged`,
+  `statusMessageChanged`, and `showArchivedChanged`;
+- search by description and tags, ignoring whitespace, plus an empty state;
+- favorite, archive/restore, duplicate, and export with a success message;
+- preview with `empty`, `ready`, and `error` states, without launching applications;
+- capability panel with a fake backend: `checking`, `supported`, `unavailable`,
+  an error message, and the real capability list; with no backend, never `supported`.
 
-**RED** (antes da implementação): `cmake --build --preset dev` falhou com
-`no matching function for call to 'WorkspaceListModel::updateWorkspace(...)'` e
+**RED** (before the implementation): `cmake --build --preset dev` failed with
+`no matching function for call to 'WorkspaceListModel::updateWorkspace(...)'` and
 `'class ActivationService' has no member named 'refreshBackendStatus'`.
 
-**GREEN** (depois da implementação):
+**GREEN** (after the implementation):
 
 ```text
 100% tests passed out of 7
 Total Test time (real) = 0.94 sec
 ```
 
-### Sintaxe e formatação
+### Syntax and formatting
 
-- `cmake --build --preset dev` — OK, incluindo `qmlcachegen` para `Main.qml`.
-- `qmllint` — afirmação histórica da Fase 5: `command -v qmllint` não encontrava o executável.
-  **Corrigido e verificado depois:** `/usr/lib/qt6/bin/qmllint` existe e foi executado na
-  Fase 9 (Task 6) e na Fase 10 (Task 9); ver «Limitações» abaixo e as secções de evidência.
-- `git clang-format HEAD -- '*.cpp' '*.h'` — aplicado apenas às linhas alteradas.
+- `cmake --build --preset dev` — OK, including `qmlcachegen` for `Main.qml`.
+- `qmllint` — historical Phase 5 statement: `command -v qmllint` could not find the executable.
+  **Fixed and verified later:** `/usr/lib/qt6/bin/qmllint` exists and was run in
+  Phase 9 (Task 6) and Phase 10 (Task 9); see "Limitations" below and the evidence sections.
+- `git clang-format HEAD -- '*.cpp' '*.h'` — applied only to the changed lines.
 
-### Interface em Plasma Wayland real
+### UI in real Plasma Wayland
 
-Sessão nativa `XDG_SESSION_TYPE=wayland`, `WAYLAND_DISPLAY=wayland-1`,
-`XDG_CURRENT_DESKTOP=KDE`, KWin 6.8.3. `grim` falha com
-`compositor doesn't support the screen capture protocol`; as capturas foram
-obtidas com o backend `screenshot2` do MCP `kwin-mcp` (ver `docs/screenshots/`).
+Native session `XDG_SESSION_TYPE=wayland`, `WAYLAND_DISPLAY=wayland-1`,
+`XDG_CURRENT_DESKTOP=KDE`, KWin 6.8.3. `grim` fails with
+`compositor doesn't support the screen capture protocol`; screenshots were
+obtained with the `screenshot2` backend of the `kwin-mcp` MCP (see `docs/screenshots/`).
 
-- [x] Tema escuro e tema claro (`BreezeLight` com `XDG_CONFIG_HOME` isolado).
-- [x] Escala 150 % (`QT_SCALE_FACTOR=1.5`), sem clipping ou sobreposição.
-- [x] Texto longo: nome elidido no cartão, descrição e etiquetas com quebra.
-- [x] Estados vazio (sem contextos e sem acções), carregamento (sonda do backend),
-      erro (cor/ícone inválidos no diálogo; falha do backend) e sucesso (edição guardada,
-      capacidades suportadas).
-- [x] Navegação por teclado: `Tab` avança de "Pesquisar contextos" para "Arquivados";
-      botões com `activeFocusOnTab` e `Accessible.name` verificados na árvore AT-SPI.
-- [x] Painel de capacidades mostrou `kwin-wayland` com as cinco capacidades reais
-      devolvidas pelo backend — nenhum sucesso simulado.
-- [x] Pré-visualização de contexto sem acções mantém "Executar acções" desativado.
-- [ ] Leitor de ecrã completo (apenas nomes/estados AT-SPI foram inspeccionados).
-- [ ] Monitor múltiplo, escala mista e várias áreas de trabalho — fora do âmbito desta alteração.
+- [x] Dark theme and light theme (`BreezeLight` with an isolated `XDG_CONFIG_HOME`).
+- [x] 150% scale (`QT_SCALE_FACTOR=1.5`), with no clipping or overlap.
+- [x] Long text: name elided on the card, description and tags wrapped.
+- [x] Empty states (no contexts and no actions), loading (backend probe),
+      error (invalid color/icon in the dialog; backend failure), and success (saved edit,
+      supported capabilities).
+- [x] Keyboard navigation: `Tab` moves from "Search contexts" to "Archived";
+      buttons with `activeFocusOnTab` and `Accessible.name` verified in the AT-SPI tree.
+- [x] The capability panel showed `kwin-wayland` with the five real capabilities
+      returned by the backend — no simulated success.
+- [x] Preview of a context with no actions keeps "Run actions" disabled.
+- [ ] Full screen reader (only AT-SPI names/states were inspected).
+- [ ] Multiple monitors, mixed scaling, and multiple virtual desktops — outside the scope of this change.
 
-## Verificação de Release e análise estática (2026-11-26, Task 13)
+## Release verification and static analysis (2026-11-26, Task 13)
 
-Duas correcções foram fechadas nesta fase, com evidência real:
+Two fixes were closed in this phase, with real evidence:
 
-- `src/qml/Main.qml`: os botões «Capturar janelas» e «Repor janelas» chamam apenas
-  `captureWorkspaceLayout()` / `restoreWorkspaceLayout()`; deixaram de abrir `activationDialog`,
-  para não esconder nem substituir o rótulo acessível `activationService.layoutStatus` da página.
-  A activação normal continua a abrir o diálogo de resultados.
-- `src/application/automation_engine.cpp`: `saveAutomation()` rejeita agora `target` não vazio em
-  acções `delay`, alinhando-se com `WorkspaceSerializer::validateAutomation()` na importação.
-  O teste `delayActionRejectsTarget()` em `tests/tst_automation_engine.cpp` verifica a rejeição e
-  que `delay||100` continua a guardar: `PASS`, com `Totals: 10 passed, 0 failed` no binário.
+- `src/qml/Main.qml`: the "Capture windows" and "Restore windows" buttons now call only
+  `captureWorkspaceLayout()` / `restoreWorkspaceLayout()`; they no longer open `activationDialog`,
+  so they do not hide or replace the page's accessible `activationService.layoutStatus` label.
+  Normal activation still opens the results dialog.
+- `src/application/automation_engine.cpp`: `saveAutomation()` now rejects a non-empty `target` on
+  `delay` actions, aligning with `WorkspaceSerializer::validateAutomation()` on import.
+  The `delayActionRejectsTarget()` test in `tests/tst_automation_engine.cpp` verifies the rejection and
+  that `delay||100` still saves: `PASS`, with `Totals: 10 passed, 0 failed` in the binary.
 
-`activationService.layoutStatus` persiste até à próxima captura/restauração; a Task 13 removeu o diálogo de resultados de activação obsoleto desses botões, mas o texto de estado em si não é limpo automaticamente, de forma intencional.
+`activationService.layoutStatus` persists until the next capture/restore; Task 13 removed the obsolete activation-results dialog from those buttons, but the status text itself is intentionally not cleared automatically.
 
-Comandos e resultados (exit 0 salvo indicação):
+Commands and results (exit 0 unless noted):
 
 ```text
 cmake --preset release && cmake --build --preset release && ctest --preset release --output-on-failure
   100% tests passed out of 11   (Total Test time (real) = 3.80 sec)
 cmake --build --preset dev && ctest --preset dev --output-on-failure
   100% tests passed out of 11   (5.12 sec)
-clang-tidy -p /tmp/compile-db --quiet --warnings-as-errors=   (sobre find src -name '*.cpp')
-  17 ficheiros, 149 avisos, 0 erros; compile DB filtrada com -mno-direct-extern-access removido
-clazy-standalone -p /tmp/compile-db                            (mesmos 17 ficheiros)
-  34 avisos únicos, 0 erros de compilação; ruído -Wlogical-op (flag GCC-only)
+clang-tidy -p /tmp/compile-db --quiet --warnings-as-errors=   (over find src -name '*.cpp')
+  17 files, 149 warnings, 0 errors; compile DB filtered with -mno-direct-extern-access removed
+clazy-standalone -p /tmp/compile-db                            (same 17 files)
+  34 unique warnings, 0 compilation errors; -Wlogical-op noise (GCC-only flag)
 ```
 
-`clang-tidy` e `clazy-standalone` analisaram apenas os 17 ficheiros de `src/*.cpp` (o mesmo
-âmbito do CI), não `tests/*.cpp`: 149 avisos/0 erros no clang-tidy e 34 avisos únicos/0 erros
-de compilação no clazy-standalone. Nenhum aviso novo veio das linhas alteradas nesse âmbito
-(`src/*.cpp`); o estado de `tests/*.cpp` quanto a avisos estáticos não foi medido.
+`clang-tidy` and `clazy-standalone` analyzed only the 17 `src/*.cpp` files (the same
+scope as CI), not `tests/*.cpp`: 149 warnings/0 errors in clang-tidy and 34 unique warnings/0
+compilation errors in clazy-standalone. No new warnings came from the changed lines in that scope
+(`src/*.cpp`); the static-warning state of `tests/*.cpp` was not measured.
 
 ```text
-appstreamcli validate --no-net ...metainfo.xml     -> «Validação bem sucedida: redundante: 1»
-desktop-file-validate ...desktop                    -> sem saída
-msgfmt --check --check-header -o /dev/null ...pot  -> 4 avisos de cabeçalho
+appstreamcli validate --no-net ...metainfo.xml     -> "Validation was successful: pedantic: 1"
+desktop-file-validate ...desktop                    -> no output
+msgfmt --check --check-header -o /dev/null ...pot  -> 4 header warnings
 python3 JSON check (CMakePresets.json)             -> OK
 git clang-format --diff HEAD                        -> "clang-format did not modify any files"
 ```
 
-Limitações verificadas, não presumidas naquela data: `qmllint` e `flatpak-builder` não estavam
-instalados (`command -v` não encontrava os executáveis) — `qmllint` passou a estar disponível
-em `/usr/lib/qt6/bin/qmllint` e foi executado com 0 erros na Fase 9/Task 6 e na Fase 10/Task 9;
-`flatpak-builder` continua ausente; o wrapper `clazy` 1.17 não aceita `-p`/`--quiet`
-(`unsupported option '-p'`), tendo sido usado `clazy-standalone`; o módulo Python `yaml` não está
-disponível localmente (`ModuleNotFoundError`), pelo que os ficheiros YAML não foram validados por
-parser nesta máquina; GitHub Actions, build Flatpak, assinatura de artefactos e revisão de licenças
-de terceiros não foram executados (exigem ambiente, decisão ou credenciais). Naquela data as
-fases 7-8 da roadmap estavam em aberto; **ambas foram depois fechadas** — ver `docs/ROADMAP.md`
-(«Fase 7 — portabilidade» e «Fase 8 — preparação para lançamento»). A publicação continua bloqueada.
+Limitations verified, not assumed on that date: `qmllint` and `flatpak-builder` were not
+installed (`command -v` could not find the executables) — `qmllint` later became available
+at `/usr/lib/qt6/bin/qmllint` and was run with 0 errors in Phase 9/Task 6 and Phase 10/Task 9;
+`flatpak-builder` is still missing; the `clazy` 1.17 wrapper does not accept `-p`/`--quiet`
+(`unsupported option '-p'`), so `clazy-standalone` was used; the Python `yaml` module is not
+available locally (`ModuleNotFoundError`), so YAML files were not parser-validated on this machine; GitHub Actions, Flatpak build, artifact signing, and third-party license review were not run (they require an environment, a decision, or credentials). On that date roadmap phases 7-8 were open; **both were later closed** — see `docs/ROADMAP.md`
+("Phase 7 — portability" and "Phase 8 — release preparation"). Publication remains blocked.
 
-## Fase 3.1 — restauro fiável de janelas (2026-11-27)
+## Phase 3.1 — reliable window restore (2026-11-27)
 
-### 14 casos de aceitação
+### 14 acceptance cases
 
-Os casos abaixo são executados por testes C++ com backend falso e compositor simulado, de forma
-determinística. O comportamento em sessão KWin real foi verificado separadamente (secção seguinte);
-**não** se afirma que cada um dos 14 casos foi repetido com janelas reais relançadas.
+The cases below are executed by C++ tests with a fake backend and a simulated compositor, in a
+deterministic way. Behavior in a real KWin session was verified separately (next section);
+**it is not** claimed that each of the 14 cases was repeated with real relaunched windows.
 
-| # | Caso de aceitação | Teste(s) | Resultado |
+| # | Acceptance case | Test(s) | Result |
 |---:|---|---|---|
-| 1 | Restaurar uma janela depois de a instância anterior ter sido fechada | `tst_activation_service.cpp::restoreAfterOriginalWindowClosed` | PASS |
-| 2 | Restaurar depois de a aplicação ter sido relançada | `tst_activation_service.cpp::restoreAfterApplicationRelaunched` | PASS |
-| 3 | Restaurar várias janelas da mesma aplicação | `tst_activation_service.cpp::restoreSeveralWindowsOfSameApp`; `tst_window_matcher.cpp::sameAppDistinctRolesMatchDeterministically` | PASS |
-| 4 | Lidar com títulos dinâmicos | `tst_activation_service.cpp::restoreWithDynamicTitleUsesStableRole`; `tst_window_matcher.cpp::titleKeyWithDifferentTitleScoresProbable` | PASS |
-| 5 | Resolver correspondências determinísticas | `tst_activation_service.cpp::matchingIsDeterministic`; `tst_window_matcher.cpp::identityTripleScoresHigh`, `uniqueNormalizedTitleScoresHigh`, `ordinalNeverPromotesToHigh`, `normalizeTitleNfkcCasefoldTrimAndCollapse` | PASS |
-| 6 | Recusar correspondências ambíguas com segurança | `tst_activation_service.cpp::ambiguousMatchIsRejectedWithoutMovingWindows`, `weakAndProbableMatchesDoNotMoveWindows`; `tst_window_matcher.cpp::tieAtBestLevelIsAmbiguous`, `ordinalNeverPromotesToHigh`; `tst_window_startup_tracker.cpp::allOrNothingWhenSelectorMissing` | PASS |
-| 7 | Reportar aplicação em falta | `tst_activation_service.cpp::missingApplicationIsReportedExplicitly`; `tst_window_matcher.cpp::missingApplicationReturnsNoneWithReason` | PASS |
-| 8 | Reportar janela em falta | `tst_activation_service.cpp::missingWindowIsReportedExplicitly`; `tst_window_protocol.cpp::missingWindowIsNeverSuccess`; `tst_window_startup_tracker.cpp::timeoutReportsMissingSelector` | PASS |
-| 9 | Lidar com arranque tardio da aplicação | `tst_activation_service.cpp::lateWindowStartIsTrackedWithoutBlocking`; `tst_window_startup_tracker.cpp::delayedWindowArrivesViaEvent`, `eventBeforeListSnapshotIsKept`, `removalBeforeListSnapshotIsHonoured` | PASS |
-| 10 | Cancelar o restauro enquanto se espera | `tst_activation_service.cpp::cancelStopsSequence`, `cancelWhileWaitingClearsReasonAndProgress`; `tst_window_startup_tracker.cpp::cancelIgnoresLateCallbacks` | PASS |
-| 11 | Lidar com monitor que já não existe | `tst_activation_service.cpp::missingMonitorIsReportedExplicitly`; `tst_window_protocol.cpp::unavailableMonitorIsNeverSuccess`, `outputResolutionPrefersIdentityThenIndex`, `restoreTargetsCarryOutputIdentity` | PASS |
-| 12 | Importar exports antigos de esquema 1 | `tst_workspace_serializer.cpp::importsSchema1LegacyLayoutMigratingSelector`; `tst_activation_service.cpp::schema1ImportRestoresViaLegacyIdentity`; `tst_workspace_serializer.cpp::exportsSchema2WithSelectorsAndRoundTrips` | PASS |
-| 13 | Validar migração e rollback de SQLite | `tst_activation_service.cpp::migration4AddsSelectorsAndRollsBack`; `tst_schema_migrations.cpp::migration4RollsBackOnFailure`, `migratesLegacyLayoutToV4WithoutDataLoss` | PASS |
-| 14 | Preservar comportamento actual quando a instância original existe | `tst_activation_service.cpp::originalInstanceKeepsLegacyBehaviour`; `tst_window_matcher.cpp::legacyWindowIdWinsExactly` | PASS |
+| 1 | Restore a window after the previous instance was closed | `tst_activation_service.cpp::restoreAfterOriginalWindowClosed` | PASS |
+| 2 | Restore after the application was relaunched | `tst_activation_service.cpp::restoreAfterApplicationRelaunched` | PASS |
+| 3 | Restore several windows of the same application | `tst_activation_service.cpp::restoreSeveralWindowsOfSameApp`; `tst_window_matcher.cpp::sameAppDistinctRolesMatchDeterministically` | PASS |
+| 4 | Handle dynamic titles | `tst_activation_service.cpp::restoreWithDynamicTitleUsesStableRole`; `tst_window_matcher.cpp::titleKeyWithDifferentTitleScoresProbable` | PASS |
+| 5 | Resolve deterministic matches | `tst_activation_service.cpp::matchingIsDeterministic`; `tst_window_matcher.cpp::identityTripleScoresHigh`, `uniqueNormalizedTitleScoresHigh`, `ordinalNeverPromotesToHigh`, `normalizeTitleNfkcCasefoldTrimAndCollapse` | PASS |
+| 6 | Reject ambiguous matches safely | `tst_activation_service.cpp::ambiguousMatchIsRejectedWithoutMovingWindows`, `weakAndProbableMatchesDoNotMoveWindows`; `tst_window_matcher.cpp::tieAtBestLevelIsAmbiguous`, `ordinalNeverPromotesToHigh`; `tst_window_startup_tracker.cpp::allOrNothingWhenSelectorMissing` | PASS |
+| 7 | Report a missing application | `tst_activation_service.cpp::missingApplicationIsReportedExplicitly`; `tst_window_matcher.cpp::missingApplicationReturnsNoneWithReason` | PASS |
+| 8 | Report a missing window | `tst_activation_service.cpp::missingWindowIsReportedExplicitly`; `tst_window_protocol.cpp::missingWindowIsNeverSuccess`; `tst_window_startup_tracker.cpp::timeoutReportsMissingSelector` | PASS |
+| 9 | Handle late application startup | `tst_activation_service.cpp::lateWindowStartIsTrackedWithoutBlocking`; `tst_window_startup_tracker.cpp::delayedWindowArrivesViaEvent`, `eventBeforeListSnapshotIsKept`, `removalBeforeListSnapshotIsHonoured` | PASS |
+| 10 | Cancel restore while waiting | `tst_activation_service.cpp::cancelStopsSequence`, `cancelWhileWaitingClearsReasonAndProgress`; `tst_window_startup_tracker.cpp::cancelIgnoresLateCallbacks` | PASS |
+| 11 | Handle a monitor that no longer exists | `tst_activation_service.cpp::missingMonitorIsReportedExplicitly`; `tst_window_protocol.cpp::unavailableMonitorIsNeverSuccess`, `outputResolutionPrefersIdentityThenIndex`, `restoreTargetsCarryOutputIdentity` | PASS |
+| 12 | Import old schema 1 exports | `tst_workspace_serializer.cpp::importsSchema1LegacyLayoutMigratingSelector`; `tst_activation_service.cpp::schema1ImportRestoresViaLegacyIdentity`; `tst_workspace_serializer.cpp::exportsSchema2WithSelectorsAndRoundTrips` | PASS |
+| 13 | Validate SQLite migration and rollback | `tst_activation_service.cpp::migration4AddsSelectorsAndRollsBack`; `tst_schema_migrations.cpp::migration4RollsBackOnFailure`, `migratesLegacyLayoutToV4WithoutDataLoss` | PASS |
+| 14 | Preserve current behavior when the original instance exists | `tst_activation_service.cpp::originalInstanceKeepsLegacyBehaviour`; `tst_window_matcher.cpp::legacyWindowIdWinsExactly` | PASS |
 
-Protecções adicionais v2 verificadas nos mesmos alvos: `v2EnvelopeIsUsed`, `v1EnvelopeIsRejected`,
+Additional v2 protections verified in the same targets: `v2EnvelopeIsUsed`, `v1EnvelopeIsRejected`,
 `versionMismatchIsRejected`, `pushStateEmitsWindowEventWithoutCompleting`,
 `pushStateRejectsMalformedEvents`, `destroyedTrackerIgnoresWindowEvents`,
 `rejectsUnknownSelectorKeysAndWrongTypes`, `rejectsFutureSchemaVersionWithActionableMessage`,
 `allUnavailableMonitorsAreReported`, `reentrantRestoreDoesNotReportPreviousCancellation`.
-A atomicidade do script KWin é exercitada à parte por
-`node tests/js/kwin-restore-atomicity.cjs` (workspace/callDBus simulados; não é um alvo CTest).
+KWin script atomicity is exercised separately by
+`node tests/js/kwin-restore-atomicity.cjs` (simulated workspace/callDBus; not a CTest target).
 
-### Comandos e resultados reais (2026-11-27)
+### Real commands and results (2026-11-27)
 
 ```text
 cmake --preset dev && cmake --build --preset dev && ctest --preset dev --output-on-failure
@@ -225,165 +222,155 @@ clang-tidy -p /tmp/opencode/compile-db --quiet --warnings-as-errors=   (19 fiche
    performance-unnecessary-value-param — nenhum erro)
 clazy-standalone -p /tmp/opencode/compile-db (19 ficheiros src/*.cpp)
    0 erros; avisos conhecidos (range-loop-detach, qgetenv, empty-qstringliteral, etc.)
-   A primeira tentativa com --quiet falhou (opção não suportada); repetida sem essa opção.
-qmllint 6.12.1 (/usr/lib/qt6/bin/qmllint, não estava no PATH) -E src/qml/*.qml
+   The first attempt with --quiet failed (option not supported); it was repeated without that option.
+qmllint 6.12.1 (/usr/lib/qt6/bin/qmllint, not in PATH) -E src/qml/*.qml
    0 erros de sintaxe; 468 avisos (466 unqualified access de propriedades injectadas por
    QQmlContext, 1 missing-property, 1 Quick.layout-positioning) — exit 0
 qmlcachegen (/usr/lib/qt6/qmlcachegen, via Qt6 QmlTools no CMake)
    cache gerada para Main.qml, Preferences.qml, LaunchEditor.qml, AutomationEditor.qml e
    Plugins.qml nos presets dev e release; build sem erros
-appstreamcli validate --no-net ...metainfo.xml  -> "Validação bem sucedida: redundante: 1"
+appstreamcli validate --no-net ...metainfo.xml  -> "Validation successful: redundant: 1"
 desktop-file-validate ...desktop                 -> sem saída (exit 0)
 msgfmt --check --check-header -o /dev/null ...pot -> exit 0, 4 avisos de cabeçalho predefinido
 python3 JSON check (CMakePresets.json)          -> OK
 ```
 
-`qmllint` e `qmlcachegen` não estão no `PATH`, mas existem em `/usr/lib/qt6/bin/qmllint` e
-`/usr/lib/qt6/qmlcachegen`; a afirmação antiga de que `qmllint` não estava instalado estava
-desactualizada. `qmllint -E` não conhece as propriedades injectadas em C++, daí o volume de
-avisos `unqualified`; a validação definitiva é a compilação de cache e a execução real.
-`flatpak-builder`, GitHub Actions e assinatura de artefactos continuam fora do âmbito local.
+`qmllint` and `qmlcachegen` are not on `PATH`, but they exist at `/usr/lib/qt6/bin/qmllint` and
+`/usr/lib/qt6/qmlcachegen`; the old statement that `qmllint` was not installed was
+out of date. `qmllint -E` does not know C++-injected properties, hence the volume of
+`unqualified` warnings; the definitive validation is cache compilation and real execution.
+`flatpak-builder`, GitHub Actions, and artifact signing remain outside the local scope.
 
-### Evidência visual em Plasma Wayland real
+### Visual evidence in real Plasma Wayland
 
-Sessão nativa `XDG_SESSION_TYPE=wayland`, `WAYLAND_DISPLAY=wayland-1`,
-`XDG_CURRENT_DESKTOP=KDE`, KWin 6.8.3. O executável usado foi `build/dev/bin/linux-context`.
-`grim` falha nesta sessão (`compositor doesn't support the screen capture protocol`); as capturas
-foram obtidas com o backend `screenshot2` do MCP `kwin-mcp`, com cobertura completa.
+Native session `XDG_SESSION_TYPE=wayland`, `WAYLAND_DISPLAY=wayland-1`,
+`XDG_CURRENT_DESKTOP=KDE`, KWin 6.8.3. The executable used was `build/dev/bin/linux-context`.
+`grim` fails in this session (`compositor doesn't support the screen capture protocol`); screenshots
+were obtained with the `screenshot2` backend of the `kwin-mcp` MCP, with full coverage.
 
-| Captura | O que mostra |
+| Screenshot | What it shows |
 |---|---|
-| `docs/screenshots/p3-dark-main.png` | Tema escuro, janela principal com contexto de nome longo elidido, barra «Capacidades do compositor: Backend kwin-wayland pronto» e botões de acções/captura/reposição. Estado real do backend, não sucesso simulado. |
-| `docs/screenshots/p3-light-preferences.png` | Tema Light seleccionado em Preferências e aplicado à janela (fundo claro, texto escuro sem sobreposição), com densidade `Comfortable` e apresentação `List`. Após a captura, o tema foi reposto para `System`. |
-| `docs/screenshots/p3-light-150-scale.png` | `QT_SCALE_FACTOR=1.5`, tema claro, layout legível e sem clipping. A barra diz «Backend indisponível»: esta janela era uma **segunda instância simultânea** capturada **antes** da política de instância única da Fase 3.2. Hoje a segunda instância levanta a primeira via `Raise()` e termina com código 0 (ADR-0007). A imagem é histórica — não é prova de restauro nem do comportamento actual. |
+| `docs/screenshots/p3-dark-main.png` | Dark theme, main window with a long context name elided, the "Compositor capabilities: kwin-wayland backend ready" bar, and action/capture/restore buttons. Real backend statand, in thet simulated success. |
+| `docs/screenshots/p3-light-preferences.png` | Light theme selected in Preferences and applied to the window (light background, dark text with no overlap), with `Comfortable` density and `List` presentation. After the screenshot, the theme was reset to `System`. |
+| `docs/screenshots/p3-light-150-scale.png` | `QT_SCALE_FACTOR=1.5`, light theme, readable layout with no clipping. The bar says "Backend unavailable": this window was a **second simultaneous instance** captured **before** the Phase 3.2 single-instance policy. Today the second instance raises the first via `Raise()` and exits with code 0 (ADR-0007). The image is historical — it is not proof of restore or of current behavior. |
 
-Verificação adicional repetida nesta task: com nenhuma instância a correr, o arranque de
-`build/dev/bin/linux-context` registou `org.linuxcontext.Agent` no barramento de sessão (confirmado
-por `org.freedesktop.DBus.ListNames`) e o script v2 instalado em
-`$XDG_DATA_HOME/kwin/scripts/linux-context/contents/code/main.js` contém
-`const PROTOCOL = "org.linuxcontext.kwin.v2"` / `const VERSION = 2`. O processo foi terminado no fim.
+Additional verification repeated in this task: with no instance running, starting
+`build/dev/bin/linux-context` registered `org.linuxcontext.Agent` on the session bus (confirmed
+by `org.freedesktop.DBus.ListNames`) and the v2 script installed at
+`$XDG_DATA_HOME/kwin/scripts/linux-context/contents/code/main.js` contains
+`const PROTOCOL = "org.linuxcontext.kwin.v2"` / `const VERSION = 2`. The process was terminated at the end.
 
-### Limitações não verificadas
+### Unverified limitations
 
-- [x] Restauro real com aplicação fechada e relançada **no compositor** — ver secção
-      «Integração real fechar→reabrir→restaurar» abaixo (ciclo C: sucesso com evidência em
+- [x] Real restore with the application closed and relaunched **in the compositor** — see section
+      "Real close→reopen→restore integration" below (cycle C: success with evidence in
       `docs/screenshots/p32c-08-restore-success.png`).
-- [x] Resolução com dois ecrãs num **KWin virtual real** — ver secção abaixo e `docs/evidence/`.
-- [ ] Dois monitores **físicos**, escala mista, mudança/desconexão de ecrã e várias áreas de
-      trabalho virtuais: não exercitados. `outputSerial` está vazio nos ecrãs virtuais e só tem
-      cobertura unitária; `outputName` tem cobertura real no KWin virtual.
-- [ ] Janelas GTK, XWayland, transitórias e maximizadas/minimizadas/fullscreen em sessão real.
-- [ ] Leitor de ecrã completo (apenas nomes/estados AT-SPI inspeccionados).
-- [x] Instância única com `org.linuxcontext.App.Raise()`: a segunda instância levanta a primeira e sai com código 0, sem «Backend indisponível» (Fase 3.2; ver secção final e ADR-0007).
-- [ ] Mudança de janela activa por `Raise()` em Wayland: o KWin pode recusar a transferência de foco; o garantido é sinal + `show`/`raise`.
-- [ ] Artefactos assinados, Flatpak, GitHub Actions e revisão formal de licenças de terceiros.
+- [x] Resolution with two screens in a **real virtual KWin** — see the section below and `docs/evidence/`.
+- [ ] Two **physical** monitors, mixed scaling, screen change/disconnect, and multiple
+      virtual desktops: not exercised. `outputSerial` is empty on the virtual screens and only has
+      unit-test coverage; `outputName` has real coverage in virtual KWin.
+- [ ] GTK, XWayland, transient, and maximized/minimized/fullscreen windows in a real session.
+- [ ] Full screen reader (only AT-SPI names/states inspected).
+- [x] Single instance with `org.linuxcontext.App.Raise()`: the second instance raises the first and exits with code 0, with no "Backend unavailable" (Phase 3.2; see the final section and ADR-0007).
+- [ ] Active window change by `Raise()` on Wayland: KWin may refuse focus transfer; what is guaranteed is the signal + `show`/`raise`.
+- [ ] Signed artifacts, Flatpak, GitHub Actions, and formal third-party license review.
 
-## Integração real fechar→reabrir→restaurar (2026-11-27, Fase 3.2)
+## Real close→reopen→restore integration (2026-11-27, Phase 3.2)
 
-Procedimento reproduzível: `docs/INTEGRATION_PROCEDURE.md`. Sessão **live** Plasma Wayland,
-KWin 6.8.3, ecrã 1920x1080. O binário `build/dev/bin/linux-context` já estava actualizado:
-`cmake --build --preset dev` devolveu `ninja: no work to do` (sem recompilação).
-Dados da aplicação isolados em `/tmp/opencode/lc-integration-{data,config}`; janelas
-pré-existentes do utilizador (Chromium `{8129af29-d1b2-48e5-9a3f-15621d79a7be}` e OpenCode
-`{a9e42604-82a8-40d8-929b-e35863f54991}`, ambas `0,0 1920x1034`) **não foram fechadas,
-movidas ou redimensionadas** — verificadas antes e depois. `grim` continua sem protocolo de
-captura; as imagens vieram do backend `screenshot2` do `kwin-mcp`.
+Reproducible procedure: `docs/INTEGRATION_PROCEDURE.md`. **Live** Plasma Wayland session,
+KWin 6.8.3, 1920x1080 screen. The `build/dev/bin/linux-context` binary was already up to date:
+`cmake --build --preset dev` returned `ninja: no work to do` (no rebuild).
+App data isolated in `/tmp/opencode/lc-integration-{data,config}`; pre-existing user windows (Chromium `{8129af29-d1b2-48e5-9a3f-15621d79a7be}` and OpenCode
+`{a9e42604-82a8-40d8-929b-e35863f54991}`, both `0,0 1920x1034`) **were not closed,
+moved, or resized** — verified before and after. `grim` still has no capture
+protocol; the images came from the `screenshot2` backend of `kwin-mcp`.
 
-Eventos reais do compositor foram observados com
-`dbus-monitor --session` (filtro `interface=org.linuxcontext.Agent1; member=PushState`):
-os `windowAdded`/`windowRemoved` contêm `id`, `desktopFileName`, `title`, `pid` e geometria
-da janela. Os registos filtrados estão em `docs/screenshots/p32-cycleA-windowevents.log` e
-`docs/screenshots/p32-cycleC-windowevents.log`. Verificou-se que o script emite **três**
-eventos por janela (instâncias/ligações anteriores do script KWin); o protocolo faz `upsert`
-por ID, pelo que o efeito é idempotente.
+Real compositor events were observed with
+`dbus-monitor --session` (filter `interface=org.linuxcontext.Agent1; member=PushState`):
+the `windowAdded`/`windowRemoved` events contain the window `id`, `desktopFileName`, `title`, `pid`, and geometry.
+The filtered logs are in `docs/screenshots/p32-cycleA-windowevents.log` and
+`docs/screenshots/p32-cycleC-windowevents.log`. The script was found to emit **three**
+events per window (previous KWin script instances/connections); the protocol does `upsert`
+by ID, so the effect is idempotent.
 
-| Ciclo | Configuração | Resultado observado | Evidência |
+| Cycle | Setup | Observed result | Evidence |
 |---|---|---|---|
-| A | Contexto criado pela UI com duas entradas `.desktop`; Konsole `{195acdf4…}` e Dolphin `{b4eb7a5c…}` movidos para `(80,80 740x560)` e `(1000,420 760x520)`; disposição de 5 janelas capturada; apenas PIDs 36715/36716 fechados | Apps relançados com novos IDs `{605a32cd…}`/`{0661644b…}`; Konsole manteve o título, Dolphin passou de `linux-context-starter — Dolphin` para `Pasta Pessoal — Dolphin`. Estado: `Falha ao repor janelas: tempo esgotado (20000 ms): janelas em falta: org.kde.dolphin (linux-context-starter — dolphin)`. Nenhuma janela movida. | `p32a-01…` a `p32a-04…`, log A |
-| B | Contexto importado com `workingDirectory` no Dolphin | Dolphin ignorou a pasta de trabalho (usa `PWD=/home/puma`) e abriu `Pasta Pessoal`; mesma falha explícita do ciclo A. | `p32b-05-import-dialog.png` |
-| C | Contexto importado com argumento `/tmp/opencode/linux-context-starter` no Dolphin; títulos estáveis | **Sucesso real**: novos IDs `{8597db2a…}` (Konsole, PID 38252) e `{c4f5f77b…}` (Dolphin, PID 38254); `windowAdded` observado no D-Bus; estado `Disposição reposta: 5 janela(s) [backend: supported]`; geometria final exactamente `(80,80 740x560)` e `(1000,420 760x520)`. A geometria capturada/final e a inalterabilidade das janelas pré-existentes foram revalidadas num replay do ciclo a 2026-11-27 16:03–16:07 UTC. | `p32c-06…`, `p32c-07…`, `p32c-08…`, log C, `p32c-final-geometry.log` (replay com `window_geometry` baseline/final e timestamps) |
-| D | Contexto importado com `org.kde.nao-existe.desktop` (sem disposição) | `Aplicação em falta: Aplicação não encontrada: org.kde.nao-existe.desktop` e `Falha ao repor janelas: não existe disposição guardada.` | `p32d-09-missing-application.png` |
-| E | Duas janelas Konsole do mesmo app com título idêntico, em `(120,120 600x400)` e `(800,200 600x400)` | Após fecho e relançamento, nova geometria `(660,317 600x400)` / `(700,339 600x400)` — **não restaurada**. Estado: `Falha ao repor janelas: tempo esgotado (20000 ms) … (Correspondência ambígua: org.kde.konsole …)`. Comportamento tudo-ou-nada confirmado no compositor. | `p32e-10-ambiguous-same-app.png` |
+| A | Context created via the UI with two `.desktop` entries; Konsole `{195acdf4…}` and Dolphin `{b4eb7a5c…}` moved to `(80,80 740x560)` and `(1000,420 760x520)`; layout of 5 windows captured; only PIDs 36715/36716 closed | Apps relaunched with new IDs `{605a32cd…}`/`{0661644b…}`; Konsole kept its title, Dolphin changed from `linux-context-starter — Dolphin` to `Pasta Pessoal — Dolphin`. Status (literal UI output): `Falha ao repor janelas: tempo esgotado (20000 ms): janelas em falta: org.kde.dolphin (linux-context-starter — dolphin)`. No windows moved. | `p32a-01…` to `p32a-04…`, log A |
+| B | Context imported with `workingDirectory` on Dolphin | Dolphin ignored the working directory (uses `PWD=/home/puma`) and opened `Pasta Pessoal`; same explicit failure as cycle A. | `p32b-05-import-dialog.png` |
+| C | Context imported with argument `/tmp/opencode/linux-context-starter` on Dolphin; stable titles | **Real success**: new IDs `{8597db2a…}` (Konsole, PID 38252) and `{c4f5f77b…}` (Dolphin, PID 38254); `windowAdded` observed on D-Bus; status (literal UI output): `Disposição reposta: 5 janela(s) [backend: supported]`; final geometry exactly `(80,80 740x560)` and `(1000,420 760x520)`. The captured/final geometry and the fact that pre-existing windows were unchanged were revalidated in a cycle replay on 2026-11-27 16:03–16:07 UTC. | `p32c-06…`, `p32c-07…`, `p32c-08…`, log C, `p32c-final-geometry.log` (replay with `window_geometry` baseline/final and timestamps) |
+| D | Context imported with `org.kde.nao-existe.desktop` (no layout) | Observed literal UI output: `Aplicação em falta: Aplicação não encontrada: org.kde.nao-existe.desktop` and `Falha ao repor janelas: não existe disposição guardada.` | `p32d-09-missing-application.png` |
+| E | Two Konsole windows of the same app with identical title, at `(120,120 600x400)` and `(800,200 600x400)` | After close and relaunch, new geometry `(660,317 600x400)` / `(700,339 600x400)` — **not restored**. Status (literal UI output): `Falha ao repor janelas: tempo esgotado (20000 ms) … (Correspondência ambígua: org.kde.konsole …)`. All-or-nothing behavior confirmed in the compositor. | `p32e-10-ambiguous-same-app.png` |
 
-Casos de aceitação Fase 3.2 exercitados em sessão real: **janelas fechadas e relançadas (C)**,
-**título dinâmico (A/B/C)**, **aplicação em falta (D)**, **múltiplas janelas da mesma
-aplicação (E)** e **janelas pré-existentes durante captura/restauro (todos os ciclos)**.
-Não exercitado em sessão live com monitor físico: **arranque tardio** (as aplicações apareceram em < 1 s; o
-caso continua coberto por `tst_window_startup_tracker.cpp`), múltiplos ecrãs/áreas de trabalho,
-GTK/XWayland e leitor de ecrã completo.
+Phase 3.2 acceptance cases exercised in a real session: **windows closed and relaunched (C)**,
+**dynamic title (A/B/C)**, **missing application (D)**, **multiple windows of the same
+application (E)**, and **pre-existing windows during capture/restore (all cycles)**.
+Not exercised in a live session with a physical monitor: **late startup** (the applications appeared in < 1 s; the
+case is still covered by `tst_window_startup_tracker.cpp`), multiple screens/virtual desktops,
+GTK/XWayland, and full screen reader.
 
-Comandos principais executados: `session_connect(enable_accessibility=true)`, `launch_app`,
+Main commands executed: `session_connect(enable_accessibility=true)`, `launch_app`,
 `window_geometry`, `window_set_geometry`, `find_ui_elements`/`accessibility_tree`,
 `invoke_ui_action`, `mouse_click`, `screenshot`, `dbus-monitor --session`,
-`kill -TERM <PID do procedimento>`, `session_stop`. Nem toda a saída de terminal da execução
-original foi guardada em ficheiro — por exemplo os IDs completos em texto livre e o
-`/proc/<pid>/environ` usado para explicar o `workingDirectory` do Dolphin. As capturas e os
-logs D-Bus filtrados estão em `docs/screenshots/`; o replay auditável com timestamps e
-`window_geometry` baseline/final (assim como o `environ` dos processos relançados) está em
-`docs/screenshots/p32c-final-geometry.log`. Limpeza final: apenas os PIDs lançados pelo
-procedimento foram terminados; `window_geometry` posterior mostrou exclusivamente as duas
-janelas pré-existentes originais.
+`kill -TERM <procedure PID>`, `session_stop`. Not all terminal output from the original run was saved to a file — for example the full IDs in free text and the
+`/proc/<pid>/environ` used to explain Dolphin's `workingDirectory`. The screenshots and
+filtered D-Bus logs are in `docs/screenshots/`; the auditable replay with timestamps and
+`window_geometry` baseline/final (as well as the `environ` of the relaunched processes) is in
+`docs/screenshots/p32c-final-geometry.log`. Final cleanup: only the PIDs launched by the
+procedure were terminated; a later `window_geometry` showed only the two original pre-existing windows.
 
-Limitações operacionais observadas (não presumidas): diálogos Qt Quick reportam rects AT-SPI
-deslocados (usar coordenadas da captura para clicar "Fechar"); um diálogo de ficheiro pode
-ficar aberto atrás da janela principal e bloquear cliques; `keyboard_type` trocou um `/`
-inicial por `-` e foi preciso `keyboard_type_unicode`; a captura inclui todas as janelas
-normais, incluindo as do utilizador, embora a restauração lhes atribua a geometria já
-existente (sem mudança observada); após `SIGTERM` da aplicação o script KWin permanece
-carregado (`isScriptLoaded` = true), pelo que os próximos arranques reutilizam a instância.
+Operational limitations observed (not assumed): Qt Quick dialogs report offset AT-SPI rects
+(use the screenshot coordinates to click "Close"); a file dialog can stay open behind the main window and block clicks; `keyboard_type` turned a leading `/` into `-` and `keyboard_type_unicode` was needed; the screenshot includes all normal windows, including the user's, although restore assigns them their existing geometry (no change observed); after the app's `SIGTERM` the KWin script remains loaded (`isScriptLoaded` = true), so the next launches reuse the instance.
 
-## Validação multi-monitor em KWin virtual (2026-11-27, Fase 3.2 Task 5)
+## Multi-monitor validation in virtual KWin (2026-11-27, Phase 3.2 Task 5)
 
-Graus de evidência, para não os confundir: **unitário** (backend falso/compositor simulado),
-**simulação JS** (`tests/js/kwin-restore-atomicity.cjs`), **KWin virtual real** (compositor e
-script reais, ecrãs virtuais) e **monitor físico** (sessão live do utilizador, 1 ecrã). Só os
-dois últimos exercitam código de janela real; apenas o último tem monitores físicos.
+Evidence grades, to avoid mixing them up: **unit-tested** (fake backend/simulated compositor),
+**JS simulation** (`tests/js/kwin-restore-atomicity.cjs`), **real virtual KWin** (real compositor and
+script, virtual screens), and **physical monitor** (user's live session, 1 screen). Only the
+last two exercise real window code; only the last one has physical monitors.
 
-O MCP `kwin-mcp` instalado não aceita `output_count` em `session_start`: a chamada é aceite mas
-silenciosamente ignorada (`wayland_info` mostrou 1 `wl_output`, captura 1920x1080). Para obter
-dois ecrãs reais foi iniciado `kwin_wayland --virtual --output-count 2 --width 1280 --height 800`
-num `dbus-run-session` isolado e ligado com `session_connect`. Resultados observados:
+The installed `kwin-mcp` MCP does not accept `output_count` in `session_start`: the call is accepted but
+silently ignored (`wayland_info` showed 1 `wl_output`, 1920x1080 screenshot). To get
+two real screens, `kwin_wayland --virtual --output-count 2 --width 1280 --height 800` was started
+in an isolated `dbus-run-session` and connected with `session_connect`. Observed results:
 
-- `wayland-info -i wl_output`: `Virtual-0` a (0,0) e `Virtual-1` a (1280,0), ambos 1280x800,
-  escala 1; `screenshot`: workspace 2560x800, cobertura completa.
-- Script KWin temporário de observação (só `console.log`, descarregado no fim): `workspace.screens`
-  com `count=2`, `name=Virtual-0|Virtual-1`, `serial=` (vazio), geometrias acima.
-- Aplicação lançada com `XDG_CURRENT_DESKTOP=KDE`/`XDG_SESSION_TYPE=wayland`: `org.linuxcontext.Agent`
-  registado, `isScriptLoaded` = true, interface «Backend kwin-wayland pronto» — KWin real, ecrãs
-  virtuais (`p32-two-outputs-backend-ready.png`).
-- Com o script v2 real e apenas a **fonte de comandos** substituída por um cliente Python
-  (`p32-two-outputs-mock-agent.py`), `list` devolveu duas janelas com `screen`/`outputName`
-  correctos; `move` com `outputName="Virtual-DOES-NOT-EXIST"` devolveu `unavailable` com
-  `unavailableMonitors=["Virtual-DOES-NOT-EXIST"]` e sem mover janelas; `move` com
-  `outputName="Virtual-0"` com coordenadas `x=1400,y=100` (dentro de Virtual-1) devolveu `ok`,
-  e o `window_geometry` real confirmou a janela em `(120,100 640x420)` no ecrã 0 — o nome,
-  não as coordenadas, decidiu o ecrã. Replay auditável com timestamps, geometria dos ecrãs,
-  saída integral do `window_geometry` e resultado pós-reordenação em
+- `wayland-info -i wl_output`: `Virtual-0` at (0,0) and `Virtual-1` at (1280,0), both 1280x800,
+  scale 1; `screenshot`: 2560x800 workspace, full coverage.
+- Temporary observation KWin script (`console.log` only, unloaded at the end): `workspace.screens`
+  with `count=2`, `name=Virtual-0|Virtual-1`, `serial=` (empty), geometries above.
+- Application launched with `XDG_CURRENT_DESKTOP=KDE`/`XDG_SESSION_TYPE=wayland`: `org.linuxcontext.Agent`
+  registered, `isScriptLoaded` = true, "kwin-wayland backend ready" UI — real KWin, virtual
+  screens (`p32-two-outputs-backend-ready.png`).
+- With the real v2 script and only the **command source** replaced by a Python client
+  (`p32-two-outputs-mock-agent.py`), `list` returned two windows with correct `screen`/`outputName`;
+  `move` with `outputName="Virtual-DOES-NOT-EXIST"` returned `unavailable` with
+  `unavailableMonitors=["Virtual-DOES-NOT-EXIST"]` and without moving windows; `move` with
+  `outputName="Virtual-0"` with coordinates `x=1400,y=100` (inside Virtual-1) returned `ok`,
+  and real `window_geometry` confirmed the window at `(120,100 640x420)` on screen 0 — the name,
+  not the coordinates, decided the screen. Auditable replay with timestamps, screen geometry,
+  full `window_geometry` output, and post-reorder result in
   `docs/evidence/p32-two-outputs-final-geometry.log`.
 
-Reordenação **espacial** exercitada na sessão isolada com
+**Spatial** reordering was exercised in the isolated session with
 `kscreen-doctor output.Virtual-0.position.1280,0 output.Virtual-1.position.0,0`:
-`wayland-info` confirmou `Virtual-0` em (1280,0) e `Virtual-1` em (0,0), e um novo
-`move` por nome continuou a respeitar `outputName="Virtual-0"`. O índice numérico
-(`screen`) não trocou, pelo que essa parte da reordenação permanece por verificar.
-Não verificado: dois monitores físicos, `outputSerial` não vazio, escala mista,
-alteração da ordem numérica dos ecrãs, desconexão/reconexão e ciclo completo de
-restauro pela aplicação com layout multi-ecrã. O comando `session_stop` foi chamado
-e o KWin isolado removido no fim.
+`wayland-info` confirmed `Virtual-0` at (1280,0) and `Virtual-1` at (0,0), and a new
+`move` by name still respected `outputName="Virtual-0"`. The numeric index
+(`screen`) did not change, so that part of reordering remains unverified.
+Not verified: two physical monitors, non-empty `outputSerial`, mixed scaling,
+change in numeric screen order, disconnect/reconnect, and a full app restore cycle with a multi-screen layout. The `session_stop` command was called and the isolated KWin removed at the end.
 
-## QA final da Fase 3.2 (Task 6, 2026-11-27)
+## Phase 3.2 final QA (Task 6, 2026-11-27)
 
-Comandos executados neste branch (`phase32-real-validation`, HEAD `25ee669`), com saídas reais —
-nada abaixo é extrapolado de uma execução anterior. Os quatro graus de evidência usados no
-relatório são `unit-tested`, `simulated backend`, `actual compositor verification` e
-`unverified`, definidos em `docs/decisions/ADR-0007-instance-and-hardening.md`.
+Commands executed on this branch (`phase32-real-validation`, HEAD `25ee669`), with real output —
+nothing below is extrapolated from a previous run. The four evidence grades used in the
+report are `unit-tested`, `simulated backend`, `actual compositor verification`, and
+`unverified`, defined in `docs/decisions/ADR-0007-instance-and-hardening.md`.
 
-### Build e testes (grafo `unit-tested`)
+### Build and tests (`unit-tested` graph)
 
 ```text
 cmake --preset dev && cmake --build --preset dev && ctest --preset dev --output-on-failure
   exit 0; 15/15 alvos aprovados; Total Test time (real) = 2.92 sec
-  (execuções posteriores reais: 3.76 sec; verificação desta fix wave: 2.94 sec — sempre 15/15)
+  (later real runs: 3.76 sec; verification for this fix wave: 2.94 sec — always 15/15)
   1/15 appstreamtest, 2/15 workspace-repository, 3/15 workspace-list-model,
   4/15 workspace-serializer, 5/15 schema-migrations, 6/15 activation-service,
   7/15 window-protocol, 8/15 settings, 9/15 automation-engine, 10/15 plugin-registry,
@@ -391,17 +378,17 @@ cmake --preset dev && cmake --build --preset dev && ctest --preset dev --output-
   14/15 window-startup-tracker, 15/15 instance-controller
 cmake --preset release && cmake --build --preset release && ctest --preset release --output-on-failure
   exit 0; 15/15 alvos aprovados; Total Test time (real) = 4.79 sec
-  (verificação desta fix wave: 2.59 sec — 15/15)
+  (verification for this fix wave: 2.59 sec — 15/15)
   build completo: [142/142] Linking CXX executable bin/tst_window_startup_tracker
 ```
 
-Os testes da Fase 3.2 incluem: empate local com atribuição global única, grafos densos e
-simétricos com falha rápida, `Raise()` e conflito de nome, descarrego pelo caminho carregado,
-limite de 64 KiB, UID de peer (incluindo `NextCommand`), `0600` em SQLite/KConfig, o serviço de
-instância única e o desempate `Exact`/`High` com uma janela contestada. Cobertura adicional em sessão real está nas secções anteriores e no relatório da
+Phase 3.2 tests include: local tie with unique global assignment, dense and
+symmetric graphs with fast failure, `Raise()` and name conflict, unload by the loaded path,
+64 KiB limit, peer UID (including `NextCommand`), `0600` on SQLite/KConfig, the
+single-instance service and the `Exact`/`High` tie-break with one contested window. Additional real-session coverage is in the sections above and in the
 Task 6 do SDD.
 
-### Análise estática e validadores
+### Static analysis and validators
 
 ```text
 git clang-format --diff HEAD        -> exit 0; "no modified files to format"
@@ -414,76 +401,75 @@ clazy-standalone -p /tmp/opencode/p32qa/compile-db  (20 ficheiros src/*.cpp)
   -Wunknown-warning-option (-Wlogical-op é flag GCC) e range-loop-detach preexistente
 /usr/lib/qt6/bin/qmllint -E src/qml/*.qml
   exit 0; 0 erros de sintaxe; 469 avisos (467 unqualified, 1 missing-property,
-  1 Quick.layout-positioning). qmllint não está no PATH; o caminho real é /usr/lib/qt6/bin/qmllint
+  1 Quick.layout-positioning). qmllint is not in PATH; the real path is /usr/lib/qt6/bin/qmllint
 appstreamcli validate --no-net org.linuxcontext.LinuxContext.metainfo.xml
-  exit 0; "✔ Validação bem sucedida: redundante: 1"
+  exit 0; "✔ Validation successful: redundant: 1"
 desktop-file-validate org.linuxcontext.LinuxContext.desktop
   exit 0; sem saída
 msgfmt --check --check-header -o /dev/null po/linux-context.pot
   exit 0; 4 avisos de cabeçalho predefinido
 python3 JSON check (CMakePresets.json) -> OK
 clang-format --dry-run -Werror em todo o src  -> 74 violações preexistentes em 8 ficheiros
-  (estilo LLVM/Attach configurado vs código Allman antigo). Não reformatei: as linhas alteradas
+  (configured LLVM/Attach style vs old Allman code). I did not reformat: the changed lines
   estão limpas segundo git clang-format --diff HEAD.
 ```
 
-`clang-tidy`/`clazy-standalone` analisaram apenas os 20 ficheiros `src/*.cpp` (o âmbito do CI),
-não `tests/*.cpp`. As contagens acima são da versão 23.1.5 das ferramentas LLVM instaladas nesta
-máquina; versões diferentes podem produzir números diferentes.
+`clang-tidy`/`clazy-standalone` analyzed only the 20 `src/*.cpp` files (the CI scope),
+not `tests/*.cpp`. The counts above are from LLVM tools version 23.1.5 installed on this
+machine; different versions may produce different numbers.
 
-### Verificação visual (capturas reais já guardadas)
+### Visual verification (real screenshots already saved)
 
-Sessão actual: `XDG_SESSION_TYPE=wayland`, `WAYLAND_DISPLAY=wayland-1`,
-`XDG_CURRENT_DESKTOP=KDE`; `kscreen-doctor -o` reporta um único ecrã físico `eDP-1`,
-1920x1080, `Scale: 1`. Reinspeccionei as capturas existentes em `docs/screenshots/` e
-`docs/evidence/`; **não** foram criadas capturas novas nesta task.
+Current session: `XDG_SESSION_TYPE=wayland`, `WAYLAND_DISPLAY=wayland-1`,
+`XDG_CURRENT_DESKTOP=KDE`; `kscreen-doctor -o` reports a single physical screen `eDP-1`,
+1920x1080, `Scale: 1`. Reinspeccionei as screenshots existing em `docs/screenshots/` e
+`docs/evidence/`; **no** new screenshots were created in this task.
 
-| Captura | Verificação observada |
+| Screenshot | Observed verification |
 |---|---|
-| `docs/screenshots/p3-dark-main.png` | Tema escuro: janela principal com «Backend kwin-wayland pronto», nome longo elidido, sem sobreposição; captura de ecrã completa a 100 %. |
-| `docs/screenshots/p3-light-preferences.png` | Tema `Light` aplicado em Preferências (fundo claro, texto escuro legível), densidade `Comfortable` e vista `List`; sem clipping. |
-| `docs/screenshots/p3-light-150-scale.png` | `QT_SCALE_FACTOR=1.5`: texto e botões legíveis e sem clipping. É uma imagem histórica de segunda instância anterior à política de `Raise()`; não representa o comportamento actual. |
-| `docs/screenshots/p32c-08-restore-success.png` | Ciclo real com a caixa «Activação terminada» visível; o rótulo de sucesso fica parcialmente oculto nesta captura. A confirmação textual completa e a geometria final estão em `docs/screenshots/p32c-final-geometry.log`. |
-| `docs/screenshots/p32a-04-restore-failed-dynamic-title.png` | Falha segura e explícita por título dinâmico, sem mover janelas. |
-| `docs/screenshots/p32e-10-ambiguous-same-app.png` | Falha segura por ambiguidade com duas janelas da mesma aplicação. |
-| `docs/evidence/p32-two-outputs-backend-ready.png` e `p32-two-outputs-after-move-by-name.png` | KWin **virtual** com dois ecrãs (workspace 2560x800): backend pronto e duas janelas reais, uma por ecrã, após movimento por `output.name`. |
+| `docs/screenshots/p3-dark-main.png` | Dark theme: main window showing "Backend kwin-wayland pronto" (literal UI), long name elided, with no overlap; full-screen screenshot at 100%. |
+| `docs/screenshots/p3-light-preferences.png` | `Light` theme applied in Preferences (light background, readable dark text), `Comfortable` density and `List` view; with no clipping. |
+| `docs/screenshots/p3-light-150-scale.png` | `QT_SCALE_FACTOR=1.5`: readable text and buttons with no clipping. This is a historical image of a second instance before the `Raise()` policy; it does not represent current behavior. |
+| `docs/screenshots/p32c-08-restore-success.png` | Real cycle with the "Activation finished" box visible; the success label is partially hidden in this screenshot. The full text confirmation and final geometry are in `docs/screenshots/p32c-final-geometry.log`. |
+| `docs/screenshots/p32a-04-restore-failed-dynamic-title.png` | Safe, explicit failure due to a dynamic title, with no windows moved. |
+| `docs/screenshots/p32e-10-ambiguous-same-app.png` | Safe failure due to ambiguity with two windows of the same application. |
+| `docs/evidence/p32-two-outputs-backend-ready.png` and `p32-two-outputs-after-move-by-name.png` | **Virtual** KWin with two screens (2560x800 workspace): backend ready and two real windows, one per screen, after movement by `output.name`. |
 
-Escala disponível no ecrã físico: 100 % (observada nas capturas e `kscreen-doctor`); 150 % foi
-exercitado via `QT_SCALE_FACTOR=1.5`. 125 % e 200 % **não** foram exercitados. Temas claro e
-escuro foram verificados nas capturas reais; leitor de ecrã completo e navegação por teclado
-foram verificados apenas em parte (nomes/estados AT-SPI), como nas secções anteriores.
+Scale available on the physical screen: 100% (observed in screenshots and `kscreen-doctor`); 150% was
+exercised via `QT_SCALE_FACTOR=1.5`. 125% and 200% were **not** exercised. Light and
+dark themes were verified in the real screenshots; full screen reader and keyboard navigation
+were verified only in part (AT-SPI names/states), as in earlier sections.
 
-### Evidência real e limitações da Fase 3.2
+### Real evidence and Phase 3.2 limitations
 
-- `actual compositor verification`: ciclo fechar→reabrir→restaurar em sessão live com janelas
-  lançadas apenas pelo procedimento (`docs/INTEGRATION_PROCEDURE.md`, logs e capturas em
-  `docs/screenshots/`); `Raise()` chegou ao handler QML via `busctl`, e o `dbus-monitor` capturou
-  `unloadScript(<caminho completo>)` no shutdown limpo, sem afectar scripts alheios (relatórios
-  das Tasks 2 e 4).
-- `actual compositor verification` com fonte de comandos simulada: KWin virtual com dois ecrãs,
-  script v2 e janelas reais; o cliente Python apenas substitui a origem dos comandos
-  (`docs/evidence/p32-two-outputs-final-geometry.log`). Monitores físicos não foram usados.
-- `unverified`: UID estrangeiro real num chamado D-Bus (sem `CAP_SETUID`), janela activa após
-  `Raise()` (política de foco do KWin), dois monitores físicos, escala mista, ordem numérica dos
-  ecrãs, desconexão/reconexão, GTK/XWayland/transitórias e execução de Flatpak/CI.
-- A disposição de cada achado de segurança, incluindo os que permanecem aceites ou não
-  verificados, está em `docs/SECURITY_AUDIT.md` (secção «Disposição final dos riscos residuais»).
+- `actual compositor verification`: close→reopen→restore cycle in a live session with windows
+  launched only by the procedure (`docs/INTEGRATION_PROCEDURE.md`, logs and screenshots in
+  `docs/screenshots/`); `Raise()` reached the QML handler via `busctl`, and `dbus-monitor` captured
+  `unloadScript(<full path>)` on clean shutdown, without affecting other scripts (Task 2 and 4 reports).
+- `actual compositor verification` with a simulated command source: virtual KWin with two screens,
+  v2 script and real windows; the Python client only replaces the command source
+  (`docs/evidence/p32-two-outputs-final-geometry.log`). Physical monitors were not used.
+- `unverified`: real foreign UID in a D-Bus call (without `CAP_SETUID`), active window after
+  `Raise()` (KWin focus policy), two physical monitors, mixed scaling, numeric screen order,
+  disconnect/reconnect, GTK/XWayland/transient windows, and Flatpak/CI execution.
+- The disposition of each security finding, including those that remain accepted or not
+  verified, is in `docs/SECURITY_AUDIT.md` (section "Final disposition of residual risks").
 
-## Fase 4 — perfis, regras e editor (QA final, 2026-11-27)
+## Phase 4 — profiles, rules, and editor (final QA, 2026-11-27)
 
-Comandos executados neste branch (`phase4-layout-editor`, HEAD `b024551` antes da documentação),
-com saídas reais. Nenhuma linha abaixo é extrapolada de execuções anteriores. Os quatro graus de
-evidência continuam a ser `unit-tested`, `simulated backend`, `actual compositor verification` e
-`unverified`, definidos em ADR-0007 e aplicados sem alteração de significado em ADR-0008 e em
+Commands executed on this branch (`phase4-layout-editor`, HEAD `b024551` before the documentation),
+with real output. No line below is extrapolated from previous runs. Os quatro graus de
+evidence grades remain `unit-tested`, `simulated backend`, `actual compositor verification`, and
+`unverified`, defined in ADR-0007 and applied without change of meaning in ADR-0008 and in
 `docs/capability-matrix.md`.
 
-### Configure, build e testes (grafo `unit-tested`)
+### Configure, build, and tests (`unit-tested` graph)
 
 ```text
 cmake --preset dev && cmake --build --preset dev -j 4 && ctest --preset dev --output-on-failure
   exit 0; -- Configuring done (1.0s); -- Generating done (0.2s)
   build dev: ninja: no work to do. (o "[151/151] Linking CXX executable bin/linux-context"
-    aparece no build release, não no dev; ver release.log em /tmp/opencode/phase4qa/)
+    appears in the release build, not in dev; see release.log in /tmp/opencode/phase4qa/)
   100% tests passed out of 16; Total Test time (real) =   3.88 sec
     1/16 appstreamtest, 2/16 workspace-repository, 3/16 workspace-list-model,
     4/16 workspace-serializer, 5/16 schema-migrations, 6/16 activation-service,
@@ -496,14 +482,14 @@ cmake --preset release && cmake --build --preset release -j 4 && ctest --preset 
   100% tests passed out of 16; Total Test time (real) =   6.30 sec
 ```
 
-O alvo `layout-compatibility` (15 casos) e os casos de editor/perfis/esquema 3 estão incluídos nos
-16 alvos. A cobertura da Fase 4 inclui: migração 5 com rollback, esquema 3 com importação de
-esquemas 1/2 e rejeição de versão futura, regras do utilizador no matcher (incluindo o rótulo
-`userRuleId` sem promoção de confiança), `listDisplays`/`desktopCount`, razões de compatibilidade,
-captura que preserva perfis, auto-selecção com falha fechada, repetição manual por perfil e
-validação/gravação de rascunhos com isolamento entre workspaces.
+The `layout-compatibility` target (15 cases) and the editor/profile/schema 3 cases are included in the
+16 targets. Phase 4 coverage includes: migration 5 with rollback, schema 3 with import of
+schemas 1/2 and rejection of future versions, user rules in the matcher (including the
+`userRuleId` label without trust promotion), `listDisplays`/`desktopCount`, compatibility reasons,
+capture that preserves profiles, fail-closed auto-selection, manual retry per profile, and
+draft validation/save with isolation between workspaces.
 
-### Formatação, análise estática e validadores
+### Formatting, static analysis, and validators
 
 ```text
 git clang-format --diff HEAD            -> exit 0; "no modified files to format"
@@ -513,15 +499,15 @@ clang-tidy -p /tmp/opencode/phase4qa/compile-db --quiet --warnings-as-errors=
   exit 0; 204 avisos, 0 erros; maioria de estilo pré-existente (trailing comma,
   complexidade cognitiva, conversões implícitas em loops, parâmetros por valor)
 clazy-standalone -p /tmp/opencode/phase4qa/compile-db (mesmos 21 ficheiros)
-  exit 0; 0 erros; 304 linhas com "warning:" no total, das quais 118 são ruído de
+  exit 0; 0 errors; 304 lines with "warning:" in total, of which 118 are noise from
   -Wunknown-warning-option (-Wlogical-op é flag GCC) e 186 avisos clazy pré-existentes
-  (a contagem antiga de 118 era só o ruído, não o total)
+  (the old count of 118 was only the noise, not the total)
 /usr/lib/qt6/bin/qmllint -E src/qml/*.qml
   exit 0; 0 erros de sintaxe; 587 avisos (585 unqualified, 1 missing-property em
   Main.qml:52, 1 Quick.layout-positioning em Main.qml:230); 115 dos avisos
-  unqualified são de LayoutEditor.qml, todos de context properties injectadas por C++
+  unqualified warnings are from LayoutEditor.qml, all from C++-injected context properties
 appstreamcli validate --no-net org.linuxcontext.LinuxContext.metainfo.xml
-  exit 0; "✔ Validação bem sucedida: redundante: 1"
+  exit 0; "✔ Validation successful: redundant: 1"
 desktop-file-validate org.linuxcontext.LinuxContext.desktop -> exit 0; sem saída
 msgfmt --check --check-header -o /dev/null po/linux-context.pot
   exit 0; 4 avisos de cabeçalho predefinido
@@ -529,74 +515,74 @@ node --check src/infrastructure/kwin/script/contents/code/main.js -> exit 0
 python3 JSON check (CMakePresets.json) -> OK
 ```
 
-`clang-tidy` e `clazy-standalone` analisaram os 21 ficheiros `src/*.cpp` (âmbito do CI), não os
-testes. `qmllint` e `qmlcachegen` não estão no `PATH`; os caminhos reais são
-`/usr/lib/qt6/bin/qmllint` e `/usr/lib/qt6/qmlcachegen` (este último correu nos builds dev/release
-e gerou a cache de `LayoutEditor.qml`). `flatpak-builder` não está instalado nesta máquina e o
-módulo Python `yaml` não está disponível (`ModuleNotFoundError`), pelo que os ficheiros YAML não
-foram validados por parser. GitHub Actions, build Flatpak, assinatura de artefactos, fuzzing e
-revisão de licenças de terceiros não foram executados localmente.
+`clang-tidy` e `clazy-standalone` analyzed the 21 `src/*.cpp` files (CI scope), not the
+tests. `qmllint` and `qmlcachegen` are not on `PATH`; the real paths are
+`/usr/lib/qt6/bin/qmllint` e `/usr/lib/qt6/qmlcachegen` (the latter ran in the dev/release builds
+e gerou a cache de `LayoutEditor.qml`). `flatpak-builder` is not installed on this machine e o
+the Python `yaml` module is not available (`ModuleNotFoundError`), so YAML files were not
+were validados por parser. GitHub Actions, build Flatpak, signature de artefactos, fuzzing e
+third-party license review were not run locally.
 
-### Evidência visual (capturas já guardadas; nenhuma captura nova nesta task)
+### Visual evidence (screenshots already saved; no new screenshots in this task)
 
-Sessão real: `XDG_SESSION_TYPE=wayland`, `WAYLAND_DISPLAY=wayland-1`,
-`XDG_CURRENT_DESKTOP=KDE`, KWin 6.8.3, ecrã físico `eDP-1` 1920x1080. **Nesta Task 6 não foi
-aberta a aplicação nem feita qualquer verificação visual nova**: as imagens abaixo foram
-reinspeccionadas e são as capturas obtidas nas fases anteriores. A leitura dos campos e a navegação
-na Task 5 foram feitas pela árvore AT-SPI (`pyatspi`), com `ydotool` apenas para movimento do
-ponteiro; o teclado sintético não chegava à aplicação e `wtype` não é suportado pelo compositor.
+Real session: `XDG_SESSION_TYPE=wayland`, `WAYLAND_DISPLAY=wayland-1`,
+`XDG_CURRENT_DESKTOP=KDE`, KWin 6.8.3, physical screen `eDP-1` 1920x1080. **In this Task 6 the application was not
+opened and no new visual verification was performed**: the images below were
+reinspected and are screenshots taken in earlier phases. Field reading and navigation
+in Task 5 were done via the AT-SPI tree (`pyatspi`), with `ydotool` only for pointer movement;
+synthetic keyboard input did not reach the app and `wtype` is not supported by the compositor.
 
-| Captura | O que mostra (e o que não mostra) |
+| Screenshot | What it shows (and what it does not show) |
 |---|---|
-| `docs/screenshots/task5-editor-empty-dark.png` | Editor aberto num contexto sem perfis/regras; estados vazio e botões `Cancelar`/`Validar`/`Guardar`. |
-| `docs/screenshots/task5-editor-error-dark.png` | Nome de perfil inválido (`x;rm -rf /tmp`) rejeitado pela validação C++ com «Nome do perfil inválido.»; nada gravado. |
-| `docs/screenshots/task5-editor-success-dark.png` | Um perfil e **uma regra do utilizador** (zero regras de janela) carregados do SQLite, com «Rascunho válido. Nada foi guardado.» após `Validar`. **Não** mostra «Disposição guardada.» — nenhuma captura dessa mensagem existe. |
-| `docs/screenshots/task5-editor-light.png` | Tema `Light` na página do editor; campos com paleta escura do estilo KDE (limitação pré-existente). Tema reposto para `System` após a captura. |
-| `docs/screenshots/p3-dark-main.png`, `p3-light-preferences.png`, `p3-light-150-scale.png` | Interface principal/Preferências em temas claro/escuro e escala `QT_SCALE_FACTOR=1.5`. `p3-light-150-scale.png` é histórica (segunda instância anterior à política `Raise()`). |
-| `docs/screenshots/p32c-08-restore-success.png`, `p32a-04-restore-failed-dynamic-title.png`, `p32e-10-ambiguous-same-app.png` | Ciclo real Fase 3.2: sucesso com título estável e falhas explícitas com título dinâmico/ambiguidade; restauro **legado**, não restauro por perfil da Fase 4. |
-| `docs/evidence/p32-two-outputs-backend-ready.png`, `p32-two-outputs-after-move-by-name.png` | KWin **virtual** com dois ecrãs: backend pronto e movimento por `output.name` com janelas reais; não são monitores físicos. |
+| `docs/screenshots/task5-editor-empty-dark.png` | Editor opened in a context with no profiles/rules; empty states and `Cancel`/`Validate`/`Save` buttons. |
+| `docs/screenshots/task5-editor-error-dark.png` | Invalid profile name (`x;rm -rf /tmp`) rejected by C++ validation with "Invalid profile name."; nothing saved. |
+| `docs/screenshots/task5-editor-success-dark.png` | One profile and **one user rule** (zero window rules) loaded from SQLite, with "Draft valid. Nothing was saved." after `Validate`. It does **not** show "Layout saved." (literal UI) — no screenshot of that message exists. |
+| `docs/screenshots/task5-editor-light.png` | `Light` theme on the editor page; fields with the dark KDE style palette (pre-existing limitation). Theme reset to `System` after the screenshot. |
+| `docs/screenshots/p3-dark-main.png`, `p3-light-preferences.png`, `p3-light-150-scale.png` | Main/Preferences UI in light/dark themes and `QT_SCALE_FACTOR=1.5` scale. `p3-light-150-scale.png` is historical (a second instance before the `Raise()` policy). |
+| `docs/screenshots/p32c-08-restore-success.png`, `p32a-04-restore-failed-dynamic-title.png`, `p32e-10-ambiguous-same-app.png` | Real Phase 3.2 cycle: success with stable title and explicit failures with dynamic title/ambiguity; **legacy** restore, not Phase 4 profile restore. |
+| `docs/evidence/p32-two-outputs-backend-ready.png`, `p32-two-outputs-after-move-by-name.png` | **Virtual** KWin with two screens: backend ready and movement by `output.name` with real windows; these are not physical monitors. |
 
-As capturas `task5-*` foram obtidas com `spectacle -b -n -o docs/screenshots/<nome>.png` (exit 0);
-`grim` falha nesta sessão com `compositor doesn't support the screen capture protocol`. A execução
-real em Wayland prova a interface do editor, **não** o restauro por perfil, o inventário
-`listDisplays` no compositor, nem a mensagem «Disposição guardada.» (observada e confirmada no
-SQLite na Task 5, mas não capturada).
+As screenshots `task5-*` were obtidas with `spectacle -b -n -o docs/screenshots/<nome>.png` (exit 0);
+`grim` fails in this session with `compositor doesn't support the screen capture protocol`. The real Wayland run
+proves the editor interface, **not** profile restore, the
+`listDisplays` inventory in the compositor, nor the "Layout saved." (literal UI) message (observed and confirmed in
+SQLite in Task 5, but not captured).
 
-### Graus de evidência da Fase 4 e por fazer
+### Phase 4 evidence grades and remaining work
 
-- `unit-tested`: 16/16 em dev e release; perfis, regras, compatibilidade, `listDisplays`, esquema 3
-  e migração 5.
-- `simulated backend`: `tests/js/kwin-restore-atomicity.cjs` e backend falso nos testes C++; sem
+- `unit-tested`: 16/16 em dev e release; profiles, rules, compatibilidade, `listDisplays`, scheme 3
+  and migration 5.
+- `simulated backend`: `tests/js/kwin-restore-atomicity.cjs` e backend falso nos tests C++; without
   compositor.
-- `actual compositor verification`: apenas a interface do editor em Wayland real (capturas
-  `task5-*`) e, das fases anteriores, o ciclo legado e o KWin virtual de dois ecrãs.
-- `unverified`: `listDisplays` em KWin real, restauro por perfil no compositor, dois monitores
-  físicos, escala mista, GTK/XWayland/transitórias com perfis, troca real entre desktops, os botões
-  novos (restauro/remoção e campo `userRuleId`) revalidados por AT-SPI em Wayland real e o estado
-  «Disposição guardada.» em captura.
+- `actual compositor verification`: only an interface do editor em Wayland real (screenshots
+  `task5-*`) e, das fases anteriores, o cycle legado e o KWin virtual de two screens.
+- `unverified`: `listDisplays` in real KWin, profile restore in the compositor, two physical
+  monitors, mixed scaling, GTK/XWayland/transient windows with profiles, real desktop switching, the
+  new buttons (restore/removal and `userRuleId` field) revalidated via AT-SPI in real Wayland, and the
+  "Layout saved." state in a screenshot.
 
-> Actualização (2026-11-29, Task 7, secção no fim deste ficheiro): `listDisplays`, o restauro por
-> perfil, o botão **Restaurar este perfil** e o estado «Disposição guardada.» passaram a ter
-> evidência em KWin real com um ecrã físico. Os restantes itens desta lista permanecem como
-> descritos para a Fase 4; dois monitores físicos continuam `unverified`.
+> Update (2026-11-29, Task 7, section at the end of this file): `listDisplays`, profile restore,
+> the **Restore this profile** button, and the "Layout saved." state gained
+> evidence in real KWin with one physical screen. The remaining items in this list stay as
+> described for Phase 4; two physical monitors remain `unverified`.
 
-Limitações funcionais registadas no fecho da Fase 4 (ADR-0008): os botões de remoção e o restauro
-por perfil estavam ligados em C++/QML com cobertura `unit-tested`, sem revalidação por AT-SPI em
-Wayland real; `saveLayoutDraft` não era transaccional e podia deixar escrita parcial; uma recaptura
-substitui as regras do perfil corrente e reporta isso em `layoutStatus`; no tema `Light` os campos
-mantinham a paleta escura do estilo KDE. Desfecho na Fase 9: `saveLayoutDraft` passou a ser atómico
-(Task 1), o restauro por perfil e `listDisplays` tiveram evidência em KWin real num ecrã (Task 7), e
-o sintoma `Light` não se reproduziu nesta sessão (Task 6). Os botões de remoção e o campo
-`userRuleId` continuam sem revalidação por AT-SPI. Ver secções da Fase 9 e ADR-0012.
+Functional limitations recorded at Phase 4 close (ADR-0008): removal buttons and profile restore
+were wired in C++/QML with `unit-tested` coverage, without AT-SPI revalidation in
+real Wayland; `saveLayoutDraft` was not transactional and could leave a partial write; a recapture
+replaces the current profile's rules and reports that in `layoutStatus`; in the `Light` theme the fields
+kept the dark KDE style palette. Outcome in Phase 9: `saveLayoutDraft` became atomic
+(Task 1), profile restore and `listDisplays` gained real KWin evidence on one screen (Task 7), and
+the `Light` symptom did not reproduce in this session (Task 6). The removal buttons and the
+`userRuleId` field still lack AT-SPI revalidation. See the Phase 9 sections and ADR-0012.
 
-## Fase 5 — conclusão da automatização (QA final, 2026-11-28)
+## Phase 5 — automation completion (final QA, 2026-11-28)
 
-Comandos executados neste branch (`phase5-automation`, HEAD `5afdaf8`; QA inicial da Fase 5 em
-`ee21b49`, ronda final de correcções, tempos e contagens abaixo em `5afdaf8`; código da Fase 5 em
-`64da716..bbdb209`), com saídas reais — nada abaixo é extrapolado de execuções anteriores. Os quatro graus de evidência mantêm o significado
-definido em ADR-0007 e aplicado sem alteração em ADR-0008 e ADR-0009.
+Commands executed on this branch (`phase5-automation`, HEAD `5afdaf8`; initial Phase 5 QA in
+`ee21b49`, final correction round, times and counts below in `5afdaf8`; Phase 5 code in
+`64da716..bbdb209`), with real output — nothing below is extrapolated from previous runs. The four evidence grades keep the meaning
+defined in ADR-0007 and applied without change in ADR-0008 and ADR-0009.
 
-### Configure, build e testes (grafo `unit-tested`)
+### Configure, build, and tests (`unit-tested` graph)
 
 ```text
 cmake --preset dev && cmake --build --preset dev -j 4 && ctest --preset dev --output-on-failure
@@ -612,18 +598,18 @@ cmake --preset release && cmake --build --preset release -j 4 && ctest --preset 
   exit 0; 100% tests passed out of 17; Total Test time (real) =   6.54 sec
 ```
 
-Contagens directas dos binários em `build/dev/bin` (saída `Totals:`): `tst_automation_engine`
+Direct counts from the binaries in `build/dev/bin` (`Totals:` output): `tst_automation_engine`
 **32 passed, 0 failed**, `tst_automation_triggers` **12 passed, 0 failed**,
-`tst_workspace_serializer` **30 passed, 0 failed** e `tst_schema_migrations` **20 passed, 0 failed**.
-As saídas completas das quatro contagens ficaram guardadas em
+`tst_workspace_serializer` **30 passed, 0 failed**, and `tst_schema_migrations` **20 passed, 0 failed**.
+The full outputs of the four counts were saved in
 `docs/evidence/p5-final-binary-totals.log`.
-A cobertura nova inclui substituição válida/desconhecida/malformada, revalidação após substituição,
-os quatro operadores de condição e reservados `lc.*`, permissões v0/v1, confirmação, repetição de
-`Completed` com novo UUID, cooldown/reentrância, recusa de rascunho, revogação de consentimento,
-validação e isolamento do editor, migração 6 com rollback, esquema 4 com importação de 1–4 e
-rejeição de referências órfãs, e observadores de ficheiro/temporizador com consentimento revogado.
+New coverage includes valid/unknown/malformed substitution, revalidation after substitution,
+the four condition operators and reserved `lc.*`, v0/v1 permissions, confirmation, repeat of
+`Completed` with a new UUID, cooldown/reentrancy, draft refusal, consent revocation,
+editor validation and isolation, migration 6 with rollback, schema 4 with import of 1–4 and
+rejection of orphan references, and file/timer watchers with revoked consent.
 
-### Formatação, análise estática e validadores
+### Formatting, static analysis, and validators
 
 ```text
 git clang-format --diff HEAD            -> exit 0; "no modified files to format"
@@ -633,90 +619,90 @@ clang-tidy -p /tmp/opencode/phase5qa/compile-db --quiet --warnings-as-errors=
   exit 0; 260 linhas "warning:", 0 erros (101 mensagens únicas, maioria estilo/complexidade
   pré-existente: trailing comma, parâmetros por valor, complexidade cognitiva)
 clazy-standalone -p /tmp/opencode/phase5qa/compile-db (mesmos 22 ficheiros src/*.cpp)
-  exit 0; 373 linhas "warning:", 0 erros (14 mensagens únicas; 130 linhas são ruído
+  exit 0; 373 lines with "warning:", 0 errors (14 unique messages; 130 lines are noise
   -Wunknown-warning-option / -Wlogical-op de flag GCC)
 /usr/lib/qt6/bin/qmllint -E src/qml/*.qml
   exit 0; 0 linhas "Error:"; 736 avisos (734 `unqualified` de context properties injectadas
   por C++, 1 `missing-property`, 1 `Quick.layout-positioning`); a contagem de 22 linhas com
-  a palavra "error" é apenas código como `clearError`/`errorMessage`, não diagnósticos
-  (`qmllint` não está no PATH; o caminho real é /usr/lib/qt6/bin/qmllint)
+  the word "error" is only code such as `clearError`/`errorMessage`, not diagnostics
+  (`qmllint` is not in PATH; the real path is /usr/lib/qt6/bin/qmllint)
 appstreamcli validate --no-net org.linuxcontext.LinuxContext.metainfo.xml
-  exit 0; "✔ Validação bem sucedida: redundante: 1"
+  exit 0; "✔ Validation successful: redundant: 1"
 desktop-file-validate org.linuxcontext.LinuxContext.desktop -> exit 0; sem saída
 msgfmt --check --check-header -o /dev/null po/linux-context.pot
   exit 0; 4 avisos de cabeçalho predefinido
 node --check src/infrastructure/kwin/script/contents/code/main.js -> exit 0
 python3 JSON check (CMakePresets.json) -> OK
 
-# Verificação da causa do código de saída 1 com a compile DB original:
+# Checking the cause of exit code 1 with the original compile DB:
 clang-tidy -p build/dev --quiet --warnings-as-errors= src/main.cpp
   exit 1; único "error:" é "unknown argument: '-mno-direct-extern-access'
-  [clang-diagnostic-error]" (flag exclusiva do GCC). Com a DB filtrada, este ficheiro
+  [clang-diagnostic-error]" (GCC-only flag). With the filtered DB, this file
   e os restantes 21 terminam sem erros.
 ```
 
-### Evidência visual (capturas da Task 4; nenhuma captura nova nesta task)
+### Evidence visual (screenshots da Task 4; none screenshot new in this task)
 
-Sessão da Task 4: `XDG_SESSION_TYPE=wayland`, `WAYLAND_DISPLAY=wayland-1`,
-`XDG_CURRENT_DESKTOP=KDE`, KWin 6.8.3, acessibilidade ligada, com `XDG_DATA_HOME`/`XDG_CONFIG_HOME`
-isolados. **Nesta Task 5 não foi aberta a aplicação nem feita qualquer verificação visual nova**;
-as quatro imagens abaixo são cópias das capturas reais obtidas na Task 4 e guardadas agora em
-`docs/screenshots/` para não dependerem de directórios temporários.
+Task 4 session: `XDG_SESSION_TYPE=wayland`, `WAYLAND_DISPLAY=wayland-1`,
+`XDG_CURRENT_DESKTOP=KDE`, KWin 6.8.3, acessibilidade ligada, with `XDG_DATA_HOME`/`XDG_CONFIG_HOME`
+isolated. **In this Task 5 the application was not opened and no new visual verification was performed**;
+the four images below are copies of the real screenshots taken in Task 4 and now stored in
+`docs/screenshots/` so they do not depend on temporary directories.
 
-| Captura (origem em `/tmp/kwin-mcp-screenshots-*`) | O que mostra |
+| Screenshot (origem em `/tmp/kwin-mcp-screenshots-*`) | What it shows |
 |---|---|
-| `docs/screenshots/p5-automation-editor-fixwave.png` (`ipfun3m2/screenshot_20261128_134317.png`) | Página **Automatizações** com secções de variáveis, condições, gatilho/consentimento, permissões concedidas e por acção, estados vazios e botões desactivados até haver uma acção. |
-| `docs/screenshots/p5-automation-condition-ids.png` (`ipfun3m2/screenshot_20261128_134741.png`) | Variável `alvo`, duas condições com UUIDs completos e campo de IDs de condição na acção, vindos do SQLite. |
-| `docs/screenshots/p5-automation-trigger-selection.png` (`ipfun3m2/screenshot_20261128_135535.png`) | Selecção do gatilho (`Manual`, `Início de sessão`, `Ficheiro criado`, `Temporizador`) com variável e condição carregadas. |
-| `docs/screenshots/p5-automation-saved-run-history.png` (`b8v4v372/screenshot_20261128_130334.png`) | «Automatização guardada.», revisão de consentimento, item na lista e histórico com um run `Completed` e botão **Repetir**. |
+| `docs/screenshots/p5-automation-editor-fixwave.png` (`ipfun3m2/screenshot_20261128_134317.png`) | **Automations** page with sections for variables, conditions, trigger/consent, granted and per-action permissions, empty states, and buttons disabled until there is an action. |
+| `docs/screenshots/p5-automation-condition-ids.png` (`ipfun3m2/screenshot_20261128_134741.png`) | `alvo` variable, two conditions with full UUIDs, and the condition IDs field in the action, loaded from SQLite. |
+| `docs/screenshots/p5-automation-trigger-selection.png` (`ipfun3m2/screenshot_20261128_135535.png`) | Trigger selection (literal UI values: `Manual`, `Início de sessão`, `Ficheiro criado`, `Temporizador`) with a variable and condition loaded. |
+| `docs/screenshots/p5-automation-saved-run-history.png` (`b8v4v372/screenshot_20261128_130334.png`) | "Automation saved." (literal UI: `Automatização guardada.`), consent review, an item in the list, and history with one `Completed` run and a **Repeat** button. |
 
-A Task 4 também verificou em Wayland real (via AT-SPI, com `ydotool` apenas para o ponteiro) a
-alternância Light/Dark na página do editor e o fluxo completo: criar contexto, abrir
-automatizações, adicionar variável/acção, guardar, executar rascunho e gravada, e carregar o
-histórico; «Repetir» criou um novo run (`13:06:10.634Z`) a partir de um run gravado concluído.
-A alteração de gatilho seguida de consentimento no mesmo guardar revogou o consentimento
-(mensagem de aviso e caixa reposta); um segundo guardar voltou a gravar
-`consentRevisionAtGrant`. Nenhum erro ficou no log da aplicação nesses fluxos. Capturas adicionais
-da Task 4: `/tmp/kwin-mcp-screenshots-b8v4v372/screenshot_20261128_125155_000_700ms.png` (editor,
-tema claro/estados vazios) e `.../screenshot_20261128_131054.png` (tema escuro). Estes caminhos
-temporários não são cópias versionadas; as quatro imagens copiadas para `docs/screenshots/` são a
-referência estável.
+Task 4 also verified in real Wayland (via AT-SPI, with `ydotool` only for the pointer)
+the Light/Dark toggle on the editor page and the full flow: create context, open
+automations, add variable/action, save, run draft and saved automation, and load the
+history; "Repeat" created a new run (`13:06:10.634Z`) from a saved completed run.
+A trigger change followed by consent in the same save revoked consent
+(warning message and checkbox reset); a second save recorded
+`consentRevisionAtGrant`. No error remained in the application log in these flows. Screenshots additional
+from Task 4: `/tmp/kwin-mcp-screenshots-b8v4v372/screenshot_20261128_125155_000_700ms.png` (editor,
+light theme/empty states) and `.../screenshot_20261128_131054.png` (dark theme). These temporary paths
+are not versioned copies; the four images copied to `docs/screenshots/` are the
+stable reference.
 
-### Graus de evidência da Fase 5 e por fazer
+### Phase 5 evidence grades and remaining work
 
-- `unit-tested`: 17/17 alvos em dev e release; motor, gatilhos, migração 6, esquema 4, permissões,
-  consentimento por revisão e repetição.
-- `simulated backend`: launcher/repositório falsos nos testes C++ do motor e do dispatcher, com
-  bases SQLite temporárias, pasteiras reais e `QTimer`.
-- `actual compositor verification`: apenas a interface do editor de automatizações e o fluxo de
-  gravação/repetição em Plasma Wayland real (capturas acima, obtidas na Task 4). Nenhum gatilho
-  automático foi disparado no compositor nesta fase.
-- `unverified`: disparo automático de `SessionStart`/`FileAppeared`/`Timer` em Plasma Wayland,
-  repetição após reinício do motor, dois monitores físicos, escala mista, GTK/XWayland/transitórias,
-  plugins executados. Nada disto é anunciado como suporte validado.
+- `unit-tested`: 17/17 targets in dev and release; engine, triggers, migration 6, schema 4, permissions,
+  consent by revision and repeat.
+- `simulated backend`: fake launcher/repository in the C++ engine and dispatcher tests, with
+  temporary SQLite databases, real folders, and `QTimer`.
+- `actual compositor verification`: only the automation editor interface and the
+  save/repeat flow in real Plasma Wayland (screenshots above, taken in Task 4). No automatic trigger
+  was fired in the compositor in this phase.
+- `unverified`: automatic firing of `SessionStart`/`FileAppeared`/`Timer` in Plasma Wayland,
+  repeat after engine restart, two physical monitors, mixed scale, GTK/XWayland/transient windows,
+  executed plugins. None of this is advertised as validated support.
 
-Limitações documentadas em ADR-0009 e na disposição final de `docs/SECURITY_AUDIT.md`: ids de
-condição órfãos em registos legados são recusados ao regravar (sem migração de saneamento), o aviso
-de consentimento é impreciso para automatização nova, `consentValid()` faz leitura SQLite na thread
-da interface, `repeat()` não funciona para runs de sessões anteriores do motor e recusa rascunhos
-por decisão de segurança, `setDesktop` continua sem backend, e `clang-tidy` com a compile DB
-original falha apenas pela flag GCC-only `-mno-direct-extern-access` (0 erros de código).
+Limitations documented in ADR-0009 and the final disposition in `docs/SECURITY_AUDIT.md`:
+orphan condition IDs in legacy records are refused on re-save (no cleanup migration), the consent
+warning is imprecise for a new automation, `consentValid()` does a SQLite read on the UI thread,
+`repeat()` does not work for runs from earlier engine sessions and refuses drafts
+by security decision, `setDesktop` still has no backend, and `clang-tidy` with the original compile DB
+fails only because of the GCC-only `-mno-direct-extern-access` flag (0 code errors).
 
-> Actualização (2026-11-29, Fase 9): o texto acima regista o estado na Fase 5. A limitação sobre
-> `repeat()` após reinício foi superada pela migração 7, que persiste a origem do run e relê a
-> automatização e o consentimento correntes da BD; rascunhos e histórico legado sem origem
-> permanecem não repetíveis. Ver a secção da Fase 9 neste ficheiro e ADR-0012. Os restantes itens
-> históricos mantêm-se como registo dessa fase.
+> Update (2026-11-29, Phase 9): the text above records the Phase 5 state. The limitation about
+> `repeat()` after restart was superseded by migration 7, which persists the run source and re-reads the
+> current automation and consent from the DB; drafts and legacy history without a source
+> remain not repeatable. See the Phase 9 section in this file and ADR-0012. The remaining historical items
+> remain as a record of that phase.
 
-## Fase 6 — conclusão da extensibilidade (QA final, 2026-11-28)
+## Phase 6 — extensibility completion (final QA, 2026-11-28)
 
-Comandos executados neste worktree (`phase6-extensibility`, HEAD `c5dda0a` mais as correcções de
-QA abaixo), com saídas reais — nada é extrapolado de execuções anteriores. A ronda de QA corrigiu
-dois carry-forwards: o comentário de `unregisterAll()` (limpa sequências, mantém `QAction`; só é
-usado nos testes) e a divergência da CLI (o limite de 256 KiB passou a ser a constante partilhada
-`PluginManifest::maxManifestBytes`, aplicada antes de `readAll()`, com novo teste).
+Commands executed in this worktree (`phase6-extensibility`, HEAD `c5dda0a` plus the QA fixes below),
+with real output — nothing is extrapolated from previous runs. The QA round fixed two carry-forwards:
+the `unregisterAll()` comment (clears sequences, keeps `QAction`; used only in tests) and the CLI
+mismatch (the 256 KiB limit became the shared `PluginManifest::maxManifestBytes` constant, applied
+before `readAll()`, with a new test).
 
-### Configure, build e testes (grafo `unit-tested`)
+### Configure, build, and tests (`unit-tested` graph)
 
 ```text
 cmake --preset dev && cmake --build --preset dev -j 4 && ctest --preset dev --output-on-failure
@@ -732,21 +718,21 @@ cmake --preset release && cmake --build --preset release -j 4 && ctest --preset 
   exit 0; build completo [176/176]; 100% tests passed out of 19; Total Test time (real) =   6.76 sec
 ```
 
-A adição de `validateRejectsOversizedManifest` aumenta os casos de `plugin-tool` para 6; o número
-de alvos CTest continua 19. `global-shortcuts` cobre registo/leitura/remoção, conflito interno e
-por seam, idempotência, read-back vazio, persistência após destruir o manager, despacho D-Bus via
-`getComponent`/`invokeShortcut` e remoção por `sync()`. Os casos de conflito, idempotência,
-validação e remoção usam agora uma costura de registo/leitura em memória (`storedShortcut`,
-`autoloadShortcut` e `removeStoredShortcuts` são virtuais protegidos) e correm mesmo sem daemon;
-os dois casos que exigem o serviço real (`dbusDispatchRequestsActivation` e
-`restoredShortcutPersistsWithoutConflict`) detectam `org.kde.kglobalaccel` em
-`ListNames` e terminam com `QSKIP` quando o serviço não existe. O alvo tem 10 slots: sem daemon,
-8 passam e 2 saltam (`dbus-run-session -- build/dev/bin/tst_global_shortcuts`:
-`Totals: 10 passed, 0 failed, 2 skipped` — os `10 passed` incluem `initTestCase` e
-`cleanupTestCase`); com daemon, `Totals: 12 passed, 0 failed, 0 skipped` (10 slots + as duas
-entradas do harness).
+Adding `validateRejectsOversizedManifest` increases the `plugin-tool` cases to 6; the number
+of CTest targets remains 19. `global-shortcuts` covers register/read/remove, internal conflict and
+seam conflict, idempotency, empty read-back, persistence after destroying the manager, D-Bus dispatch via
+`getComponent`/`invokeShortcut`, and removal via `sync()`. The conflict, idempotency,
+validation, and removal cases now use an in-memory register/read seam (`storedShortcut`,
+`autoloadShortcut` e `removeStoredShortcuts` are virtuais protegidos) e correm same without daemon;
+the two cases that require the real service (`dbusDispatchRequestsActivation` and
+`restoredShortcutPersistsWithoutConflict`) detect `org.kde.kglobalaccel` in
+`ListNames` and end with `QSKIP` when the service does not exist. The target has 10 slots: without a daemon,
+8 pass and 2 are skipped (`dbus-run-session -- build/dev/bin/tst_global_shortcuts`:
+`Totals: 10 passed, 0 failed, 2 skipped` — the `10 passed` includes `initTestCase` and
+`cleanupTestCase`); with a daemon, `Totals: 12 passed, 0 failed, 0 skipped` (10 slots + the two
+harness entries).
 
-### Formatação, análise estática e validadores
+### Formatting, static analysis, and validators
 
 ```text
 clang-format --dry-run --Werror src/application/global_shortcut_manager.h src/domain/plugin_manifest.h \
@@ -762,16 +748,16 @@ clang-tidy -p <db> --quiet --warnings-as-errors= tools/plugin_tool.cpp tests/tst
 clazy-standalone -p <db> src/*.cpp                    -> exit 0; 4 "warning:", 0 erros
 clazy-standalone -p <db> tools/plugin_tool.cpp tests/tst_plugin_tool.cpp
   exit 0; 7 "warning:", 0 erros
-verificação por ficheiro (para não depender do comportamento multi-ficheiro das ferramentas):
+per-file verification (so it does not depend on multi-file tool behavior):
   instance_controller.cpp 1 warning, automation_trigger_dispatcher.cpp 13,
   layout_compatibility.cpp 3, window_startup_tracker.cpp 2 — todos exit 0, 0 erros;
-  automation_engine.cpp 34 warnings, 0 erros numa execução isolada.
+  automation_engine.cpp 34 warnings, 0 errors in an isolated run.
 /usr/lib/qt6/bin/qmllint -E src/qml/Main.qml src/qml/Preferences.qml src/qml/LaunchEditor.qml \
   src/qml/AutomationEditor.qml src/qml/Plugins.qml
   exit 0; 0 erros; 645 avisos (principalmente `unqualified access` de context properties
-  injectadas por C++ e `i18n`); qmllint não está no PATH, o caminho real é /usr/lib/qt6/bin/qmllint
+  injected by C++ and `i18n`); qmllint is not in PATH, the real path is /usr/lib/qt6/bin/qmllint
 appstreamcli validate --no-net org.linuxcontext.LinuxContext.metainfo.xml
-  exit 0; "✔ Validação bem sucedida: redundante: 1"
+  exit 0; "✔ Validation successful: redundant: 1"
 desktop-file-validate org.linuxcontext.LinuxContext.desktop   -> exit 0, sem saída
 msgfmt --check --check-header -o /dev/null po/linux-context.pot
   exit 0; 4 avisos de cabeçalho predefinido
@@ -782,79 +768,79 @@ build/dev/bin/plugin_tool --validate examples/plugins/read-only.json
   exit 0; "plugin_tool: manifesto válido: ... (org.linuxcontext.exemplo.leitura)"
 ```
 
-`clang-tidy` e `clazy-standalone` com a compile DB **original** continuam a falhar apenas por
-`unknown argument: '-mno-direct-extern-access'` (flag do GCC); com a DB filtrada terminam sem erros
-de código. As contagens acima são da versão 23.1.5 das ferramentas LLVM instaladas. **Limitação
-metodológica observada:** a execução com vários ficheiros de uma só vez reportou apenas os avisos do
-primeiro ficheiro, e o glob `src/*.cpp` só apanha `src/main.cpp` (os fontes estão em subdirectórios).
-Foram por isso feitas execuções isoladas por ficheiro; o total exaustivo **não** foi concluído porque
-cada translação demora dezenas de segundos nesta máquina de 4 núcleos, e não é apresentado como
-medição completa. Os códigos de saída, avisos e erros reais estão em
-`/tmp/opencode/phase6qa/` (logs locais, não artefactos versionados); um extracto das saídas de
-ctest, validadores e CLI foi cometido em `docs/evidence/phase6-final-qa.log`.
+`clang-tidy` e `clazy-standalone` with a compile DB **original** continuam a falhar only por
+`unknown argument: '-mno-direct-extern-access'` (flag do GCC); with a DB filtrada terminam without erros
+of code. The counts above are from LLVM tools version 23.1.5 installed on this machine. **Observed
+methodological limitation:** a run with several files at once reported only the warnings from the
+first file, and the `src/*.cpp` glob only catches `src/main.cpp` (sources are in subdirectories).
+Isolated per-file runs were therefore made; the exhaustive total was **not** completed because
+each translation unit takes tens of seconds on this 4-core machine, and it is not presented as a
+complete measurement. The real exit codes, warnings, and errors are in
+`/tmp/opencode/phase6qa/` (local logs, not versioned artifacts); an excerpt of the outputs from
+ctest, validadores e CLI was cometido em `docs/evidence/phase6-final-qa.log`.
 
-### Evidência visual (capturas das Tasks 1 e 2; nenhuma captura nova)
+### Evidence visual (screenshots das Tasks 1 e 2; none screenshot new)
 
-Sessão real: `XDG_SESSION_TYPE=wayland`, `WAYLAND_DISPLAY=wayland-1`, `XDG_CURRENT_DESKTOP=KDE`,
-KWin 6.8.3. Foi feito apenas um **smoke de arranque** com diretórios XDG isolados
+Real session: `XDG_SESSION_TYPE=wayland`, `WAYLAND_DISPLAY=wayland-1`, `XDG_CURRENT_DESKTOP=KDE`,
+KWin 6.8.3. Only a **startup smoke test** was run with isolated XDG directories
 (`timeout -s TERM 8s env XDG_DATA_HOME=/tmp/opencode/phase6qa/smoke-data
-XDG_CONFIG_HOME=/tmp/opencode/phase6qa/smoke-config build/dev/bin/linux-context`): saída vazia em
-stdout/stderr, terminado por timeout ao fim de 8 s (exit 124), sem erros de runtime. **Não foi
-feita verificação visual nova nem interação com a interface**: as capturas abaixo são as da Task 2,
-reutilizadas como evidência (índice em `docs/screenshots/README.md`).
+XDG_CONFIG_HOME=/tmp/opencode/phase6qa/smoke-config build/dev/bin/linux-context`): output vazia em
+stdout/stderr, terminado por timeout ao fim de 8 s (exit 124), without erros de runtime. **Was not
+performed a new visual verification or UI interaction**: the screenshots below are from Task 2,
+reused as evidence (index in `docs/screenshots/README.md`).
 
-| Captura | O que mostra (e o que não mostra) |
+| Screenshot | What it shows (and what it does not show) |
 |---|---|
-| `docs/screenshots/task2-context-menu.png` | Menu «Acções rápidas» aberto pelo botão: sete itens na ordem prevista, ícones e nome longo elidido no cartão. |
-| `docs/screenshots/task2-context-menu-right-click.png` | O mesmo menu por clique direito no cartão. |
-| `docs/screenshots/task2-activate-confirmation.png` | «Activar» pelo menu abriu o diálogo «Confirmar acções»; cartão com ★ após favorito. |
-| `docs/screenshots/task2-remove-confirmation.png` | «Remover» pelo menu abriu o diálogo de confirmação com o nome do contexto; remoção não confirmada. |
+| `docs/screenshots/task2-context-menu.png` | "Quick actions" menu (literal UI: `Acções rápidas`) opened by the button: seven items in the expected order, icons, and a long name elided on the card. |
+| `docs/screenshots/task2-context-menu-right-click.png` | The same menu opened by right-clicking the card. |
+| `docs/screenshots/task2-activate-confirmation.png` | "Activate" from the menu opened the "Confirm actions" dialog (literal UI: `Confirmar acções`); card shows ★ after favorite. |
+| `docs/screenshots/task2-remove-confirmation.png` | «Remover» pelo menu abriu o diálogo de confirmation with o name do contexto; removal not confirmed. |
 
-A Task 1 não conseguiu capturar a página de Preferências com os atalhos globais: `grim` falha nesta
-sessão (`compositor doesn't support the screen capture protocol`). As capturas `task2-*` vieram do
-backend `screenshot2` do `kwin-mcp`, com `XDG_DATA_HOME`/`XDG_CONFIG_HOME` isolados. **Não** há
-capturas de tema escuro, escala 150 % ou navegação por setas/Enter dentro do menu; nomes acessíveis,
-`activeFocusOnTab` e a ordem de `Tab` até ao botão seguinte foram observados na árvore AT-SPI, mas
-algumas dessas observações não têm artefacto cometido (detalhes no relatório da Task 2 no SDD).
+Task 1 could not capture the Preferences page with global shortcuts: `grim` fails in this
+session (`compositor doesn't support the screen capture protocol`). The `task2-*` screenshots came from the
+`kwin-mcp` `screenshot2` backend, with isolated `XDG_DATA_HOME`/`XDG_CONFIG_HOME`. There are **no**
+screenshots of dark theme, 150% scale, or arrow/Enter navigation inside the menu; accessible names,
+`activeFocusOnTab`, and the `Tab` order up to the next button were observed in the AT-SPI tree, but
+some of those observations have no committed artifact (details in the Task 2 report in the SDD).
 
-### Graus de evidência da Fase 6 (sem alteração de significado)
+### Phase 6 evidence grades (meaning unchanged)
 
-- `unit-tested`: 19/19 alvos em dev e release; manager (persistência, conflito por seam, despacho
-  D-Bus), CLI (inválido/válido/template/oversizado), migrações, motor e restante núcleo.
-- `simulated backend`: substituição do virtual `isGlobalShortcutAvailable` no teste de conflito;
-  nenhum roubo de tecla entre processos reais.
-- `actual compositor verification`: apenas o menu e as confirmações em Plasma Wayland real
-  (`task2-*.png`); a ordem de `Tab` ficou observada na árvore AT-SPI, sem artefacto cometido.
-- `smoke / sem erros de runtime`: arranque com XDG isolado sob `timeout -s TERM 8s` (saída vazia,
-  exit 124) — não é verificação visual nem prova de comportamento do compositor.
-- `unit-tested` com daemon vivo: persistência e despacho D-Bus de atalhos usam o `kglobalacceld`
-  da sessão, sem Plasma Wayland. Sem o serviço `org.kde.kglobalaccel`, os dois casos reais são
-  `QSKIP` e os outros oito casos correm com a costura de registo em memória (incluindo conflito,
-  idempotência e validação).
-- `unverified`: conflito real com outra aplicação, alteração no kcm enquanto a app corre (em
-  Fase 11 a app passou a espelhar os sinais D-Bus do `KGlobalAccel` — ver secção da Fase 11;
-  a observação dentro do processo GUI continua `unverified`), tema escuro/escala 150 % e
-  setas/Enter no menu, plugins executados, Fase 7 (outros compositores) e todas as limitações
-  anteriores já registadas nas secções das fases 3–5.
+- `unit-tested`: 19/19 targets in dev and release; manager (persistence, seam conflict, D-Bus dispatch),
+  CLI (invalid/valid/template/oversized), migrations, engine, and the rest of the core.
+- `simulated backend`: override of virtual `isGlobalShortcutAvailable` in the conflict test; no
+  real key stealing between processes.
+- `actual compositor verification`: only the menu and confirmations in real Plasma Wayland
+  (`task2-*.png`); `Tab` order was observed in the AT-SPI tree, with no committed artifact.
+- `smoke / no runtime errors`: startup with isolated XDG under `timeout -s TERM 8s` (empty output,
+  exit 124) — not a visual check and not proof of compositor behavior.
+- `unit-tested` with a live daemon: shortcut persistence and D-Bus dispatch use the session
+  `kglobalacceld`, without Plasma Wayland. Without the `org.kde.kglobalaccel` service, the two real
+  cases are `QSKIP` and the other eight cases run with the in-memory registration seam (including
+  conflict, idempotency, and validation).
+- `unverified`: real conflict with another application, change in kcm while the app is running (in
+  Phase 11 the app started mirroring KGlobalAccel D-Bus signals — see the Phase 11 section; observation
+  inside the GUI process remains `unverified`), dark theme/150% scale and arrow/Enter in the menu,
+  executed plugins, Phase 7 (other compositors), and all previous limitations already recorded in the
+  Phase 3–5 sections.
 
-Limitações e disposição em `docs/decisions/ADR-0010-extensibility.md`, `docs/SECURITY_AUDIT.md`
-(§5.2 e tabela da Fase 6), `docs/capability-matrix.md` e no relatório final da Task 4.
+Limitations and disposition in `docs/decisions/ADR-0010-extensibility.md`, `docs/SECURITY_AUDIT.md`
+(§5.2 and the Phase 6 table), `docs/capability-matrix.md`, and the final Task 4 report.
 
-## Fase 7 — conclusão da portabilidade investigatória (QA final, 2026-11-28)
+## Phase 7 — investigatory portability completion (final QA, 2026-11-28)
 
-Comandos executados neste worktree (`phase7-portability`, HEAD `2876ab4` antes da documentação),
-com saídas reais — nada abaixo é extrapolado de fases anteriores. As cópias integralmente
-redireccionadas estão em `docs/evidence/phase7-final-qa.log`. Os quatro graus de evidência mantêm
-o significado definido em ADR-0007; **servidor IPC falso é `unit-tested`, não evidência de
-compositor**. Decisão completa em `docs/decisions/ADR-0011-portability.md`.
+Commands executed in this worktree (`phase7-portability`, HEAD `2876ab4` before the documentation),
+with real output — nothing below is extrapolated from earlier phases. The fully
+redirected copies are in `docs/evidence/phase7-final-qa.log`. The four evidence grades keep
+the meaning defined in ADR-0007; **a fake IPC server is `unit-tested`, not evidence of
+a compositor**. Full decision in `docs/decisions/ADR-0011-portability.md`.
 
-### Configure, build e testes (grafo `unit-tested`)
+### Configure, build, and tests (`unit-tested` graph)
 
 ```text
 cmake --preset dev && cmake --build --preset dev -j 4 && ctest --preset dev --output-on-failure
   exit 0; -- Configuring done (0.9s); -- Generating done (0.2s)
-  aviso do configure: pacote OPCIONAL Qt6QmlCompilerPlusPrivateTools (>= 6.12.1) não encontrado
-  build dev: "ninja: no work to do." (directório já compilado; sem recompilação nesta execução)
+  configure warning: OPTIONAL package Qt6QmlCompilerPlusPrivateTools (>= 6.12.1) not found
+  dev build: "ninja: no work to do." (directory already built; no rebuild in this run)
   100% tests passed out of 21; Total Test time (real) =  15.34 sec
     1/21 appstreamtest,  2/21 workspace-repository, 3/21 workspace-list-model,
     4/21 workspace-serializer, 5/21 schema-migrations, 6/21 activation-service,
@@ -871,15 +857,15 @@ cmake --preset release && cmake --build --preset release -j 4 && ctest --preset 
     sway-backend 4.13 sec; hyprland-backend 4.29 sec
 ```
 
-Os dois alvos novos usam `QLocalServer`/`QLocalSocket` com o framing documentado: `sway-backend`
-cobre versão/capacidades, árvore, outputs/workspaces, JSON inválido, versão fora do intervalo,
-ID inseguro, timeout, payload excessivo e `Unsupported` em captura/restauro; `hyprland-backend`
-cobre versão, `clients`, `monitors`, workspaces inválidos, limite de payload, falha de ligação e
-`Unsupported`. `desktop-environment` inclui `gnomeBackendIsExplicitlyUnsupported` (id, versão
-vazia, capacidades vazias e cinco entradas de API com `Unsupported` síncrono) e
-`unprovenCompositorsHaveNoCapabilities`. Nenhum destes testes usa compositor real.
+The two new targets use `QLocalServer`/`QLocalSocket` with the documented framing: `sway-backend`
+covers version/capabilities, tree, outputs/workspaces, invalid JSON, out-of-range version,
+unsafe ID, timeout, oversized payload, and `Unsupported` on capture/restore; `hyprland-backend`
+covers version, `clients`, `monitors`, invalid workspaces, payload limit, connection failure, and
+`Unsupported`. `desktop-environment` includes `gnomeBackendIsExplicitlyUnsupported` (id, empty version,
+empty capabilities, and five API entries with synchronous `Unsupported`) and
+`unprovenCompositorsHaveNoCapabilities`. None of these tests uses a real compositor.
 
-### Formatação, análise estática e validadores
+### Formatting, static analysis, and validators
 
 ```text
 git clang-format --diff HEAD   -> exit 0; "no modified files to format"
@@ -892,9 +878,9 @@ clazy-standalone -p <db> $(find src -name '*.cpp' | sort)
   (mesmos 26 ficheiros)         -> exit 0; 426 linhas "warning:"; 0 erros
 /usr/lib/qt6/bin/qmllint -E src/qml/*.qml
   exit 0; 0 linhas "Error:"; 774 linhas "Warning:" (principalmente `unqualified access` de
-  context properties injectadas por C++); qmllint não está no PATH
+  C++-injected context properties); qmllint is not in PATH
 appstreamcli validate --no-net org.linuxcontext.LinuxContext.metainfo.xml
-  exit 0; "✔ Validação bem sucedida: redundante: 1"
+  exit 0; "✔ Validation successful: redundant: 1"
 desktop-file-validate org.linuxcontext.LinuxContext.desktop -> exit 0, sem saída
 msgfmt --check --check-header -o /dev/null po/linux-context.pot
   exit 0; 4 avisos de cabeçalho predefinido
@@ -902,47 +888,47 @@ node --check src/infrastructure/kwin/script/contents/code/main.js -> exit 0
 ```
 
 Ferramentas LLVM/Clang 23.1.5, CMake 4.5.1, Qt 6.12.1. `clang-tidy`/`clazy-standalone`
-analisaram os 26 ficheiros `src/**/*.cpp` com a compile DB do preset `dev` filtrada; os avisos são
-principalmente de estilo/complexidade pré-existentes e nenhum é erro. Com a compile DB **original**
-o clang rejeita `-mno-direct-extern-access` (limitação de ferramenta, não do código). A Task 3 não
-tinha executado `clang-tidy` nem build release; ambos foram feitos nesta Task 4. QML não mudou nesta
-fase, mas `qmllint -E` foi executado na mesma ronda.
+analyzed the 26 `src/**/*.cpp` files with the filtered `dev` preset compile DB; warnings are
+mostly pre-existing style/complexity warnings and none are errors. With the **original** compile DB
+clang rejects `-mno-direct-extern-access` (tool limitation, not code). Task 3 did not
+run `clang-tidy` or a release build; both were done in this Task 4. QML did not change in this
+fase, but `qmllint -E` was executed na mesma ronda.
 
-### Fontes IPC confirmadas e limitação de evidência
+### Confirmed IPC sources and evidence limitation
 
-Consultadas nesta sessão (2026-11-28): <https://i3wm.org/docs/ipc.html> (HTTP 200) e, no
-repositório oficial `hyprwm/Hyprland`, `hyprctl/src/main.cpp` e `docs/hyprctl.1.rst`. As fontes
-confirmam framing `i3-ipc`, `GET_TREE`/`GET_OUTPUTS`/`GET_WORKSPACES`/`GET_VERSION`, o socket
-`AF_UNIX` do `hyprctl`, o prefixo `j/` e a sintaxe Lua de `dispatch`. Isto é documentação de
-protocolo, **não** execução em compositor.
+Consulted in this session (2026-11-28): <https://i3wm.org/docs/ipc.html> (HTTP 200) and, in the
+official `hyprwm/Hyprland` repository, `hyprctl/src/main.cpp` and `docs/hyprctl.1.rst`. The sources
+confirm `i3-ipc` framing, `GET_TREE`/`GET_OUTPUTS`/`GET_WORKSPACES`/`GET_VERSION`, the
+`hyprctl` `AF_UNIX` socket, the `j/` prefix, and the Lua `dispatch` syntax. This is protocol
+documentation, **not** compositor execution.
 
-- `unit-tested`: contratos e validação dos três adaptadores contra servidor IPC falso (21/21
-  alvos); matriz vazia para não-Plasma.
-- `simulated backend`: nenhum simulador novo — os únicos simuladores são os já existentes; o
-  servidor IPC local dos testes pertence a `unit-tested`.
-- `actual compositor verification`: apenas Plasma Wayland em fases anteriores; **nenhuma**
-  captura ou execução de Sway, Hyprland ou GNOME nesta fase.
-- `unverified`: sessões reais de Sway, Hyprland e GNOME; a ausência de D-Bus no GNOME foi
-  verificada por código e teste de callbacks síncronos, **sem** barramento espião.
+- `unit-tested`: contracts and validation of the three adapters against a fake IPC server (21/21
+  targets); empty matrix for non-Plasma.
+- `simulated backend`: no new simulator — the only simulators are the ones that already existed; the
+  local IPC server in the tests belongs to `unit-tested`.
+- `actual compositor verification`: only Plasma Wayland in earlier phases; **no**
+  screenshots or execution of Sway, Hyprland, or GNOME in this phase.
+- `unverified`: real Sway, Hyprland, and GNOME sessions; the absence of D-Bus in GNOME was
+  verified by code and synchronous-callback test, **without** a bus spy.
 
-Não foi aberta qualquer aplicação nem feita captura nova nesta task: os adaptadores não têm UI nem
-wiring em produção. Carry-forwards dispostos em ADR-0011 e `docs/SECURITY_AUDIT.md` (secção da
-Fase 7): truncamento do `boundedInt()` e rejeição tudo-ou-nada de IDs no Sway,
-`resourceName == resourceClass` e parsing fail-closed de workspaces no Hyprland, GNOME sem spy
-D-Bus, nenhuma sessão real e QA estático/release feito na Task 4.
+No application was opened and no new screenshot was taken in this task: the adapters have no UI and no
+production wiring. Carry-forwards are recorded in ADR-0011 and `docs/SECURITY_AUDIT.md` (section for
+Phase 7): `boundedInt()` truncation and all-or-nothing ID rejection in Sway,
+`resourceName == resourceClass` and fail-closed workspace parsing in Hyprland, GNOME without a D-Bus spy,
+no real session, and static/release QA done in Task 4.
 
-## Fase 8 — conclusão do processo de release (QA final, 2026-11-28)
+## Phase 8 — release process completion (final QA, 2026-11-28)
 
-Comandos executados neste worktree (`phase8-release`), com saídas reais — nada abaixo é
-extrapolado de fases anteriores. Ambiente: CachyOS/Arch, GCC 16.2.1, LLVM/Clang 23.1.5,
-CMake 4.5.1, Qt 6.12.1, KF6 6.32.0, Plasma Wayland com KWin 6.8.3. Os logs completos destas
-execuções ficaram em `/tmp/opencode/phase8qa/` (ficheiros locais, não artefactos versionados);
-uma transcrição versionada das saídas está em `docs/evidence/phase8-final-qa.log`.
-O comportamento a seguir na publicação está em `docs/RELEASE_PROCESS.md`. Nesta task não houve
-alteração de código C++/QML, apenas documentação — não foi aberta a aplicação nem feita qualquer
-captura nova.
+Commands executed in this worktree (`phase8-release`), with real output — nothing below is
+extrapolated from earlier phases. Ambiente: CachyOS/Arch, GCC 16.2.1, LLVM/Clang 23.1.5,
+CMake 4.5.1, Qt 6.12.1, KF6 6.32.0, Plasma Wayland with KWin 6.8.3. The complete logs from these
+runs were saved in `/tmp/opencode/phase8qa/` (local files, not versioned artifacts);
+a versioned transcript of the outputs is in `docs/evidence/phase8-final-qa.log`.
+The behavior to follow at publication time is in `docs/RELEASE_PROCESS.md`. In this task there was
+no C++/QML code change, only documentation — no application was opened and no
+screenshot new.
 
-### Configure, build e testes (grafo `unit-tested`)
+### Configure, build, and tests (`unit-tested` graph)
 
 ```text
 cmake --preset dev && cmake --build --preset dev -j 4 && ctest --preset dev --output-on-failure
@@ -959,11 +945,11 @@ cmake --preset release && cmake --build --preset release -j 4 && ctest --preset 
     (sway-backend 5.00 sec; hyprland-backend 4.42 sec)
 ```
 
-Os slots de upgrade v1→v6 e rollback da Task 1 continuam no alvo `schema-migrations`; o número
-de alvos CTest não mudou (21). Nenhuma suíte QML automatizada existe: a interface foi
-verificada em Wayland real nas fases anteriores.
+The v1→v6 upgrade and rollback slots from Task 1 remain in the `schema-migrations` target; the number
+of CTest targets did not change (21). No automated QML suite exists: the UI was
+verified in real Wayland in earlier phases.
 
-### Formatação, análise estática e validadores
+### Formatting, static analysis, and validators
 
 ```text
 clang-format --dry-run --Werror tests/tst_schema_migrations.cpp -> exit 0
@@ -973,15 +959,15 @@ compile DB filtrada (/tmp/opencode/phase8qa/compile-db/compile_commands.json):
    126 entradas; -mno-direct-extern-access removido em 126 (flag exclusiva do GCC, como no CI)
 clang-tidy -p <db> --quiet --warnings-as-errors= $(find src -name '*.cpp' | sort)
    (26 ficheiros src/**/*.cpp)   -> exit 0; 283 linhas "warning:"; 0 erros
-   (execução em 4 grupos paralelos, por ficheiro; 4 ficheiros interrompidos por sinal foram
+   (run in 4 parallel groups, per file; 4 files interrupted by a signal were
    repetidos isoladamente — todos terminaram exit 0)
 clazy-standalone -p <db> $(find src -name '*.cpp' | sort)
    (mesmos 26 ficheiros)         -> exit 0; 418 linhas "warning:"; 0 erros
 /usr/lib/qt6/bin/qmllint -E src/qml/*.qml
    exit 0; 0 linhas "Error:"; 774 linhas "Warning:" (principalmente `unqualified access` de
-   context properties injectadas por C++); qmllint não está no PATH
+   C++-injected context properties); qmllint is not in PATH
 appstreamcli validate --no-net org.linuxcontext.LinuxContext.metainfo.xml
-   exit 0; "✔ Validação bem sucedida: redundante: 1"
+   exit 0; "✔ Validation successful: redundant: 1"
 desktop-file-validate org.linuxcontext.LinuxContext.desktop -> exit 0, sem saída
 msgfmt --check --check-header -o /dev/null po/linux-context.pot
    exit 0; 4 avisos de cabeçalho predefinido
@@ -992,168 +978,165 @@ build/dev/bin/plugin_tool --validate examples/plugins/automation.json
 build/dev/bin/plugin_tool --validate examples/plugins/read-only.json
    exit 0; "plugin_tool: manifesto válido: ... (org.linuxcontext.exemplo.leitura)"
 LC_ALL=C pacman --version -> "Pacman v7.1.0 - libalpm v16.0.1" (transcrita no relatório Task 2)
-kwin_wayland --version    -> "kwin 6.8.3" (kwin_x11 não está disponível nesta máquina)
+kwin_wayland --version    -> "kwin 6.8.3" (kwin_x11 is not available on this machine)
 ```
 
-Com a compile DB **original**, o clang rejeita apenas `-mno-direct-extern-access`
-(limitação de ferramenta, não do código). O wrapper `clazy` 1.17 não aceita `-p`/`--quiet`,
-pelo que se usou `clazy-standalone`. Para não repetir a limitação metodológica da Fase 6 (a
-execução com vários ficheiros de uma só vez pode reportar apenas os avisos do primeiro), o
-`clang-tidy` foi corrido **por ficheiro**, em quatro grupos paralelos, cobrindo os 26 fontes.
-As duas linhas com a palavra `error:` no log agregado são código (`QJsonParseError::NoError`),
-não diagnósticos. Nenhum erro de código foi reportado pelas duas ferramentas.
+Com a compile DB **original**, o clang rejeita only `-mno-direct-extern-access`
+(tool limitation, not code). The `clazy` 1.17 wrapper does not accept `-p`/`--quiet`,
+so `clazy-standalone` was used. To avoid repeating the Phase 6 methodological limitation (a
+run with several files at once can report only the first file's warnings), the
+`clang-tidy` was run **per file**, in four parallel groups, covering the 26 sources.
+The two lines containing the word `error:` in the aggregated log are code (`QJsonParseError::NoError`),
+not diagnostics. No code error was reported by either tool.
 
-### O que não foi executado
+### What was not run
 
-`git tag -s`/assinatura de artefactos (sem chave/identidade decidida e sem artefactos
-publicados), `sha256sum` de artefactos publicados (não existem), build Flatpak
-(`flatpak-builder` ausente; manifesto é esqueleto), GitHub Actions (só corre no GitHub),
-validação YAML local (módulo Python `yaml` ausente), outras distribuições e compositores
-(não disponíveis nesta máquina), revisão jurídica formal das licenças e redistribuição de
-dependências. A identidade/reverse-DNS/domínio permanece **bloqueada**; ver
-`docs/RELEASE_PROCESS.md` e `docs/RELEASE_CHECKLIST.md`. Nenhum resultado de servidor IPC falso
-é apresentado como prova de compositor.
+`git tag -s`/artifact signing (no key/identity decided and no artifacts
+published), `sha256sum` of published artifacts (they do not exist), Flatpak build
+(`flatpak-builder` missing; manifest is a skeleton), GitHub Actions (only runs on GitHub),
+local YAML validation (Python `yaml` module missing), other distributions and compositors
+(not available on this machine), formal legal review of licenses and redistribution of
+dependencies. The identity/reverse-DNS/domain remains **blocked**; see
+`docs/RELEASE_PROCESS.md` and `docs/RELEASE_CHECKLIST.md`. No fake IPC server result
+is presented as compositor proof.
 
-## Fase 9 — release candidate (persistência, permissões, repetição e gatilhos)
+## Phase 9 — release candidate (persistence, permissions, repeat, and triggers)
 
-As quatro primeiras tasks da Fase 9 foram alterações de código C++ com testes, executadas neste
-worktree até `2aa223e` (as Tasks 5–8 seguiram em commits posteriores). Os quatro graus de
-evidência mantêm o significado de ADR-0007. Nenhuma
-captura nova foi feita nestas tasks: não há alteração de interface. Comandos e saídas completos
-nos relatórios `.superpowers/sdd/2026-11-29-release-candidate/task-{1,2,3,4}-report.md`.
+The first four Phase 9 tasks were C++ code changes with tests, run in this
+worktree up to `2aa223e` (Tasks 5–8 followed in later commits). The four evidence grades keep the meaning from ADR-0007. No new screenshot was taken in these tasks: there is no UI change. Full commands and output are recorded in `docs/evidence/phase8-final-qa.log` and the final QA section of this file.
 
-### Task 1 — rascunho de layout atómico
+### Task 1 — atomic layout draft
 
-`WorkspaceRepository::saveLayoutDraft()` passou a gravar todos os perfis/regras do rascunho numa
-única transacção SQLite (`transaction()`/`commit()`/`rollback()`), com o `workspaceId` da chamada
-sempre autoritativo e rollback em qualquer falha, incluindo `commit()`. O modelo resolve os IDs
-antes da chamada (UUID novo para id inválido ou de outro workspace). **Perfis/regras ausentes do
-rascunho não são apagados** — a remoção é explícita e já existia na interface (`removeProfile`/
+`WorkspaceRepository::saveLayoutDraft()` now saves all draft profiles/rules in a
+single SQLite transaction (`transaction()`/`commit()`/`rollback()`), with the call's `workspaceId`
+always authoritative and rollback on any failure, including `commit()`. The model resolves IDs
+before the call (new UUID for an invalid ID or one belonging to another workspace). **Profiles/rules missing from the
+draft are not deleted** — removal is explicit and already existed in the UI (`removeProfile`/
 `removeUserRule`).
 
-Prova RED/GREEN: `tst_workspace_repository.cpp::saveLayoutDraftRollsBackWholeDraftOnFailure()`
-cria, noutra ligação, um gatilho `BEFORE INSERT ON match_rules ... RAISE(ABORT, 'inject')`, envia
-dois perfis e duas regras e verifica que a leitura devolve apenas os registos semeados; sem o
-método, o build falhava. `tst_workspace_list_model.cpp::saveLayoutDraftKeepsOtherWorkspaceRecords()`
-verifica que um rascunho submetido com IDs de outro workspace não apaga nem altera os registos
-desse workspace. Suíte completa: `cmake --build --preset dev && ctest --preset dev
---output-on-failure` → **21/21** (18,04 s). Grau: `unit-tested`.
+RED/GREEN proof: `tst_workspace_repository.cpp::saveLayoutDraftRollsBackWholeDraftOnFailure()`
+creates, in another connection, a `BEFORE INSERT ON match_rules ... RAISE(ABORT, 'inject')` trigger, sends
+two profiles and two rules, and verifies that reading returns only the seeded records; without the
+method, the build failed. `tst_workspace_list_model.cpp::saveLayoutDraftKeepsOtherWorkspaceRecords()`
+verifies that a draft submitted with IDs from another workspace does not delete or change that workspace's records.
+Full suite: `cmake --build --preset dev && ctest --preset dev
+--output-on-failure` → **21/21** (18.04 s). Grade: `unit-tested`.
 
-### Task 2 — diretório e ficheiros privados
+### Task 2 — private directory and files
 
-`ensurePrivateDirectory()` aplica `0700` **apenas** à pasta de dados da aplicação, rejeita symlink
-nessa pasta e devolve erro em português quando `setPermissions` falha. `Database::open()` pré-cria
-`-wal`/`-shm` com `0600` antes de abrir em WAL e mantém a reaplicação a `0600` no fim das migrações;
-`Settings` aplica `0600` após `sync()`. A umask do processo **não** é alterada.
+`ensurePrivateDirectory()` applies `0700` **only** to the application's data folder, rejects a symlink
+in that folder, and returns an error when `setPermissions` fails. `Database::open()` pre-creates
+`-wal`/`-shm` with `0600` before opening in WAL mode and keeps reapplying `0600` at the end of migrations;
+`Settings` applies `0600` after `sync()`. The process umask is **not** changed.
 
-Evidência: `tst_schema_migrations.cpp::symlinkedDataDirectoryIsRejected()` falhava antes da
-implementação; `databaseFilesAreOwnerOnly()` passou a sujar deliberadamente a permissiva da pasta
-antes de `initialize()` e a verificar `0700` (sem isso a asserção era trivial — experimento local
-com a chamada removida produziu `FAIL!`). Traço real com `strace -f -e trace=chmod,fchmod,fchmodat,openat`:
-`chmod("<pasta da app>", 0700)` e `chmod(<bd>, 0600)`/sidecars `0600`, sem `chmod` em `/tmp` nem
-nos pais. Suíte completa **21/21** (19,09 s). Limitação documentada: sidecars que o SQLite
-recrie **depois** da última reaplicação voltam a depender da umask corrente; decisão A2 em ADR-0012.
-Grau: `unit-tested` + traço de sistema, não evidência de compositor.
+Evidence: `tst_schema_migrations.cpp::symlinkedDataDirectoryIsRejected()` failed before the
+implementation; `databaseFilesAreOwnerOnly()` now deliberately dirties the folder's permissive mode
+before `initialize()` and checks for `0700` (without that the assertion was trivial — a local experiment
+with the call removed produced `FAIL!`). Real trace with `strace -f -e trace=chmod,fchmod,fchmodat,openat`:
+`chmod("<app folder>", 0700)` and `chmod(<db>, 0600)`/sidecars `0600`, with no `chmod` on `/tmp` or
+parents. Full suite **21/21** (19.09 s). Documented limitation: sidecars that SQLite
+recreates **after** the last reapplication fall back to the current umask; decision A2 in ADR-0012.
+Grade: `unit-tested` + system trace, not compositor evidence.
 
-### Task 3 — repetição após reinício e semântica de sessão
+### Task 3 — repeat after restart and session semantics
 
-Migração 7 acrescenta `source_workspace_id` e `source_automation_id` a `automation_history`
-(`TEXT NOT NULL DEFAULT ''`), preservando as linhas existentes. `saveRun()` persiste a origem;
-`repeat(runId)` exige `Completed`, origem gravada, automatização existente e `enabled`,
-consentimento **actual**, permissões/acções válidos — falha fechada e novo UUID.
+Migration 7 adds `source_workspace_id` and `source_automation_id` to `automation_history`
+(`TEXT NOT NULL DEFAULT ''`), preserving existing rows. `saveRun()` persists the source;
+`repeat(runId)` requires `Completed`, a recorded source, an existing and `enabled` automation,
+**current** consent, and valid permissions/actions — fail-closed and a new UUID.
 
-`repeatWorksAfterEngineRestart()` grava uma automatização manual, executa-a, destrói o motor,
-reabre a BD, constrói um motor novo e repete com sucesso. `legacyHistoryWithoutSourceIsNotRepeatable()`
-insere uma linha antiga directamente e verifica erro com a palavra `origem` e `repeatable: false`.
-`repeatReevaluatesPermissionsAndConsent()` passou a exigir o consentimento da entidade corrente:
-revogar → recusar; voltar a consentir → repetir com sucesso. **O booleano da execução original é
-ignorado** (decisão do builder-check). `SessionStart` regista as automações no **arranque da
-aplicação Linux Context** (`main.cpp` chama `registerTriggers(true)`), nunca no login do sistema;
-o editor chama `registerTriggers(false)` ao guardar, sem relançar sessões.
+`repeatWorksAfterEngineRestart()` saves a manual automation, runs it, destroys the engine,
+reopens the DB, builds a new engine, and repeats successfully. `legacyHistoryWithoutSourceIsNotRepeatable()`
+inserts an old row directly and checks for an error containing the word `origem` (literal UI/error text) and `repeatable: false`.
+`repeatReevaluatesPermissionsAndConsent()` now requires the current entity's consent:
+revoke → refuse; consent again → repeat successfully. **The original run's boolean is
+ignored** (builder-check decision). `SessionStart` registers automations at **Linux Context
+application startup** (`main.cpp` calls `registerTriggers(true)`), never at system login;
+the editor calls `registerTriggers(false)` on save, without relaunching sessions.
 
-**Dados guardados vs. rascunhos:** uma automatização guardada na BD é a fonte de verdade para
-`repeat()`, incluindo o consentimento corrente; um rascunho é uma proposta de edição, com origem
-vazia e sem registo para releitura, pelo que as suas execuções não são repetíveis. O mesmo vale
-para histórico legado sem origem. Após reinício, `runHistory()` continua a reportar esses runs como
-`repeatable: false`. Suíte completa **21/21** (17,36 s). Grau: `unit-tested`.
+**Saved data vs. drafts:** a saved automation in the DB is the source of truth for
+`repeat()`, including current consent; a draft is an edit proposal, with empty source
+and no record to re-read, so its runs are not repeatable. The same applies
+to legacy history with no source. After restart, `runHistory()` still reports those runs as
+`repeatable: false`. Full suite **21/21** (17.36 s). Grade: `unit-tested`.
 
-### Task 4 — ciclo de vida dos gatilhos
+### Task 4 — trigger lifecycle
 
-`registerFileAppeared()` canonicaliza a pasta-mãe e reaplica `safeTriggerPath()` ao caminho e à
-pasta antes de `addPath()`; falha de `addPath()` é avisada por `qCWarning`. `onDirectoryChanged()`
-revalida caminho e canonicalização antes de disparar: uma troca da pasta por symlink para fora das
-raízes permitidas bloqueia a execução e passa o registo a `trigger path invalid`. Eventos repetidos
-são deduplicados (`m_seenPaths`) e `registerTimer()` substitui timers antigos com o mesmo id.
+`registerFileAppeared()` canonicalizes the parent folder and reapplies `safeTriggerPath()` to the path and
+folder before `addPath()`; an `addPath()` failure is warned via `qCWarning`. `onDirectoryChanged()`
+revalidates the path and canonicalization before firing: a swap of the folder to a symlink outside the
+allowed roots blocks execution and marks the record as `trigger path invalid`. Repeated events
+are deduplicated (`m_seenPaths`) and `registerTimer()` replaces old timers with the same id.
 
-Prova RED: `fileTriggerRejectsParentSymlinkSwap()` registava 1 execução onde devia haver 0; após a
-alteração, 0 execuções, nenhum lançamento e estatuto inválido. `timerRebuildReplacesOldTimers()`
-usa a janela de 700 ms e no máximo duas execuções; os intervalos gravados na BD permanecem nos
-limites válidos (60 000–86 400 000 ms) e os `QTimer` reais são acelerados no teste. Três execuções
-seguidas do alvo: 1,87 s / 1,82 s / 1,81 s, sempre verdes; suíte completa **21/21** (17,30 s).
-Consentimento revogado continua a bloquear disparos (`consentRevocationBlocksAutomaticTriggers`).
-Grau: `unit-tested`; **nenhum** disparo automático foi provocado no compositor nesta task.
+RED proof: `fileTriggerRejectsParentSymlinkSwap()` recorded 1 execution where there should be 0; after the
+change, 0 executions, no launch, and invalid status. `timerRebuildReplacesOldTimers()`
+uses a 700 ms window and at most two executions; intervals saved in the DB remain within
+valid limits (60,000–86,400,000 ms) and real `QTimer`s are sped up in the test. Three consecutive
+runs of the target: 1.87 s / 1.82 s / 1.81 s, all green; full suite **21/21** (17.30 s).
+Revoked consent still blocks firings (`consentRevocationBlocksAutomaticTriggers`).
+Grade: `unit-tested`; **no** automatic trigger was fired in the compositor in this task.
 
-### Graus de evidência das Tasks 1–4
+### Evidence grades for Tasks 1–4
 
-- `unit-tested`: 21/21 em dev em cada task; transacção, permissões/symlink, migração 7, repetição
-  com consentimento corrente, gatilhos endurecidos e medição de consentimento (secção seguinte).
-- `simulated backend`: repositórios/pasteiras e timers reais em SQLite temporário, sem compositor;
-  nenhum resultado é promovido a verificação de compositor.
-- `actual compositor verification`: apenas o que a Task 7 registou em Plasma Wayland real, num
-  ecrã físico (secção no fim deste ficheiro).
-- `unverified`: disparo automático no compositor, dois monitores físicos, escala mista e casos
-  `Weak`/`Probable`/ambiguidade em sessão real.
+- `unit-tested`: 21/21 in dev for each task; transaction, permissions/symlink, migration 7, repeat
+  with current consent, hardened triggers, and consent measurement (next section).
+- `simulated backend`: real repositories/folders and timers in temporary SQLite, without a compositor;
+  no result is promoted to compositor verification.
+- `actual compositor verification`: only what Task 7 recorded in real Plasma Wayland, on one
+  physical screen (section at the end of this file).
+- `unverified`: automatic trigger firing in the compositor, two physical monitors, mixed scale, and cases
+  `Weak`/`Probable`/ambiguidade em real session.
 
-## Fase 9 — release candidate (medição de consentimento)
+## Phase 9 — release candidate (consent measurement)
 
-### Custo das leituras síncronas de consentimento
+### Cost of synchronous consent reads
 
-O teste `AutomationTriggersTest::synchronousConsentChecksStayCheap()` em
-`tests/tst_automation_triggers.cpp` mede, com `QElapsedTimer`, o trabalho síncrono que o
-dispatcher faz na thread da interface ao validar o consentimento de um gatilho automático.
-O método `AutomationTriggerDispatcher::allowedNow()` é privado e **não** foi exposto para o
-teste: em vez disso medem-se as duas operações públicas que ele executa — 50 chamadas a
-`AutomationEngine::consentValid()` e 50 leituras `WorkspaceRepository::automations()` ao
-SQLite, com uma automatização consentida gravada numa base temporária.
+The test `AutomationTriggersTest::synchronousConsentChecksStayCheap()` in
+`tests/tst_automation_triggers.cpp` measures, with `QElapsedTimer`, the synchronous work that the
+dispatcher does on the UI thread when validating consent for an automatic trigger.
+The method `AutomationTriggerDispatcher::allowedNow()` is private and was **not** exposed for the
+test: instead, the two public operations it performs are measured — 50 calls to
+`AutomationEngine::consentValid()` and 50 `WorkspaceRepository::automations()` reads from
+SQLite, with one consented automation saved in a temporary database.
 
-Medição real (comando executado: `ctest --preset dev -R automation-triggers -V`; Qt 6.12.1,
-SQLite temporário):
+Real measurement (command run: `ctest --preset dev -R automation-triggers -V`; Qt 6.12.1,
+temporary SQLite):
 
 ```text
 QDEBUG : AutomationTriggersTest::synchronousConsentChecksStayCheap() consent lookup: 11 ms total, 0.115323 ms/leitura ( 50 consentValid + 50 automations)
 Totals: 15 passed, 0 failed
 ```
 
-Repetições isoladas do slot: 10–13 ms no total, ou 0,10–0,13 ms por leitura — estável e
-muito abaixo de 1 ms por chamada. O limite do teste é apenas uma protecção contra regressão
-patológica (`< 100 ms` no total), não um objectivo de desempenho.
+Isolated slot repetitions: 10–13 ms total, or 0.10–0.13 ms per read — stable and
+well below 1 ms per call. The test limit is only a guard against pathological regression
+(`< 100 ms` total), not a performance target.
 
-**Decisão:** manter as leituras síncronas. O custo medido (~0,11 ms/leitura) não justifica
-tornar a validação de consentimento assíncrona; a leitura síncrona preserva a revogação
-imediata de consentimento. Não houve alteração de comportamento em produção.
+**Decision:** keep synchronous reads. The measured cost (~0.11 ms/read) does not justify
+making consent validation asynchronous; the synchronous read preserves immediate consent
+revocation. There was no production behavior change.
 
-### Fase 9, Task 6 — paleta do editor e verificação QML (2026-11-29)
+### Phase 9, Task 6 — editor palette and QML verification (2026-11-29)
 
-Alteração: `src/qml/Main.qml` passa a declarar explicitamente `palette` na
-`ApplicationWindow`, com `window`/`base`/`text`/`windowText`/`button`/`buttonText` ligados a
-`settingsModel.backgroundColor`/`textColor`, `highlight`/`highlightedText` ligados a
-`highlightColor`/`highlightedTextColor` e `disabled.text`/`disabled.windowText` ligados a
-`disabledTextColor`. `LayoutEditor.qml` não foi alterado: é uma única ligação global, não uma
-repetição por campo.
+Change: `src/qml/Main.qml` now declares `palette` explicitly in the
+`ApplicationWindow`, with `window`/`base`/`text`/`windowText`/`button`/`buttonText` bound to
+`settingsModel.backgroundColor`/`textColor`, `highlight`/`highlightedText` bound to
+`highlightColor`/`highlightedTextColor` and `disabled.text`/`disabled.windowText` bound to
+`disabledTextColor`. `LayoutEditor.qml` was not changed: this is a single global binding, not a
+per-field repetition.
 
-Estado da verificação, dito sem exagero: com o binário de `b93867e` **nesta sessão**, o
-sintoma histórico («campos escuros no tema `Light`») **não se reproduziu** — os campos já
-apareciam claros e legíveis antes da alteração. A declaração QML é, por isso, apenas uma
-**protecção declarativa** da paleta da janela. A documentação oficial do Qt 6.12
-(`Window::palette`, `Item::palette`, `Palette`, `ColorGroup`) descreve como *expectativa*
-que as propriedades explícitas da paleta da janela se propagam aos controlos filhos e
-substituem os valores por omissão do sistema, inclusive após uma mudança de tema em
-execução; a **observação real** nesta máquina foi diferente (ver «Limitação honesta» abaixo).
-Não foi observada qualquer mudança nos fundos dos campos atribuível a esta ligação. As
-capturas abaixo mostram campos legíveis nos dois temas, mas **não podem ser atribuídas a
-esta alteração** como causa dessa legibilidade.
+Verification status, stated plainly: with the `b93867e` binary **in this session**, the
+historical symptom ("dark fields in the `Light` theme") **did not reproduce** — the fields already
+looked light and readable before the change. The QML declaration is therefore only a
+**declarative protection** for the window palette. The official Qt 6.12 documentation
+(`Window::palette`, `Item::palette`, `Palette`, `ColorGroup`) describes as an *expectation*
+that explicit window palette properties propagate to child controls and
+replace system defaults, including after a runtime theme change;
+the **actual observation** on this machine was different (see "Honest limitation" below).
+No field-background change attributable to this binding was observed. The
+screenshots below show readable fields in both themes, but they **cannot be attributed to
+this change** as the cause of that readability.
 
-Comandos executados neste worktree (HEAD `b93867e` antes da alteração):
+Commands executed in this worktree (HEAD `b93867e` before the change):
 
 ```text
 cmake --build --preset dev              -> exit 0; cache QML regenerada (Main.qml e LayoutEditor.qml)
@@ -1164,106 +1147,106 @@ ctest --preset dev --output-on-failure  -> exit 0; 100% tests passed out of 21; 
 /usr/lib/qt6/bin/qmllint -E src/qml/*.qml -> exit 0; 0 erros; as mesmas 784 linhas de aviso
 Comparação executada depois: o mesmo qmllint sobre `git archive b93867e src/qml`
                                           -> exit 0; 774 avisos (771 unqualified e os mesmos
-                                             3 avisos não-unqualified). Diferença: +10 avisos
-                                             unqualified, um por cada nova ligação a
+                                             3 non-unqualified warnings). Difference: +10 warnings
+                                             unqualified, one for each new binding to
                                              settingsModel; nenhum erro novo.
 git diff --check                         -> exit 0
 ```
 
-**Evidência visual em Plasma Wayland real.** Sessão live: `XDG_SESSION_TYPE=wayland`,
-`WAYLAND_DISPLAY=wayland-1`, `XDG_CURRENT_DESKTOP=KDE`, KWin 6.8.3, ecrã físico 1920x1080,
-escala 100 %. `grim` continua sem protocolo de captura; as imagens foram obtidas com o
-backend `screenshot2` do MCP `kwin-mcp` (`session_connect(enable_accessibility=true)` →
-`launch_app` → `screenshot`), sempre com `XDG_DATA_HOME`/`XDG_CONFIG_HOME` isolados em
-`/tmp/opencode/task6-*`. Apenas a janela lançada pelo procedimento foi usada; as janelas
-pré-existentes (OpenCode e Chromium) não foram fechadas, movidas ou redimensionadas. A sessão
-foi terminada com `session_stop`.
+**Visual evidence in real Plasma Wayland.** Live session: `XDG_SESSION_TYPE=wayland`,
+`WAYLAND_DISPLAY=wayland-1`, `XDG_CURRENT_DESKTOP=KDE`, KWin 6.8.3, physical screen 1920x1080,
+100% scale. `grim` still lacks the capture protocol; images were obtained with the
+`kwin-mcp` MCP `screenshot2` backend (`session_connect(enable_accessibility=true)` →
+`launch_app` → `screenshot`), always with `XDG_DATA_HOME`/`XDG_CONFIG_HOME` isolated in
+`/tmp/opencode/task6-*`. Only the window launched by the procedure was used; the
+pre-existing windows (OpenCode and Chromium) were not closed, moved, or resized. The session
+was ended with `session_stop`.
 
-Esquemas usados: as capturas históricas `light-main.png` e `p3-light-preferences.png`
-usaram `BreezeLight` no `kdeglobals` isolado, como descrito em
-`docs/screenshots/README.md`. As seis capturas `p9-*` desta task usaram todas
-`ColorScheme=BreezeDark` no `kdeglobals` isolado; o tema da aplicação foi `Light` em
-`p9-light-editor-before.png`, `p9-light-editor-empty-after.png` e
-`p9-light-editor-after.png`, `Dark` desde o arranque em `p9-dark-editor-after.png`, e
-mudou em execução de `Light` para `Dark` em `p9-dark-editor-before.png` e
+Schemes used: the historical screenshots `light-main.png` and `p3-light-preferences.png`
+used `BreezeLight` in the isolated `kdeglobals`, as described in
+`docs/screenshots/README.md`. The six `p9-*` screenshots from this task all used
+`ColorScheme=BreezeDark` in the isolated `kdeglobals`; the application theme was `Light` in
+`p9-light-editor-before.png`, `p9-light-editor-empty-after.png`, and
+`p9-light-editor-after.png`, `Dark` desde o startup em `p9-dark-editor-after.png`, e
+changed at runtime from `Light` to `Dark` in `p9-dark-editor-before.png` and
 `p9-dark-editor-runtime-switch-after.png`.
 
-| Captura | O que mostra |
+| Screenshot | What it shows |
 |---|---|
-| `docs/screenshots/p9-light-editor-before.png` | Código anterior à alteração, tema da aplicação `Light` com `kdeglobals` isolado em `BreezeDark` (não `BreezeLight`, esquema das capturas históricas): editor com um perfil, campos claros e texto escuro legível. O sintoma histórico («campos escuros no tema Light», `task5-editor-light.png`) **não se reproduziu** nesta sessão. |
-| `docs/screenshots/p9-dark-editor-before.png` | Código anterior, mudança em execução de `Light` para `Dark` com o editor aberto: fundo da página escuro e campos claros; texto legível, mas paleta dos campos inconsistente com o tema. |
-| `docs/screenshots/p9-light-editor-empty-after.png` | Depois da alteração: estado vazio sem perfis nem regras, mensagens e botões `Adicionar perfil`/`Adicionar regra`/`Cancelar`/`Validar`/`Guardar` visíveis. |
-| `docs/screenshots/p9-light-editor-after.png` | Depois da alteração, tema da aplicação `Light` com `kdeglobals` em `BreezeDark`: um perfil com nome longo (75 caracteres) inteiramente lido no campo, sem sobreposição nem clipping; `SpinBox` com `0`/`100` legíveis; nomes acessíveis preservados na árvore AT-SPI. |
-| `docs/screenshots/p9-dark-editor-after.png` | Depois da alteração, tema da aplicação `Dark` desde o arranque com `kdeglobals` em `BreezeDark`: página escura, campos claros com texto escuro — contraste suficiente em todos os campos e botões. |
-| `docs/screenshots/p9-dark-editor-runtime-switch-after.png` | Depois da alteração, mudança `Light`→`Dark` em execução com o editor aberto: continua legível; o estilo `org.kde.desktop` mantém o fundo dos campos claro nesta sessão. |
+| `docs/screenshots/p9-light-editor-before.png` | Code before the change, application `Light` theme with `kdeglobals` isolated in `BreezeDark` (not `BreezeLight`, the scheme of the historical screenshots): editor with one profile, light fields and readable dark text. The historical symptom ("dark fields in the Light theme", `task5-editor-light.png`) **did not reproduce** in this session. |
+| `docs/screenshots/p9-dark-editor-before.png` | Code before the change, runtime switch from `Light` to `Dark` with the editor open: dark page background and light fields; readable text, but field palette inconsistent with the theme. |
+| `docs/screenshots/p9-light-editor-empty-after.png` | After the change: empty state with no profiles or rules, messages and `Adicionar perfil`/`Adicionar regra`/`Cancelar`/`Validar`/`Guardar` buttons visible (literal UI labels). |
+| `docs/screenshots/p9-light-editor-after.png` | After the change, application `Light` theme with `kdeglobals` in `BreezeDark`: one profile with a long name (75 characters) fully read in the field, with no overlap or clipping; `SpinBox` with `0`/`100` readable; accessible names preserved in the AT-SPI tree. |
+| `docs/screenshots/p9-dark-editor-after.png` | After the change, application `Dark` theme from startup with `kdeglobals` in `BreezeDark`: dark page, light fields with dark text — sufficient contrast in all fields and buttons. |
+| `docs/screenshots/p9-dark-editor-runtime-switch-after.png` | Depois da change, change `Light`→`Dark` em execution with o editor open: remains readable; o style `org.kde.desktop` keeps o background dos fields light in this session. |
 
-Navegação por teclado observada na árvore AT-SPI após `keyboard_type` no campo `Nome do
-perfil`: **1** `keyboard_key(Tab)` → `Nome da saída do perfil`; **mais 2** `Tab` →
-`Largura da saída` (o nome acessível apareceu num `spin button` e no `text` interno);
-**mais 8** `Tab` → botão `Cancelar`; **mais 1** `Tab` → botão `Validar`. Os nomes acessíveis
-desses campos e botões estavam presentes na árvore. Não foi percorrida a lista completa de
-controlos, não foi medido o indicador visual de foco em cada passo e não foi usado leitor
-de ecrã. Conteúdo longo, estado vazio, temas claro/escuro e mudança de tema em execução
-foram exercitados; escala 150 %, dois monitores físicos e traduções alternativas não foram
-revalidados nesta task.
+Keyboard navigation observed in the AT-SPI tree after `keyboard_type` in the `Nome do
+perfil` field (literal UI): **1** `keyboard_key(Tab)` → `Nome da saída do perfil` (literal UI); **2 more** `Tab` →
+`Largura da saída` (literal UI, accessible name appeared on a `spin button` and the inner `text`);
+**8 more** `Tab` → `Cancelar` button (literal UI); **1 more** `Tab` → `Validar` button (literal UI). The accessible names
+for those fields and buttons were present in the tree. The full list of controls was not traversed,
+controlos, was not medido o indicador visual de focus em cada passo e was not used leitor
+Long content, empty state, light/dark themes, and runtime theme change
+were exercised; scale 150 %, two physical monitors and alternative translations were not
+revalidated in this task.
 
-**Limitação honesta:** nesta máquina o estilo `org.kde.desktop` desenha o fundo dos
-`TextField`/`SpinBox` com a sua própria paleta QStyle e ignorou tanto
-`QApplication::setPalette()` (já presente em `main.cpp`) como as ligações QML testadas ao
-nível da janela, da página e do próprio controlo. Por isso **não foi observada uma mudança
-visual atribuível a esta alteração**: antes e depois, os campos ficaram legíveis, e o
-sintoma histórico de fundo escuro no tema `Light` não pôde ser reproduzido com o binário
-actual. A ligação explícita fica como protecção declarativa da paleta da janela (cobre os
-controlos que respeitam `Window::palette`); não se afirma que os fundos dos campos mudaram.
+**Honest limitation:** on this machine the `org.kde.desktop` style draws the background of
+`TextField`/`SpinBox` with its own QStyle palette and ignored both
+`QApplication::setPalette()` (already present in `main.cpp`) and the QML bindings tested at
+window, page, and control level. Therefore **no visual change attributable to this change was
+observed**: before and after, the fields remained readable, and the
+historical dark-background symptom in the `Light` theme could not be reproduced with the current
+binary. The explicit binding remains as a declarative protection for the window palette (it covers
+controls that honor `Window::palette`); it does not claim that field backgrounds changed.
 
-### Fase 9, Task 7 — restauro e perfis em KWin real (2026-11-29)
+### Phase 9, Task 7 — restore and profiles in real KWin (2026-11-29)
 
-Reprodução do ciclo de `docs/INTEGRATION_PROCEDURE.md` com **sessão live** Plasma Wayland
+Reproduction of the `docs/INTEGRATION_PROCEDURE.md` cycle with a **live** Plasma Wayland session
 (`XDG_SESSION_TYPE=wayland`, `WAYLAND_DISPLAY=wayland-1`, `XDG_CURRENT_DESKTOP=KDE`, KWin 6.8.3,
-um ecrã físico `eDP-1` 1920x1080, escala 100 %). HEAD `6f6a558`; **nenhuma alteração de código**
-nesta task — `cmake --build --preset dev` devolveu `ninja: no work to do.`. As janelas
-pré-existentes (OpenCode `{6bcd11b0-…}` e Chromium `{32729185-…}`, ambas `0,0 1920x1034`) foram
-registadas antes de lançar qualquer coisa e **não** foram fechadas, movidas ou redimensionadas;
-`window_geometry` final mostrou apenas essas duas janelas, com os mesmos IDs/captions/geometria.
+a physical screen `eDP-1` 1920x1080, scale 100 %). HEAD `6f6a558`; **no code changes**
+in this task — `cmake --build --preset dev` returned `ninja: no work to do.`. The
+pre-existing windows (OpenCode `{6bcd11b0-…}` and Chromium `{32729185-…}`, both `0,0 1920x1034`) were
+recorded before launching anything and were **not** closed, moved, or resized;
+the final `window_geometry` showed only those two windows, with the same IDs/captions/geometry.
 
-Comandos/IDs: `session_connect(enable_accessibility=true, keep_screenshots=true)` →
+Commands/IDs: `session_connect(enable_accessibility=true, keep_screenshots=true)` →
 `window_geometry({})` → `launch_app(build/dev/bin/linux-context, XDG_DATA_HOME=/tmp/opencode/task7/data,
-XDG_CONFIG_HOME=/tmp/opencode/task7/config)` (PID 21090) → importação via botão **Importar** de
-`task7-context.json` (esquema 2, duas entradas `application`: `org.kde.konsole.desktop` com
-`workingDirectory=/tmp/opencode/task7/starter`, `org.kde.dolphin.desktop` com esse caminho como
-argumento) → pré-visualização com `Executável: konsole` e `Executável: dolphin` → `launch_app`
-de Konsole (PID 21512) e Dolphin (PID 21409) → `window_set_geometry` → **Capturar janelas** →
-`dbus-monitor --session` → `kill -TERM 21512 21409` → **Activar contexto** + **Executar acções** →
-`window_geometry` + AT-SPI + `screenshot` → limpeza (`kill -TERM` dos PIDs lançados/relançados,
-`session_stop`, fim do monitor).
+XDG_CONFIG_HOME=/tmp/opencode/task7/config)` (PID 21090) → import via the **Import** button of
+`task7-context.json` (schema 2, two `application` entries: `org.kde.konsole.desktop` with
+`workingDirectory=/tmp/opencode/task7/starter`, `org.kde.dolphin.desktop` with esse path como
+argumento) → preview with `Executável: konsole` and `Executável: dolphin` (literal UI) → `launch_app`
+of Konsole (PID 21512) and Dolphin (PID 21409) → `window_set_geometry` → **Capture windows** (literal UI action) →
+`dbus-monitor --session` → `kill -TERM 21512 21409` → **Activate context** + **Run actions** (literal UI actions) →
+`window_geometry` + AT-SPI + `screenshot` → cleanup (`kill -TERM` on the launched/relaunched PIDs,
+`session_stop`, end of monitor).
 
-| Grau | Resultado observado | Evidência |
+| Grade | Observed result | Evidence |
 |---|---|---|
-| `actual compositor verification` — **real, 1 ecrã físico** | Backend `kwin-wayland pronto`; captura `Disposição guardada: 5 janela(s) [backend: supported] Perfil guardado: eDP-1.`; após fechar só os PIDs do procedimento, restauro com **novos IDs** Konsole `{6111fa0a-…}` (PID 21697) e Dolphin `{ec28fc1f-…}` (PID 21700), geometria exacta `(80,80 740x560)` e `(1000,420 760x520)`, rótulo `Disposição reposta: 5 janela(s) [backend: supported]` e `windowAdded` real no D-Bus com PIDs/IDs novos | `docs/evidence/p7-real-kwin-dbus.log`, `docs/evidence/p7-real-kwin-geometry.log`, `docs/screenshots/p7-01…p7-04` |
-| `actual compositor verification` — **`listDisplays` em KWin real** | Comando `listDisplays` (id `ad0edb0a-7504-4ac9-a775-166d4f507898`) devolveu `status:ok`, `displays:[{name:"eDP-1", serialNumber:"", width:1920, height:1080, scale:1, desktopCount:1}]`; o perfil gravado no SQLite isolado tem id `5f0d1615-d40c-4f2f-9955-23b7b9afd40a`, `output_key=eDP-1`, `serial=""`, `1920x1080`, `scale_percent=100`, 5 regras | `docs/evidence/p7-real-kwin-dbus.log`, `docs/evidence/p7-real-kwin-geometry.log`, `p7-01-capture-success-real.png` |
-| `actual compositor verification` — **restauro por perfil em KWin real, 1 ecrã** | (a) botão **Repor janelas**: de `(300,300 600x400)`/`(720,300 600x400)` para `(80,80 740x560)`/`(1000,420 760x520)`; (b) botão **Restaurar este perfil** no editor (`restoreWorkspaceLayoutForProfile`, perfil por ID): de `(400,250 600x400)`/`(800,250 600x400)` para a mesma geometria; ambos com `Disposição reposta: 5 janela(s) [backend: supported]` | `docs/evidence/p7-real-kwin-geometry.log`, `p7-04-profile-restore-status-real.png`, `p7-05-profile-editor-real.png` |
-| `unit-tested` (inalterado) | `Weak`/`Probable`/ambiguidade continuam sem mover janelas (`tst_activation_service.cpp`, `tst_window_matcher.cpp`, `tst_window_startup_tracker.cpp`); nenhum desses casos foi exercitado em KWin real nesta task e **nenhum foi promovido** | secção «Fase 3.1» acima; `ctest --preset dev` 21/21 em fases anteriores |
-| `virtual` | **Nenhum artefacto virtual novo nesta task.** O KWin virtual de dois ecrãs da Fase 3.2 Task 5 continua com o rótulo `virtual` que já tinha e não é reivindicado aqui. O `session_start` deste `kwin-mcp` não expõe `output_count`, pelo que não foi criada sessão virtual de dois ecrãs | `docs/evidence/p32-two-output-kwin-virtual.md` (histórico) |
-| `unverified` | Dois monitores **físicos**, escala mista, `outputSerial` não vazio, reordenação numérica/desconexão de ecrãs, restauro por perfil com layout multi-ecrã, `Weak`/`Probable`/ambiguidade em sessão real, GTK/XWayland/transitórias com perfis e leitor de ecrã completo | — |
+| `actual compositor verification` — **real, 1 physical screen** | Backend `kwin-wayland pronto` (literal UI); screenshot `Disposição guardada: 5 janela(s) [backend: supported] Perfil guardado: eDP-1.` (literal UI); after closing only the procedure PIDs, restore with **new IDs** Konsole `{6111fa0a-…}` (PID 21697) and Dolphin `{ec28fc1f-…}` (PID 21700), exact geometry `(80,80 740x560)` and `(1000,420 760x520)`, label `Disposição reposta: 5 janela(s) [backend: supported]` (literal UI), and a real `windowAdded` on D-Bus with new PIDs/IDs | `docs/evidence/p7-real-kwin-dbus.log`, `docs/evidence/p7-real-kwin-geometry.log`, `docs/screenshots/p7-01…p7-04` |
+| `actual compositor verification` — **`listDisplays` in real KWin** | Command `listDisplays` (id `ad0edb0a-7504-4ac9-a775-166d4f507898`) returned `status:ok`, `displays:[{name:"eDP-1", serialNumber:"", width:1920, height:1080, scale:1, desktopCount:1}]`; the profile saved in the isolated SQLite has id `5f0d1615-d40c-4f2f-9955-23b7b9afd40a`, `output_key=eDP-1`, `serial=""`, `1920x1080`, `scale_percent=100`, 5 rules | `docs/evidence/p7-real-kwin-dbus.log`, `docs/evidence/p7-real-kwin-geometry.log`, `p7-01-capture-success-real.png` |
+| `actual compositor verification` — **restauro por profile em KWin real, 1 screen** | (a) **Restore windows** button (literal UI): de `(300,300 600x400)`/`(720,300 600x400)` for `(80,80 740x560)`/`(1000,420 760x520)`; (b) **Restore this profile** button in the editor (literal UI) (`restoreWorkspaceLayoutForProfile`, profile por ID): de `(400,250 600x400)`/`(800,250 600x400)` for a mesma geometry; both with `Disposição reposta: 5 janela(s) [backend: supported]` | `docs/evidence/p7-real-kwin-geometry.log`, `p7-04-profile-restore-status-real.png`, `p7-05-profile-editor-real.png` |
+| `unit-tested` (unchanged) | `Weak`/`Probable`/ambiguity still do not move windows (`tst_activation_service.cpp`, `tst_window_matcher.cpp`, `tst_window_startup_tracker.cpp`); none of these cases was exercised in real KWin in this task and **none was promoted** | "Phase 3.1" section above; `ctest --preset dev` 21/21 in earlier phases |
+| `virtual` | **No new virtual artifact in this task.** The two-screen virtual KWin from Phase 3.2 Task 5 keeps its existing `virtual` label and is not claimed here. This `kwin-mcp` `session_start` does not expose `output_count`, so no two-screen virtual session was created | `docs/evidence/p32-two-output-kwin-virtual.md` (history) |
+| `unverified` | Two **physical** monitors, mixed scale, non-empty `outputSerial`, numeric reorder/disconnect of screens, profile restore with a multi-screen layout, `Weak`/`Probable`/ambiguity in a real session, GTK/XWayland/transient windows with profiles, and a full screen reader | — |
 
-Nota operacional: `launch_app` de Konsole/Dolphin colocou essas janelas à frente da aplicação; um
-clique nas coordenadas da aplicação foi para Dolphin até `focus_window` da janela
-`org.linuxcontext.LinuxContext`. O script KWin voltou a emitir **três** `windowAdded` por janela
-(ligações duplicadas de instâncias anteriores), com `upsert` por ID — idempotente. A importação
-exige `type:"application"` (não `"desktop"`) e IDs de entrada únicos; um primeiro import com
-valores errados produziu `Acção desconhecida: desktop` e `UNIQUE constraint failed:
-launch_entries.id`, sem tocar na base real (dados isolados). Ambos os casos estão agora
-registados em `docs/INTEGRATION_PROCEDURE.md`.
+Operational note: launching Konsole/Dolphin with `launch_app` put those windows in front of the application; a
+click on the application's coordinates went to Dolphin until `focus_window` on the
+`org.linuxcontext.LinuxContext` window. The KWin script again emitted **three** `windowAdded` events per window
+(duplicate connections from previous instances), with `upsert` by ID — idempotent. The import
+requires `type:"application"` (not `"desktop"`) and unique entry IDs; a first import with
+wrong values produced `Acção desconhecida: desktop` and `UNIQUE constraint failed:
+launch_entries.id`, without touching the real database (isolated data). Both cases are now
+recorded in `docs/INTEGRATION_PROCEDURE.md`.
 
-## Fase 10 — inventário real com duas saídas em KWin virtual (Task 5, 2026-11-29)
+## Phase 10 — real inventory with two outputs in virtual KWin (Task 5, 2026-11-29)
 
-**Rótulo: `virtual`** (compositor/script reais, ecrãs virtuais). Não é `actual
-compositor verification` e não prova dois monitores físicos. Procedimento reproduzível em
-`docs/INTEGRATION_PROCEDURE.md`, §6; evidência integral em
+**Label: `virtual`** (real compositor/script, virtual screens). Not
+compositor verification` and does not prove two physical monitors. Reproducible procedure in
+`docs/INTEGRATION_PROCEDURE.md`, §6; full evidence in
 `docs/evidence/p10-two-output-kwin-virtual.md` e
 `docs/evidence/p10-two-output-list-displays.log`.
 
-Comandos executados (HEAD `4ff8949`, sem alterações de código):
+Comandos executados (HEAD `4ff8949`, no code changes):
 
 ```text
 dbus-run-session -- bash -c '<dbus> > /tmp/opencode/p10-dbus; echo $$ > /tmp/opencode/p10-kwin.pid;
@@ -1274,366 +1257,366 @@ dbus-run-session -- bash -c '<dbus> > /tmp/opencode/p10-dbus; echo $$ > /tmp/ope
 ```
 
 KWin PID 37404, D-Bus `unix:path=/tmp/dbus-oADVQcOtAE,guid=<omitido>`, socket
-`/tmp/opencode/p10-runtime/p10-kwin`. O MCP foi ligado com `session_connect` e o caminho
-absoluto do socket (o nome `p10-kwin` não é encontrado fora de `/run/user/1000`).
+`/tmp/opencode/p10-runtime/p10-kwin`. The MCP was connected with `session_connect` and the
+absolute socket path (`p10-kwin` is not found outside `/run/user/1000`).
 
-- `wayland-info -i wl_output`: duas saídas, `Virtual-0` a (0,0) e `Virtual-1` a (1280,0),
-  1280x800, escala 1.
-- `build/dev/bin/tst_window_protocol liveListDisplaysReturnsNonInventedInventory -vs` com
-  `LINUXCONTEXT_LIVE_KWIN=1`, `LINUXCONTEXT_LIVE_DISPLAY_COUNT=2` e XDG dirs isolados:
-  **3 execuções, todas `PASS`, `Totals: 3 passed, 0 failed`**. Inventário:
-  `Virtual-0`/`Virtual-1`, 1280×800, `scale:1`, `desktopCount:1`, `serialNumber:""` em ambos.
-  O teste rejeita nomes duplicados/inventados, valores não positivos, contagem diferente
-  da fornecida pelo harness e `outputName` de janela ausente do inventário.
-- `dbus-monitor --session` capturou o `PushResult` bruto do protocolo v2:
+- `wayland-info -i wl_output`: two outputs, `Virtual-0` at (0,0) and `Virtual-1` at (1280,0),
+  1280x800, scale 1.
+- `build/dev/bin/tst_window_protocol liveListDisplaysReturnsNonInventedInventory -vs` with
+  `LINUXCONTEXT_LIVE_KWIN=1`, `LINUXCONTEXT_LIVE_DISPLAY_COUNT=2` e XDG dirs isolated:
+  **3 runs, all `PASS`, `Totals: 3 passed, 0 failed`**. Inventory:
+  `Virtual-0`/`Virtual-1`, 1280×800, `scale:1`, `desktopCount:1`, `serialNumber:""` in both.
+  The test rejects duplicated/invented names, non-positive values, a count different
+  from the one provided by the harness, and a window `outputName` missing from the inventory.
+- `dbus-monitor --session` captured the raw v2 protocol `PushResult`:
   `{"status":"ok",...,"displays":[{"name":"Virtual-0","serialNumber":"","width":1280,"height":800,"scale":1,"desktopCount":1},{"name":"Virtual-1", ...}]}`.
-  Um `list` logo a seguir devolveu `"displays":[]` — nenhum inventário inventado.
-- Aplicação real `build/dev/bin/linux-context` (PID 37567, XDG dirs isolados): captura
-  `p10-two-output-backend-ready.png` mostra `Backend kwin-wayland pronto` num workspace
-  2560x800. O AT-SPI da aplicação não foi inspeccionado nesta sessão.
-- Estabilidade/identidade: os mesmos nomes em três execuções, incluindo depois de
+  A `list` right after returned `"displays":[]` — no invented inventory.
+- Real application `build/dev/bin/linux-context` (PID 37567, isolated XDG dirs): screenshot
+  `p10-two-output-backend-ready.png` shows `Backend kwin-wayland pronto` (literal UI) in a
+  2560x800. The application's AT-SPI was not inspected in this session.
+- Stability/identity: the same names in three runs, including after
   `kscreen-doctor output.Virtual-0.position.1280,0 output.Virtual-1.position.0,0`
-  trocar as posições no compositor isolado. A precedência do nome sobre o índice está
-  coberta por `outputResolutionPrefersIdentityThenIndex` (`unit-tested`) e pela evidência
-  real anterior de `move` por `outputName` (`p32-two-outputs-final-geometry.log`); a
-  ordem numérica dos ecrãs não mudou nesta observação.
+  swapped positions in the isolated compositor. Name precedence over index is
+  covered by `outputResolutionPrefersIdentityThenIndex` (`unit-tested`) and by earlier real evidence
+  of `move` by `outputName` (`p32-two-outputs-final-geometry.log`); the
+  numeric screen order did not change in this observation.
 
-Limpeza: `session_stop`, PIDs da aplicação/KWin isolado terminados por PID, socket removido;
-a sessão Wayland do utilizador não foi alterada. Não verificado: dois monitores físicos,
-serial não vazio, escala mista, ordem numérica dos ecrãs, desconexão/reconexão e restauro
-por perfil com duas saídas.
+Cleanup: `session_stop`, application/isolated KWin PIDs terminated by PID, socket removed;
+a session Wayland do user was not alterada. Not verified: two physical monitors,
+non-empty serial, mixed scale, numeric screen order, disconnect/reconnect, and profile
+restore with two outputs.
 
-## Fase 10, Task 6 — restauro de perfil multi-saída (2026-11-29, rótulo `virtual`)
+## Phase 10, Task 6 — multi-output profile restore (2026-11-29, `virtual` label)
 
-HEAD `2fc8f92`, **sem alterações de código**. Sessão isolada
+HEAD `2fc8f92`, **no code changes**. Isolated session
 `kwin_wayland --virtual --output-count 2` (PID 38561, socket absoluto
-`/tmp/opencode/p10t6-runtime/p10t6-kwin`) com `Virtual-0` a (0,0) e `Virtual-1` a
-(1280,0), 1280×800, escala 1. Aplicação real PID 39077 com XDG dirs isolados; a árvore
-AT-SPI exigiu `at-spi2-registryd` no barramento isolado (PID 39046) e
-`QT_ACCESSIBILITY=1`/`QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1` na app. `session_connect`
-com o barramento próprio; **não** foi usado `session_start`. Antes de lançar qualquer
-app, `window_geometry({})` devolveu `windows: []` (baseline vazia); só os PIDs das
-aplicações lançadas foram terminados com `kill -TERM`.
+`/tmp/opencode/p10t6-runtime/p10t6-kwin`) with `Virtual-0` at (0,0) and `Virtual-1` at
+(1280,0), 1280×800, scale 1. Real application PID 39077 with isolated XDG dirs; the
+AT-SPI tree required `at-spi2-registryd` on the isolated bus (PID 39046) and
+`QT_ACCESSIBILITY=1`/`QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1` in the app. `session_connect`
+with its own bus; `session_start` was **not** used. Before launching any
+app, `window_geometry({})` returned `windows: []` (empty baseline); only the PIDs of
+the launched applications were terminated with `kill -TERM`.
 
-Ciclo executado (details em `docs/evidence/p10-two-output-kwin-virtual.md` §7 e
+Cycle executed (details in `docs/evidence/p10-two-output-kwin-virtual.md` §7 e
 `docs/evidence/p10t6-two-output-restore-virtual.log`):
 
 1. Konsole PID 39129 `{ea0b059d-…}` em (80,80) 740×560 em `Virtual-0`; Dolphin PID 39130
-   `{7942c5e0-…}` em (1360,180) 760×520 em `Virtual-1` — `outputName` confirmado no
+   `{7942c5e0-…}` em (1360,180) 760×520 em `Virtual-1` — `outputName` confirmed no
    `PushResult` bruto da captura. App: `Disposição guardada: 3 janela(s) [backend:
    supported] Perfil guardado: Virtual-0.`
 2. Perfil `90e19ffa-2e1d-4364-bfbb-176ad9c1ca32` (`output_key=Virtual-0`, 1280×800, 100%,
-   default) com três regras: Konsole `Virtual-0`, Dolphin `Virtual-1`, app `Virtual-0`.
-3. Fechados apenas 39129/39130; `window_geometry` mostrou só a app. Relançados Konsole
-   PID 39306 `{f651671f-…}` e Dolphin PID 39307 `{f2e36c49-…}` (IDs/PIDs novos), postos
-   nas saídas erradas. **Repor janelas** (auto): `Disposição reposta: 3 janela(s)
+   default) with three rules: Konsole `Virtual-0`, Dolphin `Virtual-1`, app `Virtual-0`.
+3. Only 39129/39130 were closed; `window_geometry` showed only the app. Konsole relaunched
+   PID 39306 `{f651671f-…}` e Dolphin PID 39307 `{f2e36c49-…}` (IDs/PIDs new), postos
+   nas outputs erradas. **Repor janelas** (auto): `Disposição reposta: 3 janela(s)
    [backend: supported]`, Konsole (80,80)/`Virtual-0`, Dolphin (1360,180)/`Virtual-1`.
-   Comando v2 `fce9b6e1-…` com `outputName` por alvo.
-4. **Restaurar este perfil** no editor (por ID, mesmo perfil): depois de nova troca de
-   posições, mesmo rótulo e geometria; comando `2ba7e0b3-…`.
-5. `kscreen-doctor` trocou as posições (`Virtual-0` → (1280,0), `Virtual-1` → (0,0));
-   `Repor janelas` voltou a ter sucesso com Konsole em (1360,80) e Dolphin em (80,180),
-   isto é, nas saídas nomeadas correctas — identidade por nome, não por índice. Comando
-   `9c3b7a0a-…`. Posições repostas no fim.
+   Comando v2 `fce9b6e1-…` with `outputName` por alvo.
+4. **Restaurar este profile** no editor (por ID, same profile): after de new troca de
+   positions, same label and geometry; command `2ba7e0b3-…`.
+5. `kscreen-doctor` swapped positions (`Virtual-0` → (1280,0), `Virtual-1` → (0,0));
+   `Repor janelas` voltou a ter sucesso with Konsole em (1360,80) e Dolphin em (80,180),
+   that is, on the correct named outputs — identity by name, not by index. Command
+   `9c3b7a0a-…`. Positions restored at the end.
 
-Negativos **live**: selector em falta (Dolphin 39307 fechado) e selector ambíguo (segundo
-Konsole PID 39741 com o mesmo título) falharam após 20 s com mensagem explícita e
-**nenhuma janela moveu** (tudo-ou-nada); `output_key=Virtual9`, `width=1000` e
-`scale_percent=125` no perfil isolado falharam fechados com `nenhum perfil compatível`
-e geometria inalterada. O perfil foi reposto aos valores originais e um último `Repor
+Negative **live** cases: missing selector (Dolphin 39307 closed) and ambiguous selector (second
+Konsole PID 39741 with the same title) failed after 20 s with an explicit message and
+**none window moveu** (tudo-ou-nada); `output_key=Virtual9`, `width=1000` e
+`scale_percent=125` no profile isolated falharam closed with `nenhum perfil compatível`
+and unchanged geometry. The profile was restored to the original values and a final `Repor
 janelas` voltou a ter sucesso.
 
-Negativos **unit-tested** (não repetidos no compositor nesta task): cancelamento
+Negativos **unit-tested** (not repeated in the compositor in this task): cancelamento
 (`cancelWhileWaitingClearsReasonAndProgress`, `cancelStopsSequence`,
-`reentrantRestoreDoesNotReportPreviousCancellation`), monitor ausente numa regra
+`reentrantRestoreDoesNotReportPreviousCancellation`), monitor absent numa rule
 (`ruleWithMissingMonitorRefusesRestore`, `ruleWithMissingMonitorIsExplicit`),
-`Weak`/`Probable` nunca promovidos nem movidos
+`Weak`/`Probable` never promovidos nem movidos
 (`weakAndProbableMatchesDoNotMoveWindows`, `weakAndProbableEdgesAreNeverPromoted`,
 `weakAndProbableAreNeverPromotedByUserRules`) e ambiguidade estrutural
 (`ambiguousMatchIsRejectedWithoutMovingWindows`). `ctest --preset dev`: **22/22
-passaram** (`docs/evidence/p10t6-ctest.log`); como não houve alterações de código, não
-foi necessário rebuild, clang-format ou qmllint novos.
+passed** (`docs/evidence/p10t6-ctest.log`); since there were no code changes, no
+rebuild, clang-format, or new qmllint run was needed.
 
-Defecto suspeito em `activation_service.cpp` (perfil com a identidade da primeira regra):
-a atribuição foi observada (`Perfil guardado: Virtual-0.` com regras das duas saídas),
-mas **não impediu o restauro** — os comandos v2 usam a identidade de cada regra. Segundo a
-decisão 5 do desenho, não foi alterado código nem acrescentado teste. Capturas:
-`p10t6-virtual-*.png`. Grau de evidência: **`virtual`**, nunca `actual compositor
-verification`; dois monitores físicos, escala mista, serial não vazio e restauro por
-perfil em dois ecrãs físicos permanecem `unverified`.
+Defecto suspeito em `activation_service.cpp` (profile with a identidade da first rule):
+the assignment was observed (`Perfil guardado: Virtual-0.` (literal UI) with rules for the two outputs),
+but **did not prevent o restauro** — os commands v2 usam a identidade de cada rule. Segundo a
+decision 5 do desenho, was not changed code nem acrescentado test. Screenshots:
+`p10t6-virtual-*.png`. Evidence grade: **`virtual`**, never `actual compositor
+verification`; two physical monitors, scale mista, serial not empty e restauro por
+profile restore on two physical screens remains `unverified`.
 
-**Fix round 1 (2026-11-29):** repetição em sessão limpa (`p10t6r2-*`, KWin PID 40667)
-com observação bruta após cada restauro. O log
-`docs/evidence/p10t6-two-output-restore-virtual.log` passou a conter, para o restauro
-automático e para o por ID, o comando v2 (`7c7a86d1-…`, `d5f133db-…`), o rótulo AT-SPI
+**Fix round 1 (2026-11-29):** rerun in a clean session (`p10t6r2-*`, KWin PID 40667)
+with raw observation after each restore. The log
+`docs/evidence/p10t6-two-output-restore-virtual.log` passou a conter, for o restauro
+automatic and by ID, the v2 command (`7c7a86d1-…`, `d5f133db-…`), the exact AT-SPI label
 exacto `Disposição reposta: 3 janela(s) [backend: supported]`, o `window_geometry` e o
-`PushResult` de um `capture` imediatamente posterior com IDs, PIDs, x/y/w/h e
-`outputName`. A troca de ordem das saídas também tem observação bruta (`e22a6e4f-…`).
-Os negativos live têm agora as strings exactas capturadas: selector em falta,
-ambiguidade (reproduzida com dois Konsoles sem ID legado), `output_key=Virtual9`,
-`width=1000` e `scale_percent=125`; em todos a geometria não mudou e nenhum comando
-`restore` novo foi emitido. O caso `output_key` é de identidade a nível de **perfil**,
-não das regras, e **não** fundamenta a decisão de não alterar código. As discrepâncias
-de coordenadas/IDs do log antigo estão explicadas no mesmo log (posições iniciais do
-KWin vs. moves explícitos; edição temporária do perfil; IDs dos Konsoles adicionais).
-Captura final: `p10t6r2-final-virtual.png`. Tudo rotulado **`virtual`**.
+`PushResult` de a `capture` immediately later with IDs, PIDs, x/y/w/h e
+`outputName`. The output-order swap also has raw observation (`e22a6e4f-…`).
+The live negative cases now have the exact captured strings: missing selector,
+ambiguidade (reproduzida with two Konsoles without ID legado), `output_key=Virtual9`,
+`width=1000` e `scale_percent=125`; em all a geometry did not change e none command
+no new `restore` command was emitted. The `output_key` case is profile-level identity,
+not rule-level, and it does **not** justify a code change. The discrepancies
+in coordinates/IDs from the old log are explained in the same log (initial KWin positions
+vs. explicit moves; temporary profile edit; IDs of extra Konsoles).
+Screenshot final: `p10t6r2-final-virtual.png`. Tudo rotulado **`virtual`**.
 
-## Fase 10, Task 7 — gatilhos automáticos em aplicação real (2026-11-29)
+## Phase 10, Task 7 — automatic triggers in a real application (2026-11-29)
 
-HEAD `5b148e6`, **sem alterações de código**. Sessão KDE Plasma Wayland **live**
-(`session_connect`, `enable_accessibility: true`) e perfil isolado em
+HEAD `5b148e6`, **no code changes**. KDE Plasma Wayland **live** session
+(`session_connect`, `enable_accessibility: true`) e profile isolated em
 `/tmp/opencode/p10t7/{home,data,config}` passado por `HOME`, `XDG_DATA_HOME` e
 `XDG_CONFIG_HOME` ao `launch_app`. A base
-`$XDG_DATA_HOME/Linux Context/Linux Context/linux-context.sqlite3` foi semeada com
-workspace, consentimento válido e acções `delay` inofensivas; o observable é
-`automation_history`. Evidência completa, com comandos, horas UTC, IDs de runs e estados:
+`$XDG_DATA_HOME/Linux Context/Linux Context/linux-context.sqlite3` was semeada with
+workspace, valid consent, and harmless `delay` actions; the observable is
+`automation_history`. Evidence completa, with commands, horas UTC, IDs de runs e estados:
 `docs/evidence/p10-automation-triggers.md`.
 
-Resultados **`actual compositor verification`**: `SessionStart` disparou exactamente um run
-`Completed` por arranque (`4ad9cfc1…`, `24b68e95…`), nenhum na segunda instância nem ao gravar
-pela interface (`registerTriggers(false)`); `FileAppeared` disparou uma vez por criação, não
-duplicou com notificações repetidas, voltou a disparar após apagar/recriar (`a4a24bc9…`) e
-recusou a repetição imediata por cooldown (`ee4cca1e…`, `Refused`); ficheiro pré-existente,
-pasta mãe ausente e symlink para fora das raízes não dispararam; revogação de consentimento
-durante a execução de `delay: 3000 ms` não abortou o run (`643add86…`) mas bloqueou o seguinte;
-`Timer` executou a cada 60 s (5 runs), re-registou sem acumulação (um run às 18:37:01Z e outro
-às 18:38:43Z) e parou após revogação. Fecho com watcher activo e relaunch não geraram runs
-de ficheiro nem erros no log.
+Resultados **`actual compositor verification`**: `SessionStart` disparou exactamente a run
+`Completed` per startup (`4ad9cfc1…`, `24b68e95…`), none on the second instance and none when saving
+through the UI (`registerTriggers(false)`); `FileAppeared` fired once per creation, not
+duplicated on repeated notifications, fired again after delete/recreate (`a4a24bc9…`), and
+refused immediate repeat due to cooldown (`ee4cca1e…`, `Refused`); pre-existing file,
+missing parent folder and a symlink outside the allowed roots did not fire; consent revocation
+during `delay: 3000 ms` execution did not abort the run (`643add86…`) but blocked the next one;
+`Timer` ran every 60 s (5 runs), re-registered without accumulation (one run at 18:37:01Z and another
+at 18:38:43Z) and stopped after revocation. Closing with an active watcher and relaunch did not generate runs
+file errors or errors in the log.
 
-Não foi reproduzido qualquer defeito de execução: motor, limites de produção e testes não
-mudaram. `cmake --build --preset dev` (sem trabalho) e `ctest --preset dev` (**22/22**,
-17.40 s) passaram depois da execução. **`unverified`**: rótulos de estado em **Gatilhos
-registados** e árvore AT-SPI (o worker do kwin-mcp falhou na sessão live) e reentrância
-do temporizador com intervalo inferior a 60 s — esta última é `unit-tested` e o cooldown de
-5 s foi observado na app real com `FileAppeared`.
+No execution defect was reproduced: engine, production limits, and tests did not
+change. `cmake --build --preset dev` (without trabalho) e `ctest --preset dev` (**22/22**,
+17.40 s) passed after execution. **`unverified`**: status labels in **Registered triggers
+and the AT-SPI tree (the kwin-mcp worker failed in the live session), and timer reentrancy
+with an interval below 60 s — the latter is `unit-tested` and the
+5 s case was observed in the real app with `FileAppeared`.
 
-## Fase 10, Task 8 — atalhos globais reais e activação segura (2026-11-29)
+## Phase 10, Task 8 — atalhos globais reais e activation segura (2026-11-29)
 
-HEAD `89dfd03`, **sem alterações de código**. `cmake --build --preset dev` (sem trabalho) e
-`ctest --preset dev --output-on-failure` (**22/22**, 17.50 s) passaram antes das sessões.
-Evidência integral, com comandos, PIDs, buses, sequências e capturas:
+HEAD `89dfd03`, **no code changes**. `cmake --build --preset dev` (without trabalho) e
+`ctest --preset dev --output-on-failure` (**22/22**, 17.50 s) passed before the sessions.
+Evidence full, with commands, PIDs, buses, sequences e screenshots:
 `docs/evidence/p10t8-global-shortcuts.md`.
 
-- `unit-tested` com daemon real: `build/dev/bin/tst_global_shortcuts -v2` dentro de
+- `unit-tested` with daemon real: `build/dev/bin/tst_global_shortcuts -v2` dentro de
   `dbus-run-session` + `kwin_wayland --virtual` (KWin PID 46378, componente
   `tst_global_shortcuts`) → **`Totals: 13 passed, 0 failed, 0 skipped`**. Registo/read-back,
-  idempotência, persistência e `invokeShortcut` D-Bus com `Ctrl+Alt+Shift+F31` para o ID
+  idempotency, persistence, and `invokeShortcut` D-Bus with `Ctrl+Alt+Shift+F31` for the ID
   `tst-4f1ab00e-…`; o `dbus-monitor` capturou a chamada ao path
-  `/component/tst_global_shortcuts` com esse ID exacto.
-- `virtual` (daemon real, ecrãs virtuais): conflito entre processos independentes com
-  `Ctrl+Alt+Shift+F35` (PIDs 46450 e 46478). A API crua `KGlobalAccel` **aceitou** a mesma tecla
-  nos dois componentes, embora `isGlobalShortcutAvailable()` devolvesse `false` para o segundo;
-  no limite do produto, com a sonda PID 46728 a deter F35,
-  `manager_probe set ws-p10t8-conflict F35` devolveu `false` e
-  `Essa sequência está ocupada por outra aplicação.`. Não é defeito do produto: a app valida
-  disponibilidade antes de registar.
-- `virtual` + `unit-tested`: duplicado entre workspaces (F33 recusado com
-  `Essa sequência já está atribuída a outro contexto.`, F29 livre aceite), limpeza por
-  `clearShortcut`/`sync({})` e **persistência após reinício do daemon** (KWin 46676 → 46761,
-  com o mesmo `XDG_CONFIG_HOME`: F30 voltou em `manager_probe read`).
-- **`virtual`**: aplicação real PID 47314 no KWin isolado 46921, com
-  `confirmBeforeActivate=true`, atalho F28 registado e AT-SPI disponível depois de iniciar
-  `at-spi2-registryd` (PID 47246). O `invokeShortcut` abriu «Confirmar acções»; **Cancelar** não
-  activou nada; uma acção sem entradas mostrou pré-visualização vazia com «Executar acções»
-  desactivado; a confirmação do ID correcto produziu «Iniciado: Aplicação iniciada.» e uma janela
-  real do Konsole (PID 47436). Comandos/saídas em
-  `docs/evidence/p10t8-gui-transcript.log` (transcrição literal, não log redireccionado) e
-  capturas `p10t8-{confirm-dialog,stale-id-preview,activation-result}.png`. O workspace usado no
-  negativo estava vivo e sem entradas — IDs removidos são cobertos por
-  `syncRemovesMissingAndArchived()` (`unit-tested`), não por este disparo.
-- `unverified`: alteração feita por kcm enquanto a app corre. O código não subscreve
-  `yourShortcutGotChanged`/`yourShortcutsChanged` nem faz polling; é necessário reinício ou
-  actualização explícita. A afirmação de que nenhum atalho real do utilizador foi modificado
-  também é `unverified`: a sonda acidental no barramento real foi desfeita, mas só existe o
-  estado depois em `docs/evidence/p10t8-real-bus-after.txt` (sem dump «antes»).
-- Limite honesto: nada disto é validação em monitor físico; o KWin virtual é compositor e
-  daemon reais para semântica de atalho, mas permanece rotulado `virtual`.
+  `/component/tst_global_shortcuts` with esse ID exacto.
+- `virtual` (daemon real, screens virtuais): conflict between processos independentes with
+  `Ctrl+Alt+Shift+F35` (PIDs 46450 e 46478). A API crua `KGlobalAccel` **aceitou** a mesma key
+  nos two componentes, embora `isGlobalShortcutAvailable()` devolvesse `false` for o second;
+  no limite do produto, with a sonda PID 46728 a deter F35,
+  `manager_probe set ws-p10t8-conflict F35` returned `false` e
+  `That sequence is already used by another application.`. Not a product defect: the app validates
+  disponibilidade before de registar.
+- `virtual` + `unit-tested`: duplicado between workspaces (F33 recusado with
+  `That sequence is already assigned to another context.`, free F29 accepted), cleanup via
+  `clearShortcut`/`sync({})` and **persistence after daemon restart** (KWin 46676 → 46761,
+  with o same `XDG_CONFIG_HOME`: F30 voltou em `manager_probe read`).
+- **`virtual`**: real application PID 47314 in isolated KWin 46921, with
+  `confirmBeforeActivate=true`, F28 shortcut registered and AT-SPI available after starting
+  `at-spi2-registryd` (PID 47246). `invokeShortcut` opened "Confirm actions"; **Cancel** did not
+  activate anything; an action with no entries showed an empty preview with "Run actions"
+  disabled; confirming the correct ID produced "Started: Application started." and a real
+  Konsole window (PID 47436). Commands/output in
+  `docs/evidence/p10t8-gui-transcript.log` (literal transcript, not a redirected log) and
+  screenshots `p10t8-{confirm-dialog,stale-id-preview,activation-result}.png`. O workspace used no
+  negative was alive and with no entries — removed IDs are covered by
+  `syncRemovesMissingAndArchived()` (`unit-tested`), not by this trigger.
+- `unverified`: change made by kcm while the app is running. The code does not subscribe to
+  `yourShortcutGotChanged`/`yourShortcutsChanged` nor poll; restart or
+  explicit refresh is required. The statement that no real user shortcut was modified
+  is also `unverified`: the accidental probe on the real bus was undone, but only the
+  state after em `docs/evidence/p10t8-real-bus-after.txt` (without dump «before»).
+- Honest limit: none of this is validation on a physical monitor; virtual KWin is a compositor and
+  real daemons for shortcut semantics, but it remains labeled `virtual`.
 
-## Fase 10, Task 9 — temas, AT-SPI e QuickTest (2026-11-29)
+## Phase 10, Task 9 — temas, AT-SPI e QuickTest (2026-11-29)
 
-HEAD de entrada `9a832bf`. Única alteração de produto: `Accessible.description` nos botões
-«Remover perfil» e «Remover regra do utilizador» de `src/qml/LayoutEditor.qml` (a11y-only).
-Evidência integral em `docs/evidence/p10-theme-a11y.md`, transcrição AT-SPI em
-`docs/evidence/p10t9-a11y-transcript.log` e capturas `docs/screenshots/p10t9-*.png`.
+Entry HEAD `9a832bf`. Only product change: `Accessible.description` on the
+«Remover profile» e «Remover rule do user» de `src/qml/LayoutEditor.qml` (a11y-only).
+Full evidence in `docs/evidence/p10-theme-a11y.md`, AT-SPI transcript in
+`docs/evidence/p10t9-a11y-transcript.log` e screenshots `docs/screenshots/p10t9-*.png`.
 
-- `actual compositor verification` para a **observação visual** em Plasma Wayland live, um
-  ecrã físico `eDP-1`, `XDG_CONFIG_HOME`/`XDG_DATA_HOME` isolados, estilo `org.kde.desktop`
-  (Fusion apenas como comparação opcional). Cobertura exigida: `BreezeLight`+`System`,
-  `BreezeDark`+`System`, preferência explícita `Light` com esquema global escuro e mudança em
-  runtime `System`→`Dark` com a aplicação aberta. `TextField`, `SpinBox`, `ComboBox`, botões e
-  diálogos foram capturados em estados vazio e povoado. O fundo dos campos **não mudou** em
-  nenhuma combinação; o sintoma histórico do tema `Light` não se reproduziu e **não é afirmado
-  como corrigido**. Sem pixel-diff e sem leitor de ecrã real.
-- `virtual` para AT-SPI: a árvore falhou na sessão live (`AT-SPI2 worker exited (status -6)`);
-  usou-se um KWin isolado com `at-spi2-registryd` no mesmo bus (padrão da Task 8). Nomes e
-  descrições presentes nos botões de remoção (antes: `description:""`), estados
-  `enabled`/`disabled` coerentes, 36 passos de `Tab` com nomes acessíveis, diálogo modal
-  «Remover contexto» com `Close`→`Cancelar`→`Remover`, cancelamento com foco devolvido ao
-  botão de origem. As remoções gravadas **não** pedem confirmação (comportamento existente) e
-  o foco depois da remoção cai num painel sem nome — não há reposição explícita.
-- `unverified`: QuickTest. `Qt6::QuickTest` compila e um teste mínimo passa
-  (`docs/evidence/p10t9-quicktest/`), mas instanciar `LayoutEditor.qml` sem o wiring de
-  `src/main.cpp` produz `ReferenceError` para `i18n`, `workspaceModel` e `settingsModel`; o
-  módulo `org.linuxcontext.app` está compilado no executável. Um teste estável exigiria
-  reproduzir nove context properties + KLocalization no alvo de teste — sem mudanças de
-  produção isso não é pequeno nem estável. Nenhuma suíte QML foi adicionada e nenhum teste
-  foi enfraquecido.
-  > **Actualização (Fase 11, Task 3):** o texto acima é o estado histórico da Fase 10. O
-  > harness passou a fornecer os context properties antes de `create()` e o alvo
-  > `qml-layout-editor` corre no CTest (3 casos de teste, suíte 23/23 em dev e release);
-  > ver a secção da Fase 11 abaixo. Não foi feito pixel-diff.
-- Verificação: `/usr/lib/qt6/bin/qmllint src/qml/*.qml` → 0 erros, 786 avisos (784 antes,
-  +2 `unqualified` das novas chamadas `i18n`). Duas execuções locais distintas em 2026-11-29,
-  ambas **22/22**, não confundidas entre si:
-  - **Execução A** (imediatamente após a alteração QML): `cmake --build --preset dev` regenerou a
+- `actual compositor verification` for **visual observation** in live Plasma Wayland, one
+  physical screen `eDP-1`, `XDG_CONFIG_HOME`/`XDG_DATA_HOME` isolated, style `org.kde.desktop`
+  (Fusion only as an optional comparison). Required coverage: `BreezeLight`+`System`,
+  `BreezeDark`+`System`, explicit `Light` preference with a dark global scheme and runtime change
+  `System`→`Dark` with the app open. `TextField`, `SpinBox`, `ComboBox`, buttons, and
+  dialogs were captured in empty and populated states. Field backgrounds did **not change** in
+  any combination; the historical `Light` theme symptom did not reproduce and is **not claimed
+  como corrigido**. Sem pixel-diff e without leitor de screen real.
+- `virtual` for AT-SPI: the tree failed in the live session (`AT-SPI2 worker exited (status -6)`);
+  an isolated KWin was used with `at-spi2-registryd` on the same bus (Task 8 pattern). Names and
+  descriptions present on removal buttons (before: `description:""`), states
+  `enabled`/`disabled` consistent, 36 `Tab` steps with accessible names, modal dialog
+  «Remover contexto» with `Close`→`Cancelar`→`Remover`, cancelamento with focus devolvido ao
+  source button. Saved removals do **not** ask for confirmation (existing behavior) and
+  focus after removal falls to an unnamed panel — there is no explicit focus restoration.
+- `unverified`: QuickTest. `Qt6::QuickTest` compiles and a minimal test passes
+  (`docs/evidence/p10t9-quicktest/`), but instanciar `LayoutEditor.qml` without o wiring de
+  `src/main.cpp` produz `ReferenceError` for `i18n`, `workspaceModel` e `settingsModel`; o
+  `org.linuxcontext.app` module is compiled into the executable. A stable test would require
+  reproducing nine context properties + KLocalization in the test target — without production changes this is not small or stable.
+  No QML suite was added and no test
+  was enfraquecido.
+  > **Update (Phase 11, Task 3):** the text above is the historical Phase 10 state. The
+  > harness passou a fornecer os context properties before de `create()` e o alvo
+  > `qml-layout-editor` runs in CTest (3 test cases, 23/23 suite in dev and release);
+  > see the Phase 11 section below. No pixel diff was done.
+- Verification: `/usr/lib/qt6/bin/qmllint src/qml/*.qml` → 0 erros, 786 avisos (784 before,
+  +2 `unqualified` das new chamadas `i18n`). Two distinct local runs on 2026-11-29,
+  both **22/22**, not mixed up:
+  - **Run A** (immediately after the QML change): `cmake --build --preset dev` regenerou a
     cache e `ctest --preset dev` → 22/22 em **17,27 s**; `cmake --build --preset release` e
     `ctest --preset release` → 22/22 em **20,42 s**.
-  - **Execução B** (verificação final do branch, com os binários já compilados):
+  - **Run B** (final branch verification, with binaries already built):
     `cmake --build --preset dev`/`release` → `ninja: no work to do.`; `ctest --preset dev` →
     22/22 em **19,85 s**; `ctest --preset release` → 22/22 em **17,12 s**.
-  CI remoto: `https://github.com/NyaPuma/linux-context/actions/runs/46283717225`
-  (`success`, 19/19 passos, `headSha=e8e2268`) — baseline anterior a esta fase, não reexecutado.
-  > **Actualização (Fase 11):** existe também a run
+  CI remote: `https://github.com/NyaPuma/linux-context/actions/runs/46283717225`
+  (`success`, 19/19 passos, `headSha=e8e2268`) — baseline before this phase, not rerun.
+  > **Update (Phase 11):** there is also the run
   > `https://github.com/NyaPuma/linux-context/actions/runs/46306674576` (`success`, 19/19
-  > passos). Ambas precedem os commits da Fase 11; o CI do código actual deste branch
-  > (`phase11-hardware-api`) **não correu** — ver a secção final da Fase 11.
+  > passos). Both precede the Phase 11 commits; CI for the current code on this branch
+  > (`phase11-hardware-api`) **did not run** — see the final Phase 11 section.
 
-## Fase 11, Task 2 — espelho de alteração externa do KGlobalAccel (2026-11-30)
+## Phase 11, Task 2 — espelho de change externa do KGlobalAccel (2026-11-30)
 
-HEAD `3faa3be`, **sem alterações de código de produto**. Evidência manual integral, com
-comandos crus, PIDs, buses, action ids e teclas: `docs/evidence/p11-shortcut-external-change.md`.
-Não é alvo de CTest (decisão 4 do builder-check); o teste de seam da Task 1 continua no CTest.
+HEAD `3faa3be`, **no product code changes**. Full manual evidence, with
+raw commands, PIDs, buses, action ids e keys: `docs/evidence/p11-shortcut-external-change.md`.
+Not a CTest target (builder-check decision 4); the Task 1 seam test remains in CTest.
 
-- **`virtual`**: `dbus-run-session` isolado com `kwin_wayland --virtual --output-count 2`
+- **`virtual`**: `dbus-run-session` isolated with `kwin_wayland --virtual --output-count 2`
   (KWin PID **8482**, bus `unix:path=/tmp/dbus-NOz3CpTFXT,...`), socket `p11-kwin`, XDG dirs e
-  config próprios. `allComponents` cru registado antes de qualquer acção da app; nenhum atalho
-  real do utilizador foi tocado.
+  own configs. `allComponents` cru recorded before any app action; no shortcut
+  real do user was tocado.
 - **`virtual`**: o `GlobalShortcutManager` de produto (compilado no helper
-  `docs/evidence/p11-shortcut-probe.cpp`, mesmo componente `Linux Context`) registou
-  `Ctrl+Alt+Shift+F33` (`251658320`) para `ws-p11t2-r3`; read-back D-Bus `[251658320]` e
-  `allShortcutInfos` com o action id de 4 campos. `Ctrl+Alt+Shift+F40` não é tecla Qt válida
-  (`Key_unknown`), pelo que F33/F35 foram usadas.
-- **`virtual`**: `org.kde.KGlobalAccel.setForeignShortcut` chamado por ligação D-Bus independente
-  (`gdbus`, unique name `:1.53`) mudou a tecla para F35 (`251658322`); o `dbus-monitor` capturou
+  `docs/evidence/p11-shortcut-probe.cpp`, same componente `Linux Context`) registou
+  `Ctrl+Alt+Shift+F33` (`251658320`) for `ws-p11t2-r3`; read-back D-Bus `[251658320]` e
+  `allShortcutInfos` with o action id de 4 fields. `Ctrl+Alt+Shift+F40` is not a valid Qt key
+  (`Key_unknown`), pelo que F33/F35 were usadas.
+- **`virtual`**: `org.kde.KGlobalAccel.setForeignShortcut` called over an independent D-Bus connection
+  (`gdbus`, unique name `:1.53`) mudou a key for F35 (`251658322`); o `dbus-monitor` capturou
   `yourShortcutsChanged` e o helper emitiu `shortcutChanged(id, 'Ctrl+Alt+Shift+F35')` e
-  `contextsChanged` sem polling e sem escrever no daemon. Repetido com lista de keys vazia:
+  `contextsChanged` without polling e without escrever no daemon. Repetido with lista de keys vazia:
   daemon `(@ai [],)` e `shortcutChanged(id, '')` + `contextsChanged`.
-- **`unverified`**: o mesmo espelho por `org.kde.KGlobalAccel.setShortcut`. Com `flags=0`
-  (`Autoloading`) o daemon devolveu a tecla antiga; com `flags=4` (`NoAutoloading`) o valor no
-  daemon mudou mas nenhum sinal foi emitido e o helper não reagiu. Não se afirma que este método
-  espelha — apenas o valor no daemon foi observado (`virtual`).
-- **`unverified`**: estado interno do processo GUI real (PID **9434**), lançado com os mesmos
-  XDG dirs isolados e sem erros de runtime (`timeout`, exit 124). O canal observável foi o código
-  de produto compilado no helper, não a heap da GUI; sem `gdb`, AT-SPI fiável ou D-Bus de estado
-  da app nesta sessão.
-- Verificação: `cmake --build --preset dev` → `ninja: no work to do.`;
+- **`unverified`**: o same espelho por `org.kde.KGlobalAccel.setShortcut`. Com `flags=0`
+  (`Autoloading`) o daemon returned a key antiga; with `flags=4` (`NoAutoloading`) o valor no
+  daemon changed but no signal was emitted and the helper did not react. It is not claimed that this method
+  espelha — only o valor no daemon was observed (`virtual`).
+- **`unverified`**: internal state of the real GUI process (PID **9434**), launched with the same
+  XDG dirs isolated and with no runtime errors (`timeout`, exit 124). The observable channel was the
+  product code compiled into the helper, not the GUI heap; without `gdb`, reliable AT-SPI, or an app-state D-Bus
+  in this session.
+- Verification: `cmake --build --preset dev` → `ninja: no work to do.`;
   `ctest --preset dev --output-on-failure` → **22/22** em 20,21 s. O helper passou em
-  `clang-format --dry-run --Werror` e recompilou após a formatação.
-- Limite inalterado: `virtual` não é monitor físico nem `actual compositor verification`; dois
-  monitores físicos, escala mista, serial e topologia dinâmica continuam `unverified`.
+  `clang-format --dry-run --Werror` e rebuilt after formatting.
+- Limit unchanged: `virtual` is not a physical monitor nor `actual compositor verification`; two
+  physical monitors, mixed scale, serial, and dynamic topology remain `unverified`.
 
-## Fase 11, Task 4 — árvore AT-SPI com `pyatspi` em KWin isolado (2026-11-30)
+## Phase 11, Task 4 — AT-SPI tree with `pyatspi` in isolated KWin (2026-11-30)
 
-HEAD de entrada `dbf2ad2`, sem alterações de código de produto. Evidência integral:
-`docs/evidence/p11-atspi.md`; saída bruta: `docs/evidence/p11-atspi-tree.log`;
-script versionado: `tests/qml/p11_atspi_probe.py` (manual, não registado no CTest — decisão 5
+HEAD de entrada `dbf2ad2`, no product code changes. Evidence full:
+`docs/evidence/p11-atspi.md`; raw output: `docs/evidence/p11-atspi-tree.log`;
+versioned script: `tests/qml/p11_atspi_probe.py` (manual, not registered in CTest — decision 5
 do builder-check).
 
 - **`virtual`**: `dbus-run-session` + `kwin_wayland --virtual --output-count 2 --socket
-  p11-atspi-kwin`, com `at-spi-bus-launcher --launch-immediately` e `at-spi2-registryd` no mesmo
-  bus e XDG dirs/runtime isolados. `XDG_RUNTIME_DIR=/tmp/opencode/p11-atspi-runtime` produziu
-  `unix:path=/tmp/opencode/p11-atspi-runtime/at-spi/bus_0`, distinto do socket da sessão do
-  utilizador (`/run/user/1000/at-spi/bus_0`). O `org.a11y.Bus` real não foi alterado.
-- **`virtual`**: `timeout 60s python3 tests/qml/p11_atspi_probe.py` → **exit 0** na primeira e
-  única tentativa (sem `-6`, sem bus inacessível; sem repetição). O probe ligou via `pyatspi`
-  1.9.0, encontrou `Linux Context`, imprimiu `# SUMMARY nodes=193 targets=2` — **193 é a soma
-  de dois snapshots** (árvore inicial + árvore após abrir o editor), não nós simultâneos —,
-  com `role`/`name`/`description`/`states`/`actions`, e leu os botões «Remover perfil» e
-  «Remover regra do utilizador» com as descrições acrescentadas na Fase 10 e estados
-  `enabled`,`focusable`,`sensitive`,`showing`,`visible`. O único accionamento foi `Press` em
-  «Editar disposição» da própria app; nenhuma janela alheia foi clicada. **Diálogo de
-  confirmação: não exercitado** (nenhum botão de remoção foi premido); o botão «Remover regra»
-  de regra de janela **não foi alcançado** (perfil semeado com `Regras de janela (0)`,
-  `rules=[]`). Nada nestes dois pontos é afirmado como comportamento da aplicação.
-- **`unverified` (inalterado)**: AT-SPI na sessão live do utilizador, onde o worker falhou com
-  `-6` na Fase 10; o rótulo `virtual` não a revalida. Também permanecem `unverified` leitor de
-  ecrã real, indicador visual de foco e traduções/escala nesta sonda.
+  p11-atspi-kwin`, with `at-spi-bus-launcher --launch-immediately` e `at-spi2-registryd` no same
+  bus e XDG dirs/runtime isolated. `XDG_RUNTIME_DIR=/tmp/opencode/p11-atspi-runtime` produced
+  `unix:path=/tmp/opencode/p11-atspi-runtime/at-spi/bus_0`, distinct from the session socket of the
+  user (`/run/user/1000/at-spi/bus_0`). The real `org.a11y.Bus` was not changed.
+- **`virtual`**: `timeout 60s python3 tests/qml/p11_atspi_probe.py` → **exit 0** na first e
+  single attempt (no `-6`, no inaccessible bus; no retry). The probe connected via `pyatspi`
+  1.9.0, found `Linux Context`, printed `# SUMMARY nodes=193 targets=2` — **193 is the sum
+  of two snapshots** (initial tree + tree after opening the editor), not simultaneous nodes —,
+  with `role`/`name`/`description`/`states`/`actions`, and read the "Remove profile" and
+  "Remove user rule" buttons with the descriptions added in Phase 10 and states
+  `enabled`,`focusable`,`sensitive`,`showing`,`visible`. The only action was `Press` on
+  «Editar disposição» of the app itself; no foreign window was clicked. **Confirmation dialog:
+  not exercised** (no removal button was pressed); the "Remove rule" button
+  for a window rule was **not reached** (seeded profile with `Window rules (0)`,
+  `rules=[]`). Nothing in these two points is claimed as application behavior.
+- **`unverified` (unchanged)**: AT-SPI na session live do user, where the worker failed with
+  `-6` na Fase 10; the `virtual` label does not revalidate it. Also still `unverified`: real
+  screen reader, visible focus indicator, and translations/scaling in this probe.
 
-## Fase 11, Task 3 — QuickTest registado no CTest (2026-11-30)
+## Phase 11, Task 3 — QuickTest registado no CTest (2026-11-30)
 
-HEAD `dbf2ad2`, sem alterações de produto: `tests/qml/tst_layout_editor.cpp` e
-`tests/qml/CMakeLists.txt` registam o alvo `tst_layout_editor` e o teste CTest
+HEAD `dbf2ad2`, no product changes: `tests/qml/tst_layout_editor.cpp` e
+`tests/qml/CMakeLists.txt` registam o alvo `tst_layout_editor` e o test CTest
 **`qml-layout-editor`**. O harness fornece `settingsModel`, `workspaceModel`, `activationService`
-e `i18n` como context properties **antes** de `create()`, usa `WorkspaceListModel` real sobre
-base SQLite temporária e stubs mínimos apenas para o serviço de activação/tradução; nenhuma
-regra de negócio foi duplicada no QML de teste e não há pixel-diff.
+e `i18n` como context properties **before** de `create()`, usa `WorkspaceListModel` real about
+temporary SQLite base and minimal stubs only for the activation/translation service; no
+business rule was duplicated in the test QML and there is no pixel diff.
 
-- **`unit-tested` / `virtual`**: o QML é carregado com `QT_QPA_PLATFORM=offscreen`; não é
-  `actual compositor verification` nem prova de renderização em ecrã físico.
+- **`unit-tested` / `virtual`**: QML is loaded with `QT_QPA_PLATFORM=offscreen`; it is not
+  `actual compositor verification` nor proof of rendering on a physical screen.
 - Casos do alvo (3): `editorLoadsEmptyState`, `removeProfileButtonUsesAccessibleName` e
-  `danglingUserRuleIdShowsError`. A contagem do Qt Test é `Totals: 5 passed` porque inclui
-  `initTestCase`/`cleanupTestCase`. Minor: não há teste dedicado de `removeUserRule`; attached
-  properties são lidos via `QQmlExpression`; `P11_QML_DIR` é valor absoluto gerado em configure.
-- Suíte: **23/23** em `ctest --preset dev` e `ctest --preset release` (alvo 23, antes 22),
-  com 5 repetições estáveis na Task 3.
+  `danglingUserRuleIdShowsError`. The Qt Test count is `Totals: 5 passed` because it includes
+  `initTestCase`/`cleanupTestCase`. Minor: there is no dedicated test for `removeUserRule`; attached
+  properties are read via `QQmlExpression`; `P11_QML_DIR` is an absolute value generated at configure time.
+- Suite: **23/23** in `ctest --preset dev` and `ctest --preset release` (target 23, before 22),
+  with 5 stable repetitions in Task 3.
 
-## Fase 11, Task 5 — hardware real e verificação final (2026-11-30)
+## Phase 11, Task 5 — hardware real e verification final (2026-11-30)
 
-- **`actual compositor verification` (limitado a uma saída)**: `kscreen-doctor -o` e
-  `wayland-info` na sessão do utilizador mostram **uma** saída física `eDP-1`
+- **`actual compositor verification` (limitado a a output)**: `kscreen-doctor -o` e
+  `wayland-info` in the user's session show **one** physical output `eDP-1`
   (`1920x1080@60.05`, ≈60 Hz, `Geometry: 0,0 1920x1080`, `Scale: 1`), descrita por
-  `wayland-info` como `Built-in Screen`. Saída bruta e blocos legíveis em
+  `wayland-info` como `Built-in Screen`. Raw output and readable blocks in
   `docs/evidence/p11-hardware.md`; ficheiros integrais em `docs/evidence/p11-kscreen-doctor-raw.txt`
-  e `docs/evidence/p11-wayland-info-raw.txt`. **Nenhuma saída virtual foi criada nesta task.**
-- **`unverified` / `blocked` (inalterado)**: dois monitores físicos, escala mista, `outputSerial`
-  não vazio e topologia dinâmica. O rótulo `virtual` das Tasks 2 e 4 não é promovido e os quatro
-  graus de ADR-0007 mantêm-se.
-- Verificação final deste branch, com contagens exactas: `git diff --check` limpo;
+  e `docs/evidence/p11-wayland-info-raw.txt`. **No virtual output was created in this task.**
+- **`unverified` / `blocked` (unchanged)**: two physical monitors, scale mista, `outputSerial`
+  non-empty and dynamic topology. The `virtual` label from Tasks 2 and 4 is not promoted and the four
+  grades from ADR-0007 remain.
+- Final verification of this branch, with exact counts: `git diff --check` limpo;
   `cmake --build --preset dev` e `cmake --build --preset release` → `ninja: no work to do.`;
   `ctest --preset dev` → **23/23** em **18,06 s**; `ctest --preset release` → **23/23** em
   **17,55 s**; `/usr/lib/qt6/bin/qmllint src/qml/*.qml` → **0 erros, 786 avisos** (exit 0);
   `git clang-format --diff 7cb38d5 -- src/application/global_shortcut_manager.cpp
   src/application/global_shortcut_manager.h` → `clang-format did not modify any files`.
-  Não houve alteração de C++ nesta task, pelo que `clang-tidy`/`clazy` não foram reexecutados
+  There was no C++ change in this task, so `clang-tidy`/`clazy` were not rerun
   face à Fase 10.
-- CI remoto: `https://github.com/NyaPuma/linux-context/actions/runs/46283717225` (Fase 9,
+- CI remote: `https://github.com/NyaPuma/linux-context/actions/runs/46283717225` (Fase 9,
   `success`, 19/19) e `https://github.com/NyaPuma/linux-context/actions/runs/46306674576`
-  (Fase 10, `success`, 19/19). **Ambas precedem a Fase 11**; o CI do código actual deste branch
-  não correu. Nenhuma tag, assinatura, publicação, identidade/versão nova ou suporte a outro
-  compositor é reivindicado.
+  (Fase 10, `success`, 19/19). **Both precede Phase 11**; CI for the current code on this branch
+  did not run. No tag, signature, publication, new identity/version, or support for another
+  compositor is claimed.
 
-## Fase 12 — redesign da interface e validação (2026-11-30)
+## Phase 12 — redesign da interface e validation (2026-11-30)
 
-- **`unit-tested`**: `qml-navigation` acrescentado ao CTest (NavButton/AppSidebar/EmptyState com
-  fixture de `settingsModel`/`i18n` e módulo QML temporário); `qml-layout-editor` preservado.
+- **`unit-tested`**: `qml-navigation` acrescentado ao CTest (NavButton/AppSidebar/EmptyState with
+  `settingsModel`/`i18n` fixture and temporary QML module); `qml-layout-editor` preserved.
   `ctest --preset dev` e `ctest --preset release` → **24/24**.
 - **`qmllint`**: `find src/qml -name '*.qml' -print0 | xargs -0 /usr/lib/qt6/bin/qmllint` → 0
-  erros (avisos conhecidos de binding não qualificado em `AppTheme`/context properties C++).
-  CI atualizado para lint recursivo.
-- **`actual compositor verification` (limitado)**: app lançado em Plasma Wayland real; após
-  correção de sinais QML conflituosos (`contextId`, `navigateBackRequested`), o processo permaneceu
-  activo até timeout (exit 124). Captura `docs/screenshots/phase12-overview-dark.png` obtida por
+  errors (known unqualified binding warnings in `AppTheme`/C++ context properties).
+  CI atualizado for lint recursivo.
+- **`actual compositor verification` (limitado)**: app launched in real Plasma Wayland; after
+  fixing conflicting QML signals (`contextId`, `navigateBackRequested`), the process remained
+  active until timeout (exit 124). Screenshot `docs/screenshots/phase12-overview-dark.png` obtained by
   `spectacle -f -b -n`.
 - **`unverified`**: matriz visual completa pedida (temas System/Light/Dark, densidades,
-  1600x900 e 600x700, estados vazios/erro, foco/teclado, todas as páginas) não verificada
-  visualmente por este agente (modelo sem entrada de imagem; AT-SPI não expôs árvore).
-  Evidência visual completa deve ser confirmada por um humano na sessão Wayland.
+  1600x900 and 600x700, empty/error states, focus/keyboard, all pages) not verified
+  visually by this agent (model without image input; AT-SPI did not expose a tree).
+  Complete visual evidence must be confirmed by a human in the Wayland session.
 
-## Fase 13 — consolidação da experiência de utilização (validação, 2026-11-30)
+## Phase 13 — usage experience consolidation (validation, 2026-11-30)
 
-Worktree: `phase13-ux-consolidation`, HEAD da validação: `2916068` (Tasks 1-6) + docs/correções desta task.
+Worktree: `phase13-ux-consolidation`, validation HEAD: `2916068` (Tasks 1-6) + docs/fixes from this task.
 Ambiente: CachyOS, Plasma Wayland (`XDG_SESSION_TYPE=wayland`, `WAYLAND_DISPLAY=wayland-1`,
-`XDG_CURRENT_DESKTOP=KDE`), ecrã `eDP-1` 1920x1080 escala 1.
+`XDG_CURRENT_DESKTOP=KDE`), screen `eDP-1` 1920x1080 scale 1.
 
-### Correcção encontrada durante validação
+### Fix found during validation
 
 - `src/qml/pages/ContextOverviewPage.qml`: `EmptyState` usava `icon.name` e `description`,
-  propriedades inexistentes na API do componente (`message` é a propriedade correcta). O erro
-  QML impedia o arranque da aplicação (`QQmlApplicationEngine failed to load component`,
+  non-existent properties in the component API (`message` is the correct property). The QML error
+  QML impedia o startup da application (`QQmlApplicationEngine failed to load component`,
   `Type ContextOverviewPage unavailable`, `Cannot assign to non-existent property "icon"`).
-  Corrigido para `message`; dev/release reconstruídos e ctests verdes.
+  Fixed to `message`; dev/release rebuilt and ctests green.
 
-### Comandos executados
+### Commands executed
 
 ```text
 cmake --preset dev && cmake --build --preset dev -j4 && ctest --preset dev --output-on-failure
@@ -1653,24 +1636,24 @@ git diff --check
   exit 0
 ```
 
-### Evidência visual (Plasma Wayland real)
+### Visual evidence (real Plasma Wayland)
 
-`grim` falha nesta sessão (`compositor doesn't support the screen capture protocol`).
-Capturas com `spectacle -a -b -n -o` (janela activa). Navegação por AT-SPI
-(`gi.repository.Atspi`, `QT_ACCESSIBILITY=1`) para botões/menu; ydotool usado apenas para
-foco da janela. App lançado com `XDG_DATA_HOME`/`XDG_CONFIG_HOME` isolados.
+`grim` failure in this session (`compositor doesn't support the screen capture protocol`).
+Screenshots with `spectacle -a -b -n -o` (window activa). Navigation via AT-SPI
+(`gi.repository.Atspi`, `QT_ACCESSIBILITY=1`) for buttons/menus; ydotool used only for
+window focus. App launched with `XDG_DATA_HOME`/`XDG_CONFIG_HOME` isolated.
 
-| Captura | O que mostra | Grau |
+| Screenshot | What it shows | Grau |
 |---|---|---|
-| `phase13-overview-dark.png` | Visão geral, Dark/Comfortable, vazio | `actual compositor verification` (limitado) |
+| `phase13-overview-dark.png` | Visão geral, Dark/Comfortable, empty | `actual compositor verification` (limitado) |
 | `phase13-overview-light.png` | Visão geral, Light/Comfortable, semeado | `actual compositor verification` (limitado) |
 | `phase13-overview-compact-dark.png` | Visão geral, Dark/Compact, semeado | `actual compositor verification` (limitado) |
 | `phase13-overview-populated-dark.png` | Visão geral, Dark/Comfortable, semeado | `actual compositor verification` (limitado) |
-| `phase13-overview-system.png` | Visão geral, System/Comfortable, vazio | `actual compositor verification` (limitado) |
+| `phase13-overview-system.png` | Visão geral, System/Comfortable, empty | `actual compositor verification` (limitado) |
 | `phase13-overview-150-scale-dark.png` | Visão geral, Dark, `QT_SCALE_FACTOR=1.5` | `actual compositor verification` (limitado) |
 | `phase13-contexts-populated-dark.png` | Contextos, Dark, lista semeada | `actual compositor verification` (limitado) |
-| `phase13-contexts-empty-dark.png` | Contextos, Dark, vazio | `actual compositor verification` (limitado) |
-| `phase13-contexts-filter-empty-dark.png` | Contextos, pesquisa sem resultados | `actual compositor verification` (limitado) |
+| `phase13-contexts-empty-dark.png` | Contextos, Dark, empty | `actual compositor verification` (limitado) |
+| `phase13-contexts-filter-empty-dark.png` | Contextos, pesquisa without resultados | `actual compositor verification` (limitado) |
 | `phase13-contexts-light.png` | Contextos, Light | `actual compositor verification` (limitado) |
 | `phase13-contexts-compact-dark.png` | Contextos, Dark/Compact | `actual compositor verification` (limitado) |
 | `phase13-plugins-dark.png` | Plugins, Dark | `actual compositor verification` (limitado) |
@@ -1682,116 +1665,116 @@ foco da janela. App lançado com `XDG_DATA_HOME`/`XDG_CONFIG_HOME` isolados.
 | `phase13-context-apps-dark.png` | Aplicações do contexto, Dark | `actual compositor verification` (limitado) |
 | `phase13-context-layout-dark.png` | Disposição do contexto, Dark | `actual compositor verification` (limitado) |
 | `phase13-context-automation-dark.png` | Automatizações do contexto, Dark | `actual compositor verification` (limitado) |
-| `phase13-context-quick-actions.png` | Menu acções rápidas do contexto | `actual compositor verification` (limitado) |
+| `phase13-context-quick-actions.png` | Context quick actions menu | `actual compositor verification` (limited) |
 | `phase13-dialog-new-context-dark.png` | Diálogo Novo contexto | `actual compositor verification` (limitado) |
-| `phase13-dialog-remove-dark.png` | Diálogo confirmação remoção | `actual compositor verification` (limitado) |
-| `phase13-dialog-activate-dark.png` | Diálogo confirmação activação | `actual compositor verification` (limitado) |
+| `phase13-dialog-remove-dark.png` | Diálogo confirmation removal | `actual compositor verification` (limitado) |
+| `phase13-dialog-activate-dark.png` | Diálogo confirmation activation | `actual compositor verification` (limitado) |
 
-### Não verificado (`unverified`) — motivos específicos
+### Not verified (`unverified`) — specific reasons
 
-| Item | Motivo específico |
+| Item | Specific reason |
 |---|---|
-| Matriz responsividade 1280x800/900x700/620x600/560x480 | Sem ferramenta determinística de resize Wayland nesta sessão automatizada; KWin scripting `org.kde.kwin.Scripting.loadScript/run` falhou com `UnknownObject /Scripting/Script/...`; arrastar borda por ydotool não fiável. |
-| Runtime theme switching (antes/depois na mesma execução) | ComboBox de tema por AT-SPI não exercitado de forma fiável; evidência obtida por relançamento com `theme=System/Light/Dark`. |
-| Navegação por teclado completa / foco visível / ordem de tabulação | `wtype` indisponível (Compositor does not support the virtual keyboard protocol); ydotoold não validado para traversal visual de foco; AT-SPI confirmou roles/nomes pontuais mas não foco visível. |
-| Inspeção AT-SPI exaustiva (nomes/estados/descrições em todas as páginas) | AT-SPI usado para navegação pontual; sem auditoria exaustiva de todos os nós/estados/descrições. |
-| Erros forçados em editores (layout/automatização/lançamento) | Requerem interacção específica em campos; não automatizados nesta ronda. |
-| Diálogos de import/export e erro de importação | Não exercitados (requerem diálogo de ficheiro e selecção). |
-| Estados vazios/filtros adicionais (favoritos, etiquetas, arquivados em todas as combinações) | Apenas pesquisa sem resultados capturada; outros estados não todos capturados individualmente. |
+| Responsiveness matrix 1280x800/900x700/620x600/560x480 | No deterministic Wayland resize tool in this automated session; KWin scripting `org.kde.kwin.Scripting.loadScript/run` failed with `UnknownObject /Scripting/Script/...`; dragging the border with ydotool was not reliable. |
+| Runtime theme switching (before/after in the same run) | Theme ComboBox via AT-SPI was not exercised reliably; evidence obtained by relaunching with `theme=System/Light/Dark`. |
+| Full keyboard navigation / visible focus / tab order | `wtype` unavailable (Compositor does not support the virtual keyboard protocol); ydotoold not validated for visual focus traversal; AT-SPI confirmed some roles/names but not visible focus. |
+| Exhaustive AT-SPI inspection (names/states/descriptions on all pages) | AT-SPI used for spot navigation; no exhaustive audit of all nodes/states/descriptions. |
+| Forced errors in editors (layout/automation/launch) | Require specific field interaction; not automated in this round. |
+| Import/export dialogs and import error | Not exercised (require file dialog and selection). |
+| Additional empty/filter states (favorites, tags, archived in all combinations) | Only no-results search was captured; other states were not all captured individually. |
 
-## Revisão complementar da Fase 13 (2026-12-01)
+## Phase 13 complementary review (2026-12-01)
 
-Esta revisão acrescenta ao worktree os estados de Contextos/Overview, navegação com páginas
-preservadas, tema herdado pelo shell, controlos de reordenação da sequência e testes. A execução
-abaixo distingue o CI do commit de base da árvore modificada nesta sessão.
+This review adds to the worktree os estados de Contextos/Overview, navigation with pages
+preserved, theme inherited by the shell, sequence reorder controls, and tests. The execution
+below distinguishes the CI of the base commit from the modified tree in this session.
 
-### Verificações locais desta revisão
+### Local checks for this review
 
-- O host é Windows; a validação Linux foi executada num container Docker `archlinux:base`, com
-  Qt 6.12.1 e KDE Frameworks 6.32.0. O container não fornece uma sessão Plasma/KWin.
-- `cmake --preset dev` e `cmake --build --preset dev --parallel 4` passaram. O CTest desta revisão
-  passou **24/24** (`Total Test time = 44.93 sec`), incluindo `qml-navigation` e `qml-contexts-page`.
-- `clang-format --dry-run --Werror` nos ficheiros C++ alterados e `git diff --check` passaram.
-- `clang-tidy` focado nos seis ficheiros C++ alterados terminou com exit 0, 0 erros e 378 ocorrências
-  de avisos; o `compile_commands.json` repete alguns ficheiros para diferentes alvos de teste. A
-  varredura global do CI foi interrompida por lentidão no bind mount Windows. `clazy` não está
-  instalado no container.
-- `qmllint` recursivo terminou com exit 0, 0 erros e 1.069 avisos usando o módulo gerado no caminho
-  de importação (`-I build/dev/bin`). O workflow CI foi actualizado para resolver esse módulo; os
-  avisos restantes incluem acessos não qualificados a context properties injectadas pela aplicação.
-- `linux-context` arrancou durante 10 s com `QT_QPA_PLATFORM=offscreen` e backend software; o timeout
-  foi o esperado e o log não conteve erros de carregamento QML, `TypeError` ou `ReferenceError`.
-  Esta sonda headless não substitui uma sessão gráfica.
-- AppStream, desktop-file (cópia temporária com CRLF normalizado), JSON/YAML, `msgfmt` e manifests
-  de plugins foram validados. `msgfmt` reportou quatro avisos de cabeçalho predefinido do `.pot`.
-- `cmake --preset release` e `cmake --build --preset release --parallel 4` passaram; CTest passou
+- The host is Windows; Linux validation was run in a Docker `archlinux:base` container, with
+  Qt 6.12.1 e KDE Frameworks 6.32.0. The container does not provide a Plasma/KWin session.
+- `cmake --preset dev` and `cmake --build --preset dev --parallel 4` passed. The CTest for this review
+  passou **24/24** (`Total Test time = 44.93 sec`), including `qml-navigation` e `qml-contexts-page`.
+- `clang-format --dry-run --Werror` on the changed C++ files and `git diff --check` passed.
+- `clang-tidy` focused on the six changed C++ files finished with exit 0, 0 errors, and 378 warning
+  de avisos; o `compile_commands.json` repete alguns ficheiros for diferentes alvos de test. A
+  occurrences; the full CI scan was interrupted by slowness on the Windows bind mount. `clazy` is not
+  installed no container.
+- Recursive `qmllint` finished with exit 0, 0 errors, and 1,069 warnings using the generated module on the import path
+  (`-I build/dev/bin`). The CI workflow was updated to resolve that module; the remaining
+  avisos restantes incluem acessos not qualificados a context properties injectadas pela application.
+- `linux-context` arrancou durante 10 s with `QT_QPA_PLATFORM=offscreen` e backend software; o timeout
+  was o expected e o log not conteve erros de carregamento QML, `TypeError` ou `ReferenceError`.
+  This headless probe does not replace a graphical session.
+- AppStream, desktop-file (temporary copy with normalized CRLF), JSON/YAML, `msgfmt`, and manifests
+  of plugins were validated. `msgfmt` reported four predefined header warnings for the `.pot`.
+- `cmake --preset release` and `cmake --build --preset release --parallel 4` passed; CTest passed
   **24/24** (`Total Test time = 43.67 sec`).
-- Plasma Wayland/KWin real, matriz visual completa, foco/teclado em runtime e capturas pós-correcção
-  continuam **`unverified`**: o container de build não tem compositor nem display KDE. As capturas
-  existentes são históricas e não demonstram o tema pós-correcção.
+- Real Plasma Wayland/KWin, full visual matrix, runtime focus/keyboard, and post-fix screenshots
+  continuam **`unverified`**: o container de build not tem compositor nem display KDE. As screenshots
+  existing screenshots are historical and do not show the post-fix theme.
 
-### CI do commit de base
+### CI of the base commit
 
-Run [46533599275](https://github.com/NyaPuma/linux-context/actions/runs/46533599275), no HEAD antes
-das alterações desta revisão: configuração e build `dev` passaram; CTest teve **22/23** casos
+Run [46533599275](https://github.with/NyaPuma/linux-context/actions/runs/46533599275), no HEAD before
+of the changes in this review: `dev` configure and build passed; CTest had **22/23** cases
 aprovados. Falhou `automation-triggers`, caso `timerRebuildReplacesOldTimers`, em
-`tests/tst_automation_triggers.cpp:561`: o limite de eventos esperava no máximo 2 e observou 3 sob
-carga. O resto da matriz (incluindo Release) foi ignorado pelo workflow após a falha. O teste foi
-alterado nesta revisão para verificar a destruição do timer substituído e um único timer activo,
-sem depender da janela temporal de emissão.
+`tests/tst_automation_triggers.cpp:561`: the event limit expected at most 2 and observed 3 under
+carga. O resto da matriz (including Release) was ignorado pelo workflow after a failure. O test was
+changed in this review to verify destruction of the replaced timer and a single active timer,
+without depending on the event timing window.
 
-### CI da árvore final (2026-12-01)
+### Final tree CI (2026-12-01)
 
-A revisão foi integrada em `a323c46` («feat: consolidate phase 13 UX»). A run
-[46671772337](https://github.com/NyaPuma/linux-context/actions/runs/46671772337) nesse commit
-terminou `success` com **19/19** passos: configure/build/test `dev` (**100% tests passed out of 24**,
+The review was merged in `a323c46` («feat: consolidate phase 13 UX»). A run
+[46671772337](https://github.with/NyaPuma/linux-context/actions/runs/46671772337) nesse commit
+terminou `success` with **19/19** passos: configure/build/test `dev` (**100% tests passed out of 24**,
 `Total Test time (real) = 23.47 sec`), configure/build/test `release` (**24/24**, `23.18 sec`),
 format check, clang-tidy, metadados de empacotamento, QML lint e manifests de plugins
-(2026-12-01T14:49Z → 15:19Z). A run `46533599275` descrita acima é a do merge `0badec1`, anterior
-às alterações desta revisão.
+(2026-12-01T14:49Z → 15:19Z). Run `46533599275` described above is the one for merge `0badec1`, before
+the changes in this review.
 
-### Testes acrescentados nesta revisão
+### Tests added in this review
 
-- `tst_workspace_list_model`: contagem que inclui arquivados/ignora filtros e favoritos
+- `tst_workspace_list_model`: contagem que includes arquivados/ignora filtros e favoritos
   independentes da pesquisa, respeitando a visibilidade de arquivados; identidade/metadados continuam
-  disponíveis mesmo quando pesquisa e arquivo removem uma linha da lista filtrada.
-- `qml-contexts-page`: contexto só arquivado, limpar filtros, favoritos no Overview sob pesquisa
-  sem resultados, estados vazios exclusivos, largura estreita e erro real do modelo.
-- `qml-navigation`: `NavigationStackController` partilhado com a aplicação; testa voltar ao mesmo
-  editor com rascunho não guardado, saltar rota de contexto removida, preservar a selecção durante
-  pesquisa/arquivo e reiniciar a pilha quando o contexto é removido; verifica os tokens de tema em
-  `System`, `Light` e `Dark` e a sincronização em runtime do controlo de tema das Preferências.
-  Estes casos QuickTest validam o modelo e as ligações QML em modo offscreen; não substituem a
-  inspecção visual em Plasma Wayland.
-- `qml-layout-editor`: caso novo para instanciar o cartão extraído de regra do utilizador, verificar
-  o nome acessível do controlo e remover a regra pela acção do componente.
-- `timerRebuildReplacesOldTimers`: troca a asserção de contagem temporizada por verificações
-  determinísticas de ciclo de vida do `QTimer`.
+  available same when pesquisa e arquivo removem a linha da lista filtrada.
+- `qml-contexts-page`: contexto only arquivado, limpar filtros, favoritos no Overview sob pesquisa
+  without resultados, estados vazios exclusivos, largura estreita e erro real do modelo.
+- `qml-navigation`: `NavigationStackController` partilhado with an application; testa voltar ao same
+  editor with an unsaved draft, skipping a removed context route, preserving selection during
+  search/archive, and resetting the stack when the context is removed; verifies theme tokens in
+  `System`, `Light`, and `Dark` and runtime sync of the Preferences theme control.
+  These QuickTest cases validate the model and QML bindings in offscreen mode; they do not replace
+  visual inspection in Plasma Wayland.
+- `qml-layout-editor`: new case to instantiate the extracted user-rule card, verify
+  the control accessible name, and remove the rule through the component action.
+- `timerRebuildReplacesOldTimers`: replaces the timed count assertion with deterministic
+  `QTimer` lifecycle checks.
 
-Os resultados acima foram recolhidos depois de compilar e executar esta árvore modificada no container.
-Continuam sem evidência de sessão Plasma Wayland real, conforme a classificação `unverified` acima.
+The results above were collected after building and running this modified tree in the container.
+Real Plasma Wayland session evidence is still missing, as classified `unverified` above.
 
 ### Ajuste final de responsividade e diálogo (2026-12-01)
 
-A barra de pesquisa e o filtro de etiquetas da página **Contextos** passaram a usar larguras
-proporcionais ao conteúdo disponível quando há espaço suficiente e larguras integrais em janelas
-estreitas. O teste QuickTest `qml-navigation` passou após validar os itens injectados no menu de
-acções rápidas e abrir/remover o contexto por invocações reais do diálogo. O teste foi executado
-no container Arch com Qt 6.12.1: **1/1**, `100% tests passed`.
+A barra de pesquisa e o filtro de etiquetas da page **Contextos** passaram a usar larguras
+proportional to the available content when there is enough space and integer widths in windows
+estreitas. O test QuickTest `qml-navigation` passou after validar os itens injectados no menu de
+quick actions and opening/removing the context through real dialog invocations. The test was executed
+no container Arch with Qt 6.12.1: **1/1**, `100% tests passed`.
 
 ## Phase 14 — Sway backend (POC-gated, A1/B1/C1, 2026-12-02)
 
-Alterações de código C++/testes nas Tasks 1-6; Task 7 é documentação/evidência. Graus de evidência
-ADR-0007 mantidos: servidor IPC falso é `unit-tested`, **não** prova de compositor real.
+C++/test code changes in Tasks 1-6; Task 7 is documentation/evidence. Evidence grades
+ADR-0007 mantidos: servidor Fake IPC is `unit-tested`, **not** proof of a real compositor.
 
-### Comandos executados (Task 7, docs-only)
+### Commands executed (Task 7, docs-only)
 
 ```bash
 git diff --check
 ctest --preset dev -R "sway-backend|compositor-backends|activation-service|window-protocol" --output-on-failure
 ```
 
-Resultados reais nesta árvore:
+Real results in this tree:
 
 ```text
 ctest --preset dev -R "sway-backend|compositor-backends|activation-service|window-protocol" --output-on-failure
@@ -1809,38 +1792,38 @@ Test project /home/puma/.local/share/opencode/worktree/c6eb2c/phase14-sway-backe
 Total Test time (real) =  10.87 sec
 ```
 
-`git diff --check`: limpo após as edições de documentação (verificado antes do commit desta task).
+`git diff --check`: clean after the documentation edits (verified before the commit for this task).
 
 ### Cobertura Phase 14 (unit-tested, IPC falso)
 
-- Parsing Sway fail-closed: geometria/numéricos finitos, `qRound`, limites, sem truncamento
+- Fail-closed Sway parsing: finite geometry/numeric values, `qRound`, limits, no truncation
   silencioso; outputs/workspaces/workspace num validados.
-- Identidade B1: `app_id` primário; XWayland via `window_properties.class/instance`; transientes/
-  sinais insuficientes excluídos; `con_id`/PID apenas sessão.
-- `SwayCommandBuilder`: `RUN_COMMAND` tipado, allowlist de nomes, limites de geometria, sem shell/
-  payload arbitrário; overloads com inventário pré-validado.
-- C1 POC-gated: captura/restauro `Unsupported` sem POC; com seam de teste, preflight tudo-ou-nada
-  antes do primeiro `RUN_COMMAND`; falha após envio reportada como parcial, sem rollback.
-- A1 policy: `CompositorBackends` mantém Sway sem capacidades anunciadas; `ActivationService`
-  intersecciona com policy; `main.cpp` selecciona `SwayBackend` para `Compositor::Sway`.
+- B1 identity: primary `app_id`; XWayland via `window_properties.class/instance`; transient/
+  insufficient signals excluded; `con_id`/PID session-only.
+- `SwayCommandBuilder`: `RUN_COMMAND` tipado, allowlist de nomes, limites de geometry, without shell/
+  arbitrary payload; overloads with pre-validated inventory.
+- C1 POC-gated: captura/restauro `Unsupported` without POC; with seam de test, preflight tudo-ou-nada
+  before do first `RUN_COMMAND`; failure after envio reportada como parcial, without rollback.
+- A1 policy: `CompositorBackends` keeps Sway without capabilities anunciadas; `ActivationService`
+  intersecciona with policy; `main.cpp` selecciona `SwayBackend` for `Compositor::Sway`.
 
-### Limitações / não verificado
+### Limitations / not verified
 
-- **Sem sessão Sway real nesta máquina**: `SWAYSOCK` ausente, `sway`/`swaymsg` não instalados
-  (`docs/evidence/phase14-sway-environment.md`). Comportamento de compositor Sway real, versão
-  Sway, semântica real de `RUN_COMMAND`, XWayland/Wayland real, topologia dinâmica e escala mista
-  permanecem `unverified`.
-- **Produção não anunciada**: A1 mantém capacidades Sway vazias; nenhum suporte Sway completo é
-  reivindicado.
-- Fake IPC valida protocolo/contratos implementados; não substitui POC em sessão real.
+- **Sem session Sway real in this machine**: `SWAYSOCK` absent, `sway`/`swaymsg` not instalados
+  (`docs/evidence/phase14-sway-environment.md`). Comportamento de compositor Sway real, version
+  Sway, real `RUN_COMMAND` semantics, real XWayland/Wayland, dynamic topology, and mixed scale
+  remain `unverified`.
+- **Not advertised for production**: A1 keeps Sway capabilities empty; no full Sway support is
+  claimed.
+- Fake IPC valida protocolo/contratos implementados; does not replace POC em real session.
 
 ## Phase 15 — Hyprland backend (POC-gated, A1/B1/C1, 2026-12-03)
 
-Alterações de código C++/testes nas Tasks 1-7; Task 8 é documentação/evidência e follow-up
-explícito da persistência de identidade de sessão. Graus de evidência ADR-0007 mantidos: servidor
-IPC falso é `unit-tested`, **não** prova de compositor real.
+C++/test code changes in Tasks 1-7; Task 8 is documentation/evidence and follow-up
+explicit da persistence de identidade de session. Graus de evidence ADR-0007 mantidos: servidor
+Fake IPC is `unit-tested`, **not** proof of a real compositor.
 
-### Comandos executados (Task 8)
+### Commands executed (Task 8)
 
 ```bash
 ctest --preset dev -R "activation-service|hyprland-backend|compositor-backends" --output-on-failure
@@ -1848,7 +1831,7 @@ ctest --preset dev --output-on-failure
 git diff --check
 ```
 
-Resultados reais nesta árvore:
+Real results in this tree:
 
 ```text
 ctest --preset dev -R "activation-service|hyprland-backend|compositor-backends" --output-on-failure
@@ -1875,59 +1858,59 @@ Total Test time (real) =  48.90 sec
 
 ### Cobertura Phase 15 (unit-tested, IPC falso)
 
-- Transporte seguro: `.socket.sock` apenas (nunca `.socket2.sock`), um comando por ligação, timeout 1500 ms, payload 4 MiB, 2000 itens, texto 4096, path 4096, assinatura 1..128 `[A-Za-z0-9_.-]`.
-- Parsing fail-closed e identidade B1: validação de campos/numéricos/geométricos; `address`, PID, índice de monitor e outros ids temporários nunca persistidos como identidade estável.
-- `HyprlandCommandBuilder` tipado: apenas `dispatch hl.dsp.window.move/resize` com `address:0x...`, `relative=false`, e movimentos para monitor/workspace nomeado; allowlist de nomes `[A-Za-z0-9_.:-]`; sem shell/`exec_cmd`/`exec_raw`/`keyword`/Lua arbitrário.
-- Dispatch com resposta `ok`/erro validada; versão mínima documentada >= 0.57.0 para escrita, abaixo disso `Unsupported`.
-- Captura POC-gated com `setWritePocEnabledForTests(bool)`; produção `Unsupported`.
-- Restauro C1: preflight completo, zero comandos na falha, falha parcial honesta sem rollback.
-- A1 policy: `CompositorBackends::capabilities(Hyprland)` vazio; `main.cpp` selecciona `HyprlandBackend` sem promover capacidades; KWin/Sway intactos.
+- Safe transport: `.socket.sock` only (never `.socket2.sock`), one command per connection, 1500 ms timeout, 4 MiB payload, 2000 items, 4096 text, 4096 path, signature 1..128 `[A-Za-z0-9_.-]`.
+- Fail-closed parsing and B1 identity: validation of fields/numeric/geometry values; `address`, PID, monitor index, and other temporary IDs are never persisted as stable identity.
+- Typed `HyprlandCommandBuilder`: only `dispatch hl.dsp.window.move/resize` with `address:0x...`, `relative=false`, and moves for named monitor/workspace; name allowlist `[A-Za-z0-9_.:-]`; no shell parsing; `QProcess` with argv; no shell/`exec_cmd`/`exec_raw`/`keyword`/arbitrary Lua.
+- Dispatch with validated `ok`/error response; minimum documented version >= 0.57.0 for writes, below that `Unsupported`.
+- Capture POC-gated with `setWritePocEnabledForTests(bool)`; production `Unsupported`.
+- Restauro C1: preflight complete, zero commands na failure, failure parcial honesta without rollback.
+- A1 policy: `CompositorBackends::capabilities(Hyprland)` empty; `main.cpp` selecciona `HyprlandBackend` without promover capabilities; KWin/Sway intactos.
 
-### Follow-up Task 5 (persistência de identidade de sessão)
+### Follow-up Task 5 (persistence de identidade de session)
 
-- `ActivationService::captureWorkspaceLayout()` deixou de persistir `windowId`/`legacyWindowId` de sessão quando existem sinais estáveis, ou quando o id é volátil (`0x...`).
-- Regras legacy-only sem sinais estáveis e com id de sessão não volátil mantêm o comportamento anterior.
-- Dados legados já persistidos podem ainda conter ids de sessão; são tratados como pistas de sessão, não identidade estável. O backfill de leitura (`legacyWindowId` a partir de `windowId`) mantém-se por compatibilidade.
-- Teste ajustado: `tst_activation_service` (`restoreAfterOriginalWindowClosed`) verifica que ids de sessão não são persistidos quando há sinais estáveis.
+- `ActivationService::captureWorkspaceLayout()` stopped persisting session `windowId`/`legacyWindowId` when stable signals exist, or when the ID is volatile (`0x...`).
+- Legacy-only rules without stable signals and with a non-volatile session ID keep the previous behavior.
+- Already-persisted legacy data may still contain session IDs; they are treated as session hints, not stable identity. The read backfill (`legacyWindowId` from `windowId`) keepss-se por compatibilidade.
+- Adjusted test: `tst_activation_service` (`restoreAfterOriginalWindowClosed`) verifies that session IDs are not persisted when stable signals exist.
 
-### Limitações / não verificado
+### Limitations / not verified
 
-- **Sem sessão Hyprland real nesta máquina**: `HYPRLAND_INSTANCE_SIGNATURE` ausente, `hyprland`/`hyprctl` não instalados (`docs/evidence/phase15-hyprland-backend.md`). Comportamento de compositor Hyprland real, versão/protocolo real, `hl.dsp.*` real, outputs/workspaces reais, XWayland/Wayland real, topologia dinâmica e escala mista permanecem `unverified`.
-- **Produção não anunciada**: A1 mantém capacidades Hyprland vazias; nenhum suporte Hyprland completo é reivindicado.
-- Sem serial de monitor fiável; `serialNumber` vazio. Nomes de monitor/workspace com espaços rejeitados pela allowlist.
-- Fake IPC valida protocolo/contratos implementados; não substitui POC em sessão real.
+- **No real Hyprland session on this machine**: `HYPRLAND_INSTANCE_SIGNATURE` absent, `hyprland`/`hyprctl` not installed (`docs/evidence/phase15-hyprland-backend.md`). Real Hyprland compositor behavior, real version/protocol, real `hl.dsp.*`, real outputs/workspaces, real XWayland/Wayland, dynamic topology, and mixed scale remain `unverified`.
+- **Not advertised for production**: A1 keeps Hyprland capabilities empty; no full Hyprland support is claimed.
+- No reliable monitor serial; `serialNumber` is empty. Monitor/workspace names with spaces are rejected by the allowlist.
+- Fake IPC validates the implemented protocol/contracts; it does not replace a POC in a real session.
 
-Backend Hyprland implementado e unit-tested; capacidades de produção desactivadas; validação em compositor real `unverified`.
+Hyprland backend implemented and unit-tested; production capabilities disabled; real-compositor validation `unverified`.
 
-## Fase 16 — Topologia multi-monitor completa (2026-12-03)
+## Phase 16 — complete multi-monitor topology (2026-12-03)
 
-### Ambiente observado
+### Observed environment
 
 - Host: CachyOS, KDE Plasma Wayland, `XDG_SESSION_TYPE=wayland`.
-- Inventário de ecrãs observado por `kscreen-doctor -o`: 1 saída física `eDP-1` (f48497ae-eb34-487f-90cf-8dfc89b38f43), `1920x1080@60.05`, escala 1, prioridade 1. **Sem segundo monitor físico** neste host.
+- Screen inventory observed via `kscreen-doctor -o`: 1 physical output `eDP-1` (f48497ae-eb34-487f-90cf-8dfc89b38f43), `1920x1080@60.05`, scale 1, priority 1. **No second physical monitor** on this host.
 
-### Verificação automatizada (unit-tested)
+### Automated verification (unit-tested)
 
 - `cmake --build --preset dev && ctest --preset dev --output-on-failure` → **26/26 PASS**.
 - `cmake --preset release && cmake --build --preset release && ctest --preset release --output-on-failure` → **26/26 PASS**.
-- `clang-format --dry-run --Werror` nos C++ alterados na branch → limpo.
-- `git diff --check` → limpo.
+- `clang-format --dry-run --Werror` on the C++ files changed on the branch → clean.
+- `git diff --check` → clean.
 - `node --check src/infrastructure/kwin/script/contents/code/main.js` → OK.
-- `qmllint` (`/usr/lib/qt6/bin/qmllint -I build/dev/bin src/qml/components/LayoutProfileCard.qml src/qml/pages/LayoutEditor.qml`) → sem erros; avisos pré-existentes de acesso não qualificado/sugestão `i18n`.
+- `qmllint` (`/usr/lib/qt6/bin/qmllint -I build/dev/bin src/qml/components/LayoutProfileCard.qml src/qml/pages/LayoutEditor.qml`) → no errors; pre-existing warnings for unqualified access / `i18n` suggestion.
 
-### Cobertura Phase 16 (unit-tested)
+### Phase 16 coverage (unit-tested)
 
-- Protocolo KWin v3 atómico (`org.linuxcontext.kwin.v3`), `DisplayInfo` com origem lógica, rejeição de versões anteriores.
-- `DisplaySnapshot`/`LayoutProfile.displays`, normalização legada sem origem inventada.
-- Migração SQLite 8 (`layout_profiles.displays`), conversão transaccional de linhas legadas, round-trip repo, persistência transaccional de captura.
-- Schema JSON 5 (import 1–5, rejeita 6+), exact keys, fail-closed, normalização legado sem `displays`.
-- `LayoutCompatibility`: topologia exacta, serial autoritário sem fallback por nome quando há serial, 1-para-1, ambiguidade/duplicados, resolução/escala por monitor, razões accionáveis, zero-movimentos por contrato dos chamadores.
-- Captura: inventário A/B consistente, todos os monitores activos, monitor sem janelas incluído, falha sem persistência parcial, recaptura por chave de topologia determinística.
-- Restauro: delta de origem lógica só com origem conhecida em ambos os lados; legado sem delta; extra/missing/resolução/escala/ambíguo => zero movimentos; selecção automática segura; revalidação manual; fallback legado `window_layouts`.
-- UI: todos os monitores, legado, identity-by-name-only, compatibilidade com razões, restauro desactivado quando incompatível/desconhecido, refresh assíncrono com guarda de stale request.
+- Atomic KWin v3 protocol (`org.linuxcontext.kwin.v3`), `DisplayInfo` with logical origin, rejection of older versions.
+- `DisplaySnapshot`/`LayoutProfile.displays`, legacy normalization without invented origin.
+- SQLite migration 8 (`layout_profiles.displays`), transactional conversion of legacy rows, repo round-trip, transactional capture persistence.
+- JSON schema 5 (import 1–5, rejects 6+), exact keys, fail-closed, legacy normalization without `displays`.
+- `LayoutCompatibility`: exact topology, authoritative serial with no name fallback when a serial exists, 1-to-1, ambiguity/duplicates, per-monitor resolution/scale, actionable reasons, zero-moves by caller contract.
+- Capture: consistent A/B inventory, all active monitors, monitor with no windows included, failure with no partial persistence, re-capture by deterministic topology key.
+- Restore: logical-origin delta only when origin is known on both sides; legacy with no delta; extra/missing/resolution/scale/ambiguous => zero moves; safe automatic selection; manual revalidation; legacy `window_layouts` fallback.
+- UI: all monitors, legacy, identity-by-name-only, compatibility with reasons, restore disabled when incompatible/unknown, async refresh with stale-request guard.
 
-### Limitações / não verificado
+### Limitations / not verified
 
-- **Multi-monitor físico `unverified`**: só 1 saída física (`eDP-1`) neste host. Cenários de 2+ monitores físicos, escala mista, `outputSerial` não vazio em hardware real e topologia dinâmica/desconexão real não foram exercitados.
-- **KWin virtual** não usado como prova de hardware físico.
-- Sway/Hyprland permanecem POC-gated sem capacidades anunciadas (A1) — nenhuma promoção.
+- **Multi-physical monitor `unverified`**: only 1 physical output (`eDP-1`) on this host. Scenarios with 2+ physical monitors, mixed scale, non-empty `outputSerial` on real hardware, and real dynamic topology/disconnect were not exercised.
+- **Virtual KWin** not used as proof of physical hardware.
+- Sway/Hyprland remain POC-gated with no advertised capabilities (A1) — no promotion.

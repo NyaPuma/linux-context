@@ -1,70 +1,70 @@
-# Especificação do produto
+# Product specification
 
-## 1. Visão
+## 1. Vision
 
-Linux Context é um gestor de contextos de trabalho para Linux. Um contexto descreve como o utilizador pretende organizar o computador para uma actividade: aplicações, projectos, ficheiros, URLs, terminais, disposição de janelas, monitores, áreas de trabalho virtuais e automatizações.
+Linux Context is a work-context manager for Linux. A context describes how you want your computer set up for an activity: apps, projects, files, URLs, terminals, window layout, monitors, virtual desktops, and automations.
 
-A aplicação não deve substituir o gestor de janelas nem o ambiente de trabalho. Deve coordenar capacidades que já existem e acrescentar uma camada coerente de perfis reutilizáveis.
+The app should not replace the window manager or the desktop environment. It should coordinate the features that already exist and add a clear layer of reusable profiles.
 
-## 2. Problema
+## 2. Problem
 
-Os utilizadores podem ter de reconstruir manualmente o mesmo ambiente de trabalho sempre que mudam de tarefa. As soluções existentes tendem a resolver apenas uma parte: lançar aplicações, guardar disposições de janelas ou gerir áreas de trabalho. O produto deve juntar estes elementos sem prometer capacidades que o compositor não oferece.
+People often have to rebuild the same work setup by hand every time they switch tasks. Existing tools usually solve only one piece of that: launching apps, saving window layouts, or managing virtual desktops. This product should bring those pieces together without promising things the compositor cannot do.
 
-## 3. Utilizadores prioritários
+## 3. Priority users
 
-- Programadores com vários projectos activos.
-- Pessoas que alternam entre trabalho, estudo, comunicação e tarefas pessoais.
-- Utilizadores com vários monitores.
-- Utilizadores avançados que pretendem automatizar rotinas sem escrever scripts.
+- Developers working across several active projects.
+- People who switch between work, study, communication, and personal tasks.
+- Users with multiple monitors.
+- Power users who want to automate routines without writing scripts.
 
-## 4. Casos de utilização principais
+## 4. Main use cases
 
-1. Criar um contexto chamado «Desenvolvimento».
-2. Associar-lhe aplicações, projectos, pastas e URLs.
-3. Guardar um layout de janelas e monitores.
-4. Activar o contexto e executar o conjunto de acções configuradas.
-5. Reabrir o contexto mais tarde e recuperar tanto quanto o ambiente gráfico permitir.
-6. Exportar o contexto para partilhar ou usar noutra máquina Linux.
-7. Automatizar uma rotina através de um trigger e de uma sequência de acções.
+1. Create a context called "Development".
+2. Attach apps, projects, folders, and URLs to it.
+3. Save a window and monitor layout.
+4. Activate the context and run the set of actions you configured.
+5. Open the context later and recover as much as the desktop environment allows.
+6. Export the context to share it or use it on another Linux machine.
+7. Automate a routine with a trigger and a sequence of actions.
 
-## 5. Âmbito do MVP
+## 5. MVP scope
 
-O MVP só deve ser considerado concluído quando:
+The MVP is only done when:
 
-- O utilizador consegue criar, editar, duplicar, arquivar e remover contextos.
-- Os dados persistem localmente e sobrevivem a reinícios.
-- É possível associar aplicações através de identificadores `.desktop`, caminhos e argumentos estruturados.
-- É possível associar pastas, ficheiros e URLs.
-- A aplicação apresenta claramente quais as capacidades de janela suportadas no compositor actual.
-- É possível guardar e repor um layout de janelas no KDE Plasma Wayland, com limites e resultados comunicados ao utilizador.
-- O utilizador pode exportar/importar contextos com validação e versão de esquema.
-- Há testes automatizados para persistência, validação, importação/exportação e serviços centrais.
+- The user can create, edit, duplicate, archive, and remove contexts.
+- Data is stored locally and survives restarts.
+- It is possible to attach apps through `.desktop` identifiers, paths, and structured arguments.
+- It is possible to attach folders, files, and URLs.
+- The app clearly shows which window capabilities are supported on the current compositor.
+- It is possible to save and restore a window layout on KDE Plasma Wayland, with limits and results reported to the user.
+- The user can export/import contexts with validation and a schema version.
+- There are automated tests for persistence, validation, import/export, and core services.
 
-## 6. Não objectivos iniciais
+## 6. Not goals for the first version
 
-- Substituir KWin, GNOME Shell ou outro compositor.
-- Ser um gestor de janelas completo.
-- Controlar aplicações de terceiros através de injecção de código.
-- Automatizar indiscriminadamente qualquer interface gráfica.
-- Sincronizar dados com uma cloud.
-- Exigir serviços privilegiados ou daemon root.
-- Suportar todos os compositores na primeira versão.
+- Replacing KWin, GNOME Shell, or another compositor.
+- Being a full window manager.
+- Controlling third-party apps through code injection.
+- Blindly automating any graphical interface.
+- Syncing data to a cloud service.
+- Requiring privileged services or a root daemon.
+- Supporting every compositor in the first release.
 
-## 7. Princípios de UX
+## 7. UX principles
 
-- Uma acção principal clara: activar um contexto.
-- Mostrar antecipadamente o que vai ser iniciado, fechado ou alterado.
-- Distinguir acções concluídas, ignoradas e falhadas.
-- Explicar limitações do compositor sem mensagens técnicas indecifráveis.
-- Suportar teclado, leitores de ecrã, escalonamento e temas claro/escuro.
-- Permitir personalizar atalhos, cores, ícones, etiquetas, disposição e comportamento.
-- Não esconder funcionalidades essenciais atrás de subscrições ou contas.
+- One clear main action: activate a context.
+- Show what will be started, closed, or changed before it happens.
+- Make it clear which actions finished, were skipped, or failed.
+- Explain compositor limits in plain language, not cryptic technical messages.
+- Support keyboard use, screen readers, scaling, and light/dark themes.
+- Let people customize shortcuts, colors, icons, tags, layout, and behavior.
+- Do not hide core features behind subscriptions or accounts.
 
-## 8. Métricas de qualidade
+## 8. Quality measures
 
-- Tempo de arranque e consumo de memória medidos em hardware real.
-- Percentagem de acções de activação bem-sucedidas por backend.
-- Nenhuma perda de dados em falhas normais ou encerramentos inesperados.
-- Importações inválidas rejeitadas sem modificar os dados existentes.
-- Zero comandos shell construídos a partir de texto não validado.
-- Interface sem bloqueios durante operações demoradas.
+- Startup time and memory use measured on real hardware.
+- Activation success rate per backend.
+- No data loss during normal failures or unexpected shutdowns.
+- Invalid imports rejected without changing existing data.
+- Zero shell commands built from unvalidated text.
+- No UI freezes during slow operations.

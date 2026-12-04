@@ -1,136 +1,136 @@
-# Ferramentas de desenvolvimento e MCP
+# Development tools and MCP
 
-A selecção é orientada pela maturidade do ecossistema Qt/KDE e pela qualidade das ferramentas de C++/QML, não pela experiência prévia do programador.
+The selection is based on the maturity of the Qt/KDE ecosystem and the quality of C++/QML tools, not on the programmer's previous experience.
 
-## 1. Stack principal
+## 1. Main stack
 
 ### Qt 6 + QML + Kirigami
 
-- Qt Quick/QML para interface declarativa e personalização visual.
-- Qt Quick Controls para controlos, diálogos e acessibilidade.
-- Kirigami para navegação, páginas, padrões adaptáveis e integração KDE.
-- Qt SQL/SQLite para armazenamento local.
-- Qt D-Bus para comunicação com serviços do desktop.
+- Qt Quick/QML for a declarative, customizable UI.
+- Qt Quick Controls for controls, dialogs, and accessibility.
+- Kirigami for navigation, pages, adaptive patterns, and KDE integration.
+- Qt SQL/SQLite for local storage.
+- Qt D-Bus for communication with desktop services.
 
-Não usar Qt Widgets como tecnologia principal da interface. É excelente para aplicações desktop clássicas, mas Qt Quick/QML oferece uma base mais adequada a uma interface moderna, dinâmica e configurável. Widgets continuam disponíveis se um componente clássico justificar a utilização.
+Do not use Qt Widgets as the main UI technology. It is great for classic desktop apps, but Qt Quick/QML is a better fit for a modern, dynamic, configurable interface. Widgets are still available if a classic component truly justifies it.
 
 ### C++20
 
-Escolha inicial para o core. A integração Qt/KDE é directa, sem camada de binding. Rust pode ser reavaliado para componentes isolados no futuro, caso exista uma necessidade concreta.
+Initial choice for the core. Qt/KDE integration is direct, with no binding layer. Rust can be reconsidered for isolated components in the future if there is a concrete need.
 
-A 26-11-2026, o Qt Bridge for Rust estava em Technology Preview. O CXX-Qt é uma opção mantida para interoperabilidade C++/Rust, mas introduz uma camada adicional. Para esta aplicação KDE-first, o caminho mais previsível é C++/Qt nativo.
+As of 2026-11-26, Qt Bridge for Rust was in Technology Preview. CXX-Qt is an option maintained for C++/Rust interop, but it adds an extra layer. For this KDE-first app, the most predictable path is native C++/Qt.
 
-### Build e dependências
+### Build and dependencies
 
-- CMake 3.25 ou superior: sistema de build e integração Qt/KDE.
-- Ninja: execução rápida do build.
-- ECM (Extra CMake Modules): macros e convenções de construção KDE.
-- CMake Presets: configurações reproduzíveis de Debug e Release.
+- CMake 3.25 or newer: build system and Qt/KDE integration.
+- Ninja: fast build execution.
+- ECM (Extra CMake Modules): KDE build macros and conventions.
+- CMake Presets: reproducible Debug and Release configurations.
 
-## 2. IDE recomendada: Qt Creator
+## 2. Recommended IDE: Qt Creator
 
-É a primeira escolha para este projecto porque entende projectos CMake, C++, Qt e QML e disponibiliza depuração e profiling especializados. O Qt Creator 21 foi lançado a 23-11-2026 e passou a disponibilizar integração MCP activada por defeito, com autenticação Bearer por defeito.
+This is the first choice for this project because it understands CMake, C++, Qt, and QML projects and provides specialized debugging and profiling. Qt Creator 21 was released on 2026-11-23 and started shipping MCP integration enabled by default, with Bearer auth by default.
 
-Confirmar a versão instalada com `qtcreator --version`. Em Arch, a versão do repositório estável pode ainda estar atrasada relativamente à release 21; nesse caso, usar o IDE disponível sem MCP ou obter a versão Linux 21 através dos canais oficiais da Qt. Não misturar pacotes de testing com o sistema estável sem avaliar a compatibilidade.
+Confirm the installed version with `qtcreator --version`. On Arch, the stable repo version may still lag behind release 21; in that case, use the available IDE without MCP or get Linux 21 through Qt's official channels. Do not mix testing packages into a stable system without checking compatibility.
 
-Activar/verificar o MCP integrado quando a versão instalada o suportar (Qt Creator 21 ou posterior):
+Enable/check the built-in MCP when the installed version supports it (Qt Creator 21 or later):
 
-1. Abrir Preferences → AI → Qt Creator MCP Server.
-2. Activar o servidor.
-3. Manter o endereço de escuta em `127.0.0.1`/localhost.
-4. Activar autenticação por token.
-5. Expor apenas os grupos de ferramentas necessários: project/build, C++ navigation, diagnostics e debugging.
-6. Activar as ferramentas de UI apenas quando forem necessárias para testar o próprio Qt Creator.
+1. Open Preferences → AI → Qt Creator MCP Server.
+2. Enable the server.
+3. Keep the listen address on `127.0.0.1`/localhost.
+4. Enable token authentication.
+5. Expose only the tool groups you need: project/build, C++ navigation, diagnostics, and debugging.
+6. Enable UI tools only when you actually need to test Qt Creator itself.
 
-**Limite importante:** as ferramentas UI do Qt Creator MCP destinam-se a conduzir a interface do Qt Creator. Não são, por si só, uma solução universal de testes end-to-end da aplicação Linux Context.
+**Important limit:** Qt Creator MCP UI tools are meant to drive the Qt Creator UI. They are not, by themselves, a universal end-to-end testing solution for the Linux Context app.
 
-Se a versão da distribuição ainda não disponibilizar Qt Creator 21 ou a extensão MCP, usar o IDE normalmente e manter o Qt Documentation MCP activo. Não é necessário bloquear o desenvolvimento por causa do MCP do IDE.
+If the distro version does not yet provide Qt Creator 21 or the MCP extension, use the IDE normally and keep the Qt Documentation MCP active. Development should not be blocked because of the IDE MCP.
 
-## 3. MCP oficial da documentação Qt
+## 3. Official Qt documentation MCP
 
-Este é o MCP prioritário. A Qt Company disponibiliza um serviço remoto com pesquisa e leitura estruturadas da documentação oficial Qt, incluindo referências de API e guias.
+This is the priority MCP. Qt provides a remote service with search and structured reading of the official Qt docs, including API references and guides.
 
-Para o OpenCode:
+For OpenCode:
 
 ```bash
 opencode mcp add --url https://qt-docs-mcp.qt.io/mcp qt-docs
 opencode mcp list
 ```
 
-Depois, abrir o OpenCode no repositório e confirmar que `qt-docs` aparece como ligado. O comando oficial configura o endpoint remoto; não é necessário inventar um servidor local.
+Then open OpenCode in the repository and confirm that `qt-docs` shows up as connected. The official command configures the remote endpoint; there is no need to invent a local server.
 
-Usar este MCP para:
+Use this MCP to:
 
-- consultar APIs Qt 6 e assinaturas exactas;
-- encontrar exemplos oficiais de Qt Quick/QML;
-- confirmar propriedades, sinais, slots e comportamento de componentes;
-- consultar Qt Test, Qt Quick Test, Qt DBus e Qt SQL;
-- evitar exemplos antigos de Qt 5.
+- look up Qt 6 APIs and exact signatures;
+- find official Qt Quick/QML examples;
+- confirm properties, signals, slots, and component behavior;
+- check Qt Test, Qt Quick Test, Qt DBus, and Qt SQL;
+- avoid old Qt 5 examples.
 
-O MCP oficial é focado em Qt. Para APIs KDE/KWin, continuar a consultar as fontes oficiais KDE indicadas em `REFERENCES.md`.
+The official MCP is focused on Qt. For KDE/KWin APIs, keep using the official KDE sources listed in `REFERENCES.md`.
 
-## 4. Skills oficiais Qt para agentes
+## 4. Official Qt agent skills
 
-Consultar o repositório da equipa Qt:
+Check the Qt team repository:
 
 `https://github.com/TheQtCompanyRnD/agent-skills`
 
-Skills particularmente úteis:
+Especially useful skills:
 
-- `qt-cpp-docs` e `qt-cpp-review`;
-- `qt-qml` e `qt-qml-docs`;
+- `qt-cpp-docs` and `qt-cpp-review`;
+- `qt-qml` and `qt-qml-docs`;
 - `qt-qml-review`;
-- `qt-qml-test` e `qt-qml-test-run`;
+- `qt-qml-test` and `qt-qml-test-run`;
 - `qt-qml-profiler`;
 - `qt-ui-design`;
 - `qt-cmake-project`.
 
-Verificar a compatibilidade das skills com a versão do agente antes de as instalar. Não copiar cegamente regras destinadas a outro IDE/agente.
+Check skill compatibility with your agent version before installing them. Do not blindly copy rules meant for another IDE/agent.
 
-## 5. LSP, análise e formatação
+## 5. LSP, analysis, and formatting
 
-| Ferramenta | Utilização |
+| Tool | Use |
 |---|---|
-| `clangd` | LSP para C++: navegação, referências, diagnósticos e refactoring |
-| `qmlls` | Language Server para QML, quando disponibilizado pelo pacote Qt instalado |
-| `qmllint` | Diagnósticos estáticos QML |
-| `qmlformat` | Formatação consistente de QML |
-| `clang-format` | Formatação C++ |
-| `clang-tidy` | Análise estática C++ |
-| `clazy` | Analisador estático especializado em Qt |
-| `cppcheck` | Análise estática complementar |
-| `gdb` | Depuração nativa |
-| `heaptrack` | Análise de alocações e memória |
-| `perf` | Profiling de CPU e sistema |
+| `clangd` | C++ LSP: navigation, references, diagnostics, and refactoring |
+| `qmlls` | QML language server, when provided by the installed Qt package |
+| `qmllint` | Static QML diagnostics |
+| `qmlformat` | Consistent QML formatting |
+| `clang-format` | C++ formatting |
+| `clang-tidy` | C++ static analysis |
+| `clazy` | Qt-specific static analyzer |
+| `cppcheck` | Extra static analysis |
+| `gdb` | Native debugging |
+| `heaptrack` | Allocation and memory analysis |
+| `perf` | CPU and system profiling |
 
-Não executar todos os analisadores em cada tecla. Usar clangd durante o desenvolvimento, clang-format antes de commits e análises mais pesadas em CI ou antes de releases.
+Do not run every analyzer on every keystroke. Use clangd during development, clang-format before commits, and heavier analysis in CI or before releases.
 
-## 6. Testes
+## 6. Tests
 
-- Qt Test para unidades C++ e integração de serviços.
-- Qt Quick Test para componentes e lógica QML.
-- CTest como agregador e interface de execução dos testes.
-- Testes de integração numa sessão KDE Plasma Wayland real para as operações KWin.
-- Registos e capturas de ecrã para validação de regressões visuais.
+- Qt Test for C++ units and service integration.
+- Qt Quick Test for QML components and logic.
+- CTest as the test runner/aggregator.
+- Integration tests in a real KDE Plasma Wayland session for KWin operations.
+- Logs and screenshots for visual regression checks.
 
-Não usar Playwright como ferramenta central para QML desktop: é excelente para aplicações web, mas não conduz directamente uma janela Qt Quick nativa.
+Do not use Playwright as the main tool for desktop QML: it is great for web apps, but it does not directly drive a native Qt Quick window.
 
-## 7. MCPs adicionais
+## 7. Extra MCPs
 
-Manter a lista curta. Recomendações:
+Keep the list short. Recommendations:
 
-- Qt Documentation MCP: obrigatório/recomendado para APIs Qt.
-- Qt Creator MCP: recomendado se a versão instalada suportar a funcionalidade.
-- GitHub MCP: útil para issues, pull requests, releases e revisão do repositório.
-- Context7: manter como ferramenta genérica para dependências externas; não duplicar pesquisas Qt quando o MCP oficial as cobre.
+- Qt Documentation MCP: required/recommended for Qt APIs.
+- Qt Creator MCP: recommended if the installed version supports it.
+- GitHub MCP: useful for issues, pull requests, releases, and repo review.
+- Context7: keep as a general tool for external dependencies; do not duplicate Qt lookups when the official MCP already covers them.
 
-Um MCP aumenta a quantidade de ferramentas/contexto disponível ao modelo. Activar apenas o que é necessário para a tarefa actual.
+An MCP increases the amount of tools/context available to the model. Only enable what you need for the current task.
 
-## 8. Instalação no Arch/CachyOS
+## 8. Install on Arch/CachyOS
 
-Separar dependências obrigatórias de ferramentas opcionais evita que a indisponibilidade temporária de um pacote de IDE bloqueie a instalação da toolchain necessária para compilar.
+Separating required build dependencies from optional tools keeps a temporary IDE package issue from blocking the toolchain you need to build.
 
-Dependências de build:
+Build dependencies:
 
 ```bash
 sudo pacman -S --needed \
@@ -139,15 +139,15 @@ sudo pacman -S --needed \
   kirigami ki18n kcoreaddons kiconthemes qqc2-desktop-style
 ```
 
-Ferramentas adicionais:
+Extra tools:
 
 ```bash
 sudo pacman -S --needed clang clang-tools-extra clazy cppcheck gdb
 sudo pacman -S --needed qtcreator
 ```
 
-No registo de instalação usado para esta revisão, o repositório CachyOS tentou instalar Qt Creator 20.0.2, enquanto a integração MCP descrita acima exige Qt Creator 21 ou posterior. Não assumir que instalar `qtcreator` através do repositório disponibiliza o MCP. Confirmar sempre com `qtcreator --version`.
+In the install log used for this review, the CachyOS repo tried to install Qt Creator 20.0.2, while the MCP integration described above needs Qt Creator 21 or later. Do not assume that installing `qtcreator` from the repo gives you MCP. Always confirm with `qtcreator --version`.
 
-Se `pacman` devolver `404 Not Found`, executar `sudo cachyos-rate-mirrors` e `sudo pacman -Syu`, conforme a [FAQ oficial do CachyOS](https://wiki.cachyos.org/cachyos_basic/faq/).
+If `pacman` returns `404 Not Found`, run `sudo cachyos-rate-mirrors` and `sudo pacman -Syu`, as described in the [official CachyOS FAQ](https://wiki.cachyos.org/cachyos_basic/faq/).
 
-Confirmar os nomes e versões dos pacotes nos repositórios da distribuição antes de instalar. `heaptrack` e `perf` podem ser instalados separadamente quando forem necessários.
+Confirm package names and versions in the distro repos before installing. `heaptrack` and `perf` can be installed separately when needed.

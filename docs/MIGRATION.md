@@ -1,95 +1,56 @@
-# Migração e compatibilidade — Linux Context 0.1.0
+# Migration and compatibility — Linux Context 0.1.0
 
-## Âmbito
+## Scope
 
-Dois formatos versionados são distintos e **não** devem ser confundidos:
+Two versioned formats are different and **must not** be confused:
 
-1. **Base de dados SQLite local** — ficheiro `linux-context.sqlite3` no directório
-   devolvido por `QStandardPaths::AppDataLocation`; migrações numeradas **1 a 6**.
-2. **Ficheiros de exportação JSON** — formato `org.linuxcontext.workspace`, com
-   `schemaVersion` **1 a 4**; a exportação actual escreve sempre **4**.
+1. **Local SQLite database** — `linux-context.sqlite3` in the directory returned by `QStandardPaths::AppDataLocation`; numbered migrations **1 to 6**.
+2. **JSON export files** — format `org.linuxcontext.workspace`, with `schemaVersion` **1 to 4**; the current export always writes **4**.
 
-Nenhuma versão pública anterior existe: 0.1.0 é a primeira. Não há, portanto, uma
-base de dados v1 "oficial" da qual se possa extrair uma migração real. O teste de
-upgrade constrói uma base de dados v1 **representativa**, à mão, com três workspaces
-(incluindo descrição vazia e acentuação/Unicode), aplica todas as migrações até v6 e
-verifica os dados. Ver `tests/tst_schema_migrations.cpp`, slots
-`upgradesRepresentativeV1DatabaseThroughV6()` e
-`recoversFromCorruptLayoutRowWithRollback()`. A fixture v1 é sem versão registada (nenhuma linha
-em `schema_migrations`), pelo que o slot prova a transição de uma estrutura em forma v1 até v6 e
-a reaplicação da migração 1; os percursos de retoma com versão já registada são exercitados pelas
-fixtures v3/v4 nos slots de rollback; não existe BD v1 publicada.
+There is no earlier public release: 0.1.0 is the first one. So there is no "official" v1 database to pull a real migration from. The upgrade test builds a **representative** v1 database by hand, with three workspaces (including an empty description and accented/Unicode text), applies every migration up to v6, and checks the data. See `tests/tst_schema_migrations.cpp`, slots `upgradesRepresentativeV1DatabaseThroughV6()` and `recoversFromCorruptLayoutRowWithRollback()`. The v1 fixture has no registered version (no row in `schema_migrations`), so the slot proves the transition from a v1-shaped structure to v6 and the re-application of migration 1; resume paths with a version already recorded are covered by the v3/v4 fixtures in rollback slots; there is no published v1 database.
 
-## Migrações SQLite 1 → 6
+## SQLite migrations 1 → 6
 
-Todas correm dentro de **uma transacção**; a versão aplicada fica registada na tabela
-`schema_migrations` com timestamp UTC. A migração é idempotente: versões já registadas
-são ignoradas e os timestamps não mudam.
+All migrations run inside **one transaction**; the applied version is recorded in `schema_migrations` with a UTC timestamp. Migration is idempotent: versions already recorded are skipped and timestamps do not change.
 
-| Versão | Alteração | Preservação |
+| Version | Change | What is preserved |
 |---|---|---|
-| 1 | Cria `workspaces` (`id`, `name`, `description`, `created_at`) | Estrutura inicial. |
-| 2 | Acrescenta a `workspaces` as colunas `icon_name`, `accent_color`, `tags`, `favorite`, `archived`, `sort_order`, `updated_at` com valores por omissão; cria `launch_entries`, `window_layouts` e `automations` com chave estrangeira para `workspaces` (`ON DELETE CASCADE`) | Linhas existentes mantêm id, nome, descrição e `created_at`; colunas novas recebem `''`, `''`, `'[]'`, 0, 0, 0, `''`. |
-| 3 | Cria `automation_history` | Histórico novo, sem alterar dados antigos. |
-| 4 | Acrescenta `window_layouts.identity_version` (INTEGER, default 0, NOT NULL) e reescreve cada linha `windows` legada acrescentando um `selector` com `legacyWindowId` a partir do antigo `windowId` | Campos antigos de cada janela, incluindo extras, são conservados; `identity_version` passa a 1 nas linhas reescritas. |
-| 5 | Cria `layout_profiles` e `match_rules`, com chave estrangeira para `workspaces` (`ON DELETE CASCADE`) | Perfis e regras passam a pertencer ao workspace, não à linha volátil de `window_layouts`; nada é apagado numa recaptura. |
-| 6 | Acrescenta a `automations` as colunas `trigger_path`, `trigger_interval_ms`, `consent_given`, `consent_revision`, `consent_revision_at_grant`, `granted_permissions` e `permissions_version`; cria `automation_variables` e `automation_conditions` (FK para `automations`, `ON DELETE CASCADE`, nomes únicos por automatização) | Automatizações v5 são preservadas em modo legado: `permissions_version = 0`, `consent_given = 0`, `consent_revision_at_grant = -1`, `granted_permissions = '[]'`. |
+| 1 | Creates `workspaces` (`id`, `name`, `description`, `created_at`) | Initial structure. |
+| 2 | Adds to `workspaces` the columns `icon_name`, `accent_color`, `tags`, `favorite`, `archived`, `sort_order`, `updated_at` with defaults; creates `launch_entries`, `window_layouts`, and `automations` with a foreign key to `workspaces` (`ON DELETE CASCADE`) | Existing rows keep id, name, description, and `created_at`; new columns get `''`, `''`, `'[]'`, 0, 0, 0, `''`. |
+| 3 | Creates `automation_history` | New history, with no change to old data. |
+| 4 | Adds `window_layouts.identity_version` (INTEGER, default 0, NOT NULL) and rewrites each legacy `windows` row by adding a `selector` with `legacyWindowId` from the old `windowId` | Old fields of each window, including extras, are kept; `identity_version` becomes 1 on rewritten rows. |
+| 5 | Creates `layout_profiles` and `match_rules`, with a foreign key to `workspaces` (`ON DELETE CASCADE`) | Profiles and rules now belong to the workspace, not to the volatile `window_layouts` row; nothing is deleted on recapture. |
+| 6 | Adds to `automations` the columns `trigger_path`, `trigger_interval_ms`, `consent_given`, `consent_revision`, `consent_revision_at_grant`, `granted_permissions`, and `permissions_version`; creates `automation_variables` and `automation_conditions` (PK on `id`, FK to `automations`, `ON DELETE CASCADE`, unique names per automation) | v5 automations are preserved in legacy mode: `permissions_version = 0`, `consent_given = 0`, `consent_revision_at_grant = -1`, `granted_permissions = '[]'`. |
 
-O arranque aplica as migrações pendentes antes de abrir a interface; se falhar, a
-aplicação regista `Falha ao inicializar a base de dados: <motivo>` e termina com
-código 1. Os ficheiros SQLite e de configuração são criados com permissões `0600` **em modo
-best-effort**: se `QFile::setPermissions` falhar, a aplicação regista o aviso
-`Falha ao aplicar 0600: <caminho>` e continua (não há garantia absoluta da permissão).
+On startup, pending migrations are applied before the UI opens; if that fails, the app logs `Falha ao inicializar a base de dados: <motivo>` and exits with code 1. SQLite and config files are created with `0600` permissions in **best-effort** mode: if `QFile::setPermissions` fails, the app logs the warning `Falha ao aplicar 0600: <caminho>` and continues (the permission is not an absolute guarantee).
 
-### Rollback em caso de falha
+### Rollback on failure
 
-- Qualquer erro numa migração aborta a transacção inteira: nenhuma coluna, tabela ou
-  linha fica parcialmente escrita e a lista de versões aplicadas volta ao estado
-  anterior. Não existe um botão "desfazer migração" na interface.
-- Caso de erro verificado: uma linha `window_layouts.windows` com JSON corrompido
-  aborta a migração 4 com `Migração 4: JSON inválido`; `schema_migrations` fica em
-  `{1,2,3}`, a coluna `identity_version` não é criada, o texto corrompido e os
-  workspaces permanecem intactos. O mesmo padrão é testado com triggers que bloqueiam
-  as migrações 4, 5 e 6 (`migration4RollsBackOnFailure`,
-  `migration5RollsBackOnFailure`, `migration6RollsBackOnFailure`).
-- Recuperação manual: pare a aplicação, reponha a cópia de segurança da base de dados
-  (incluindo os ficheiros `-wal`/`-shm`, se existirem) e tente de novo. Se o erro
-  persistir, reporte a mensagem exacta no canal de bugs; não edite a base de dados
-  com comandos arbitrários sem uma cópia de segurança.
+- Any migration error aborts the whole transaction: no column, table, or row is left half-written, and the applied-version list goes back to its previous state. There is no "undo migration" button in the UI.
+- Verified error case: a `window_layouts.windows` row with corrupt JSON aborts migration 4 with `Migração 4: JSON inválido`; `schema_migrations` stays at `{1,2,3}`, the `identity_version` column is not created, and the corrupt text and workspaces remain intact. The same pattern is tested with triggers that block migrations 4, 5, and 6 (`migration4RollsBackOnFailure`, `migration5RollsBackOnFailure`, `migration6RollsBackOnFailure`).
+- Manual recovery: stop the app, restore the database backup (including `-wal`/`-shm` files if they exist), and try again. If the error persists, report the exact message through the bug channel; do not edit the database with random commands without a backup.
 
-## Exportação JSON — esquemas 1 a 4
+## JSON export — schemas 1 to 4
 
-| Esquema | Conteúdo acrescentado | Compatibilidade |
+| Schema | Added content | Compatibility |
 |---|---|---|
-| 1 | Contexto, entradas de lançamento, disposição de janelas e automatizações | Aceite na importação. |
-| 2 | `selector` por janela (identidade persistente: `legacyWindowId`, appId/classe/papel/título) | Aceite; layouts antigos são migrados na importação e pela migração SQLite 4. |
-| 3 | `profiles` e `matchRules` no contexto | Aceite; exportação/importação preserva perfis e regras. |
-| 4 | Variáveis, condições, gatilhos e permissões de automatização | Aceite; é a versão escrita pela exportação actual. |
+| 1 | Context, launch entries, window layout, and automations | Accepted on import. |
+| 2 | `selector` per window (persistent identity: `legacyWindowId`, appId/class/role/title) | Accepted; old layouts are migrated on import and by SQLite migration 4. |
+| 3 | `profiles` and `matchRules` in the context | Accepted; export/import preserves profiles and rules. |
+| 4 | Automation variables, conditions, triggers, and permissions | Accepted; this is the version written by the current export. |
 
-A importação rejeita `schemaVersion` fora de `1..4` com mensagem explícita, exige o
-campo `format` igual a `org.linuxcontext.workspace`, valida chaves exactas e tipos,
-limita o ficheiro a 1 MiB e usa uma transacção: um ficheiro inválido não altera a base
-de dados. Campos `desktop`/`screen` por janela são opcionais para aceitar exports
-antigos; valores inválidos falham em vez de serem ignorados.
+Import rejects `schemaVersion` outside `1..4` with an explicit message, requires the `format` field to equal `org.linuxcontext.workspace`, validates exact keys and types, limits the file to 1 MiB, and uses a transaction: an invalid file does not change the database. Per-window `desktop`/`screen` fields are optional to accept old exports; invalid values fail instead of being silently ignored.
 
-## Antes de actualizar
+## Before upgrading
 
-1. Feche a aplicação (o descarrego do script KWin ocorre no shutdown limpo).
-2. Para cada contexto importante, use **Exportar** no cartão e guarde o JSON.
-3. Faça também uma cópia do ficheiro `linux-context.sqlite3` e dos ficheiros
-   `-wal`/`-shm` do directório `AppDataLocation`.
-4. Actualize a aplicação e abra-a: as migrações pendentes aplicam-se sozinhas.
-   Confira os contextos, as acções e, se existirem, perfis/regras e automatizações.
-5. Se algo falhar, restaure a cópia e reporte o erro com a mensagem exacta.
+1. Close the app (the KWin script is unloaded on clean shutdown).
+2. For each important context, use **Exportar** on the card and save the JSON.
+3. Also make a copy of `linux-context.sqlite3` and the `-wal`/`-shm` files from the `AppDataLocation` directory.
+4. Upgrade the app and open it: pending migrations apply automatically. Check contexts, actions, and, if present, profiles/rules and automations.
+5. If something fails, restore the copy and report the error with the exact message.
 
-## Estado da verificação
+## Verification status
 
-- `ctest --preset dev`: **21/21**, incluindo `schema-migrations` com os dois slots
-  novos de upgrade e recuperação (o número de alvos CTest não mudou).
-- `unit-tested`: upgrade v1→v6 com dados preservados, defaults das colunas novas,
-  rollback em JSON corrompido e em migrações bloqueadas, migração de layouts legados
-  para v4, preservação v4→v5 e v5→v6, e round-trip de exportação/importação.
-- **Não verificado:** upgrade a partir de uma base de dados publicada por uma versão
-  anterior (essa versão não existe), restauro por perfil em KWin real e migrações
-  executadas noutros compositores. Ver `docs/capability-matrix.md` e os quatro graus
-  de evidência em `docs/RELEASE_NOTES.md`.
+- `ctest --preset dev`: **21/21**, including `schema-migrations` with the two new upgrade and recovery slots (the CTest target count did not change).
+- `unit-tested`: v1→v6 upgrade with data preserved, defaults for new columns, rollback on corrupt JSON and blocked migrations, legacy layout migration to v4, v4→v5 and v5→v6 preservation, and export/import round trip.
+- **Not verified:** upgrade from a database published by an earlier version (that version does not exist), profile restore on real KWin, and migrations run on other compositors. See `docs/capability-matrix.md` and the four evidence levels in `docs/RELEASE_NOTES.md`.

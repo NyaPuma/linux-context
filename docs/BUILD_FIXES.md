@@ -1,30 +1,30 @@
-# Correcções da compilação inicial
+# Initial build fixes
 
-Esta revisão responde aos erros observados no primeiro build no CachyOS.
+This note explains the errors seen in the first build on CachyOS.
 
-## Erros corrigidos
+## Errors fixed
 
-### `QT_NO_KEYWORDS` e macros Qt
+### `QT_NO_KEYWORDS` and Qt macros
 
-As definições KDE/Qt usadas pelo projecto activam `QT_NO_KEYWORDS`. Esta opção desactiva os tokens de conveniência `signals`, `slots` e `emit`.
+The KDE/Qt definitions used by this project turn on `QT_NO_KEYWORDS`. That option disables the convenience tokens `signals`, `slots`, and `emit`.
 
-Correcções aplicadas:
+Fixes applied:
 
-- `src/presentation/workspace_list_model.h`: `signals:` passou a `Q_SIGNALS:`.
-- `src/presentation/workspace_list_model.cpp`: `emit` passou a `Q_EMIT`.
-- `tests/tst_workspace_repository.cpp`: `private slots:` passou a `private Q_SLOTS:`.
+- `src/presentation/workspace_list_model.h`: `signals:` changed to `Q_SIGNALS:`.
+- `src/presentation/workspace_list_model.cpp`: `emit` changed to `Q_EMIT`.
+- `tests/tst_workspace_repository.cpp`: `private slots:` changed to `private Q_SLOTS:`.
 
-Não remover `QT_NO_KEYWORDS` apenas para contornar estes erros. Manter as macros explícitas torna o código compatível com as convenções KDE e evita colisões com identificadores de terceiros.
+Do not remove `QT_NO_KEYWORDS` just to work around these errors. Keeping the explicit macros makes the code compatible with KDE conventions and avoids name clashes with third-party identifiers.
 
-### Tipo incompleto `QQmlContext`
+### Incomplete type `QQmlContext`
 
-`QQmlApplicationEngine` só declara antecipadamente `QQmlContext`. Como `main.cpp` chama `engine.rootContext()->setContextProperty(...)`, precisa da definição completa. Foi acrescentado `#include <QQmlContext>`.
+`QQmlApplicationEngine` only forward-declares `QQmlContext`. Because `main.cpp` calls `engine.rootContext()->setContextProperty(...)`, it needs the full definition. `#include <QQmlContext>` was added.
 
-## Mensagens não fatais
+## Non-fatal messages
 
-### Git não inicializado
+### Git not initialized
 
-O CMake/KDE tentou obter informação de versão do Git, mas a pasta extraída do ZIP ainda não é um repositório. As mensagens `fatal: é repositório git nenhum` não foram a causa da falha de compilação. Para iniciar o histórico local:
+CMake/KDE tried to read version information from Git, but the folder extracted from the ZIP was not a repository yet. The `fatal: not a git repository` messages were not the cause of the build failure. To start local history:
 
 ```bash
 git init -b main
@@ -32,9 +32,9 @@ git add .
 git commit -m "Initial Linux Context scaffold"
 ```
 
-### CTest após uma compilação falhada
+### CTest after a failed build
 
-O teste `workspace-repository` apareceu como `Not Run` porque o executável de testes não foi criado. Executar CTest apenas depois de um build bem-sucedido, preferencialmente com `&&`:
+The `workspace-repository` test showed up as `Not Run` because the test executable was never built. Only run CTest after a successful build, preferably chained with `&&`:
 
 ```bash
 cmake --preset dev && \
@@ -42,19 +42,19 @@ cmake --preset dev && \
   ctest --preset dev
 ```
 
-## Erros 404 do pacman
+## pacman 404 errors
 
-Os mirrors devolveram 404 para `qt6-charts`, `qt6-serialport` e `qtcreator`. Estes pacotes foram pedidos pela transacção adicional de ferramentas/IDE; não são a causa dos erros C++ acima. A instalação de pacotes é atómica e o pacman informou que nenhum pacote foi actualizado.
+The mirrors returned 404 for `qt6-charts`, `qt6-serialport`, and `qtcreator`. Those packages were part of an extra tools/IDE transaction; they were not the cause of the C++ errors above. Package installation is atomic, and pacman reported that no packages were upgraded.
 
-Instalar primeiro as dependências de build obrigatórias, sem incluir Qt Creator. Para resolver os mirrors, executar:
+Install the required build dependencies first, without Qt Creator. To fix the mirrors, run:
 
 ```bash
 sudo cachyos-rate-mirrors
 sudo pacman -Syu
 ```
 
-Depois, instalar as ferramentas opcionais em transacções separadas. A FAQ oficial do CachyOS documenta este procedimento: https://wiki.cachyos.org/cachyos_basic/faq/.
+Then install the optional tools in separate transactions. The official CachyOS FAQ documents this procedure: https://wiki.cachyos.org/cachyos_basic/faq/.
 
-## Validação pendente
+## Validation still pending
 
-Esta revisão foi corrigida por inspecção do registo e do código. O ambiente de criação do arquivo não contém o toolchain Qt/KDE necessário para fazer um build real. No computador de desenvolvimento, confirmar a correcção com `cmake --preset dev`, `cmake --build --preset dev` e `ctest --preset dev`.
+This review was fixed by inspecting the log and the code. The environment where the archive was created did not have the Qt/KDE toolchain needed for a real build. On the development machine, confirm the fix with `cmake --preset dev`, `cmake --build --preset dev`, and `ctest --preset dev`.

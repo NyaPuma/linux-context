@@ -1,19 +1,19 @@
-# Preparação do ambiente de desenvolvimento
+# Development environment setup
 
-## 1. Dependências
+## 1. Dependencies
 
-Em CachyOS/Arch Linux, instalar primeiro os pacotes obrigatórios descritos no README. IDEs e ferramentas de análise estática são opcionais. É necessário ter os componentes de desenvolvimento Qt e KDE, não apenas as bibliotecas de runtime. Em particular, `kglobalaccel` é obrigatório: `CMakeLists.txt` usa `find_package(KF6 COMPONENTS GlobalAccel)` e a configuração falha sem esse pacote (o CI instala o mesmo pacote).
+On CachyOS/Arch Linux, install the required packages listed in the README first. IDEs and static-analysis tools are optional. You need the Qt and KDE development components, not just the runtime libraries. In particular, `kglobalaccel` is required: `CMakeLists.txt` uses `find_package(KF6 COMPONENTS GlobalAccel)`, and configuration fails without that package (CI installs the same package).
 
-Se o `pacman` devolver `404 Not Found`, sincroniza os mirrors e faz uma actualização completa antes de repetir a instalação:
+If `pacman` returns `404 Not Found`, sync the mirrors and do a full upgrade before trying the install again:
 
 ```bash
 sudo cachyos-rate-mirrors
 sudo pacman -Syu
 ```
 
-Consulta a [FAQ oficial do CachyOS](https://wiki.cachyos.org/cachyos_basic/faq/) para outros erros de mirrors.
+See the [official CachyOS FAQ](https://wiki.cachyos.org/cachyos_basic/faq/) for other mirror errors.
 
-Verificar:
+Check:
 
 ```bash
 cmake --version
@@ -23,11 +23,11 @@ clangd --version
 qtpaths6 --query QT_VERSION 2>/dev/null || qmake6 -query QT_VERSION
 ```
 
-Se `qtpaths6` não existir no PATH, localizar a ferramenta fornecida pelo pacote Qt instalado. O objectivo é confirmar a versão Qt, não depender de um executável específico.
+If `qtpaths6` is not on `PATH`, locate the tool shipped by the installed Qt package. The goal is to confirm the Qt version, not to depend on one specific executable name.
 
-## 2. Primeiro build
+## 2. First build
 
-A partir da raiz do repositório:
+From the repository root:
 
 ```bash
 cmake --preset dev && \
@@ -35,75 +35,75 @@ cmake --preset dev && \
   ctest --preset dev
 ```
 
-Executar a aplicação:
+Run the app:
 
 ```bash
 ./build/dev/bin/linux-context
 ```
 
-A base de dados fica na localização de dados de utilizador definida por `QStandardPaths::AppDataLocation`. Para a localizar, consultar a documentação de Qt ou adicionar temporariamente logging no arranque; não codificar um caminho absoluto de utilizador.
+The database is stored in the user data location reported by `QStandardPaths::AppDataLocation`. To find it, check the Qt docs or add temporary startup logging; do not hardcode an absolute user path.
 
-## 3. Instalação local
+## 3. Local install
 
 ```bash
 cmake --install build/dev --prefix "$HOME/.local"
 ```
 
-Confirmar que `$HOME/.local/bin` está no PATH e que o ficheiro `.desktop` foi instalado na pasta de aplicações do utilizador.
+Make sure `$HOME/.local/bin` is on `PATH` and that the `.desktop` file was installed in the user's applications folder.
 
 ## 4. Qt Creator
 
-1. Abrir `CMakeLists.txt` como projecto.
-2. Seleccionar o kit Qt 6 e o compilador C++ correcto.
-3. Seleccionar os presets `dev` e `release`.
-4. Confirmar que os ficheiros QML são reconhecidos pelo editor.
-5. Definir o executável e argumentos de execução apenas se a configuração CMake não o detectar automaticamente.
+1. Open `CMakeLists.txt` as a project.
+2. Select the Qt 6 kit and the right C++ compiler.
+3. Select the `dev` and `release` presets.
+4. Make sure the QML files are recognized by the editor.
+5. Only set the run executable and arguments if the CMake configuration does not detect them automatically.
 
 ## 5. OpenCode
 
-Na raiz do projecto, adicionar o MCP oficial Qt:
+In the project root, add the official Qt MCP:
 
 ```bash
 opencode mcp add --url https://qt-docs-mcp.qt.io/mcp qt-docs
 opencode mcp list
 ```
 
-O repositório inclui `opencode.jsonc` com o MCP remoto oficial da documentação Qt. É configuração ao nível deste projecto; não substitui a configuração global do utilizador. Se já existir um `opencode.jsonc`, fundir a secção `mcp.servers.qt-docs` em vez de substituir o ficheiro.
+The repository includes `opencode.jsonc` with the official remote Qt documentation MCP. This is project-level config; it does not replace the user's global config. If an `opencode.jsonc` already exists, merge the `mcp.servers.qt-docs` section instead of replacing the file.
 
-## 6. Regras importantes de C++/Qt
+## 6. Important C++/Qt rules
 
-A configuração KDE activa `QT_NO_KEYWORDS`. Por isso, não usar as palavras-chave Qt `signals:`, `slots:` ou `emit`. Usar sempre as formas compatíveis com esta definição:
+The KDE configuration enables `QT_NO_KEYWORDS`. Because of that, do not use the Qt keywords `signals:`, `slots:`, or `emit`. Always use the forms that work with this setting:
 
-- `Q_SIGNALS:` em vez de `signals:`;
-- `Q_SLOTS:` em vez de `slots:`;
-- `Q_EMIT` em vez de `emit`.
+- `Q_SIGNALS:` instead of `signals:`;
+- `Q_SLOTS:` instead of `slots:`;
+- `Q_EMIT` instead of `emit`.
 
-Incluir explicitamente os cabeçalhos das classes Qt utilizadas. Por exemplo, código que chama `engine.rootContext()->...` deve incluir `<QQmlContext>`; não depender de inclusões transitivas.
+Include the headers for the Qt classes you use. For example, code that calls `engine.rootContext()->...` must include `<QQmlContext>`; do not rely on transitive includes.
 
-## 7. Loop de desenvolvimento
+## 7. Development loop
 
-Para cada alteração:
+For each change:
 
 ```bash
 cmake --build --preset dev
 ctest --preset dev
 ```
 
-Antes de abrir um pull request:
+Before opening a pull request:
 
 ```bash
-clang-format -i <ficheiros-cpp-alterados>
-clang-tidy -p build/dev <ficheiros-cpp-alterados>
-qmllint <ficheiros-qml-alterados>
+clang-format -i <changed-cpp-files>
+clang-tidy -p build/dev <changed-cpp-files>
+qmllint <changed-qml-files>
 ```
 
-Os nomes e parâmetros exactos das ferramentas QML podem variar ligeiramente com a versão Qt instalada. Consultar `--help` e a documentação Qt da versão usada.
+The exact names and flags for QML tools can vary a bit by Qt version. Check `--help` and the Qt docs for the version you have installed.
 
-## 8. Diagnóstico de problemas
+## 8. Troubleshooting
 
-- CMake não encontra ECM: confirmar `extra-cmake-modules`.
-- CMake não encontra Kirigami: confirmar `kirigami` e o pacote de desenvolvimento correspondente.
-- QML não encontra `org.kde.kirigami`: confirmar instalação do plugin QML Kirigami e `ecm_find_qmlmodule`.
-- Qt SQL não encontra QSQLITE: confirmar que o plugin SQLite do Qt está instalado.
-- Janela sem ícone no Wayland: verificar a instalação do `.desktop` e o identificador reverse-DNS.
-- Erros de composição/escala: testar dentro da sessão real Plasma Wayland, não apenas em ambiente offscreen.
+- CMake cannot find ECM: make sure `extra-cmake-modules` is installed.
+- CMake cannot find Kirigami: make sure `kirigami` and its matching development package are installed.
+- QML cannot find `org.kde.kirigami`: make sure the Kirigami QML plugin is installed and `ecm_find_qmlmodule` is set up.
+- Qt SQL cannot find QSQLITE: make sure the Qt SQLite plugin is installed.
+- Window has no icon on Wayland: check that the `.desktop` file is installed and that the reverse-DNS identifier matches.
+- Compositing/scaling issues: test inside a real Plasma Wayland session, not just in an offscreen environment.
