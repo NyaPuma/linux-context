@@ -1,4 +1,4 @@
-﻿import QtQuick
+import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Dialogs as Dialogs
 import QtQuick.Layouts
@@ -369,17 +369,17 @@ Kirigami.Page {
                         return i18n("Only archived contexts exist.")
                     if (root.hasSearchFilter)
                         return root.hasLocalFilters
-                                ? i18n("None context corresponde aos filtros.")
-                                : i18n("None context corresponde à pesquisa.")
+                                ? i18n("No context matches the current filters.")
+                                : i18n("No context matches the search.")
                     return i18n("No contexts yet")
                 }
                 if (root.hasSearchFilter)
-                    return i18n("None context corresponde aos filtros.")
+                    return i18n("No context matches the current filters.")
                 if (root.favoritesOnly && root.tagFilter.length === 0)
                     return i18n("There are no favorite contexts.")
                 if (!root.favoritesOnly && root.tagFilter.length > 0)
-                    return i18n("None context corresponde à etiqueta.")
-                return i18n("None context corresponde aos filtros.")
+                    return i18n("No context matches the tag.")
+                return i18n("No context matches the current filters.")
             }
             message: {
                 if (root.onlyArchived)

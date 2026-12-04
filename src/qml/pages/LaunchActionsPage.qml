@@ -38,7 +38,7 @@ Kirigami.Page {
             Layout.fillWidth: true
             title: root.title
             subtitle: root.workspaceId.length > 0
-                      ? (root.workspaceName().length > 0 ? root.workspaceName() : i18n("Context seleccionado"))
+                      ? (root.workspaceName().length > 0 ? root.workspaceName() : i18n("Selected context"))
                       : i18n("Select the context in the editor box")
 
             Controls.ToolButton {

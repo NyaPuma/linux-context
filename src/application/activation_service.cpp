@@ -829,8 +829,8 @@ void ActivationService::captureWorkspaceLayout(const QString& workspaceId) {
                 }
                 if (!sameDisplayInventory(initialDisplays, inventoryB.displays)) {
                     setLayoutStatus(QStringLiteral("Failed to capture windows: display inventory "
-                                                   "alterado durante a captura; "
-                                                   "nada foi persistido."));
+                                                   "changed during capture; "
+                                                   "nothing was persisted."));
                     return;
                 }
 
@@ -850,7 +850,7 @@ void ActivationService::captureWorkspaceLayout(const QString& workspaceId) {
                         setLayoutStatus(
                             QStringLiteral(
                                 "Failed to capture windows: window '%1' has no identifiable monitor: "
-                                "%2; nada foi persistido.")
+                                "%2; nothing was persisted.")
                                 .arg(info.title.isEmpty() ? info.id : info.title,
                                      associationReason));
                         return;
@@ -893,7 +893,7 @@ void ActivationService::captureWorkspaceLayout(const QString& workspaceId) {
                 if (layout.windows.isEmpty()) {
                     setLayoutStatus(QStringLiteral("Failed to capture windows [backend: %1]: "
                                                    "no normal window observed; nothing was "
-                                                   "persistido.")
+                                                   "persisted.")
                                         .arg(status));
                     return;
                 }
@@ -929,9 +929,9 @@ void ActivationService::captureWorkspaceLayout(const QString& workspaceId) {
                     }
                 }
                 if (matching.size() > 1) {
-                    setLayoutStatus(QStringLiteral("Failed to capture windows: topologia ambiguous "
+                    setLayoutStatus(QStringLiteral("Failed to capture windows: ambiguous topology "
                                                    "entre perfis existentes; nada "
-                                                   "foi persistido."));
+                                                   "was persisted."));
                     return;
                 }
                 const bool replacingRules =
@@ -969,7 +969,7 @@ void ActivationService::captureWorkspaceLayout(const QString& workspaceId) {
                             " Profile '%1': existing rules replaced by recapture.")
                             .arg(profile.name);
                 } else if (!matching.isEmpty()) {
-                    statusMessage += QStringLiteral(" Perfil '%1' actualizado.").arg(profile.name);
+                    statusMessage += QStringLiteral(" Profile '%1' updated.").arg(profile.name);
                 } else {
                     statusMessage += QStringLiteral(" Profile saved: %1.").arg(profile.name);
                 }

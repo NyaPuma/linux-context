@@ -974,7 +974,7 @@ QtObject {
         QTRY_VERIFY(findByText(page, QStringLiteral("Clear filters")) != nullptr);
         QVERIFY(findByText(page, QStringLiteral("No contexts yet")) == nullptr);
         QVERIFY(findByText(page, QStringLiteral("There are no favorite contexts.")) != nullptr ||
-                findByText(page, QStringLiteral("None context corresponde aos filtros.")) !=
+                findByText(page, QStringLiteral("No context matches the current filters.")) !=
                     nullptr);
 
         QObject* clear = findByText(page, QStringLiteral("Clear filters"));
