@@ -1914,3 +1914,23 @@ Hyprland backend implemented and unit-tested; production capabilities disabled; 
 - **Multi-physical monitor `unverified`**: only 1 physical output (`eDP-1`) on this host. Scenarios with 2+ physical monitors, mixed scale, non-empty `outputSerial` on real hardware, and real dynamic topology/disconnect were not exercised.
 - **Virtual KWin** not used as proof of physical hardware.
 - Sway/Hyprland remain POC-gated with no advertised capabilities (A1) — no promotion.
+
+## Phase 17 / 17.1 — Alternative window identity (2026-12-03 / 2026-12-04)
+
+### Automated verification (unit-tested)
+
+- `cmake --build --preset dev && ctest --preset dev --output-on-failure` → **26/26 PASS**.
+- `cmake --preset release && ctest --preset release --output-on-failure` → **26/26 PASS**.
+- `clang-format -i` on changed C++; `git diff --check` clean.
+- `clang-tidy -p build/dev` on changed src: **inconclusive due to tooling** (`-mno-direct-extern-access` in compile_commands; GCC flag unknown to clang-tidy in this environment). No compilation error.
+
+### Coverage
+
+- `tst_window_matcher`: `resourceClass` fallback in both directions (selector/window without `desktopFileName`), both without `desktopFileName`, same `desktopFileName`, conflict with different `desktopFileName`, empty/different `resourceClass`, class alone never `High`, `appPresent` without false `missing-application`, fail-closed ambiguity. User rules: promotion with valid identity, blocked by `desktopFileName` conflict, contradictory identity, two candidates, disabled/incomplete, unreferenced, `legacyWindowId` precedence. Global graph: conflicting candidate does not enter the Exact/High graph.
+- `tst_activation_service`: restore with a selector without `desktopFileName` and a new window with `resourceClass`+strong signal (different ID/PID, empty `desktopFileName`) restores after strong unambiguous assignment; `desktopFileName` conflict never moves, even with a matching `UserMatchRule`; `Application not found` diagnostic by `resourceClass`.
+- `tst_window_startup_tracker`: late window without `desktopFileName` resolved by `resourceClass`, alternative-identity ambiguity fail-closed, `desktopFileName` conflict does not resolve, cancellation/timeout preserved.
+
+### Not verified
+
+- **Real KWin Wayland with a GTK/XWayland window without a usable `desktopFileName`**: `unverified`. In this session no suitable test window was identified/automated without installing apps or changing the system. The KWin script already exposes `desktopFileName/resourceClass/resourceName/windowRole`.
+- Remote CI was not run in this iteration (local dev+release validation green).
