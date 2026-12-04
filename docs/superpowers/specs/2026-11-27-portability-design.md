@@ -1,65 +1,63 @@
-# Design — Fase 7: portabilidade com prova de conceito restrita
+# Design — Phase 7: portability with a limited proof of concept
 
-- Data: 2026-11-28
-- Estado: aceite (utilizador delegou decisões; "avança para a fase 7")
-- Relacionado: ROADMAP Fase 7, ADR-0004/0005, `docs/PLATFORM_SUPPORT.md`
+- Date: 2026-11-28
+- Status: accepted (the user delegated the decisions; "move on to phase 7")
+- Related: ROADMAP Phase 7, ADR-0004/0005, `docs/PLATFORM_SUPPORT.md`
 
-## Intenção
+## Goal
 
-Implementar a investigação e os adaptadores para outros compositores **sem reivindicar suporte**
-sem prova de conceito real. Nesta máquina não existem `sway`, `hyprland`, `gnome-shell`, `weston`
-nem Xvfb — apenas Plasma Wayland — pelo que a validação real desses ambientes é impossível aqui.
+Do the research and build adapters for other compositors **without claiming support** without a real proof of concept. This machine does not have `sway`, `hyprland`, `gnome-shell`, `weston`, or Xvfb — only Plasma Wayland — so real validation in those environments is not possible here.
 
-## Objectivos
+## Goals
 
-- Backends independentes do KWin para Sway e Hyprland, usando apenas IPC documentado e local.
-- Backend GNOME que reporta `Unsupported` com explicação, sem inventar API.
-- Testes determinísticos contra servidores IPC locais (fake) para os protocolos implementados.
-- Matriz de compatibilidade por compositor/versão/capacidade com graus de evidência explícitos.
-- Nenhuma capacidade de mover janelas numa sessão não validada.
+- KWin-independent backends for Sway and Hyprland, using only documented local IPC.
+- A GNOME backend that reports `Unsupported` with an explanation, without making up an API.
+- Deterministic tests against local (fake) IPC servers for the implemented protocols.
+- A compatibility matrix by compositor/version/capability with explicit evidence levels.
+- No window-moving capability in a session that has not been validated.
 
-## Não objectivos
+## Non-goals
 
-- Afirmar suporte a GNOME/Sway/Hyprland sem sessão real.
-- Instalar compositores, usar sudo, iniciar VMs ou descarregar binários externos.
-- Alterar o backend KWin validado ou a UI não relacionada.
+- Claiming support for GNOME/Sway/Hyprland without a real POC.
+- Installing compositors, using sudo, starting VMs, or downloading external binaries.
+- Changing the validated KWin backend or unrelated UI.
 
-## Abordagens
+## Approaches
 
-| Opção | Decisão |
+| Option | Decision |
 |---|---|
-| Adaptadores somente leitura + matriz `unverified` | **Escolhida** — permite investigação e testes sem falsa compatibilidade |
-| Portar capacidades completas por analogia com KWin | Rejeitado — mover janelas sem POC real é inseguro |
-| Nenhum código novo até existir sessão real | Rejeitado — deixa a roadmap sem investigação concreta |
+| Read-only adapters + `unverified` matrix | **Chosen** — allows research and tests without fake compatibility |
+| Port full capabilities by analogy with KWin | Rejected — moving windows without a real POC is unsafe |
+| No new code until a real session exists | Rejected — leaves the roadmap with no concrete research |
 
-## APIs documentadas (verificadas nesta sessão)
+## Documented APIs (checked in this session)
 
-- **Sway/i3 IPC** (`https://i3wm.org/docs/ipc.html`): socket Unix em `$SWAYSOCK`; framing `i3-ipc` + uint32 length + uint32 type (little-endian); `GET_WORKSPACES=1`, `GET_OUTPUTS=3`, `GET_TREE=4`, `GET_VERSION=7`, `RUN_COMMAND=0`. Tree contém `id`, `name`, `type`, `rect`, `window_properties` (`class`, `instance`, `title`, `window_role`) e `output` via workspace. Sem root.
-- **Hyprland** (`docs/hyprctl.1.rst` no repositório oficial): comandos `version`, `monitors`, `workspaces`, `clients`, opção `-j` para JSON, `dispatch`; socket local sob `$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/`. A sintaxe de dispatch mudou para expressões Lua na versão atual — não se assume compatibilidade com versões antigas.
+- **Sway/i3 IPC** (`https://i3wm.org/docs/ipc.html`): Unix socket in `$SWAYSOCK`; `i3-ipc` framing + uint32 length + uint32 type (little-endian); `GET_WORKSPACES=1`, `GET_OUTPUTS=3`, `GET_TREE=4`, `GET_VERSION=7`, `RUN_COMMAND=0`. The tree contains `id`, `name`, `type`, `rect`, `window_properties` (`class`, `instance`, `title`, `window_role`) and `output` through the workspace. No root.
+- **Hyprland** (`docs/hyprctl.1.rst` in the official repo): `version`, `monitors`, `workspaces`, `clients` commands, `-j` option for JSON, `dispatch`; local socket under `$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/`. The dispatch syntax changed to Lua expressions in the current version — compatibility with older versions is not assumed.
 
-## Decisões
+## Decisions
 
-1. `SwayBackend`: `listWindows()` via `GET_TREE`, `listDisplays()` via `GET_OUTPUTS`, versão via `GET_VERSION`. `captureLayout()` devolve os metadados observados mas `restoreLayout()` reporta `Unsupported` (sem POC de `RUN_COMMAND` seguro). Capacidades declaradas pelo backend: `EnumerateWindows` e `IdentifyDisplays` **apenas no backend**; a matriz global permanece vazia até POC real.
-2. `HyprlandBackend`: `listWindows()` via `clients -j`, `listDisplays()` via `monitors -j`, versão via `version -j`; restauro `Unsupported`. Mesma regra de matriz.
-3. `GnomeBackend`: `initialize()` e todas as operações devolvem `Unsupported` com mensagem explicando que não existe API documentada sem extensão do Shell; nenhuma tentativa de D-Bus arbitrário.
-4. `CompositorBackends::capabilities()` continua a devolver conjunto vazio para todos os não-Plasma; a activação não pode usar estes backends sem decisão explícita futura.
-5. Testes com `QLocalServer` fake e payloads reais estruturados; timeouts/cancelamento e validação de JSON; nenhum mock apresentado como evidência de compositor.
-6. Matriz documentada com colunas: compositor, versão observada/API, capacidade, grau de evidência, próximo passo para POC. Todas as linhas não-KWin `unverified`.
+1. `SwayBackend`: `listWindows()` through `GET_TREE`, `listDisplays()` through `GET_OUTPUTS`, version through `GET_VERSION`. `captureLayout()` returns the observed metadata but `restoreLayout()` reports `Unsupported` (no POC of safe `RUN_COMMAND`). Capabilities declared by the backend: `EnumerateWindows` and `IdentifyDisplays` **only in the backend**; the global matrix stays empty until a real POC exists.
+2. `HyprlandBackend`: `listWindows()` through `clients -j`, `listDisplays()` through `monitors -j`, version through `version -j`; restore is `Unsupported`. Same matrix rule.
+3. `GnomeBackend`: `initialize()` and all operations return `Unsupported` with a message explaining that there is no documented API without a Shell extension; no arbitrary D-Bus attempt.
+4. `CompositorBackends::capabilities()` keeps returning an empty set for all non-Plasma compositors; activation cannot use these backends without an explicit future decision.
+5. Tests use a fake `QLocalServer` and realistic structured payloads; timeouts/cancellation and JSON validation are covered; no mock is presented as compositor evidence.
+6. The matrix is documented with columns: compositor, observed version/API, capability, evidence level, next step for a POC. Every non-KWin row is `unverified`.
 
-## Decisões do builder-check
+## Builder-check decisions
 
-1. **Hyprland framing:** confirmado em `hyprctl/src/main.cpp` do repositório oficial — `AF_UNIX`/`SOCK_STREAM`, um comando por conexão, comando enviado como texto cru com prefixo de opções (ex.: `j/clients`, `j/monitors`, `j/version`), resposta lida até o servidor fechar, erro quando começa por `error:`. O fake IPC seguirá exactamente este contrato.
-2. **Backends investigation-only:** não há factory nem selecção em `main.cpp`; as classes são independentes e testadas directamente. `CompositorBackends::capabilities()` mantém conjunto vazio para não-Plasma, pelo que a UI continua a dizer «por validar».
-3. **`captureLayout()`:** devolve `Unsupported` com mensagem explícita e os metadados observados em `windows` como diagnóstico; nunca `Supported`, porque captura/restauro não foram provados. `listWindows` devolve `Supported` apenas para os campos que o IPC realmente fornece.
-4. **Versão:** nova virtual opcional `backendVersion()` no port (default vazio), sem alterar assinaturas existentes; versão ilegível => `initialize()` reporta `Unavailable`, sem enumeração.
-5. **Mapeamento:** IDs de janela do Sway (`container.id`) e Hyprland (`address`) são apenas de sessão, nunca persistidos como chave; `resourceClass`/`resourceName` vêm de `window_properties.class`/`instance` (Sway) e `class` (Hyprland); `desktopFileName` fica vazio quando não há `.desktop` real; `title` vem de `name`/`title`; `desktop` da workspace; `outputName` do output/workspace; `serialNumber` vazio; `GET_WORKSPACES`/`workspaces -j` entram no cálculo de `desktopCount`.
+1. **Hyprland framing:** confirmed in `hyprctl/src/main.cpp` in the official repo — `AF_UNIX`/`SOCK_STREAM`, one command per connection, command sent as raw text with an options prefix (e.g. `j/clients`, `j/monitors`, `j/version`), response read until the server closes, error when it starts with `error:`. The fake IPC will follow this contract exactly.
+2. **Investigation-only backends:** there is no factory or selection in `main.cpp`; the classes are independent and tested directly. `CompositorBackends::capabilities()` keeps an empty set for non-Plasma, so the UI keeps saying "to be validated".
+3. **`captureLayout()`:** returns `Unsupported` with an explicit message and the observed metadata in `windows` as diagnostics; never `Supported`, because capture/restore was not proven. `listWindows` returns `Supported` only for the fields that the IPC actually provides.
+4. **Version:** a new optional virtual `backendVersion()` on the port (default empty), without changing existing signatures; unreadable version => `initialize()` reports `Unavailable`, with no enumeration.
+5. **Mapping:** Sway window IDs (`container.id`) and Hyprland IDs (`address`) are session-only, never persisted as a key; `resourceClass`/`resourceName` come from `window_properties.class`/`instance` (Sway) and `class` (Hyprland); `desktopFileName` stays empty when there is no real `.desktop`; `title` comes from `name`/`title`; `desktop` from the workspace; `outputName` from the output/workspace; `serialNumber` empty; `GET_WORKSPACES`/`workspaces -j` feed the `desktopCount` calculation.
 
-## Segurança
+## Security
 
-- Nenhum comando de shell; sockets apenas locais, com caminho validado e sem `..`.
-- Dados IPC tratados como não fiáveis: limites de tamanho, tipos e comprimentos; IDs convertidos para string estável sem confiar em ponteiros como chave persistida.
-- Nenhuma janela é movida; nenhuma capacidade é anunciada à UI sem POC.
+- No shell commands; local sockets only, with a validated path and no `..`.
+- IPC data is treated as untrusted: size, type, and length limits; IDs are converted to a stable string without trusting pointers as a persisted key.
+- No window is moved; no capability is advertised to the UI without a POC.
 
-## Verificação
+## Verification
 
-Testes unitários com fake IPC, dev/release 19+ alvos, clang-format/tidy/clazy/qmllint/validadores; documentação com distinção clara entre protocolo testado e compositor não validado. Nenhuma captura de outro compositor será reivindicada.
+Unit tests with fake IPC, dev/release 19+ targets, clang-format/tidy/clazy/qmllint/validators; docs clearly separate "tested protocol" from "unvalidated compositor". No capture from another compositor will be claimed.

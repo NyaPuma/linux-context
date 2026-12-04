@@ -1,103 +1,62 @@
-# Design — Fase 3.2: validação real e endurecimento
+# Design — Phase 3.2: real validation and hardening
 
-- Data: 2026-11-27
-- Estado: aceite (utilizador delegou decisões)
-- Relacionado: ADR-0004, ADR-0005, ADR-0006, `docs/SECURITY_AUDIT.md`, `docs/TESTING.md`
+- Date: 2026-11-27
+- Status: accepted (the user delegated the decisions)
+- Related: ADR-0004, ADR-0005, ADR-0006, `docs/SECURITY_AUDIT.md`, `docs/TESTING.md`
 
-## Intenção
+## Goal
 
-A Fase 3.1 provou o comportamento com backend falso e sondou o backend KWin, mas não executou um
-ciclo real fechar→relaçar→restaurar, não resolveu a exclusividade do nome D-Bus e deixou achados
-de segurança por endereçar. Esta fase valida a implementação em uso real e corrige esses点 antes da
-Fase 4.
+Phase 3.1 proved the behavior with a fake backend and probed the KWin backend, but it did not run a real close→relaunch→restore cycle, did not solve D-Bus name exclusivity, and left security findings to address. This phase validates the implementation in real use and fixes those points before Phase 4.
 
-## Objectivos
+## Goals
 
-- Procedimento de integração reproduzível com aplicações reais em Plasma Wayland.
-- Atribuição global única no matching, mantendo `Weak`/`Probable` incapazes de mover janelas.
-- Política de instância única testada, com `Raise()` e limpeza de serviço/script no shutdown.
-- Endurecimento D-Bus (peer UID, limite de bytes) e permissões `0600` de ficheiros locais.
-- Investigação de multi-monitor com API documentada e sessão KWin de dois ecrãs quando disponível.
+- A reproducible integration procedure with real apps in Plasma Wayland.
+- A single global assignment in matching, while keeping `Weak`/`Probable` unable to move windows.
+- A tested single-instance policy, with `Raise()` and service/script cleanup on shutdown.
+- D-Bus hardening (peer UID, byte limit) and `0600` permissions on local files.
+- Multi-monitor investigation with documented API and a two-screen KWin session when available.
 
-## Não objectivos
+## Non-goals
 
-- Editor visual de layouts (Fase 4), backends GNOME/Sway/Hyprland, execução de plugins.
-- Afirmar suporte multi-monitor sem evidência de sessão com dois ecrãs.
-- Reformulação não relacionada da interface.
+- Visual layout editor (Phase 4), GNOME/Sway/Hyprland backends, or executed plugins.
+- Claiming multi-monitor support without evidence from a two-screen session.
+- Unrelated UI redesign.
 
-## Abordagens e decisões
+## Approaches and decisions
 
-### 1. Matching global
+### 1. Global matching
 
-O algoritmo sequencial actual (`window_matcher.cpp:97-155`) pode rejeitar um layout com atribuição
-global única: um selector com dois candidatos `High` é declarado ambíguo antes de um segundo
-selector, que só corresponde a um deles, ser considerado.
+The current sequential algorithm (`window_matcher.cpp:97-155`) can reject a layout that has a single global assignment: a selector with two `High` candidates is declared ambiguous before a second selector, which matches only one of them, is considered.
 
-Decisão: construir um grafo bipartido com **apenas arestas `Exact`/`High`**; ordenar selectores por
-número de arestas (menos primeiro) e depois por índice; procurar a atribuição perfeita com melhor
-perfil lexicográfico de confiança (Exact > High). Se existirem duas atribuições com o mesmo perfil
-melhor, o resultado é `Ambiguous` e nada é movido. `Weak`/`Probable` nunca entram no grafo — apenas
-são reportados como não resolvidos. Limite: até 256 janelas, pesquisa com poda e memoização. Soberania
-do legado preservada: `legacyWindowId` gera aresta `Exact`.
+Decision: build a bipartite graph with **only `Exact`/`High` edges**; sort selectors by edge count (fewest first) and then by index; search for the perfect assignment with the best lexicographic confidence profile (Exact > High). If two assignments share the same best profile, the result is `Ambiguous` and nothing is moved. `Weak`/`Probable` never enter the graph — they are only reported as unresolved. Limit: up to 256 windows, search with pruning and memoization. Legacy priority is preserved: `legacyWindowId` creates an `Exact` edge.
 
-Decisão do autor (builder-check Q3): `match()` continua a devolver **um `WindowMatch` por selector**;
-selectores sem atribuição no emparelhamento perfeito recebem `None` com motivo
-(`ambiguous`/`no-candidate`/`missing-application`/`unresolved`). Não é devolvido um emparelhamento
-parcial: o restauro tudo-ou-nada e o `layoutProgress` mantêm-se inalterados. A atribuição global só
-é usada para decidir quais as arestas `Exact`/`High` que podem ser promovidas a `matchedWindowId`.
+Author decision (builder-check Q3): `match()` still returns **one `WindowMatch` per selector**; selectors with no assignment in the perfect matching get `None` with a reason (`ambiguous`/`no-candidate`/`missing-application`/`unresolved`). A partial matching is not returned: the all-or-nothing restore and `layoutProgress` stay unchanged. Global assignment is only used to decide which `Exact`/`High` edges can be promoted to `matchedWindowId`.
 
-Alternativa rejeitada: aumentar a confiança de `Probable` para melhorar a taxa de sucesso — isso
-quebraria a regra de não mover janelas não relacionadas.
+Rejected alternative: raise `Probable` confidence to improve the success rate — that would break the rule of never moving an unrelated window.
 
-### 2. Instância única
+### 2. Single instance
 
-Decisão: registar `org.linuxcontext.App` (objecto `/linuxcontext/app`, interface
-`org.linuxcontext.App1`) com método `Raise()` anti-segundo-processo. Se o serviço já estiver
-ocupado, a nova instância chama `Raise()` com timeout curto e termina com código 0, sem registar
-`org.linuxcontext.Agent` e sem mostrar «Backend indisponível». O agente continua a ser propriedade
-da primeira instância; quando o processo termina (inclusive por crash), o D-Bus liberta o nome.
-No shutdown limpo, a primeira instância desregista os objectos e tenta descarregar **apenas** o
-script que carregou, usando o **caminho completo** devolvido por `loadScript`/`isScriptLoaded` como
-`pluginName` em `org.kde.kwin.Scripting.unloadScript`, sem afectar outros scripts (ADR-0007 §1.5).
-Decisão do autor (builder-check Q1): `Raise()` tem efeito observável — emite um sinal
-`raiseRequested` ligado no QML a `root.show()`, `root.raise()` e `root.requestActivate()`. A
-aceitação é **sinal emitido e janela mostrada/elevada**, não mudança de janela activa: o KWin pode
-recusar a transferência de foco por prevenção de roubo de foco em Wayland, e esse comportamento é
-política do compositor. O teste unitário confirma a emissão do sinal; a verificação em sessão real
-não deve afirmar que a janela ficou activa.
+Decision: register `org.linuxcontext.App` (object `/linuxcontext/app`, interface `org.linuxcontext.App1`) with a `Raise()` method as the anti-second-process guard. If the service is already taken, the new instance calls `Raise()` with a short timeout and exits with code 0, without registering `org.linuxcontext.Agent` and without showing "Backend unavailable". The agent remains owned by the first instance; when the process exits (including on crash), D-Bus releases the name. On a clean shutdown, the first instance unregisters the objects and tries to unload **only** the script it loaded, using the **full path** returned by `loadScript`/`isScriptLoaded` as the `pluginName` in `org.kde.kwin.Scripting.unloadScript`, without affecting other scripts (ADR-0007 §1.5).
 
-Alternativa rejeitada: `QLocalServer` — não distingue sessões e exigiria outro protocolo.
+Author decision (builder-check Q1): `Raise()` has an observable effect — it emits a `raiseRequested` signal connected in QML to `root.show()`, `root.raise()`, and `root.requestActivate()`. Acceptance is **signal emitted and window shown/raised**, not a change in active window: KWin may refuse focus transfer because of focus-stealing prevention in Wayland, and that behavior is compositor policy. The unit test confirms the signal is emitted; real-session verification must not claim the window became active.
 
-### 3. Segurança
+Rejected alternative: `QLocalServer` — it does not distinguish sessions and would require another protocol.
 
-- `KWinAgentAdaptor::push/PushState/PushResult`: rejeitar payloads acima de 64 KiB antes de
-  `fromJson`; verificar `QDBusConnectionInterface::serviceOwner()` e UID do chamador igual ao UID do
-  processo. Decisão do autor (builder-check Q2): usar `QDBusContext::calledFromDBus()` — chamadas
-  directas em processo (testes) continuam permitidas; chamadas D-Bus com UID diferente são recusadas.
-  Sem polkit, sem rede.
-- Decisão do autor (builder-check Q5): `0600` explícito no ficheiro SQLite principal e em `-wal`/`-shm`
-  após abertura e após migração, e nos ficheiros KConfig após `sync()`. O script KWin permanece `0644`
-  porque o compositor precisa de o ler; esta exclusão é documentada na auditoria.
-- Eventos malformados continuam rejeitados; adicionar testes de payload gigante e chamador inválido
-  onde o barramento permitir simulação.
-- Migração 4 já é transaccional; documentar disposição final de cada achado residual da auditoria.
+### 3. Security
 
-### 4. Validação real e multi-monitor
+- `KWinAgentAdaptor::push/PushState/PushResult`: reject payloads larger than 64 KiB before `fromJson`; check `QDBusConnectionInterface::serviceOwner()` and require the caller UID to match the process UID.
+  Author decision (builder-check Q2): use `QDBusContext::calledFromDBus()` — direct in-process calls (tests) are still allowed; D-Bus calls from a different UID are refused. No polkit, no network.
+- Author decision (builder-check Q5): apply `0600` explicitly to the main SQLite file and to `-wal`/`-shm` after opening and after migration, and to KConfig files after `sync()`. The KWin script stays at `0644` because the compositor needs to read it; this exception is documented in the audit.
+- Malformed events are still rejected; add tests for a giant payload and an invalid caller where the bus allows simulation.
+- Migration 4 is already transactional; document the final disposition of each remaining audit finding.
 
-- Decisão do author (builder-check Q4): o ciclo real corre na **sessão ao vivo**, mas apenas com
-  janelas abertas pelo próprio procedimento (Konsole + Dolphin lançados por nós); nenhuma janela do
-  utilizador é fechada. Procedimento `docs/INTEGRATION_PROCEDURE.md`: iniciar app, criar contexto,
-  capturar, fechar essas janelas, activar, observar `windowAdded` e geometria final com KWin,
-  registar captura e saída.
-- Usar MCP `kwin-mcp` para observar janelas/capturas; nunca substituir por backend falso.
-- Para dois ecrãs: tentar sessão KWin virtual com `output_count=2`, executando o mesmo backend com
-  `XDG_CURRENT_DESKTOP=KDE`/`XDG_SESSION_TYPE=wayland`. É KWin real, mas virtual — a documentação
-  deve dizer exactamente isso e não «dois monitores físicos».
-- Se a sessão virtual não permitir o script/agente, reportar como não validado, sem sucesso fingido.
+### 4. Real validation and multi-monitor
 
-## Verificação
+- Author decision (builder-check Q4): the real cycle runs in the **live session**, but only with windows opened by the procedure itself (Konsole + Dolphin launched by us); no user window is closed. Procedure in `docs/INTEGRATION_PROCEDURE.md`: start the app, create a context, capture, close those windows, activate, observe `windowAdded` and final geometry with KWin, record a screenshot and output.
+- Use the `kwin-mcp` MCP to observe windows/screenshots; never replace it with a fake backend.
+- For two screens: try a virtual KWin session with `output_count=2`, running the same backend with `XDG_CURRENT_DESKTOP=KDE`/`XDG_SESSION_TYPE=wayland`. It is real KWin, but virtual — the docs must say exactly that, not "two physical monitors".
+- If the virtual session cannot allow the script/agent, report it as not validated, with no fake success.
 
-Todos os testes existentes (14 alvos) devem continuar a passar em dev e release. Novos testes para
-atribuição global, adversarial overlapping, instância única, limites D-Bus e permissões. Executar
-clang-format/tidy/clazy/qmllint/validadores, capturas claro/escuro nas escalas disponíveis, e um
-ciclo real fechar→reabrir→restaurar com evidência guardada.
+## Verification
+
+All existing tests (14 targets) must still pass in dev and release. New tests for global assignment, adversarial overlapping, single instance, D-Bus limits, and permissions. Run clang-format/tidy/clazy/qmllint/validators, light/dark screenshots at the available scales, and one real close→reopen→restore cycle with saved evidence.

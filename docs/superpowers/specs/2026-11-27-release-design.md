@@ -1,48 +1,45 @@
-# Design — Fase 8: lançamento
+# Design — Phase 8: release
 
-- Data: 2026-11-28
-- Estado: aceite (utilizador delegou decisões; "vamos a fase 8")
-- Relacionado: ROADMAP Fase 8, RELEASE_CHECKLIST, ADR-0001..0011
+- Date: 2026-11-28
+- Status: accepted (the user delegated the decisions; "let's go to phase 8")
+- Related: ROADMAP Phase 8, RELEASE_CHECKLIST, ADR-0001..0011
 
-## Intenção
+## Goal
 
-Preparar o projecto para uma versão pública sem exagerar o que foi verificado. Esta máquina
-não tem `flatpak-builder`, não corre GitHub Actions localmente, não tem chave de assinatura
-decidida e apenas validou Arch/CachyOS com Plasma Wayland. Esses itens ficam documentados como
-bloqueios, não como sucesso.
+Get the project ready for a public release without overstating what was verified. This machine does not have `flatpak-builder`, cannot run GitHub Actions locally, has no signing key decision, and has only validated Arch/CachyOS with Plasma Wayland. Those items stay documented as blockers, not as success.
 
-## Objectivos
+## Goals
 
-- Teste de upgrade completo v1→v6 com dados reais e rollback em corrupção.
-- Guia de utilizador, notas de versão e guia de migração/compatibilidade.
-- Auditoria de dependências e licenças com evidência do ambiente.
-- Política de suporte, canal de bugs (GitHub Issues) e processo de release (build, tag, checksums, assinatura).
-- Checklist actualizado apenas com itens verificados.
+- A full v1→v6 upgrade test with real data and rollback on corruption.
+- User guide, release notes, and migration/compatibility guide.
+- Dependency and license audit with evidence from the environment.
+- Support policy, bug channel (GitHub Issues), and a release process (build, tag, checksums, signature).
+- Checklist updated only with verified items.
 
-## Não objectivos
+## Non-goals
 
-- Declarar suporte a GNOME/Sway/Hyprland sem POC real (Fase 7).
-- Gerar artefactos assinados sem chave/credenciais do utilizador.
-- Instalar Flatpak/CI localmente com sudo.
-- Mudar o número de versão sem decisão explícita: mantém-se `0.1.0` como **pré-visualização técnica**.
+- Claiming support for GNOME/Sway/Hyprland without a real POC (Phase 7).
+- Producing signed artifacts without the user's key/credentials.
+- Installing Flatpak/CI locally with sudo.
+- Changing the version number without an explicit decision: it stays at `0.1.0` as a **technical preview**.
 
-## Abordagens
+## Approaches
 
-| Opção | Decisão |
+| Option | Decision |
 |---|---|
-| Documentar e testar localmente o que é possível; registar bloqueios | **Escolhida** |
-| Instalar ferramentas com sudo para "completar" checklist | Rejeitado — viola regra do projecto |
-| Marcar tudo como concluído por intenção | Rejeitado — falsidade |
+| Document and test locally what is possible; record blockers | **Chosen** |
+| Install tools with sudo to "complete" the checklist | Rejected — breaks the project rule |
+| Mark everything as done by intent | Rejected — not true |
 
-## Decisões
+## Decisions
 
-1. **Upgrade/recovery:** DECISÃO — acrescentar slots ao target existente `schema-migrations` (sem novo alvo; QA mantém-se 21/21). Primeiro caso cria BD v1 com dados representativos construídos no teste (não existe BD publicada), aplica migrações até v6 e verifica workspaces/layouts/automações/perfis/regras preservados. Segundo caso semea uma linha de layout corrompida num BD com versões 1–3 registadas (como o teste de rollback existente) e confirma rollback/erro explícito.
-2. **Documentação:** `docs/USER_GUIDE.md`, `docs/RELEASE_NOTES.md`, `docs/MIGRATION.md`, `docs/SUPPORT_POLICY.md`, `docs/RELEASE_PROCESS.md` e `docs/DEPENDENCIES.md`.
-3. **Dependências:** DECISÃO — registar a saída REAL de `pacman -Qi` para cada pacote (ex.: `qt6-base`: GPL-3.0-only/LGPL-3.0-only/LicenseRef-Qt-Commercial/Qt-GPL-exception-1.0; `kirigami` e `kglobalaccel`: LGPL-2.0-only/LGPL-3.0-only), sem reproduzir a afirmação genérica "GPL para Qt/KF6". Projecto é MIT. Se um pacote não estiver instalado, marcar `unverified`. Executado na Task 2: os 16 pacotes estavam instalados e a revisão das licenças de terceiros passou a ter evidência em `docs/DEPENDENCIES.md` e no checklist; `qtpaths6` não existe nesta máquina e foi marcado `unverified`. Redistribuição de dependências continua fora do âmbito.
-4. **Suporte:** DECISÃO — Plasma 6/Wayland validado; X11/GNOME/wlroots `por validar`; canal de bugs = GitHub Issues do repositório público (`https://github.com/NyaPuma/linux-context/issues`, derivado do remote real); sem telemetria e sem exigir conta. Identidade (`org.linuxcontext.LinuxContext`, domínio `linuxcontext.org`) permanece **provisória/bloqueada** até confirmação de domínio/marca — não é "resolvida" nesta fase.
-5. **Processo de release:** comandos reproduzíveis (`cmake --preset release`, `ctest`, `appstreamcli`, `git tag -s`, `sha256sum`); assinatura documentada mas não executada sem chave.
-6. **Checklist:** cada item recebe estado verificado/bloqueado com comando ou razão factual.
+1. **Upgrade/recovery:** DECISION — add cases to the existing `schema-migrations` target (no new target; QA stays 21/21). The first case creates a v1 DB with representative data built in the test (no published DB exists), applies migrations up to v6, and checks that workspaces/layouts/automations/profiles/rules are preserved. The second case seeds a corrupted layout row in a DB with versions 1–3 recorded (like the existing rollback test) and confirms rollback/explicit error.
+2. **Docs:** `docs/USER_GUIDE.md`, `docs/RELEASE_NOTES.md`, `docs/MIGRATION.md`, `docs/SUPPORT_POLICY.md`, `docs/RELEASE_PROCESS.md`, and `docs/DEPENDENCIES.md`.
+3. **Dependencies:** DECISION — record the REAL output of `pacman -Qi` for each package (e.g. `qt6-base`: GPL-3.0-only/LGPL-3.0-only/LicenseRef-Qt-Commercial/Qt-GPL-exception-1.0; `kirigami` and `kglobalaccel`: LGPL-2.0-only/LGPL-3.0-only), without repeating the generic claim "GPL for Qt/KF6". The project is MIT. If a package is not installed, mark it `unverified`. Done in Task 2: all 16 packages were installed and the third-party license review now has evidence in `docs/DEPENDENCIES.md` and the checklist; `qtpaths6` does not exist on this machine and was marked `unverified`. Redistribution of dependencies is still out of scope.
+4. **Support:** DECISION — Plasma 6/Wayland validated; X11/GNOME/wlroots `to be validated`; bug channel = GitHub Issues on the public repo (`https://github.com/NyaPuma/linux-context/issues`, taken from the real remote); no telemetry and no account required. Identity (`org.linuxcontext.LinuxContext`, domain `linuxcontext.org`) remains **provisional/blocked** until domain/trademark confirmation — it is not "resolved" in this phase.
+5. **Release process:** reproducible commands (`cmake --preset release`, `ctest`, `appstreamcli`, `git tag -s`, `sha256sum`); signing is documented but not run without a key.
+6. **Checklist:** each item gets a verified/blocked state with a command or a factual reason.
 
-## Verificação
+## Verification
 
-Dev/release 21/21, clang-format/tidy/clazy/qmllint/validadores, novo teste de upgrade, guias validados por leitura; Flatpak/CI/assinatura/outras distros permanecem `unverified` com razão explícita.
+Dev/release 21/21, clang-format/tidy/clazy/qmllint/validators, new upgrade test, guides checked by reading; Flatpak/CI/signing/other distros remain `unverified` with an explicit reason.
