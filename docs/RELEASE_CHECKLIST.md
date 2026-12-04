@@ -1,124 +1,95 @@
-# Lista de verificação para uma versão pública
+# Public release checklist
 
-Estado em 2026-11-29 (release candidate, versão `0.1.0`, worktree `phase9-rc`), com reconciliação
-da Fase 11 em 2026-11-30 (worktree `phase11-hardware-api`). Só está marcado o
-que tem código, teste ou evidência real produzida neste repositório; as secções de evidência registam
-os comandos executados na Task 13, nas Tasks 1–4 da Fase 8 e nas Tasks 1–8 da Fase 9. Itens em aberto
-mantêm-se por fazer ou **bloqueados**. Identidade, domínio e versão não foram alterados; nenhuma tag,
-assinatura ou publicação foi criada.
+Status on 2026-11-29 (release candidate, version `0.1.0`, `phase9-rc` worktree), with Phase 11 reconciliation on 2026-11-30 (`phase11-hardware-api` worktree). Only items with code, tests, or real evidence produced in this repository are checked; the evidence sections record commands run in Task 13, Phase 8 Tasks 1–4, and Phase 9 Tasks 1–8. Open items remain to do or **blocked**. Identity, domain, and version were not changed; no tag, signing, or publication was created.
 
-## Classificação RC (2026-11-29)
+## RC classification (2026-11-29)
 
-Os bloqueios e critérios de aceitação abaixo são classificados como `verified`, `partial` ou
-`blocked`. `verified` significa evidência real observada no âmbito indicado — nunca generalizada
-para hardware ou compositores não exercitados. Os quatro graus de evidência mantêm o significado de
-ADR-0007; detalhes em `docs/TESTING.md` e `docs/RELEASE_PROCESS.md`.
+The blockers and acceptance criteria below are classified as `verified`, `partial`, or `blocked`. `verified` means real evidence observed in the stated scope — never generalized to hardware or compositors that were not exercised. The four evidence levels keep the meaning from ADR-0007; details in `docs/TESTING.md` and `docs/RELEASE_PROCESS.md`.
 
-| Bloqueio / critério | Classificação | Evidência e limite |
+| Blocker / criterion | Classification | Evidence and limit |
 |---|---|---|
-| Build e testes em Debug e Release | `verified` | Configure/build/ctest nos dois presets executados **localmente**, **21/21** na RC, **22/22** após a Fase 10 registar o harness JS e **23/23** após a Fase 11 registar `qml-layout-editor`; a Task 8 acrescentou ao workflow do GitHub Actions os passos de Release, `qmllint` e validação de manifestos. As runs remotas `https://github.com/NyaPuma/linux-context/actions/runs/46283717225` e `https://github.com/NyaPuma/linux-context/actions/runs/46306674576` terminaram 19/19 `success`, mas **precedem a Fase 11**; o CI deste branch ainda não correu e não substitui a verificação local actual. |
-| Transacção do rascunho, permissões `0700`/`0600`, migração 7, gatilhos e medição de consentimento | `verified` (`unit-tested`) | Tasks 1–5: rollback por gatilho SQLite, teste de symlink + `strace`, repetição após reinício com consentimento actual, symlink-swap de gatilho, 0,115 ms/leitura. Não prova comportamento de compositor. |
-| Ciclo real fechar→reabrir→restaurar | `verified` (`actual compositor verification`) | Task 7: Plasma Wayland live, janelas lançadas pelo procedimento, novos IDs `{6111fa0a…}`/`{ec28fc1f…}` (PIDs 21697/21700), geometria exacta `(80,80 740x560)` e `(1000,420 760x520)`, `windowAdded` real em `docs/evidence/p7-real-kwin-dbus.log` e `...geometry.log`. |
-| `listDisplays` e restauro por perfil em KWin real | `partial` | Task 7: `eDP-1`, `1920x1080`, `scale:1`, `desktopCount:1`, `serialNumber:""`; perfil `5f0d1615-…` com 5 regras restaurado por auto-selecção e por ID. **Um único ecrã físico**; não cobre dois monitores nem serial não vazio. |
-| Dois monitores físicos, escala mista, `outputSerial` não vazio, topologia dinâmica, restauro multi-ecrã | `blocked` (`unverified`) | O `kwin-mcp` instalado não expõe `output_count`; o KWin virtual de dois ecrãs da Fase 3.2 é `virtual`, não prova de monitores físicos. |
-| `Weak`/`Probable`/ambiguidade em sessão real | `partial` | Falha fechada é `unit-tested`; nenhum caso foi promovido nem observado em KWin real na Task 7. |
-| Gatilhos automáticos a disparar no compositor | **`verified` na Fase 10 Task 7** (o `blocked` era o estado da RC) | `SessionStart`, `FileAppeared` e `Timer` dispararam na aplicação real com dados isolados e histórico SQLite determinístico (`docs/evidence/p10-automation-triggers.md`); cooldown, dedupe, revogação e symlink também observados. |
-| Tema `Light` no editor | `partial` | Task 6: sintoma histórico não se reproduziu; paleta global acrescentada como protecção declarativa; nenhuma mudança visual atribuível com `org.kde.desktop`. Task 9: matriz amostrada em Plasma live confirma legibilidade, mas os fundos dos campos não mudam; **não se afirma que o bug foi corrigido**. |
-| Matriz de temas e AT-SPI das remoções (Fase 10 Task 9) | `verified` nos casos amostrados; `unverified` no resto | Capturas em Wayland live com esquemas `BreezeLight`/`BreezeDark`, preferência explícita e mudança em runtime (`docs/evidence/p10-theme-a11y.md`); nomes/descrições/estados/foco e diálogos lidos por AT-SPI em KWin isolado (`p10t9-a11y-transcript.log`). Sem leitor de ecrã real, pixel-diff, traduções ou escala 150 %; o worker AT-SPI falhou na sessão live. |
-| QuickTest / pixel-diff | **QuickTest `verified` na Fase 11 Task 3; pixel-diff `unverified`** | O bloqueio histórico (`i18n`/`workspaceModel`/`settingsModel` sem wiring, `docs/evidence/p10t9-quicktest/`) foi superado com context properties antes de `create()` e modelo real sobre SQLite temporário. Alvo `qml-layout-editor` no CTest: 3 casos, suíte **23/23** em dev e release. Sem pixel-diff e sem prova de renderização em ecrã físico. |
-| Espelho de atalhos externos e AT-SPI (Fase 11) | `verified` no código de produto compilado no helper (`virtual`); `unverified` na GUI/live | `yourShortcutsChanged` via `setForeignShortcut` espelhado sem polling nem escrita no daemon (ADR-0013, `docs/evidence/p11-shortcut-external-change.md`); árvore `pyatspi` em KWin isolado (`docs/evidence/p11-atspi.md`). Estado interno do processo GUI, `setShortcut` sem sinal, kcm em live e AT-SPI em live permanecem `unverified`. |
-| Nome, identificador reverse-DNS e domínio | `blocked` | `org.linuxcontext.LinuxContext` e `linuxcontext.org` permanecem provisórios; sem confirmação não há publicação. |
-| Tag assinada, checksums e artefactos publicados | `blocked` | Sem chave/identidade decidida e sem artefactos; comandos documentados, não executados. |
-| Flatpak, pacotes nativos, CI remoto, outras distribuições e POCs em GNOME/Sway/Hyprland | `blocked` (`unverified`) | `flatpak-builder` ausente, GitHub Actions só corre no GitHub, apenas Arch/CachyOS disponível, nenhuma sessão de outro compositor. |
-| Versão mínima/suportada do Plasma, XWayland e logs sistemáticos | `partial` | Só KWin 6.8.3 / Plasma actual e Wayland nativo foram exercitados; os itens correspondentes da secção «Qualidade» continuam desmarcados. |
+| Build and tests in Debug and Release | `verified` | Configure/build/ctest in both presets run **locally**, **21/21** in RC, **22/22** after Phase 10 registered the JS harness, and **23/23** after Phase 11 registered `qml-layout-editor`; Task 8 added Release, `qmllint`, and manifest validation steps to GitHub Actions workflow. Remote runs `https://github.com/NyaPuma/linux-context/actions/runs/46283717225` and `https://github.com/NyaPuma/linux-context/actions/runs/46306674576` finished 19/19 `success`, but **predate Phase 11**; CI for this branch has not run and does not replace the current local check. |
+| Draft transaction, `0700`/`0600` permissions, migration 7, triggers, and consent measurement | `verified` (`unit-tested`) | Tasks 1–5: SQLite trigger rollback, symlink + `strace` test, repeat after restart with current consent, trigger symlink-swap, 0.115 ms/read. Does not prove compositor behavior. |
+| Real close→reopen→restore cycle | `verified` (`actual compositor verification`) | Task 7: live Plasma Wayland, windows launched by the procedure, new IDs `{6111fa0a…}`/`{ec28fc1f…}` (PIDs 21697/21700), exact geometry `(80,80 740x560)` and `(1000,420 760x520)`, real `windowAdded` in `docs/evidence/p7-real-kwin-dbus.log` and `...geometry.log`. |
+| `listDisplays` and profile restore on real KWin | `partial` | Task 7: `eDP-1`, `1920x1080`, `scale:1`, `desktopCount:1`, `serialNumber:""`; profile `5f0d1615-…` with 5 rules restored by auto-select and by ID. **One physical screen only**; does not cover two monitors or non-empty serial. |
+| Two physical monitors, mixed scaling, non-empty `outputSerial`, dynamic topology, multi-screen restore | `blocked` (`unverified`) | The installed `kwin-mcp` does not expose `output_count`; the two-screen virtual KWin from Phase 3.2 is `virtual`, not proof of physical monitors. |
+| `Weak`/`Probable`/ambiguity in a real session | `partial` | Fail-closed is `unit-tested`; no case promoted or observed on real KWin in Task 7. |
+| Automatic triggers firing in the compositor | **`verified` in Phase 10 Task 7** (the `blocked` state was the RC state) | `SessionStart`, `FileAppeared`, and `Timer` fired in the real app with isolated data and deterministic SQLite history (`docs/evidence/p10-automation-triggers.md`); cooldown, dedupe, revocation, and symlink also observed. |
+| `Light` theme in the editor | `partial` | Task 6: historical symptom did not reproduce; global palette added as a declarative guard; no attributable visual change with `org.kde.desktop`. Task 9: sampled matrix in live Plasma confirms readability, but field backgrounds do not change; **it is not claimed that the bug was fixed**. |
+| Theme matrix and remove-button AT-SPI (Phase 10 Task 9) | `verified` in sampled cases; `unverified` for the rest | Screenshots in live Wayland with `BreezeLight`/`BreezeDark` schemes, explicit preference, and runtime change (`docs/evidence/p10-theme-a11y.md`); names/descriptions/states/focus and dialogs read by AT-SPI in isolated KWin (`p10t9-a11y-transcript.log`). No real screen reader, pixel-diff, translations, or 150% scaling; the AT-SPI worker failed in the live session. |
+| QuickTest / pixel-diff | **QuickTest `verified` in Phase 11 Task 3; pixel-diff `unverified`** | The historical blocker (`i18n`/`workspaceModel`/`settingsModel` without wiring, `docs/evidence/p10t9-quicktest/`) was overcome with context properties before `create()` and a real model over a temporary SQLite DB. `qml-layout-editor` CTest target: 3 cases, suite **23/23** in dev and release. No pixel-diff and no on-physical-screen render proof. |
+| External shortcut mirror and AT-SPI (Phase 11) | `verified` in product code compiled in the helper (`virtual`); `unverified` in GUI/live | `yourShortcutsChanged` via `setForeignShortcut` mirrored with no polling and no write to the daemon (ADR-0013, `docs/evidence/p11-shortcut-external-change.md`); `pyatspi` tree in isolated KWin (`docs/evidence/p11-atspi.md`). In-process GUI state, `setShortcut` without a signal, live kcm, and live-session AT-SPI remain `unverified`. |
+| Name, reverse-DNS identifier, and domain | `blocked` | `org.linuxcontext.LinuxContext` and `linuxcontext.org` remain provisional; no confirmation means no publication. |
+| Signed tag, checksums, and published artifacts | `blocked` | No signing key/identity decided and no artifacts; commands documented, not run. |
+| Flatpak, native packages, remote CI, other distributions, and GNOME/Sway/Hyprland POCs | `blocked` (`unverified`) | `flatpak-builder` missing, GitHub Actions only runs on GitHub, only Arch/CachyOS available, no other-compositor session. |
+| Minimum/supported Plasma version, XWayland, and systematic logs | `partial` | Only KWin 6.8.3 / current Plasma and native Wayland were exercised; the matching Quality items remain unchecked. |
 
-## Produto
+## Product
 
-- [ ] **Bloqueado:** nome e identificador reverse-DNS verificados. O ID `org.linuxcontext.LinuxContext`, o domínio `linuxcontext.org` em `src/main.cpp` e a identidade no metainfo são provisórios; confirmar domínio/marca/colisão antes de publicar.
-- [x] Âmbito e limitações de suporte descritos em `docs/ROADMAP.md`, `docs/PLATFORM_SUPPORT.md`, `docs/capability-matrix.md` e `docs/SUPPORT_POLICY.md` (Plasma 6/Wayland validado; X11/GNOME/Sway/Hyprland `por validar`; sem garantias para compositores não verificados).
-- [x] Funcionalidades anunciadas correspondem a código existente: o README e a roadmap foram actualizados para não anunciar suporte não validado.
-- [x] Guia de utilizador, notas da versão e guia de migração preparados: `docs/USER_GUIDE.md`, `docs/RELEASE_NOTES.md`, `docs/MIGRATION.md`. As notas explicam explicitamente os quatro graus de evidência e a identidade provisória.
-- [x] Canal de bugs definido sem telemetria obrigatória: `https://github.com/NyaPuma/linux-context/issues` (remote real do repositório) e instruções de reporte em `docs/SUPPORT_POLICY.md`.
+- [ ] **Blocked:** name and reverse-DNS identifier verified. The `org.linuxcontext.LinuxContext` ID, the `linuxcontext.org` domain in `src/main.cpp`, and the metainfo identity are provisional; confirm domain/trademark/collision before publishing.
+- [x] Support scope and limits described in `docs/ROADMAP.md`, `docs/PLATFORM_SUPPORT.md`, `docs/capability-matrix.md`, and `docs/SUPPORT_POLICY.md` (Plasma 6/Wayland validated; X11/GNOME/Sway/Hyprland `to validate`; no guarantees for unverified compositors).
+- [x] Announced features match existing code: README and roadmap were updated to not claim unvalidated support.
+- [x] User guide, release notes, and migration guide prepared: `docs/USER_GUIDE.md`, `docs/RELEASE_NOTES.md`, `docs/MIGRATION.md`. The notes explicitly explain the four evidence levels and the provisional identity.
+- [x] Bug channel defined with no required telemetry: `https://github.com/NyaPuma/linux-context/issues` (real repository remote) and reporting instructions in `docs/SUPPORT_POLICY.md`.
 
-## Qualidade
+## Quality
 
-- [x] Build limpo em Debug e Release. `cmake --preset dev`/`cmake --build --preset dev` e `cmake --preset release`/`cmake --build --preset release` concluídos sem erros na Task 13 e repetidos com sucesso na Task 4.
-- [x] CTest aprovados: **21/21** em `ctest --preset dev --output-on-failure` e **21/21** em `ctest --preset release --output-on-failure` na QA final da Fase 8 (16,87 s e 18,91 s; Tasks 1 e 2 também registaram 21/21 em dev). Os 11/11 da Task 13 e os 19/19 da Fase 6 ficam apenas na secção histórica de evidência abaixo. A Fase 10 registou o harness JS (**22/22**) e a Fase 11 registou `qml-layout-editor` (**23/23** em dev, 18,06 s, e release, 17,55 s). O bloqueio histórico do QuickTest está em `docs/evidence/p10t9-quicktest/`; não há pixel-diff e a interface foi verificada em sessão Wayland real.
-- [ ] Testes na versão mínima e versão actual de Plasma suportadas. Só KWin 6.8.3 / Plasma actual foi exercitado.
-- [ ] Testes em Wayland e XWayland. Só Wayland nativo foi testado; XWayland serve apenas como comparação, nunca como base de conclusão.
-- [x] Validação de importação/exportação e actualização da base de dados: testes do serializador e das migrações, exportação exercitada em sessão real. Upgrade completo v1→v6 com fixture representativa e rollback em JSON corrompido/Migração 4 (Task 1); detalhes em `docs/MIGRATION.md`. Sem upgrade a partir de uma versão já publicada (0.1.0 é a primeira; não existe BD v1 publicada).
-- [x] Revisão das dependências e licenças de terceiros com evidência real em `docs/DEPENDENCIES.md`: 16 pacotes consultados com `LC_ALL=C pacman -Qi`, todos instalados; Qt 6.12.1 (GPL-3.0-only/LGPL-3.0-only/Qt-GPL-exception-1.0 + `LicenseRef-Qt-Commercial`), Kirigami/KF6 6.32.0 e Breeze 6.8.3 (LGPL), CMake 4.5.1 (BSD-3-Clause/MIT), Ninja 1.13.2 (Apache-2.0), GCC 16.2.1 (GPL-3.0-or-later com GCC-exception-3.1). Não se afirma «GPL para Qt/KF6». Redistribuição de dependências está fora do âmbito. Na Task 13, `clang-tidy` e `clazy-standalone` analisaram apenas `src/*.cpp` (17 ficheiros, o mesmo âmbito do CI), não `tests/*.cpp`: 149 avisos/0 erros no clang-tidy e 34 avisos únicos/0 erros de compilação no clazy-standalone. Nenhum aviso novo veio das linhas alteradas nesse âmbito (`src/*.cpp`); `tests/*.cpp` não foi analisado estaticamente.
-- [ ] Nenhum erro crítico nos logs. Verificado informalmente nas fases de UI/backend; não repetido como verificação sistemática nesta fase.
-- [x] Dependência KDE declarada: `kglobalaccel` está no README e na lista de pacotes do CI, porque `CMakeLists.txt` exige `find_package(KF6 COMPONENTS GlobalAccel)`; nome do pacote confirmado em Arch/CachyOS com `pacman -Qi kglobalaccel`. Sem o daemon, os dois casos de D-Bus/persistência real saltam com `QSKIP` e os restantes correm com a costura de registo em memória.
+- [x] Clean build in Debug and Release. `cmake --preset dev`/`cmake --build --preset dev` and `cmake --preset release`/`cmake --build --preset release` completed with no errors in Task 13 and repeated successfully in Task 4.
+- [x] CTest passed: **21/21** in `ctest --preset dev --output-on-failure` and **21/21** in `ctest --preset release --output-on-failure` in Phase 8 final QA (16.87 s and 18.91 s; Tasks 1 and 2 also recorded 21/21 in dev). The 11/11 from Task 13 and 19/19 from Phase 6 remain only in the historical evidence section below. Phase 10 registered the JS harness (**22/22**) and Phase 11 registered `qml-layout-editor` (**23/23** in dev, 18.06 s, and release, 17.55 s). The historical QuickTest blocker is in `docs/evidence/p10t9-quicktest/`; there is no pixel-diff and the UI was verified in a real Wayland session.
+- [ ] Tests on the minimum and current supported Plasma versions. Only KWin 6.8.3 / current Plasma was exercised.
+- [ ] Tests on Wayland and XWayland. Only native Wayland was tested; XWayland is only a comparison, never a basis for saying it works.
+- [x] Import/export and database upgrade validation: serializer and migration tests, export exercised in a real session. Full v1→v6 upgrade with a representative fixture and rollback on corrupt JSON/Migration 4 (Task 1); details in `docs/MIGRATION.md`. No upgrade from an already published version (0.1.0 is the first; no published v1 DB exists).
+- [x] Third-party dependency and license review with real evidence in `docs/DEPENDENCIES.md`: 16 packages queried with `LC_ALL=C pacman -Qi`, all installed; Qt 6.12.1 (GPL-3.0-only/LGPL-3.0-only/Qt-GPL-exception-1.0 + `LicenseRef-Qt-Commercial`), Kirigami/KF6 6.32.0 and Breeze 6.8.3 (LGPL), CMake 4.5.1 (BSD-3-Clause/MIT), Ninja 1.13.2 (Apache-2.0), GCC 16.2.1 (GPL-3.0-or-later with GCC-exception-3.1). No "GPL for Qt/KF6" claim is made. Dependency redistribution is out of scope. In Task 13, `clang-tidy` and `clazy-standalone` analyzed only `src/*.cpp` (17 files, same CI scope), not `tests/*.cpp`: 149 warnings/0 errors in clang-tidy and 34 unique warnings/0 compile errors in clazy-standalone. No new warning came from lines changed in that scope (`src/*.cpp`); `tests/*.cpp` was not statically analyzed.
+- [ ] No critical errors in logs. Checked informally in UI/backend phases; not repeated as a systematic check in this phase.
+- [x] KDE dependency declared: `kglobalaccel` is in README and the CI package list, because `CMakeLists.txt` requires `find_package(KF6 COMPONENTS GlobalAccel)`; package name confirmed on Arch/CachyOS with `pacman -Qi kglobalaccel`. Without the daemon, the two real D-Bus/persistence cases `QSKIP` and the rest run with the in-memory registration seam.
 
-## Segurança e privacidade
+## Security and privacy
 
-- [x] Auditoria de caminhos, argumentos e processos lançados — `docs/SECURITY_AUDIT.md`, secções 1 e 2.
-- [x] Nenhum comando shell construído com dados do utilizador — `QProcess::start(programa, argumentos)`; sem `sh -c` no código.
-- [x] Nenhuma elevação de privilégios desnecessária — funções normais correm como utilizador; o script KWin é instalado em `$XDG_DATA_HOME`.
-- [x] Nenhum endpoint remoto ou telemetria obrigatória — sem chamadas de rede no código.
-- [x] Plugins e extensões apresentam origem e capacidades — página **Plugins** mostra manifesto, autor e capacidades; confiança explícita.
+- [x] Path, argument, and launched-process audit — `docs/SECURITY_AUDIT.md`, sections 1 and 2.
+- [x] No shell command built with user data — `QProcess::start(program, arguments)`; no `sh -c` in code.
+- [x] No unnecessary privilege escalation — normal features run as user; the KWin script is installed in `$XDG_DATA_HOME`.
+- [x] No remote endpoint or required telemetry — no network calls in code.
+- [x] Plugins and extensions show origin and capabilities — **Plugins** page shows manifest, author, and capabilities; explicit trust.
 
-## Distribuição
+## Distribution
 
-- [x] Metadados AppStream e ícone instalados — `appstreamcli validate --no-net` terminou com «Validação bem sucedida» (`redundante: 1`, sem erros); `desktop-file-validate` limpo; `msgfmt --check --check-header` concluído com 4 avisos de cabeçalho do template; `CMakePresets.json` válido como JSON; instalação ligada no CMake e verificada em prefixo temporário. A validação YAML local não foi possível (ver secção final).
-- [ ] Pacote Flatpak verificado. O manifesto em `flatpak/` é um esqueleto; `command -v flatpak-builder` não encontra o executável e nenhum build foi executado.
-- [ ] Pacotes nativos testados em distribuições suportadas. Apenas Arch/CachyOS (Qt 6.12.1, KF6 6.32) foi usado.
-- [ ] Checksums e assinatura dos artefactos publicados. `git tag -s` e `sha256sum` estão documentados em `docs/RELEASE_PROCESS.md`, mas não foram executados: não há chave/identidade de assinatura decidida nem artefactos publicados.
-- [x] Licenças de dependências verificadas para os pacotes instalados — `docs/DEPENDENCIES.md` regista versão, licenças declaradas e comando de evidência por pacote. Projecto = MIT (`LICENSE`, `NOTICE.md`). `qtpaths6 --query QT_VERSION` ficou `unverified` (executável ausente); a versão de Qt foi confirmada pelo pacote `qt6-base`. Redistribuição de dependências: fora do âmbito (nenhum artefacto publicado).
+- [x] AppStream metadata and icon installed — `appstreamcli validate --no-net` finished with "Validation successful" (`pedantic: 1`, no errors); `desktop-file-validate` clean; `msgfmt --check --check-header` finished with 4 template header warnings; `CMakePresets.json` valid as JSON; install wired in CMake and verified in a temporary prefix. Local YAML validation was not possible (see final section).
+- [ ] Flatpak package verified. The manifest in `flatpak/` is a skeleton; `command -v flatpak-builder` does not find the executable and no build was run.
+- [ ] Native packages tested on supported distributions. Only Arch/CachyOS (Qt 6.12.1, KF6 6.32) was used.
+- [ ] Checksums and signature for published artifacts. `git tag -s` and `sha256sum` are documented in `docs/RELEASE_PROCESS.md`, but were not run: no signing key/identity decided and no published artifacts.
+- [x] Installed-package dependency licenses verified — `docs/DEPENDENCIES.md` records version, declared licenses, and evidence command per package. Project = MIT (`LICENSE`, `NOTICE.md`). `qtpaths6 --query QT_VERSION` stayed `unverified` (executable missing); Qt version was confirmed by the `qt6-base` package. Dependency redistribution: out of scope (no published artifact).
 
-## Evidência produzida na Task 13 (2026-11-26)
+## Evidence produced in Task 13 (2026-11-26)
 
-Comandos executados de verdade, com os respectivos resultados:
+Commands actually run, with their results:
 
-- `cmake --preset release && cmake --build --preset release && ctest --preset release --output-on-failure` — exit 0; 115 alvos de compilação; `100% tests passed out of 11` (`Total Test time (real) = 3.80 sec`). Ambiente: GCC 16.2.1, Qt 6.12.1, KF6 6.32.0.
+- `cmake --preset release && cmake --build --preset release && ctest --preset release --output-on-failure` — exit 0; 115 build targets; `100% tests passed out of 11` (`Total Test time (real) = 3.80 sec`). Environment: GCC 16.2.1, Qt 6.12.1, KF6 6.32.0.
 - `cmake --build --preset dev && ctest --preset dev --output-on-failure` — exit 0; `100% tests passed out of 11` (`5.12 sec`).
-- `./build/release/bin/tst_automation_engine -v2` — novo caso `delayActionRejectsTarget()` com `PASS`; `Totals: 10 passed, 0 failed`. Confirma que `delay` com `target` não vazio é recusado e que `delay||100` continua a guardar.
-- `clang-tidy` com compile database filtrada (mesma abordagem de `.github/workflows/ci.yml`: remover `-mno-direct-extern-access` de 77 entradas) sobre `find src -name '*.cpp'` — exit 0, 17 ficheiros processados, **149 avisos, 0 erros**. Categorias mais frequentes: `readability-trailing-comma` (37), `cppcoreguidelines-pro-bounds-array-to-pointer-decay` (23), `performance-implicit-conversion-in-loop` (17). Nenhum aviso aponta para as linhas alteradas nesta task nos 17 ficheiros de `src/*.cpp` analisados (mesmo âmbito do CI); `tests/*.cpp` não foi analisado estaticamente.
-- `clazy`: o wrapper `clazy` 1.17 falha com `unsupported option '-p'`/`unknown argument '--quiet'` neste ambiente; `clazy-standalone -p /tmp/compile-db` sobre os mesmos 17 ficheiros correu com exit 0, **34 avisos únicos, 0 erros de compilação** (principalmente `range-loop-detach` e `empty-qstringliteral`), com ruído de `-Wlogical-op` (flag só do GCC) sem impacto.
-- `appstreamcli validate --no-net org.linuxcontext.LinuxContext.metainfo.xml` — exit 0, «Validação bem sucedida: redundante: 1». `desktop-file-validate org.linuxcontext.LinuxContext.desktop` — exit 0, sem saída. `msgfmt --check --check-header -o /dev/null po/linux-context.pot` — exit 0, 4 avisos de cabeçalho ainda com valores iniciais (`PO-Revision-Date`, `Last-Translator`, `Language-Team`, `Language`). `python3 -c 'import json; json.load(open("CMakePresets.json"))'` — exit 0.
-- `git clang-format --diff HEAD` — «clang-format did not modify any files», exit 0 (diff de formatação limpo).
-- **Não executados / indisponíveis (sem sucesso inventado):** `qmllint` não está no `PATH` mas existe em `/usr/lib/qt6/bin/qmllint` e correu na verificação final da Fase 8 (ver secção abaixo); `flatpak-builder` não está instalado (`command -v` não encontra); a validação YAML com PyYAML falhou localmente com `ModuleNotFoundError: No module named 'yaml'` (o CI instala `python-yaml`), pelo que os dois ficheiros YAML não foram validados por parser nesta máquina; GitHub Actions não é executável localmente; build Flatpak não executado; assinatura de artefactos exige chave/credenciais, e a revisão **jurídica formal** das licenças (incluindo a redistribuição de dependências) exige decisão — a revisão com evidência das licenças declaradas já foi concluída (item «Qualidade» acima); XWayland e backends GNOME/Sway/Hyprland exigem ambientes ou POCs não disponíveis. Nessa altura as fases 7 e 8 da roadmap permaneciam por concluir.
+- `./build/release/bin/tst_automation_engine -v2` — new case `delayActionRejectsTarget()` with `PASS`; `Totals: 10 passed, 0 failed`. Confirms that `delay` with a non-empty `target` is rejected and that `delay||100` still saves.
+- `clang-tidy` with filtered compile database (same approach as `.github/workflows/ci.yml`: remove `-mno-direct-extern-access` from 77 entries) over `find src -name '*.cpp'` — exit 0, 17 files processed, **149 warnings, 0 errors**. Most common categories: `readability-trailing-comma` (37), `cppcoreguidelines-pro-bounds-array-to-pointer-decay` (23), `performance-implicit-conversion-in-loop` (17). No warning points to lines changed in this task in the 17 analyzed `src/*.cpp` files (same CI scope); `tests/*.cpp` was not statically analyzed.
+- `clazy`: the `clazy` 1.17 wrapper fails with `unsupported option '-p'`/`unknown argument '--quiet'` in this environment; `clazy-standalone -p /tmp/compile-db` on the same 17 files ran with exit 0, **34 unique warnings, 0 compile errors** (mainly `range-loop-detach` and `empty-qstringliteral`), with `-Wlogical-op` noise (GCC-only flag) with no impact.
+- `appstreamcli validate --no-net org.linuxcontext.LinuxContext.metainfo.xml` — exit 0, "Validation successful: pedantic: 1". `desktop-file-validate org.linuxcontext.LinuxContext.desktop` — exit 0, no output. `msgfmt --check --check-header -o /dev/null po/linux-context.pot` — exit 0, 4 header warnings still with placeholder values (`PO-Revision-Date`, `Last-Translator`, `Language-Team`, `Language`). `python3 -c 'import json; json.load(open("CMakePresets.json"))'` — exit 0.
+- `git clang-format --diff HEAD` — "clang-format did not modify any files", exit 0 (clean formatting diff).
+- **Not run / unavailable (no invented success):** `qmllint` was not on `PATH` but exists at `/usr/lib/qt6/bin/qmllint` and ran in Phase 8 final verification (see section below); `flatpak-builder` is not installed (`command -v` does not find it); YAML validation with PyYAML failed locally with `ModuleNotFoundError: No module named 'yaml'` (CI installs `python-yaml`), so the two YAML files were not parser-validated on this machine; GitHub Actions is not runnable locally; Flatpak build not run; artifact signing requires key/credentials, and a **formal legal** license review (including dependency redistribution) needs a decision — the evidence-based declared-license review is already done (Quality item above); XWayland and GNOME/Sway/Hyprland backends require environments or POCs not available. At that point roadmap phases 7 and 8 were still open.
 
-## Evidência produzida nas Tasks 1–3 da Fase 8 (2026-11-28)
+## Evidence produced in Phase 8 Tasks 1–3 (2026-11-28)
 
-- `cmake --build --preset dev -j 4` — sucesso; `clang-format -i tests/tst_schema_migrations.cpp` e `clang-format --dry-run --Werror` limpos (Task 1).
-- `./build/dev/bin/tst_schema_migrations` — `22 passed, 0 failed` (18 slots antigos + 2 novos + `initTestCase`/`cleanupTestCase`), incluindo `upgradesRepresentativeV1DatabaseThroughV6()` e `recoversFromCorruptLayoutRowWithRollback()` (Task 1).
-- `ctest --preset dev` — `100% tests passed out of 21` (16,25 s na Task 2; 16,36 s na verificação da Task 3, sem alterações de código). Nenhum alvo CTest novo: os slots foram acrescentados ao alvo existente `schema-migrations`.
-- `LC_ALL=C pacman -Qi <pacote>` para 16 pacotes — todos instalados, versões/licenças reais em `docs/DEPENDENCIES.md`; `qtpaths6 --query QT_VERSION` ficou `unverified` (executável ausente), versão de Qt confirmada pelo pacote `qt6-base` (Task 2).
-- Task 3: apenas documentação (`docs/USER_GUIDE.md`, `docs/RELEASE_NOTES.md`, `docs/MIGRATION.md`, `docs/SUPPORT_POLICY.md`, `README.md`, este checklist); sem código C++/QML, sem rebuild necessário. O remote real `origin https://github.com/NyaPuma/linux-context.git` fundamenta o canal de bugs. Identidade/reverse-DNS/domínio permanecem **bloqueados**; Flatpak/CI/assinatura e compositores não validados permanecem `unverified`.
+- `cmake --build --preset dev -j 4` — success; `clang-format -i tests/tst_schema_migrations.cpp` and `clang-format --dry-run --Werror` clean (Task 1).
+- `./build/dev/bin/tst_schema_migrations` — `22 passed, 0 failed` (18 old slots + 2 new + `initTestCase`/`cleanupTestCase`), including `upgradesRepresentativeV1DatabaseThroughV6()` and `recoversFromCorruptLayoutRowWithRollback()` (Task 1).
+- `ctest --preset dev` — `100% tests passed out of 21` (16.25 s in Task 2; 16.36 s in Task 3 verification, no code changes). No new CTest target: slots were added to the existing `schema-migrations` target.
+- `LC_ALL=C pacman -Qi <package>` for 16 packages — all installed, real versions/licenses in `docs/DEPENDENCIES.md`; `qtpaths6 --query QT_VERSION` stayed `unverified` (executable missing), Qt version confirmed by `qt6-base` package (Task 2).
+- Task 3: docs only (`docs/USER_GUIDE.md`, `docs/RELEASE_NOTES.md`, `docs/MIGRATION.md`, `docs/SUPPORT_POLICY.md`, `README.md`, this checklist); no C++/QML code, no rebuild needed. The real remote `origin https://github.com/NyaPuma/linux-context.git` supports the bug channel. Identity/reverse-DNS/domain remain **blocked**; Flatpak/CI/signing and unvalidated compositors remain `unverified`.
 
-## Evidência produzida na Task 4 — QA final (2026-11-28)
+## Evidence produced in Task 4 — final QA (2026-11-28)
 
-Apenas documentação alterada nesta task: `docs/RELEASE_PROCESS.md` (novo), `README.md`,
-`docs/ROADMAP.md` (Fase 8), `docs/TESTING.md`, este checklist e correcções pontuais em
-`docs/DEPENDENCIES.md`, `docs/MIGRATION.md`, `docs/SUPPORT_POLICY.md`, `docs/RELEASE_NOTES.md`,
-no design da Fase 8 e no relatório da Task 2. Sem código C++/QML novo. Logs completos em
-`/tmp/opencode/phase8qa/` (locais, não versionados); contagens em `docs/TESTING.md`.
+Only docs changed in this task: `docs/RELEASE_PROCESS.md` (new), `README.md`, `docs/ROADMAP.md` (Phase 8), `docs/TESTING.md`, this checklist, and small fixes in `docs/DEPENDENCIES.md`, `docs/MIGRATION.md`, `docs/SUPPORT_POLICY.md`, `docs/RELEASE_NOTES.md`, the Phase 8 design, and the Task 2 report. No new C++/QML code. Full logs in `/tmp/opencode/phase8qa/` (local, not versioned); counts in `docs/TESTING.md`.
 
-- `cmake --preset dev && cmake --build --preset dev -j 4 && ctest --preset dev --output-on-failure`
-  — exit 0, **21/21**, `Total Test time (real) = 16.87 sec`.
-- `cmake --preset release && cmake --build --preset release -j 4 && ctest --preset release
-  --output-on-failure` — exit 0, **21/21**, `18.91 sec`.
-- `clang-format --dry-run --Werror tests/tst_schema_migrations.cpp`, `git clang-format --diff HEAD`
-  (`no modified files to format`) e `git diff --check` — exit 0.
-- `clang-tidy` e `clazy-standalone` com compile DB filtrada (126 entradas; flag GCC
-  `-mno-direct-extern-access` removida) sobre os 26 ficheiros `src/**/*.cpp`: todos exit 0,
-  **0 erros** (283 linhas de aviso no clang-tidy; 418 no clazy, todos pré-existentes).
-- `/usr/lib/qt6/bin/qmllint -E src/qml/*.qml` — exit 0, **0 erros**, 774 avisos `unqualified`
-  e afins. O executável não está no `PATH`; a afirmação antiga de que `qmllint` não estava
-  instalado estava desactualizada.
-- `appstreamcli validate --no-net` → «✔ Validação bem sucedida: redundante: 1»;
-  `desktop-file-validate` → sem saída; `msgfmt --check --check-header` → 4 avisos de cabeçalho;
-  `node --check` e JSON de `CMakePresets.json` → OK.
-- `build/dev/bin/plugin_tool --validate examples/plugins/*.json` — exit 0 para os dois
-  manifestos (`org.linuxcontext.exemplo.automacao` e `org.linuxcontext.exemplo.leitura`).
-- `LC_ALL=C pacman --version` → `Pacman v7.1.0 - libalpm v16.0.1` (transcrição acrescentada ao
-  relatório da Task 2); `kwin_wayland --version` → `kwin 6.8.3` (`kwin_x11` não existe nesta
-  máquina); a revisão das licenças declaradas foi concluída na Task 2 — o que falta é a
-  revisão jurídica formal e a decisão sobre redistribuição.
-- **Não executados nesta task, com razão factual:** `git tag -s`/assinatura (sem chave e sem
-  identidade decidida), `sha256sum` de artefactos (não existem), build Flatpak
-  (`flatpak-builder` ausente), GitHub Actions (só corre no GitHub), validação YAML local
-  (módulo `yaml` ausente), outras distribuições/compositores (sem ambiente). Ver
-  `docs/RELEASE_PROCESS.md`.
+- `cmake --preset dev && cmake --build --preset dev -j 4 && ctest --preset dev --output-on-failure` — exit 0, **21/21**, `Total Test time (real) = 16.87 sec`.
+- `cmake --preset release && cmake --build --preset release -j 4 && ctest --preset release --output-on-failure` — exit 0, **21/21**, `18.91 sec`.
+- `clang-format --dry-run --Werror tests/tst_schema_migrations.cpp`, `git clang-format --diff HEAD` (`no modified files to format`), and `git diff --check` — exit 0.
+- `clang-tidy` and `clazy-standalone` with filtered compile DB (126 entries; GCC `-mno-direct-extern-access` flag removed) over 26 `src/**/*.cpp` files: all exit 0, **0 errors** (283 warning lines in clang-tidy; 418 in clazy, all pre-existing).
+- `/usr/lib/qt6/bin/qmllint -E src/qml/*.qml` — exit 0, **0 errors**, 774 `unqualified` warnings and similar. The executable is not on `PATH`; the old claim that `qmllint` was not installed was outdated.
+- `appstreamcli validate --no-net` → "✔ Validation successful: pedantic: 1"; `desktop-file-validate` → no output; `msgfmt --check --check-header` → 4 header warnings; `node --check` and `CMakePresets.json` JSON → OK.
+- `build/dev/bin/plugin_tool --validate examples/plugins/*.json` — exit 0 for both manifests (`org.linuxcontext.exemplo.automacao` and `org.linuxcontext.exemplo.leitura`).
+- `LC_ALL=C pacman --version` → `Pacman v7.1.0 - libalpm v16.0.1` (transcript added to Task 2 report); `kwin_wayland --version` → `kwin 6.8.3` (`kwin_x11` does not exist on this machine); declared-license review was completed in Task 2 — what remains is the formal legal review and the redistribution decision.
+- **Not run in this task, with factual reason:** `git tag -s`/signing (no key and no decided identity), artifact `sha256sum` (no artifacts exist), Flatpak build (`flatpak-builder` missing), GitHub Actions (only runs on GitHub), local YAML validation (`yaml` module missing), other distributions/compositors (no environment). See `docs/RELEASE_PROCESS.md`.

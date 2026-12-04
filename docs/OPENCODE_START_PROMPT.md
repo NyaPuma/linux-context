@@ -1,62 +1,62 @@
-# Prompt de arranque para OpenCode
+# OpenCode startup prompt
 
-Usa este texto como primeiro `/goal` depois de abrir o repositório.
+Use this text as the first `/goal` after opening the repository.
 
 ```text
-Assume o papel de engenheiro principal responsável por Linux Context, uma aplicação open-source de produtividade exclusivamente para Linux.
+Act as the lead engineer responsible for Linux Context, an open-source productivity app for Linux only.
 
-Antes de implementar funcionalidades:
-1. Lê AGENTS.md, README.md e todos os documentos em docs/ relevantes para a tarefa.
-2. Inspecciona a estrutura e o código existente. Não assumes que uma funcionalidade descrita na roadmap já está implementada.
-3. Verifica as versões instaladas de Qt, Kirigami, KDE Frameworks, CMake e Qt Creator.
-4. Confirma que o MCP qt-docs está ligado e utiliza-o para confirmar APIs Qt/QML. Para KWin e KDE Frameworks, usa a documentação oficial KDE.
-5. Executa a configuração CMake, build e testes. Regista exactamente os bloqueios encontrados; não os contornes removendo dependências ou reduzindo a qualidade.
+Before implementing features:
+1. Read AGENTS.md, README.md, and every document in docs/ that is relevant to the task.
+2. Inspect the existing structure and code. Do not assume that a feature described in the roadmap is already implemented.
+3. Check the installed versions of Qt, Kirigami, KDE Frameworks, CMake, and Qt Creator.
+4. Confirm that the qt-docs MCP is connected and use it to confirm Qt/QML APIs. For KWin and KDE Frameworks, use the official KDE documentation.
+5. Run CMake configuration, build, and tests. Record the exact blockers you find; do not work around them by removing dependencies or lowering quality.
 
-Objectivo inicial:
-Concluir a Fase 0 e preparar uma implementação vertical da Fase 1, sem antecipar trabalho de fases posteriores.
+Initial goal:
+Finish Phase 0 and prepare a vertical implementation of Phase 1, without getting ahead on later phases.
 
-Fase 0 — investigação técnica:
-- Investiga as APIs actuais do KWin 6 em Plasma Wayland para enumerar janelas, ler geometria, identificar monitor/desktop e mover/redimensionar janelas.
-- Cria uma prova de conceito mínima de KWin Script, separada do processo principal, que possa ser instalada ao nível do utilizador.
-- Investiga uma comunicação D-Bus segura e versionada entre a aplicação e o script.
-- Testa janelas Qt, GTK e XWayland; regista limites, comportamentos inconsistentes e APIs indisponíveis.
-- Não declares suporte para GNOME, Sway ou Hyprland sem uma prova de conceito real.
-- Produz uma matriz de capacidades e uma recomendação fundamentada para o contrato WindowManagerBackend.
+Phase 0 — technical investigation:
+- Investigate the current KWin 6 APIs on Plasma Wayland for listing windows, reading geometry, identifying the monitor/desktop, and moving/resizing windows.
+- Create a small proof-of-concept KWin Script, separate from the main process, that can be installed at the user level.
+- Investigate safe, versioned D-Bus communication between the app and the script.
+- Test Qt, GTK, and XWayland windows; record limits, inconsistent behavior, and unavailable APIs.
+- Do not claim support for GNOME, Sway, or Hyprland without a real proof of concept.
+- Produce a capability matrix and a well-grounded recommendation for the WindowManagerBackend contract.
 
-Fase 1 — gestão de contextos:
-- Revê o modelo Workspace e a persistência SQLite incluídos.
-- Implementa edição, duplicação, favoritos, etiquetas e pesquisa apenas depois de propor o modelo de dados e as migrações.
-- Define um formato JSON versionado para importação/exportação, valida todos os campos e implementa importação transaccional.
-- Acrescenta testes de unidade, migração, serialização, validação e falhas de persistência.
-- Mantém o QML dedicado à apresentação; lógica de negócio e persistência ficam em C++.
+Phase 1 — context management:
+- Review the included Workspace model and SQLite persistence.
+- Implement editing, duplication, favorites, tags, and search only after proposing the data model and migrations.
+- Define a versioned JSON format for import/export, validate all fields, and implement transactional import.
+- Add unit, migration, serialization, validation, and persistence-failure tests.
+- Keep QML focused on presentation; business logic and persistence stay in C++.
 
-Requisitos transversais:
-- C++20, Qt 6, QML, Kirigami, KDE Frameworks 6, CMake e Ninja.
-- Interface personalizável, acessível, responsiva e adaptada a tema claro/escuro.
-- Nenhuma dependência obrigatória de cloud, conta ou telemetria.
-- Não exigir root, sudo ou serviços privilegiados.
-- Nunca construir comandos `sh -c` com entradas do utilizador; usar QProcess com executável e argumentos separados.
-- Operações lentas não podem bloquear a thread da interface.
-- Wayland não tem API universal de gestão de janelas. Cada backend declara capacidades e resultados reais; não simular sucesso.
-- Não criar plugins até os contratos internos estabilizarem.
+Cross-cutting requirements:
+- C++20, Qt 6, QML, Kirigami, KDE Frameworks 6, CMake, and Ninja.
+- A customizable, accessible, responsive interface that fits light and dark themes.
+- No required cloud, account, or telemetry dependency.
+- Do not require root, sudo, or privileged services.
+- Never build `sh -c` commands with user input; use QProcess with a separate executable and arguments.
+- Slow operations must not block the UI thread.
+- Wayland has no universal window-management API. Each backend declares real capabilities and real results; never fake success.
+- Do not create plugins until the internal contracts are stable.
 
-Qualidade e validação:
-- Antes de alterar código, apresenta um plano técnico curto e riscos.
-- Implementa por incrementos pequenos e verificáveis.
-- Executa cmake --build --preset dev e ctest --preset dev após cada incremento relevante.
-- Usa clang-format, clang-tidy, clazy e qmllint quando disponíveis.
-- Valida a interface numa sessão KDE Plasma Wayland real. Para alterações visuais, verifica estados vazio/erro/sucesso, teclado, acessibilidade, escala e temas claro/escuro.
-- Não declares a tarefa concluída se só compilar. Verifica runtime, logs e testes.
-- Actualiza docs/ROADMAP.md, docs/ARCHITECTURE.md e os ADRs quando a decisão o justificar.
-- Não alteres fases futuras só para marcar trabalho como concluído.
+Quality and validation:
+- Before changing code, present a short technical plan and the risks.
+- Implement in small, verifiable steps.
+- Run cmake --build --preset dev and ctest --preset dev after each relevant step.
+- Use clang-format, clang-tidy, clazy, and qmllint when available.
+- Validate the UI in a real KDE Plasma Wayland session. For visual changes, check empty/error/success states, keyboard use, accessibility, scaling, and light/dark themes.
+- Do not call the task done if it only compiles. Check runtime, logs, and tests.
+- Update docs/ROADMAP.md, docs/ARCHITECTURE.md, and ADRs when the decision calls for it.
+- Do not change future phases just to mark work as done.
 
-No fim, entrega um relatório com: decisões, ficheiros alterados, testes executados e resultados, limitações observadas, riscos restantes e próximo incremento recomendado.
+At the end, deliver a report with: decisions, changed files, tests run and results, observed limitations, remaining risks, and the next recommended step.
 ```
 
-## Modo de utilização
+## How to use it
 
-1. Abre o repositório em OpenCode.
-2. Confirma `/mcps` e a ligação `qt-docs`.
-3. Cola o prompt acima como `/goal`.
-4. Revê o plano proposto antes de permitir uma alteração de arquitectura ou uma integração que afecte o compositor.
-5. Mantém cada fase numa branch própria ou num conjunto de commits pequeno e fácil de rever.
+1. Open the repository in OpenCode.
+2. Check `/mcps` and the `qt-docs` connection.
+3. Paste the prompt above as `/goal`.
+4. Review the proposed plan before allowing an architecture change or an integration that affects the compositor.
+5. Keep each phase in its own branch or in a small, easy-to-review set of commits.

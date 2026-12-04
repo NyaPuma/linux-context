@@ -1,57 +1,57 @@
-# Segurança e privacidade
+# Security and privacy
 
-## Princípios
+## Principles
 
-- Local-first: os dados pessoais permanecem no computador.
-- Sem conta, cloud ou telemetria obrigatória.
-- Sem serviço root e sem `sudo` para utilização normal.
-- Princípio do menor privilégio.
-- Confirmação explícita para operações destrutivas ou execução de scripts.
+- Local-first: personal data stays on the computer.
+- No account, cloud, or required telemetry.
+- No root service and no `sudo` for normal use.
+- Least privilege.
+- Explicit confirmation for destructive operations or script execution.
 
-## Processos e comandos
+## Processes and commands
 
-- Preferir executar aplicações por ID `.desktop` ou caminho validado.
-- Usar `QProcess` com programa e argumentos em campos separados.
-- Nunca concatenar texto fornecido pelo utilizador em `sh -c`, `bash -c` ou equivalente.
-- Mostrar ao utilizador o executável, argumentos e directório de trabalho antes de executar uma acção personalizada.
-- Definir timeouts e permitir cancelar tarefas.
-- Não interpretar nomes de aplicações, caminhos ou argumentos como código.
+- Prefer launching apps by `.desktop` ID or a validated path.
+- Use `QProcess` with the program and arguments in separate fields.
+- Never join user-provided text into `sh -c`, `bash -c`, or anything similar.
+- Show the user the executable, arguments, and working directory before running a custom action.
+- Set timeouts and allow cancellation.
+- Do not treat app names, paths, or arguments as code.
 
 ## Plugins
 
-**Nesta fase não é carregado nem executado qualquer código de plugin.** A API é declarativa: só são lidos manifestos JSON de `$XDG_DATA_HOME/linuxcontext/plugins/`. A descoberta rejeita JSON inválido, ID que não seja reverse-DNS válido (mínimo dois rótulos), `apiVersion` diferente de `1` e capacidades fora da lista reconhecida; ficheiros rejeitados são ignorados com aviso nos registos, sem alterar config.
+**In this phase no plugin code is loaded or executed.** The API is declarative: it only reads JSON manifests from `$XDG_DATA_HOME/linuxcontext/plugins/`. Discovery rejects invalid JSON, IDs that are not valid reverse-DNS (at least two labels), `apiVersion` other than `1`, and capabilities outside the recognized list; rejected files are ignored with a log warning, without changing config.
 
-Um plugin descoberto começa **não confiável e desactivado**. `setEnabled` recusa plugins não confiáveis; confiar não activa automaticamente; retirar a confiança desactiva. Confiar só acontece depois de um diálogo que mostra as capacidades declaradas e o aviso de que nenhum código nativo é carregado. Estado de confiança/activação é gravado apenas em `$XDG_CONFIG_HOME/linuxcontext-pluginsrc`, sem privilégios de root e sem envio para fora do dispositivo.
+A discovered plugin starts **not trusted and disabled**. `setEnabled` refuses untrusted plugins; trusting does not enable automatically; removing trust disables. Trust only happens after a dialog that shows the declared capabilities and the warning that no native code is loaded. Trust/enabled state is stored only in `$XDG_CONFIG_HOME/linuxcontext-pluginsrc`, with no root privileges and no off-device sending.
 
-Um plugin nativo futuro não fica isolado apenas por estar numa pasta de plugins: executaria com os privilégios da conta. A instalação e activação devem continuar a exigir consentimento e a apresentar origem, autor e capacidades; o carregamento exigirá uma decisão de segurança explícita e uma revisão desta secção.
+A future native plugin would not be isolated just by sitting in a plugins folder: it would run with the account's privileges. Install and enable must keep requiring consent and showing origin, author, and capabilities; loading will require an explicit security decision and a review of this section.
 
-## Importação
+## Import
 
-- Limitar dimensão de ficheiros de importação: 1 MiB, verificado antes da leitura e outra vez no validador.
-- Validar o formato exacto `org.linuxcontext.workspace` e a versão 1 do esquema.
-- Rejeitar chaves desconhecidas, tipos incorrectos, datas inválidas e campos obrigatórios em falta.
-- Rejeitar caminhos que contenham `..` e argumentos que contenham `;`, `|`, `` ` `` ou `$(`.
-- Não executar scripts presentes num ficheiro importado e não construir comandos de shell: os valores importados são apenas dados, guardados com declarações preparadas.
-- Importar dentro de uma transacção: qualquer falha anula todas as escritas, deixando os contextos existentes intactos.
-- A importação acrescenta um contexto; identificadores repetidos são rejeitados em vez de substituir dados existentes.
+- Limit import file size: 1 MiB, checked before reading and again in the validator.
+- Validate the exact format `org.linuxcontext.workspace` and schema version 1-4 as supported by the importer.
+- Reject unknown keys, wrong types, invalid dates, and missing required fields.
+- Reject paths that contain `..` and arguments that contain `;`, `|`, `` ` ``, or `$(`.
+- Never run scripts found in an imported file and never build shell commands: imported values are just data, stored with prepared statements.
+- Import inside a transaction: any failure rolls back every write, leaving existing contexts intact.
+- Import adds a context; repeated IDs are rejected instead of replacing existing data.
 
-## D-Bus e Wayland
+## D-Bus and Wayland
 
-- Preferir APIs documentadas.
-- Não abrir serviços D-Bus na rede.
-- Restringir comunicação local a interfaces e métodos necessários.
-- Não contornar prompts de autorização de portais.
-- Manter o processo principal sem privilégios elevados.
+- Prefer documented APIs.
+- Do not open D-Bus services on the network.
+- Limit local communication to the interfaces and methods that are needed.
+- Do not bypass portal authorization prompts.
+- Keep the main process without elevated privileges.
 
-## Automatizações
+## Automations
 
-- Só são aceites acções tipadas: `launch`, `delay`, `setDesktop` e `openUrl`. Qualquer outro tipo é registado como falha e não é executado.
-- Destinos são validados antes da execução: não podem conter `..`, caracteres de shell (`;`, `|`, `` ` ``, `$(`) ou nova linha. URLs só aceitam `http`, `https`, `mailto` e `file` com caminho existente. Nunca se constrói uma linha de comando a partir de dados do utilizador.
-- Lançamentos usam o porto `ApplicationLauncher` com programa e argumentos separados; a troca de área de trabalho exige a confirmação configurada e falha explicitamente quando não há backend, em vez de simular sucesso.
-- Gatilhos `fileAppeared` e `timer` só executam com consentimento explícito; sem ele a execução é recusada e auditada.
-- Cada passo, falha, cancelamento e resultado final fica no histórico SQLite, gravado com declarações preparadas e limitado a 50 execuções. O histórico sobrevive à remoção do contexto porque não usa chave estrangeira para `workspaces`.
-- A exportação mantém o esquema 1: parâmetros locais das acções não são incluídos nem interpretados na importação.
+- Only typed actions are accepted: `launch`, `delay`, `setDesktop`, and `openUrl`. Any other type is recorded as a failure and not executed.
+- Targets are validated before execution: they must not contain `..`, shell characters (`;`, `|`, `` ` ``, `$(`), or a newline. URLs only accept `http`, `https`, `mailto`, and `file` with an existing path. A command line is never built from user data.
+- Launches use the `ApplicationLauncher` port with a separate program and arguments; desktop switching requires the configured confirmation and fails explicitly when there is no backend, instead of faking success.
+- `fileAppeared` and `timer` triggers only run with explicit consent; without it, the run is refused and audited.
+- Every step, failure, cancellation, and final result is stored in SQLite history, written with prepared statements and limited to 50 runs. History survives context removal because it does not use a foreign key to `workspaces`.
+- Export keeps the schema 1-4 contract as implemented: local action parameters are not silently invented or executed during import.
 
-## Dados
+## Data
 
-Guardar a base de dados na localização de dados da aplicação do utilizador. Não guardar tokens, palavras-passe ou segredos em SQLite simples. Se futuramente existir integração com credenciais, avaliar KWallet ou Secret Service.
+Store the database in the app's user data location. Do not store tokens, passwords, or secrets in plain SQLite. If a credential integration ever exists, evaluate KWallet or Secret Service.

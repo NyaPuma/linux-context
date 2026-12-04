@@ -1,222 +1,100 @@
-# Guia do utilizador — Linux Context 0.1.0
+# User guide — Linux Context 0.1.0
 
-> Pré-visualização técnica. Os dados ficam no computador: não há conta, subscrição,
-> sincronização remota nem telemetria. Este guia usa os termos exactos da interface,
-> que está em português. O que não foi verificado está assinalado como **por validar**.
+> Technical preview. Data stays on your computer: there is no account, subscription, remote sync, or telemetry. This guide uses the exact UI terms, which are in Portuguese. Anything not verified is marked as **to validate**.
 
-## Navegação
+## Navigation
 
-A janela tem uma barra lateral persistente com **Visão geral**, **Contextos**, **Plugins** e
-**Preferências**. Ao abrir um contexto, aparecem secções do contexto: **Resumo**,
-**Aplicações**, **Disposição** e **Automatizações**. Em janelas estreitas a barra lateral
-colapsa para ícones ou gaveta; os atalhos `Ctrl+K` (Contextos), `Alt+Left` (voltar no histórico) e `Esc`
-(fechar gaveta ou voltar) apoiam a navegação por teclado. Se o contexto seleccionado for removido
-ou deixar de existir, a selecção é limpa e a aplicação volta a **Contextos**. A pesquisa e a opção
-**Arquivados** mudam a lista sem alterar a identidade do contexto que já está aberto.
+The window has a persistent sidebar with **Visão geral**, **Contextos**, **Plugins**, and **Preferências**. When you open a context, context sections appear: **Resumo**, **Aplicações**, **Disposição**, and **Automatizações**. In narrow windows the sidebar collapses to icons or a drawer; shortcuts `Ctrl+K` (Contexts), `Alt+Left` (back in history), and `Esc` (close drawer or go back) help with keyboard navigation. If the selected context is removed or no longer exists, the selection is cleared and the app goes back to **Contextos**. Search and the **Arquivados** option change the list without changing the identity of the context that is already open.
 
-## 1. Contextos
+## 1. Contexts
 
-Um contexto reúne aplicações, ficheiros, URLs, uma disposição de janelas e automatizações
-para uma actividade, projecto ou rotina. A gestão faz-se na página **Contextos**.
+A context groups apps, files, URLs, a window layout, and automations for an activity, project, or routine. You manage them on the **Contextos** page.
 
-| Acção | Onde | Como |
+| Action | Where | How |
 |---|---|---|
-| Criar | Botão **Novo contexto** | Diálogo **Criar contexto**: **Nome** (obrigatório), **Descrição (opcional)** e **Criar**. |
-| Editar | Botão **Editar** no cartão | Diálogo **Editar contexto**: **Nome**, **Descrição (opcional)**, **Ícone (nome do tema, ex.: folder)**, **Cor de destaque (#RRGGBB ou #RRGGBBAA)** e **Etiquetas (separadas por vírgula)**; **Guardar**. |
-| Duplicar | **Duplicar** (cartão ou menu **Acções rápidas**) | Cria uma cópia do contexto. |
-| Arquivar / restaurar | **Arquivar** / **Restaurar** no cartão ou no menu; caixa **Arquivados** no topo | Arquivados ficam escondidos da lista principal; marque **Arquivados** para os ver. |
-| Favorito | **Favorito**, **Adicionar aos favoritos** ou **Remover dos favoritos** | O nome do contexto passa a começar por `★`. |
-| Pesquisar | Campo **Pesquisar contextos...** | Filtra por nome, descrição ou etiquetas. Estados vazios distintos: **Nenhum contexto corresponde à pesquisa.**, **Nenhum contexto corresponde à etiqueta.**, **Nenhum contexto corresponde aos filtros.**, **Só existem contextos arquivados.** e, sem contextos, **Ainda não existem contextos. Cria o primeiro...**. **Mostrar arquivados** inclui os contextos arquivados; **Limpar filtros** repõe pesquisa, favoritos, etiqueta e essa opção. |
-| Ordenar | **Subir** / **Descer** no cartão | Muda a ordem manual; os botões são desactivados durante uma pesquisa ou com **Arquivados** marcado. |
-| Remover | **Remover** no cartão ou menu | Diálogo **Remover contexto** com aviso de que remove todas as acções, disposições e automatizações; confirme com **Remover**. Não pode ser anulado. |
+| Create | **Novo contexto** button | **Criar contexto** dialog: **Nome** (required), **Descrição (opcional)**, and **Criar**. |
+| Edit | **Editar** on the card | **Editar contexto** dialog: **Nome**, **Descrição (opcional)**, **Ícone (nome do tema, ex.: folder)**, **Cor de destaque (#RRGGBB ou #RRGGBBAA)**, and **Etiquetas (separadas por vírgula)**; **Guardar**. |
+| Duplicate | **Duplicar** (card or **Acções rápidas** menu) | Creates a copy of the context. |
+| Archive / restore | **Arquivar** / **Restaurar** on the card or menu; **Arquivados** checkbox at the top | Archived contexts are hidden from the main list; turn on **Arquivados** to see them. |
+| Favorite | **Favorito**, **Adicionar aos favoritos**, or **Remover dos favoritos** | The context name gets a `★` prefix. |
+| Search | **Search contexts...** field | Filters by name, description, or tags. Distinct empty states: no search match, no tag match, no context in the current tab, and no contexts yet (see the actual UI strings in the app). |
+| Reorder | **Subir** / **Descer** on the card | Changes manual order; buttons are disabled during search or with **Arquivados** enabled. |
+| Remove | **Remover** on the card or menu | **Remover contexto** dialog warns that it removes all actions, layouts, and automations; confirm with **Remover**. This cannot be undone. |
 
-Na **Visão geral**, a lista de favoritos não acompanha a pesquisa da página Contextos. Contextos
-arquivados só aparecem nos favoritos quando **Arquivados** está activo; se não vires um favorito,
-abre **Contextos** e verifica essa opção.
+On **Visão geral**, the favorites list does not follow the Contexts page search. Archived contexts only appear in favorites when **Arquivados** is on; if you do not see a favorite, open **Contextos** and check that option.
 
-Não há botão de desfazer remoção: exporte primeiro os contextos que quer conservar (secção 3).
+There is no undo for removal: export contexts you want to keep first (section 3).
 
-## 2. Activar um contexto e as suas acções
+## 2. Activate a context and its actions
 
-**Activar contexto** (no cartão, no menu **Acções rápidas** ou por atalho) mostra primeiro a
-pré-visualização das acções com os comandos resolvidos — diálogo **Confirmar acções** com
-**Executar acções**. O resultado aparece em **Resultados da activação**, uma linha por acção,
-com sucesso ou falha; **Cancelar** interrompe uma activação em curso. O timeout de 30 s
-aplica-se ao arranque de cada acção, não ao tempo de vida da aplicação lançada.
+**Activar contexto** (on the card, in the **Acções rápidas** menu, or by shortcut) first shows an action preview with resolved commands — the **Confirmar acções** dialog with **Executar acções**. The result appears in **Resultados da activação**, one line per action, with success or failure; **Cancelar** stops an activation in progress. The 30 s timeout applies to starting each action, not to the lifetime of the launched app.
 
-A página **Acções do contexto** edita as entradas de lançamento:
+The **Acções do contexto** page edits launch entries:
 
-- Tipos: **Aplicação (.desktop)** (ID `.desktop`, por exemplo `org.kde.kate.desktop`),
-  **Ficheiro ou pasta** (caminho local) e **URL** (`http`, `https`, `mailto`, `file`).
-- Campos adicionais: **Argumentos separados por vírgula**, **Pasta de trabalho (opcional)**
-  e **Ordem da acção**. **Adicionar ou guardar acção**, **Editar acção**, **Remover acção**
-  e **Limpar formulário** gerem a lista.
-- **Pré-visualização (comandos resolvidos)** mostra o que será executado antes de activar.
+- Types: **Aplicação (.desktop)** (`.desktop` ID, for example `org.kde.kate.desktop`), **Ficheiro ou pasta** (local path), and **URL** (`http`, `https`, `mailto`, `file`).
+- Extra fields: **Argumentos separados por vírgula**, **Pasta de trabalho (opcional)**, and **Ordem da acção**. **Adicionar ou guardar acção**, **Editar acção**, **Remover acção**, and **Limpar formulário** manage the list.
+- **Pré-visualização (comandos resolvidos)** shows what will run before activation.
 
-Segurança: as entradas `.desktop` são analisadas sem shell. `Exec` com metacaracteres,
-shells explícitos ou códigos de campo desconhecidos é recusado; a única excepção é
-`flatpak run <id>` com identificador validado. O lançamento usa executável e argumentos
-separados — nunca `sh -c`. Aplicação em falta, caminho inválido e timeout são reportados
-por item, sem abortar as restantes acções.
+Security: `.desktop` entries are parsed without a shell. `Exec` values with metacharacters, explicit shells, or unknown field codes are rejected; the only exception is `flatpak run <id>` with a validated identifier. Launching uses a separate executable and arguments — never `sh -c`. Missing app, invalid path, and timeout are reported per item, without aborting the remaining actions.
 
-## 3. Importar e exportar
+## 3. Import and export
 
-- **Importar** (topo) abre um ficheiro **Ficheiros JSON (\*.json)**; **Exportar** no cartão
-  guarda um JSON com o mesmo filtro.
-- Formato: `org.linuxcontext.workspace`, esquema **4** na exportação; a importação aceita
-  esquemas **1, 2, 3 e 4** e rejeita versões futuras com uma mensagem explícita.
-- Limite: 1 MiB. O ficheiro é validado (chaves exactas, tipos, caminhos, argumentos e
-  referências de condições) antes de escrever; uma importação inválida não altera a base
-  de dados.
-- Preservação: contexto (nome, descrição, ícone, cor, etiquetas, favorito, arquivado,
-  ordem), entradas de lançamento, disposição e selectores de janela (esquema 2),
-  perfis e regras do utilizador (esquema 3) e variáveis/condições/gatilhos/permissões
-  de automatização (esquema 4). Ver `docs/MIGRATION.md`.
+- **Importar** (top) opens a **Ficheiros JSON (*.json)** file; **Exportar** on the card saves a JSON with the same filter.
+- Format: `org.linuxcontext.workspace`, schema **4** on export; import accepts schemas **1, 2, 3, and 4** and rejects future versions with an explicit message.
+- Limit: 1 MiB. The file is validated (exact keys, types, paths, arguments, and condition references) before writing; an invalid import does not change the database.
+- Preserved: context (name, description, icon, color, tags, favorite, archived, order), launch entries, layout and window selectors (schema 2), profiles and user rules (schema 3), and automation variables/conditions/triggers/permissions (schema 4). See `docs/MIGRATION.md`.
 
-## 4. Disposição de janelas — captura e restauro
+## 4. Window layout — capture and restore
 
-No cartão: **Capturar janelas** guarda a disposição actual; **Repor janelas** reaplica-a;
-**Editar disposição** abre o **Editor de disposição** com **Perfis**, **Regras de janela**
-e **Regras do utilizador**. No editor há **Validar**, **Guardar**, **Adicionar perfil**,
-**Restaurar este perfil**, **Remover perfil**, **Adicionar regra**, **Adicionar regra de
-correspondência** e os respectivos botões de remoção.
+On the card: **Capturar janelas** saves the current layout; **Repor janelas** reapplies it; **Editar disposição** opens the **Editor de disposição** with **Perfis**, **Regras de janela**, and **Regras do utilizador**. In the editor there are **Validar**, **Guardar**, **Adicionar perfil**, **Restaurar este perfil**, **Remover perfil**, **Adicionar regra**, **Adicionar regra de correspondência**, and the matching remove buttons.
 
-### Limitações reais (não são meras advertências)
+### Real limits (not just warnings)
 
-- O controlo de janelas está validado **apenas em KDE Plasma 6 / Wayland com KWin 6.8.3** e
-  o script `org.linuxcontext.kwin.v3` instalado ao nível do utilizador. Versões anteriores do
-  protocolo são recusadas dos dois lados; não há degrade silencioso.
-- Noutros ambientes a interface mostra **sem backend validado — capacidades por validar** e
-  nenhuma operação de janela é iniciada. O botão **Capacidades do compositor** mostra o
-  estado real da sondagem (**A verificar capacidades...**, **Backend %1 pronto**,
-  **Backend indisponível**, **Backend não suportado**, **Permissão necessária**,
-  **Falha no backend**) e permite **Actualizar**.
-- O restauro é **tudo-ou-nada**: se algum selector estiver em falta, fraco, provável ou
-  ambíguo, **nenhuma** janela é movida. Só correspondências `Exact`/`High` movem;
-  `Weak`/`Probable` e ambiguidades bloqueiam. Há espera limitada (20 s, configurável)
-  com progresso `matched/total` e cancelamento; janelas que abrem mais tarde são
-  reenviadas até 3 vezes.
-- A captura guarda a geometria da moldura (`frameGeometry`), não o estado completo:
-  minimização, ecrã inteiro, maximização, actividades ou tiling não são restaurados.
-  Janelas não movíveis (por exemplo painéis) devolvem falha explícita.
-- Perfis usam saída por nome/serial com índice legado como fallback; regras do utilizador
-  usam **igualdade exacta** (sem wildcards/regex). Uma recaptura substitui as regras do
-  perfil corrente. Alterações de escala ou topologia entre captura e restauro não são
-  reconciliadas.
-- **Por validar:** dois monitores físicos, escala mista, `outputSerial` não vazio, janelas
-  GTK/XWayland/transitórias e troca real entre vários desktops. `listDisplays` e o **restauro por
-  perfil** foram verificados em KWin real num único ecrã físico (Fase 9, Task 7); a gravação do
-  rascunho é atómica (`saveLayoutDraft`, uma transacção) e a remoção de perfis/regras está
-  disponível na interface. O sintoma de campos escuros no tema `Light` não se reproduziu na
-  sessão da Task 6 e a paleta global ficou como protecção declarativa, sem mudança visual
-  atribuível. Ver `docs/capability-matrix.md`, ADR-0008 e ADR-0012.
-- **Fase 10:** os botões **Remover perfil** e **Remover regra do utilizador** passaram a ter
-  descrição acessível; a remoção de um registo gravado continua **sem diálogo de confirmação** e
-  recarrega a lista (edições por gravar no editor são perdidas). A matriz de temas foi amostrada
-  em Wayland live e a confirmação por atalho continua a seguir a preferência **Pedir confirmação
-  antes de activar um contexto** (`docs/evidence/p10-theme-a11y.md`).
-- **Fase 11:** os atalhos globais passaram a acompanhar alterações externas anunciadas pelo
-  `KGlobalAccel` sem sondagem e sem alterar a configuração do daemon (ADR-0013); a confirmação
-  de activação mantém-se. `kscreen-doctor -o` e `wayland-info` confirmaram um único ecrã físico
-  (`eDP-1`, `1920x1080@60`, escala 1); dois monitores físicos, escala mista, serial não vazio
-  e mudanças dinâmicas de topologia continuam por validar (`docs/evidence/p11-hardware.md`).
+- Window control is validated **only on KDE Plasma 6 / Wayland with KWin 6.8.3** and the per-user `org.linuxcontext.kwin.v3` script. Earlier protocol versions are rejected on both sides; there is no silent downgrade.
+- On other environments the UI shows **sem backend validado — capacidades por validar** and no window operation starts. The **Capacidades do compositor** button shows the real probe state (**A verificar capacidades...**, **Backend %1 pronto**, **Backend indisponível**, **Backend não suportado**, **Permissão necessária**, **Falha no backend**) and lets you **Actualizar**.
+- Restore is **all-or-nothing**: if any selector is missing, weak, probable, or ambiguous, **no** window is moved. Only `Exact`/`High` matches move windows; `Weak`/`Probable` and ambiguity block. There is a limited wait (20 s, configurable) with `matched/total` progress and cancel; windows that open later are retried up to 3 times.
+- Capture stores frame geometry (`frameGeometry`), not full state: minimized, fullscreen, maximized, activities, or tiling are not restored. Non-movable windows (for example panels) return an explicit failure.
+- Profiles use output by name/serial with legacy index as fallback; user rules use **exact match** (no wildcards/regex). A recapture replaces the current profile rules. Scale or topology changes between capture and restore are not reconciled.
+- **To validate:** two physical monitors, mixed scaling, non-empty `outputSerial`, GTK/XWayland/transient windows with profiles, and real switching between multiple desktops. `listDisplays` and **profile restore** were verified on real KWin on a single physical screen (Phase 9, Task 7); draft save is atomic (`saveLayoutDraft`, one transaction) and profile/rule removal is available in the UI. The dark-fields symptom in the `Light` theme did not reproduce in the Task 6 session and the global palette stayed as a declarative guard, with no attributable visual change. See `docs/capability-matrix.md`, ADR-0008, and ADR-0012.
+- **Phase 10:** **Remover perfil** and **Remover regra do utilizador** buttons now have an accessible description; removing a saved record still has **no confirmation dialog** and reloads the list (unsaved editor changes are lost). The theme matrix was sampled in live Wayland and shortcut confirmation still follows the **Pedir confirmação antes de activar um contexto** preference (`docs/evidence/p10-theme-a11y.md`).
+- **Phase 11:** global shortcuts now follow external changes announced by `KGlobalAccel` with no polling and no write to the daemon config (ADR-0013); activation confirmation stays the same. `kscreen-doctor -o` and `wayland-info` confirmed a single physical screen (`eDP-1`, `1920x1080@60`, scale 1); two physical monitors, mixed scaling, non-empty serial, and dynamic topology changes are still to validate (`docs/evidence/p11-hardware.md`).
 
-## 5. Preferências e atalhos
+## 5. Preferences and shortcuts
 
-A página **Preferências** organiza-se em três secções:
+The **Preferências** page has three sections:
 
-- **Aparência**: **Tema** (`System`/`Light`/`Dark`), **Densidade**
-  (`Comfortable`/`Compact`) e **Apresentação dos contextos** (`List`/`Grid`). A apresentação é
-  persistida e sincronizada entre **Contextos** e **Preferências**.
-- **Acções e atalhos**: **Pedir confirmação antes de activar um contexto** e
-  **Atalho para activar o primeiro contexto (ex.: Ctrl+Alt+L)** — sequência inválida
-  produz **Sequência de teclas inválida.**; **Vazio desactiva o atalho**. O atalho local
-  só actua enquanto a janela da aplicação tiver foco. Sem confirmação, o botão **Activar**
-  e o atalho executam as acções sem pré-visualizar o comando resolvido; a validação do
-  lançador continua activa.
-- **Atalhos globais por contexto**: um campo por contexto (**Atalho global para %1**,
-  **Vazio desactiva**, **Limpar**). Funcionam sem foco na aplicação e usam o
-  `kglobalacceld` da sessão KDE (`KF6::GlobalAccel`). Não há atalho por omissão;
-  duplicados internos e sequências ocupadas por outras aplicações são recusados, não
-  roubados. **Os atalhos globais não contornam a confirmação**: activam pelo mesmo fluxo
-  de pré-visualização/confirmação das preferências — com a opção activa, aparece
-  **Confirmar acções** → **Executar acções**. A persistência depende do `kglobalacceld`;
-  Desde a Fase 11, alterações externas anunciadas pelo `KGlobalAccel` são espelhadas em tempo
-  real sem polling nem escrita no daemon (ADR-0013). A observação real foi feita em KWin isolado
-  (`virtual`), pelo que o kcm da sessão live e o estado interno da janela permanecem por validar.
+- **Aparência**: **Tema** (`System`/`Light`/`Dark`), **Densidade** (`Comfortable`/`Compact`), and **Apresentação dos contextos** (`List`/`Grid`). The view choice is persisted and kept in sync between **Contextos** and **Preferências**.
+- **Acções e atalhos**: **Pedir confirmação antes de activar um contexto** and **Atalho para activar o primeiro contexto (ex.: Ctrl+Alt+L)** — an invalid sequence shows **Sequência de teclas inválida.**; **Vazio desactiva o atalho**. The local shortcut only works while the app window has focus. Without confirmation, the **Activar** button and shortcut run actions without previewing the resolved command; the launcher still validates.
+- **Atalhos globais por contexto**: one field per context (**Atalho global para %1**, **Vazio desactiva**, **Limpar**). They work without app focus and use the KDE session `kglobalacceld` (`KF6::GlobalAccel`). There is no default shortcut; internal duplicates and sequences taken by other apps are rejected, not stolen. **Global shortcuts do not bypass confirmation**: they activate through the same preview/confirmation flow as preferences — with the option on, you see **Confirmar acções** → **Executar acções**. Persistence depends on `kglobalacceld`. Since Phase 11, external changes announced by `KGlobalAccel` are mirrored in real time with no polling and no write to the daemon (ADR-0013). Real observation was done in isolated KWin (`virtual`), so the live-session kcm and in-process GUI state are still to validate.
 
-## 6. Plugins declarativos
+## 6. Declarative plugins
 
-A página **Plugins** mostra manifestos JSON descobertos em
-`$XDG_DATA_HOME/linuxcontext/plugins/*.json` (limite 256 KiB): nome, versão, autor,
-licença, **Versão da API: 1**, **Capacidades declaradas**, **Origem** e estado
-(**Não confiável — desactivado**, **Confiável e activo**, **Confiável, desactivado**).
+The **Plugins** page shows JSON manifests discovered in `$XDG_DATA_HOME/linuxcontext/plugins/*.json` (256 KiB limit): name, version, author, license, **API version: 1**, **Declared capabilities**, **Origem**, and state (**Não confiável — desactivado**, **Confiável e activo**, **Confiável, desactivado**).
 
-**Confiar...** abre um aviso e grava a confiança no perfil do utilizador; confiar não
-activa o plugin, e **Retirar confiança** desactiva-o. **Activar plugin** liga-o.
-**Nesta fase os plugins são apenas metadados declarativos em ficheiros JSON. Nenhum
-código é carregado ou executado.** O executável `plugin_tool` valida manifestos
-(`--validate`) e gera um template (`--template`); exemplos em `examples/plugins/`.
-Ver `docs/PLUGIN_DEVELOPMENT.md` e ADR-0010.
+**Confiar...** opens a warning and saves trust in the user profile; trusting does not enable the plugin, and **Retirar confiança** disables it. **Activar plugin** turns it on. **In this phase plugins are only declarative metadata in JSON files. No code is loaded or executed.** The `plugin_tool` executable validates manifests (`--validate`) and generates a template (`--template`); examples are in `examples/plugins/`. See `docs/PLUGIN_DEVELOPMENT.md` and ADR-0010.
 
-## 7. Automatizações
+## 7. Automations
 
-A página **Automatizações** edita sequências por contexto:
+The **Automatizações** page edits sequences per context:
 
-- **Nome da sequência**, com tipos de acção **Atraso**, **Lançar aplicação**,
-  **Abrir URL** e **Área de trabalho**. Os botões **Mover acção para cima** e **Mover acção
-  para baixo** alteram a ordem; os limites da sequência desactivam a direcção impossível.
-- **Gatilho e consentimento**: tipos **Manual**, **Início de sessão**,
-  **Ficheiro criado** (com **Caminho do ficheiro**) e **Temporizador** (com
-  **Intervalo (ms)**). Gatilhos automáticos exigem **Autorizar este gatilho**;
-  alterar a configuração revoga o consentimento —
-  **Configuração alterada: consentimento revogado. Autoriza e guarda novamente.**
-  O painel **Revisão de consentimento: %1 (autorizada na revisão %2).** mostra a revisão
-  autorizada. **Início de sessão** regista todas as automatizações activas com
-  consentimento válido, em todos os workspaces — é o **arranque da aplicação, não o login do
-  sistema**. Na Fase 10 estes três gatilhos foram observados na aplicação real com dados
-  isolados (`docs/evidence/p10-automation-triggers.md`).
-- **Variáveis** `Text`/`Number`/`Path` com substituição `${nome}` nos destinos das
-  acções; reservados `lc.*` são só de leitura. **Condições** por identificador com
-  `Equals`/`NotEquals`/`IsSet`/`IsUnset`; sem condições, todas as acções correm.
-  Cada acção lista **Condições (IDs)** e **Permissões exigidas**.
-- **Permissões concedidas**: cada acção declara o que exige; registos legados mantêm
-  o modo antigo (`permissionsVersion` 0, *fail-closed*). **Pedir confirmação antes de
-  executar** vale para **Área de trabalho**, que não tem backend e falha
-  explicitamente após confirmação.
-- **Guardar sequência**, **Pré-visualizar**, **Executar sequência** / **Executar guardada**
-  e **Cancelar**. **Automatizações guardadas** oferece **Editar**, **Autorizar para
-  executar** e **Executar**. **Gatilhos registados** e **Histórico de execuções** (até
-  50 runs) mostram o estado; **Repetir** só aceita execuções `Completed`, cria novo
-  UUID e tem cooldown de 5 s. Execuções de automatizações guardadas com a origem gravada
-  (migração 7) são repetíveis mesmo após reinício do motor: a repetição relê a automatização
-  actual da BD, incluindo o consentimento corrente. Rascunhos não são repetíveis e o
-  histórico legado sem origem gravada é recusado (ADR-0012).
+- **Nome da sequência**, with action types **Atraso**, **Lançar aplicação**, **Abrir URL**, and **Área de trabalho**. **Mover acção para cima** and **Mover acção para baixo** change order; sequence limits disable the impossible direction.
+- **Gatilho e consentimento**: trigger types **Manual**, **Início de sessão**, **Ficheiro criado** (with **Caminho do ficheiro**), and **Temporizador** (with **Intervalo (ms)**). Automatic triggers require **Autorizar este gatilho**; changing config revokes consent — **Configuração alterada: consentimento revogado. Autoriza e guarda novamente.** The **Revisão de consentimento: %1 (autorizada na revisão %2).** panel shows the authorized revision. **Início de sessão** registers all active automations with valid consent across all workspaces — it is **app startup, not system login**. In Phase 10 these three triggers were observed in the real app with isolated data (`docs/evidence/p10-automation-triggers.md`).
+- **Variáveis** `Text`/`Number`/`Path` with `${name}` substitution in action targets; reserved `lc.*` names are read-only. **Condições** by identifier with `Equals`/`NotEquals`/`IsSet`/`IsUnset`; with no conditions, all actions run. Each action lists **Condições (IDs)** and **Permissões exigidas**.
+- **Permissões concedidas**: each action declares what it needs; legacy records keep the old mode (`permissionsVersion` 0, *fail-closed*). **Pedir confirmação antes de executar** applies to **Área de trabalho**, which has no backend and fails explicitly after confirmation.
+- **Guardar sequência**, **Pré-visualizar**, **Executar sequência** / **Executar guardada**, and **Cancelar**. **Automatizações guardadas** offers **Editar**, **Autorizar para executar**, and **Executar**. **Gatilhos registados** and **Histórico de execuções** (up to 50 runs) show state; **Repetir** only accepts `Completed` runs, creates a new UUID, and has a 5 s cooldown. Runs from saved automations with a persisted source (migration 7) are repeatable even after an engine restart: repeat reads the current automation from the DB, including current consent. Drafts are not repeatable and legacy history with no stored source is refused (ADR-0012).
 
-**Disparos observados em execução real (2026-11-29):** em Plasma Wayland, com perfil e base de
-dados isolados, **`Início de sessão`** executou uma vez por arranque da aplicação (não por login
-do sistema, nem ao gravar outra automatização, nem ao abrir uma segunda instância);
-**`Ficheiro criado`** executou uma vez por ficheiro novo, não duplicou com notificações repetidas
-da pasta e voltou a executar depois de apagar e recriar o ficheiro; **`Temporizador`** executou
-a cada 60 s. Alterar a configuração revoga o consentimento e bloqueia os disparos seguintes,
-embora uma execução já iniciada termine; gravações e fechos não acumulam timers nem observadores.
-Evidência com horas, IDs e estados em `docs/evidence/p10-automation-triggers.md`. Ainda
-`unverified` na sessão real: os rótulos de estado em **Gatilhos registados** (a árvore de
-acessibilidade falhou) e a reentrância do temporizador com intervalo inferior a 60 s, que é
-`unit-tested`. Ver ADR-0009.
+**Triggers observed in a real run (2026-11-29):** on Plasma Wayland, with an isolated profile and database, **`Início de sessão`** ran once per app startup (not on system login, not when saving another automation, and not when opening a second instance); **`Ficheiro criado`** ran once per new file, did not duplicate on repeated folder notifications, and ran again after delete + recreate; **`Temporizador`** ran every 60 s. Changing config revoked consent and blocked later fires, although a run that had already started finished; saves and closes did not pile up timers or watchers. Evidence with times, IDs, and states is in `docs/evidence/p10-automation-triggers.md`. Still `unverified` in the real session: state labels in **Gatilhos registados** (the accessibility tree failed) and timer re-entry with an interval under 60 s, which is `unit-tested`. See ADR-0009.
 
-## 8. Resolução de problemas
+## 8. Troubleshooting
 
-| Sintoma | Explicação e acção |
+| Symptom | Explanation and action |
 |---|---|
-| **Backend indisponível** / **Backend não suportado** / **sem backend validado — capacidades por validar** | Sessão não-Plasma Wayland, KWin < 6, protocolo diferente, script não instalado/carregado ou agente D-Bus não registado. Abra **Capacidades do compositor** e **Actualizar**. O script é instalado ao nível do utilizador, sem `sudo`; o backend não inventa sucesso. |
-| **Falha no backend** | Timeout (3 s), payload inválido, janela desaparecida ou não movível. Repita a captura/reposição; janelas transitórias e não normais são excluídas de propósito. |
-| Aplicação em falta nos resultados | O ID `.desktop` não existe ou o ficheiro/caminho é inválido. Corrija em **Acções do contexto** e use **Pré-visualizar**. |
-| Nenhuma janela se move, com aviso de ambiguidade | Várias janelas correspondem ao mesmo selector. O restauro falha fechado: edite **Regras de janela**/**Regras do utilizador** no **Editor de disposição** e use **Restaurar este perfil**. |
-| Monitor em falta (nome/serial) | O alvo de saída devolve `unavailable` e a janela não é movida; o índice legado é apenas fallback. Perfis com nome/serial desactualizados precisam de recaptura. Dois monitores físicos e escala mista não foram validados. |
-| Segunda instância não abre | Comportamento intencional: levanta a primeira janela e termina sem erro. O KWin pode recusar a mudança de foco; o efeito garantido é sinal + `show`/`raise`. |
-| Atalho global não persiste | Depende do `kglobalacceld` da sessão KDE; verifique o serviço e **Preferências → Atalhos globais por contexto**. |
+| **Backend indisponível** / **Backend não suportado** / **sem backend validado — capacidades por validar** | Non-Plasma Wayland session, KWin < 6, different protocol, script not installed/loaded, or D-Bus agent not registered. Open **Capacidades do compositor** and **Actualizar**. The script is installed per user, no `sudo`; the backend does not fake success. |
+| **Falha no backend** | Timeout (3 s), invalid payload, missing window, or non-movable window. Try capture/restore again; transient and non-normal windows are excluded on purpose. |
+| Missing app in results | The `.desktop` ID does not exist or the file/path is invalid. Fix it in **Acções do contexto** and use **Pré-visualizar**. |
+| No window moves, with an ambiguity warning | Several windows match the same selector. Restore fails closed: edit **Regras de janela**/**Regras do utilizador** in **Editor de disposição** and use **Restaurar este perfil**. |
+| Missing monitor (name/serial) | The output target returns `unavailable` and the window is not moved; legacy index is only a fallback. Profiles with outdated name/serial need recapture. Two physical monitors and mixed scaling were not validated. |
+| Second instance does not open | Intentional behavior: it raises the first window and exits with no error. KWin may refuse focus change; the guaranteed effect is signal + `show`/`raise`. |
+| Global shortcut does not persist | Depends on the KDE session `kglobalacceld`; check the service and **Preferências → Atalhos globais por contexto**. |
 
-Para reportar um problema, use `https://github.com/NyaPuma/linux-context/issues` e as
-instruções de `docs/SUPPORT_POLICY.md`. Não envie dados sensíveis: não há telemetria nem
-recolha automática de logs.
+To report a problem, use `https://github.com/NyaPuma/linux-context/issues` and the instructions in `docs/SUPPORT_POLICY.md`. Do not send sensitive data: there is no telemetry and no automatic log collection.

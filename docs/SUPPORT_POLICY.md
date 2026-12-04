@@ -1,80 +1,42 @@
-# Política de suporte — Linux Context 0.1.0
+# Support policy — Linux Context 0.1.0
 
-## Princípio
+## Principle
 
-Esta é uma pré-visualização técnica. Só é apresentado como suporte o que foi
-executado e observado neste repositório. Detectar um compositor não é reivindicar
-suporte, e um adaptador de investigação não é um backend validado. Nenhuma função
-normal exige `sudo`, privilégios de root ou alterações globais ao sistema.
+This is a technical preview. We only claim support for what was actually run and observed in this repository. Detecting a compositor is not the same as claiming support, and an investigation adapter is not a validated backend. No normal feature requires `sudo`, root privileges, or system-wide changes.
 
-## Ambientes
+## Environments
 
-| Ambiente | Estado | Base factual |
+| Environment | Status | Factual basis |
 |---|---|---|
-| Arch / CachyOS + KDE Plasma 6 **Wayland** + KWin 6.8.3 | **Validado** | Sessão real com 1 ecrã físico (`eDP-1`, 1920x1080, escala 1); script `org.linuxcontext.kwin.v3` instalado ao nível do utilizador; ciclo fechar→reabrir→restaurar com títulos estáveis e topologia multi-monitor (`unit-tested`, Fase 16). KWin isolado `--virtual --output-count 2` foi usado apenas para investigação multi-ecrã — **não** é evidência de dois monitores físicos. |
-| Qt 6.12.1 / KF6 6.32.0 / GCC 16.2.1 / CMake 4.5.1 / Ninja 1.13.2 | **Validado** (versões de compilação/teste neste ambiente) | `cmake --preset dev`/`release`, `ctest --preset dev` 22/22, validadores e análise estática; evidência em `docs/TESTING.md` e `docs/DEPENDENCIES.md`. |
-| KDE Plasma / X11 | **por validar** | Detectável (`PlasmaX11`), matriz de capacidades vazia; nenhuma sessão X11 exercitada. XWayland serve apenas como comparação, nunca como base de conclusão. |
-| GNOME / Wayland | **por validar** | Adaptador `gnome-unsupported`: todas as operações devolvem `Unsupported`; sem extensão do Shell, sem D-Bus e sem sessão GNOME real. |
-| Sway / i3 e Hyprland | **por validar** | Adaptadores de investigação somente leitura, lidos por IPC documentado e testados contra servidor falso (`unit-tested`); sem movimento de janelas, sem factory e sem prova de conceito em sessão real. IDs de janela são apenas de sessão. |
-| Outros compositores wlroots / `Unknown` | **por validar** | Não detectados de forma fiável; aplicação mantém-se utilizável, sem operações de janela. |
+| Arch / CachyOS + KDE Plasma 6 **Wayland** + KWin 6.8.3 | **Validated** | Real session with 1 physical screen (`eDP-1`, 1920x1080, scale 1); `org.linuxcontext.kwin.v3` script installed per user; close→reopen→restore cycle with stable titles and multi-monitor topology (`unit-tested`, Phase 16). An isolated `--virtual --output-count 2` KWin run was used only for multi-output investigation — **not** evidence of two physical monitors. |
+| Qt 6.12.1 / KF6 6.32.0 / GCC 16.2.1 / CMake 4.5.1 / Ninja 1.13.2 | **Validated** (build/test versions in this environment) | `cmake --preset dev`/`release`, `ctest --preset dev` 22/22, validators, and static analysis; evidence in `docs/TESTING.md` and `docs/DEPENDENCIES.md`. |
+| KDE Plasma / X11 | **to validate** | Detectable (`PlasmaX11`), empty capability matrix; no X11 session was exercised. XWayland is only a comparison, never a basis for saying it works. |
+| GNOME / Wayland | **to validate** | `gnome-unsupported` adapter: every operation returns `Unsupported`; no Shell extension, no D-Bus, and no real GNOME session. |
+| Sway / i3 and Hyprland | **to validate** | Read-only investigation adapters, driven by documented IPC and tested against a fake server (`unit-tested`); no window movement, no factory, and no real-session proof of concept. Window IDs are session-only. |
+| Other wlroots compositors / `Unknown` | **to validate** | Not detected reliably; the app stays usable, but with no window operations. |
 
-## Capacidades por validar em Plasma Wayland
+## Plasma Wayland capabilities still to validate
 
-Mesmo no ambiente validado, os seguintes cenários não têm evidência de execução e
-**não** são suporte garantido: dois monitores físicos, escala mista, alteração da ordem
-numérica dos ecrãs, desconexão e serial de saída não vazio; `listDisplays` e restauro
-por perfil com dois monitores físicos (num único ecrã físico, Fase 9 Task 7, há
-`actual compositor verification`); janelas GTK/XWayland/transitórias com perfis;
-troca real entre vários desktops; rótulos de estado na UI, reentrância de `Timer` com
-intervalo < 60 s e `Weak`/`Probable` em sessão real; execução de plugins e carregamento
-de código nativo; conflito de atalho entre processos em dois monitores físicos (observado
-em KWin `virtual` na Fase 10 Task 8); alterações no kcm do Plasma enquanto a aplicação
-corre; menu em tema escuro ou escala 150 %; Flatpak, GitHub Actions, assinatura de
-artefactos, customizações e outras distribuições. O disparo automático de `SessionStart`,
-`FileAppeared` e `Timer` foi verificado na aplicação real em Plasma Wayland (Fase 10
-Task 7). Consulte `docs/capability-matrix.md` para os quatro graus de evidência
-(`unit-tested`, `simulated backend`, `actual compositor verification`, `unverified`)
-linha a linha.
+Even in the validated environment, the following scenarios have no run evidence and are **not** guaranteed support: two physical monitors, mixed scaling, numeric screen-order changes, disconnect/reconnect, and a non-empty output serial; `listDisplays` and profile restore with two physical monitors (on a single physical screen, Phase 9 Task 7, there is `actual compositor verification`); GTK/XWayland/transient windows with profiles; real switching between multiple desktops; UI status labels, `Timer` re-entry with an interval under 60 s, and `Weak`/`Probable` in a real session; plugin execution and native-code loading; cross-process shortcut conflict on two physical monitors (observed in virtual KWin in Phase 10 Task 8); kcm changes in Plasma while the app is running; menu in dark theme or at 150% scaling; Flatpak, GitHub Actions, artifact signing, customization, and other distributions. Automatic firing of `SessionStart`, `FileAppeared`, and `Timer` was verified in the real app on Plasma Wayland (Phase 10 Task 7). See `docs/capability-matrix.md` for the four evidence levels (`unit-tested`, `simulated backend`, `actual compositor verification`, `unverified`) line by line.
 
-Quando uma capacidade não está disponível, a aplicação falha explicitamente
-(`Unsupported`, `Unavailable`, `PermissionRequired` ou `Failed`) em vez de simular
-sucesso. Não há suporte garantido para compositores não validados: o máximo
-oferecido é uma mensagem clara e a continuação das funções que não dependem de janelas.
+When a capability is not available, the app fails explicitly (`Unsupported`, `Unavailable`, `PermissionRequired`, or `Failed`) instead of faking success. There is no guaranteed support for unvalidated compositors: the best you get is a clear message and the features that do not depend on windows keep working.
 
-## Canal de bugs
+## Bug channel
 
-Abra uma issue em **https://github.com/NyaPuma/linux-context/issues**
-(endereço derivado do remote real `origin` do repositório). Não há canal privado,
-service desk, conta ou telemetria obrigatória; nenhum dado é enviado automaticamente.
+Open an issue at **https://github.com/NyaPuma/linux-context/issues** (address derived from the repository's real `origin` remote). There is no private channel, service desk, account, or required telemetry; no data is sent automatically.
 
-### Como reportar
+### How to report
 
-Inclua:
+Include:
 
-1. Versão da aplicação (`0.1.0`) e do sistema (`cat /etc/os-release`), Qt/KF6 e KWin
-   (`LC_ALL=C pacman -Qi qt6-base kirigami`, `kwin_wayland --version` — nesta máquina devolve
-   `kwin 6.8.3`; `kwin_x11` não está disponível).
-2. Sessão e compositor: `echo "$XDG_SESSION_TYPE"`, `echo "$XDG_CURRENT_DESKTOP"`,
-   `echo "$WAYLAND_DISPLAY"`, e o texto mostrado em **Capacidades do compositor**
-   (incluindo **Backend: %1 — %2**, **Compositor detectado: %1** e a mensagem de
-   backend). Use o botão **Actualizar** antes de reportar.
-3. Passos para reproduzir, resultado esperado e resultado obtido, com a mensagem
-   exacta da interface ou do terminal. Para automatizações, indique o tipo de gatilho
-   e o estado em **Gatilhos registados** / **Histórico de execuções**.
-4. Logs locais, se relevantes: saída de `journalctl --user -b`, saída padrão da
-   aplicação e, quando aplicável, categorias Qt como
-   `QT_LOGGING_RULES="linuxcontext.automation.debug=true"`.
-5. Capturas de ecrã, se ajudarem. **Remove sempre segredos, tokens e caminhos
-   pessoais** antes de publicar a issue.
+1. App version (`0.1.0`) and system details (`cat /etc/os-release`), Qt/KF6 and KWin (`LC_ALL=C pacman -Qi qt6-base kirigami`, `kwin_wayland --version` — on this machine it returns `kwin 6.8.3`; `kwin_x11` is not available).
+2. Session and compositor: `echo "$XDG_SESSION_TYPE"`, `echo "$XDG_CURRENT_DESKTOP"`, `echo "$WAYLAND_DISPLAY"`, and the text shown in **Capacidades do compositor** (including **Backend: %1 — %2**, **Compositor detectado: %1**, and the backend message). Use the **Actualizar** button before reporting.
+3. Steps to reproduce, what you expected, and what happened, with the exact message from the UI or terminal. For automations, include the trigger type and the state in **Gatilhos registados** / **Histórico de execuções**.
+4. Local logs, if relevant: output from `journalctl --user -b`, the app's standard output, and, when useful, Qt categories such as `QT_LOGGING_RULES="linuxcontext.automation.debug=true"`.
+5. Screenshots, if they help. **Always remove secrets, tokens, and personal paths** before posting the issue.
 
-Os logs ficam no computador e são enviados apenas se o utilizador decidir anexá-los:
-não existe recolha automática nem serviço remoto.
+Logs stay on your computer and are only shared if you choose to attach them: there is no automatic collection and no remote service.
 
-## Identidade e publicação
+## Identity and publication
 
-`Linux Context` é um nome de trabalho. O ID `org.linuxcontext.LinuxContext`, o domínio
-`linuxcontext.org` e a identidade de developer nos metadados AppStream são
-**provisórios/bloqueados** até confirmação de domínio, marca e colisão de nomes.
-Enquanto isso, a publicação formal está bloqueada; não se assume que a identidade
-está resolvida. Flatpak, customização e assinatura de artefactos também não foram
-executados — não são apresentados como suporte.
+`Linux Context` is a working name. The ID `org.linuxcontext.LinuxContext`, the domain `linuxcontext.org`, and the developer identity in the AppStream metadata are **provisional/blocked** until the domain, trademark, and name-collision checks are confirmed. Until then, formal publication is blocked; do not assume the identity is settled. Flatpak, customization, and artifact signing were not run either — they are not presented as supported.

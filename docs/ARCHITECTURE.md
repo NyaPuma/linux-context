@@ -1,8 +1,8 @@
-# Arquitectura
+# Architecture
 
-## 1. Direcção
+## 1. Direction
 
-Adoptar uma arquitectura modular em camadas, sem criar um sistema de microserviços. É uma aplicação desktop local; a comunicação entre módulos deve ser simples e observável.
+Use a modular layered architecture, without turning this into a microservices system. It is a local desktop app; communication between modules should stay simple and easy to observe.
 
 ```text
 ┌──────────────────────────────────────────────────────────┐
@@ -28,182 +28,78 @@ Adoptar uma arquitectura modular em camadas, sem criar um sistema de microservi�
                                 └────────────────────────────┘
 ```
 
-## 2. Camadas
+## 2. Layers
 
 ### Domain
 
-Entidades e regras independentes de Qt Widgets/QML, D-Bus e SQLite. Exemplos: `Workspace`,
-`LaunchEntry`, `WindowLayout`, `Automation`. `WindowSelector` (`window_identity.h`) é a identidade
-persistente da janela: atributos documentados do KWin, `legacyWindowId` para compatibilidade e
-`userRuleId` como etiqueta opcional (não fonte de confiança). `normalizeTitle()`/`titleKeyFor()`
-também vivem aqui. `internalId` e PID ficam apenas em `WindowInfo` como identidade de sessão.
-`LayoutProfile` (`layout_profile.h`) pertence ao workspace e contém geometria/escala/regras por
-saída; `UserMatchRule` (`user_match_rule.h`) é uma fonte de arestas independente, comparada por
-igualdade exacta. Decisão em `docs/decisions/ADR-0008-layout-rules.md`. A Fase 5 acrescenta
-`AutomationVariable {id,name,kind,value}` (`automation_variable.h`),
-`AutomationCondition {id,automationId,variableName,op,value}` (`automation_condition.h`) e os
-campos de acção `conditions` (ids), `requiredPermissions` e `confirmBeforeRun`
-(`automation_action.h`). `Automation` (`automation.h`) passa a transportar variáveis, condições,
-configuração de gatilho, `grantedPermissions`, `permissionsVersion` (0 legado / 1 explícito),
-`consentGiven`, `consentRevision` e `consentRevisionAtGrant`. Nenhuma destas estruturas guarda
-expressões ou código: decisão em `docs/decisions/ADR-0009-automation-completion.md`.
+Entities and rules that do not depend on Qt Widgets/QML, D-Bus, or SQLite. Examples: `Workspace`, `LaunchEntry`, `WindowLayout`, `Automation`. `WindowSelector` (`window_identity.h`) is the persistent window identity: documented KWin attributes, `legacyWindowId` for compatibility, and `userRuleId` as an optional label (not a source of trust). `normalizeTitle()`/`titleKeyFor()` also live here. `internalId` and PID stay only in `WindowInfo` as session identity. `LayoutProfile` (`layout_profile.h`) belongs to the workspace and holds geometry/scale/rules per output; `UserMatchRule` (`user_match_rule.h`) is an independent source of edges, compared by exact match. Decision in `docs/decisions/ADR-0008-layout-rules.md`. Phase 5 adds `AutomationVariable {id,name,kind,value}` (`automation_variable.h`), `AutomationCondition {id,automationId,variableName,op,value}` (`automation_condition.h`), and action fields `conditions` (ids), `requiredPermissions`, and `confirmBeforeRun` (`automation_action.h`). `Automation` (`automation.h`) now carries variables, conditions, trigger config, `grantedPermissions`, `permissionsVersion` (0 legacy / 1 explicit), `consentGiven`, `consentRevision`, and `consentRevisionAtGrant`. None of these structures store expressions or code: decision in `docs/decisions/ADR-0009-automation-completion.md`.
 
 ### Application
 
-Coordena casos de utilização. `ActivationService` valida o contexto, calcula o plano de execução,
-pede confirmação quando necessário e executa acções através de interfaces. Para janelas,
-`WindowMatcher::match()` é uma função pura e determinística que pontua selectores contra janelas
-observadas (`None`/`Weak`/`Probable`/`High`/`Exact`); só `High`/`Exact` autorizam movimento e
-empates no melhor nível são ambíguos. O matching usa agora uma **atribuição global um-para-um**
-sobre arestas `Exact`/`High`: dois óptimos com o mesmo perfil são `ambiguous` e nada é movido;
-`Weak`/`Probable` nunca entram no grafo. O contrato público continua a ser um `WindowMatch` por
-selector, na ordem de entrada, para preservar progresso e restauro tudo-ou-nada
-(`docs/decisions/ADR-0007-instance-and-hardening.md`). `WindowStartupTracker` espera por janelas
-esperadas usando `listWindows` e eventos `windowAdded`/`windowRemoved`, com progresso, timeout e
-cancelamento — sem bloquear a thread GUI e com guardas contra callbacks após destruição.
-`InstanceController` aplica a instância única (`org.linuxcontext.App.Raise()`) antes da
-inicialização do backend e emite `raiseRequested` para a apresentação. A Fase 4 acrescenta
-`LayoutCompatibility::check()` (função pura que falha fechada), as regras do utilizador no
-`WindowMatcher` e o restauro por perfil: `restoreWorkspaceLayout()` auto-selecciona um perfil
-compatível e `restoreWorkspaceLayoutForProfile()` permite repetir depois de editar. Nenhuma janela
-é movida quando o inventário é desconhecido ou a compatibilidade falha.
+Coordinates use cases. `ActivationService` validates the context, computes the run plan, asks for confirmation when needed, and runs actions through interfaces. For windows, `WindowMatcher::match()` is a pure, deterministic function that scores selectors against observed windows (`None`/`Weak`/`Probable`/`High`/`Exact`); only `High`/`Exact` allow movement, and ties at the top level are ambiguous. Matching now uses a **global one-to-one assignment** over `Exact`/`High` edges: two top matches with the same profile are `ambiguous` and nothing is moved; `Weak`/`Probable` never enter the graph. The public contract is still one `WindowMatch` per selector, in input order, to preserve progress and all-or-nothing restore (`docs/decisions/ADR-0007-instance-and-hardening.md`). `WindowStartupTracker` waits for expected windows using `listWindows` and `windowAdded`/`windowRemoved` events, with progress, timeout, and cancel — without blocking the UI thread and with guards against callbacks after destruction. `InstanceController` applies single instance (`org.linuxcontext.App.Raise()`) before backend initialization and emits `raiseRequested` for presentation. Phase 4 adds `LayoutCompatibility::check()` (a pure function that fails closed), user rules in `WindowMatcher`, and profile restore: `restoreWorkspaceLayout()` auto-selects a compatible profile and `restoreWorkspaceLayoutForProfile()` allows retry after editing. No window is moved when the inventory is unknown or compatibility fails.
 
-`AutomationEngine` executa acções tipadas em `QTimer` (sem bloquear a interface), resolve
-`${nome}` com variáveis validadas (`Text`/`Number`/`Path`), avalia condições por id antes de cada
-acção, aplica permissões (`permissionsVersion` 0 legado / 1 *fail-closed*), pede confirmação para
-`confirmBeforeRun`/`setDesktop`, guarda até 50 runs e implementa `repeat(runId)` apenas para runs
-`Completed`, com novo UUID, releitura da automatização, cooldown de 5 s e reentrância bloqueada
-por chave (`automation.id` ou `draft:<uuid>`). `EngineState` fornece os reservados só de leitura
-`lc.lastRunStatus`/`lc.lastActionIndex`. `AutomationTriggerDispatcher` regista no arranque todas
-as automações activas com consentimento válido, em todos os workspaces: `SessionStart` dispara
-imediatamente, `FileAppeared` usa `QFileSystemWatcher` na pasta-mãe com filtro pelo nome do
-ficheiro e `Timer` usa `QTimer` com intervalo limitado. Antes de cada disparo automático a
-automatização é relida para detectar revogação de consentimento; os estados de registo são
-explícitos e expostos ao QML. Qualquer alteração de configuração incrementa `consentRevision` e
-revoga o consentimento gravado, que só pode ser renovado por um novo guardar sem alterações.
+`AutomationEngine` runs typed actions on `QTimer` (without blocking the UI), resolves `${name}` with validated variables (`Text`/`Number`/`Path`), evaluates conditions by id before each action, applies permissions (`permissionsVersion` 0 legacy / 1 *fail-closed*), asks for confirmation for `confirmBeforeRun`/`setDesktop`, keeps up to 50 runs, and implements `repeat(runId)` only for `Completed` runs, with a new UUID, a fresh read of the automation, a 5 s cooldown, and re-entry blocked by key (`automation.id` or `draft:<uuid>`). `EngineState` provides the read-only reserved values `lc.lastRunStatus`/`lc.lastActionIndex`. `AutomationTriggerDispatcher` registers on startup all active automations with valid consent, across all workspaces: `SessionStart` fires immediately, `FileAppeared` uses `QFileSystemWatcher` on the parent folder with a file-name filter, and `Timer` uses `QTimer` with a limited interval. Before each automatic fire the automation is re-read to detect revoked consent; registration states are explicit and exposed to QML. Any config change increments `consentRevision` and revokes stored consent, which can only be renewed by a new save with no changes.
 
-`GlobalShortcutManager` (Fase 6) detém um `QAction` por contexto (`linux-context-workspace-<uuid>`)
-e usa `KF6::GlobalAccel` para gravar, ler e remover sequências; `sync(ids)` restaura as sequências
-gravadas e remove acções de contextos ausentes. Não chama `ActivationService`: emite
-`globalActivationRequested(id)`, que a apresentação encaminha pelo fluxo de confirmação existente.
-`isGlobalShortcutAvailable()` é o contrato de conflito (sem roubo de tecla); os testes substituem
-esse virtual. Decisão em `docs/decisions/ADR-0010-extensibility.md`.
+`GlobalShortcutManager` (Phase 6) holds one `QAction` per context (`linux-context-workspace-<uuid>`) and uses `KF6::GlobalAccel` to save, read, and remove sequences; `sync(ids)` restores saved sequences and removes actions for missing contexts. It does not call `ActivationService`: it emits `globalActivationRequested(id)`, which presentation routes through the existing confirmation flow. `isGlobalShortcutAvailable()` is the conflict contract (no key stealing); tests replace that virtual. Decision in `docs/decisions/ADR-0010-extensibility.md`.
 
 ### Ports / interfaces
 
-Contratos como `ApplicationLauncher`, `WindowManagerBackend`, `VirtualDesktopBackend` e `DisplayBackend`. Não devolver classes específicas de KWin ou GNOME através destas interfaces.
-`WindowManagerBackend::listDisplays()` devolve `DisplayInfo {name, serialNumber, width, height,
-scale, desktopCount}` com omissão explícita `Unavailable`; `desktopCount` vem de
-`workspace.desktops.length` e não é inventado pelo cliente.
+Contracts such as `ApplicationLauncher`, `WindowManagerBackend`, `VirtualDesktopBackend`, and `DisplayBackend`. Do not return KWin- or GNOME-specific classes through these interfaces. `WindowManagerBackend::listDisplays()` returns `DisplayInfo {name, serialNumber, width, height, scale, desktopCount}` with explicit `Unavailable` omission; `desktopCount` comes from `workspace.desktops.length` and is never invented by the client.
 
 ### Infrastructure
 
-Implementações concretas: SQLite, descoberta de aplicações `.desktop`, D-Bus, KWin Script, XDG Desktop Portal e integrações futuras. O agente D-Bus verifica o UID do chamador em `NextCommand`/`PushState`/`PushResult` e rejeita payloads com mais de 64 KiB antes de os analisar; SQLite/KConfig recebem `0600` explícito. O script KWin permanece `0644` porque o compositor o lê; falhas de aplicação de permissões são avisadas.
+Concrete implementations: SQLite, `.desktop` app discovery, D-Bus, KWin Script, XDG Desktop Portal, and future integrations. The D-Bus agent checks the caller UID on `NextCommand`/`PushState`/`PushResult` and rejects payloads larger than 64 KiB before parsing them; SQLite/KConfig get explicit `0600`. The KWin script stays `0644` because the compositor needs to read it; permission-apply failures are warned.
 
-A Fase 7 acrescentou três adaptadores **de investigação**. Na Phase 14 o `SwayBackend` evoluiu para
-integração POC-gated: `main.cpp` selecciona-o quando `DesktopEnvironment::detect()` devolve
-`Compositor::Sway`, mas a policy A1 em `CompositorBackends::capabilities()` mantém conjunto vazio
-para Sway por omissão e `ActivationService` só anuncia/intersecciona capacidades validadas pela
-policy — deteção, init ou IPC falso nunca promovem capacidades. O Sway fala `i3-ipc` em `$SWAYSOCK`
-(`GET_VERSION`/`GET_TREE`/`GET_OUTPUTS`/`GET_WORKSPACES`, `RUN_COMMAND` tipado apenas no caminho
-POC-gated), com parsing fail-closed, identidade B1 e preflight C1 tudo-ou-nada; sem shell nem
-payload arbitrário. `HyprlandBackend` e `GnomeBackend` mantêm-se como investigação (sem registo
-produtivo com capacidades anunciadas). Todos os adaptadores usam `QLocalSocket`/Qt Core assíncronos
-onde aplicável, com fila de um pedido, timeout, limites e validação fail-closed; nenhum bloca a
-thread da interface. Tipos/protocolo Sway ficam na camada de infraestrutura; domínio e QML não
-importam tipos Sway. IDs do Sway (`con_id`) e do Hyprland (`address`) são apenas de sessão e nunca
-servem como chave persistida. Decisões em `docs/decisions/ADR-0011-portability.md` e
-`docs/decisions/ADR-0014-sway-backend.md`.
+Phase 7 added three **investigation** adapters. In Phase 14 `SwayBackend` evolved into a POC-gated integration: `main.cpp` selects it when `DesktopEnvironment::detect()` returns `Compositor::Sway`, but A1 policy in `CompositorBackends::capabilities()` keeps an empty set for Sway by default and `ActivationService` only announces/intersects capabilities validated by policy — detection, init, or fake IPC never promote capabilities. Sway speaks `i3-ipc` on `$SWAYSOCK` (`GET_VERSION`/`GET_TREE`/`GET_OUTPUTS`/`GET_WORKSPACES`, typed `RUN_COMMAND` only on the POC-gated path), with fail-closed parsing, B1 identity, and C1 all-or-nothing preflight; no shell and no arbitrary payload. `HyprlandBackend` and `GnomeBackend` remain investigation-only (no production registration with announced capabilities). All adapters use async `QLocalSocket`/Qt Core where applicable, with one request in flight, timeout, limits, and fail-closed validation; none blocks the UI thread. Sway types/protocol stay in the infrastructure layer; domain and QML do not import Sway types. Sway (`con_id`) and Hyprland (`address`) IDs are session-only and never used as persisted keys. Decisions in `docs/decisions/ADR-0011-portability.md` and `docs/decisions/ADR-0014-sway-backend.md`.
 
 ### Presentation
 
-Modelos Qt e propriedades apresentadas ao QML. `SettingsModel` expõe `globalShortcutContexts`,
-`setGlobalShortcut` e `clearGlobalShortcut` como fachada do `GlobalShortcutManager`; o menu de
-acções rápidas em `Main.qml` apenas encaminha para invokables e diálogos existentes — nenhuma
-regra de negócio foi acrescentada em QML. Não deve conter SQL, comandos de sistema ou regras centrais de activação.
+Qt models and properties exposed to QML. `SettingsModel` exposes `globalShortcutContexts`, `setGlobalShortcut`, and `clearGlobalShortcut` as a facade over `GlobalShortcutManager`; the quick-actions menu in `Main.qml` only routes to existing invokables and dialogs — no new business rule was added in QML. It must not contain SQL, system commands, or core activation rules.
 
-A navegação do shell é coordenada por `NavigationController`/`NavigationHistory` (histórico leve,
-back/Alt+Left/Esc previsíveis) e por `WorkspaceSelectionGuard`, que invalida seleções removidas ou
-inexistentes e redireciona para Contextos. `selectedWorkspaceId` no `Main.qml` é a fonte
-autoritativa; páginas recebem ids por propriedade e emitem sinais. Os editores de contexto
-(`LaunchEditor`/`LayoutEditor`/`AutomationEditor`, via wrappers/páginas) operam em modo contexto
-quando recebem `workspaceId` externo, sem permitir troca silenciosa de contexto.
+Navigation is coordinated by `NavigationController`/`NavigationHistory` (light history, predictable back/Alt+Left/Esc) and by `WorkspaceSelectionGuard`, which invalidates removed or missing selections and redirects to Contexts. `selectedWorkspaceId` in `Main.qml` is the authoritative source; pages receive ids by property and emit signals. The context editors (`LaunchEditor`/`LayoutEditor`/`AutomationEditor`, via wrappers/pages) work in context mode when they receive an external `workspaceId`, without allowing silent context switching.
 
-`NavigationController.applied` identifica as transições `push`, `pop` e `reset`. O componente
-`NavigationStackController` aplica essas transições ao `StackView` e conserva as instâncias das
-páginas enquanto estão no histórico, preservando rascunhos e posição de scroll ao voltar; quando a
-selecção deixa de ser válida, a pilha é reiniciada. `Main.qml` resolve rotas por componentes, sem
-duplicar a política de histórico.
+`NavigationController.applied` identifies `push`, `pop`, and `reset` transitions. `NavigationStackController` applies those transitions to `StackView` and keeps page instances while they are in history, preserving drafts and scroll position on back; when the selection becomes invalid, the stack is reset. `Main.qml` resolves routes by components, without duplicating history policy.
 
-`WorkspaceListModel.totalCount` conta todos os contextos persistidos, incluindo arquivados,
-independentemente da pesquisa e dos filtros da página. `containsWorkspace()` e `workspaceInfo()`
-resolvem a identidade/metadados de um contexto fora do modelo filtrado, para que pesquisa ou arquivo
-não invalidem a selecção nem ocultem o nome/ícone da navegação. `favoriteWorkspaces` fornece ao
-Overview os favoritos visíveis segundo `showArchived`, sem herdar o filtro de pesquisa da página
-Contextos. Estes dados de apresentação permitem estados vazios correctos para base vazia, apenas
-arquivados, filtros sem correspondências e erros de leitura, mantendo consultas e persistência em
-C++.
+`WorkspaceListModel.totalCount` counts all persisted contexts, including archived ones, regardless of page search and filters. `containsWorkspace()` and `workspaceInfo()` resolve a context's identity/metadata outside the filtered model, so search or archive does not invalidate the selection or hide the navigation name/icon. `favoriteWorkspaces` gives Overview the visible favorites according to `showArchived`, without inheriting the Contexts page search filter. This presentation data supports correct empty states for an empty database, archived-only, no filter matches, and read errors, while keeping queries and persistence in C++.
 
-O editor de layouts (`LayoutEditor.qml`) usa invokables de `WorkspaceListModel` para listar, validar (`validateLayoutDraft`) e gravar (`saveLayoutDraft`) perfis/regras; os ids recebidos são regenerados quando não pertencem ao workspace pedido e o `workspaceId` da chamada é sempre autoritativo. `saveLayoutDraft` valida antes de escrever e, desde a Fase 9, grava numa única transacção com rollback, sem apagar perfis/regras ausentes do rascunho (ADR-0012). O editor de automatizações (`AutomationEditor.qml`) usa invokables de `AutomationEngine` (`createId`, `buildDraft`, `validateAutomationDraft`, `saveAutomationDraft`, `consentValid`, `repeat`, `runDraft`) e a context property `automationTriggers`; o QML monta mapas/listas e mostra estados vazio/erro/sucesso, mas toda a validação de nomes, operadores, permissões, caminho, intervalo e referências de condição vive em C++. A UI de automatizações foi decomposta em secções/componentes (`Automation*Section.qml`) sem mover validação para QML. `consentValid()` faz uma leitura SQLite curta na thread da interface — medida em 0,115 ms/leitura e mantida de propósito para revogação imediata (ADR-0009 e ADR-0012).
+The layout editor (`LayoutEditor.qml`) uses `WorkspaceListModel` invokables to list, validate (`validateLayoutDraft`), and save (`saveLayoutDraft`) profiles/rules; received ids are regenerated when they do not belong to the requested workspace and the call's `workspaceId` is always authoritative. `saveLayoutDraft` validates before writing and, since Phase 9, saves in a single transaction with rollback, without deleting profiles/rules missing from the draft (ADR-0012). The automation editor (`AutomationEditor.qml`) uses `AutomationEngine` invokables (`createId`, `buildDraft`, `validateAutomationDraft`, `saveAutomationDraft`, `consentValid`, `repeat`, `runDraft`) and the `automationTriggers` context property; QML builds maps/lists and shows empty/error/success states, but all validation of names, operators, permissions, path, interval, and condition references lives in C++. The automation UI was split into sections/components (`Automation*Section.qml`) without moving validation into QML. `consentValid()` does a short SQLite read on the UI thread — measured at 0.115 ms/read and kept on purpose for immediate revocation (ADR-0009 and ADR-0012).
 
-## 3. Persistência
+## 3. Persistence
 
-- SQLite é a fonte de verdade local.
-- Usar migrações versionadas; não alterar tabelas existentes sem migração.
-- Preferir transacções para importação e operações compostas.
-- Guardar datas em UTC, em formato ISO 8601.
-- Usar identificadores estáveis UUID.
-- Separar dados de utilizador, preferências e estado transitório.
-- Preferências globais futuras podem usar KConfig; os contextos e as relações entre entidades ficam em SQLite.
-- Migração 4 acrescenta `window_layouts.identity_version` e reescreve, em transacção, os JSON
-  antigos para incluir `selector` com `legacyWindowId`. Exportação usa `schemaVersion: 2` com
-  `selector` por janela; a importação aceita 1 (migrando) e 2 e rejeita versões futuras com
-  mensagem accionável. Decisão em `docs/decisions/ADR-0006-window-identity.md`.
-- Migração 5 acrescenta `layout_profiles` e `match_rules`, com FK **apenas para `workspaces`** e
-  `ON DELETE CASCADE`, na mesma transacção de migração com rollback. Exportação usa
-  `schemaVersion: 3` com `profiles`/`matchRules`; importação aceita 1, 2 e 3. O reason
-  `user-rule:<id>` é um contrato de facto (consumidores usam `startsWith`); `userRuleId` em
-  selectores importados é validado como string limitada, não por `safeRuleText` — é apenas uma
-  etiqueta. Decisão em `docs/decisions/ADR-0008-layout-rules.md`.
-- Migração 6 acrescenta colunas de gatilho/consentimento/permissões em `automations` e cria
-  `automation_variables`/`automation_conditions` (PK em `id`, FK `ON DELETE CASCADE`), na mesma
-  transacção com rollback. Linhas v5 mantêm `permissions_version = 0` (modo legado). Exportação
-  usa `schemaVersion: 4` com `variables`/`conditions`/`triggerConfig`/`permissions`; importação
-  aceita 1–4, rejeita versões futuras e verifica referências órfãs antes de gravar. Decisão em
-  `docs/decisions/ADR-0009-automation-completion.md`.
-- Atalhos globais não vivem em SQLite: `KGlobalAccel` guarda as sequências no `kglobalacceld` do
-  KDE, por componente e objectName estável; a aplicação só lê o que o daemon devolve e não escreve
-  um ficheiro próprio. Dependência e limitação em ADR-0010.
+- SQLite is the local source of truth.
+- Use versioned migrations; do not alter existing tables without a migration.
+- Prefer transactions for import and compound operations.
+- Store dates in UTC, in ISO 8601 format.
+- Use stable UUID identifiers.
+- Separate user data, preferences, and transient state.
+- Future global preferences may use KConfig; contexts and relations between entities stay in SQLite.
+- Migration 4 adds `window_layouts.identity_version` and rewrites, in a transaction, old JSON to include a `selector` with `legacyWindowId`. Export uses `schemaVersion: 2` with `selector` per window; import accepts 1 (migrating) and 2 and rejects future versions with an actionable message. Decision in `docs/decisions/ADR-0006-window-identity.md`.
+- Migration 5 adds `layout_profiles` and `match_rules`, with FK **only to `workspaces`** and `ON DELETE CASCADE`, in the same migration transaction with rollback. Export uses `schemaVersion: 3` with `profiles`/`matchRules`; import accepts 1, 2, and 3. The `user-rule:<id>` reason is a de-facto contract (consumers use `startsWith`); `userRuleId` in imported selectors is validated as a limited string, not by `safeRuleText` — it is only a label. Decision in `docs/decisions/ADR-0008-layout-rules.md`.
+- Migration 6 adds trigger/consent/permission columns to `automations` and creates `automation_variables`/`automation_conditions` (PK on `id`, FK `ON DELETE CASCADE`), in the same transaction with rollback. v5 rows keep `permissions_version = 0` (legacy mode). Export uses `schemaVersion: 4` with `variables`/`conditions`/`triggerConfig`/`permissions`; import accepts 1–4, rejects future versions, and checks orphan references before writing. Decision in `docs/decisions/ADR-0009-automation-completion.md`.
+- Global shortcuts do not live in SQLite: `KGlobalAccel` stores sequences in KDE's `kglobalacceld`, per component and stable objectName; the app only reads what the daemon returns and does not write its own file. Dependency and limit in ADR-0010.
 
-## 4. Integração com o ambiente gráfico
+## 4. Desktop environment integration
 
-A integração deve ser feita por adaptadores. A aplicação identifica sessão, compositor, versão e capacidades disponíveis. Para o MVP, implementar primeiro KDE Plasma 6/Wayland.
+Integration must be done through adapters. The app identifies session, compositor, version, and available capabilities. For the MVP, implement KDE Plasma 6/Wayland first.
 
-O controlo de janelas deve ser mediado pelo KWin, através do KWin Script versionado
-`org.linuxcontext.kwin.v3` e de uma interface D-Bus controlada. O processo principal não deve
-tentar contornar as restrições de Wayland. O protocolo v3 inclui atributos de identidade e
-`output.name`/`serialNumber` nas janelas, `x/y/hasLogicalOrigin` em `listDisplays`, e separa dois canais:
-`PushResult` conclui pedidos; `PushState` (`windowAdded`/`windowRemoved`) alimenta apenas o
-acompanhamento de estado, nunca a conclusão de um comando. Versão diferente é recusada nos dois lados.
-`listDisplays` devolve inventário real de saídas e `desktopCount`; script desactualizado devolve
-`unsupported` e a compatibilidade falha fechada, sem inventar ecrãs.
+Window control must be mediated by KWin, through the versioned KWin Script `org.linuxcontext.kwin.v3` and a controlled D-Bus interface. The main process must not try to bypass Wayland restrictions. v3 protocol includes identity attributes and `output.name`/`serialNumber` on windows, `x/y/hasLogicalOrigin` in `listDisplays`, and separates two channels: `PushResult` completes requests; `PushState` (`windowAdded`/`windowRemoved`) feeds only state tracking, never command completion. A different version is rejected on both sides. `listDisplays` returns real output inventory and `desktopCount`; an outdated script returns `unsupported` and compatibility fails closed, with no invented screens.
 
-Cada backend declara capacidades como:
+Each backend declares capabilities as:
 
-- listar janelas visíveis;
-- obter identificadores e metadados de janela;
-- mover/redimensionar janelas;
-- alternar área de trabalho virtual;
-- mover uma janela entre áreas de trabalho;
-- identificar e direccionar monitores;
-- detectar mudanças de sessão;
-- listar ecrãs com geometria, escala e número de áreas de trabalho (`listDisplays`).
+- list visible windows;
+- get window identifiers and metadata;
+- move/resize windows;
+- switch virtual desktop;
+- move a window between desktops;
+- identify and target monitors;
+- detect session changes;
+- list screens with geometry, scale, and desktop count (`listDisplays`).
 
-A ausência de uma capacidade deve produzir um estado explícito (`Unsupported`, `Unavailable`, `PermissionRequired` ou `Failed`) e nunca um sucesso simulado.
+A missing capability must produce an explicit state (`Unsupported`, `Unavailable`, `PermissionRequired`, or `Failed`) and never a fake success.
 
-## 5. Execução de aplicações
+## 5. App execution
 
-Representar um lançamento como dados estruturados:
+Represent a launch as structured data:
 
 ```json
 {
@@ -213,93 +109,22 @@ Representar um lançamento como dados estruturados:
 }
 ```
 
-Resolver aplicações através de ficheiros `.desktop` e usar `QProcess` com executável e argumentos separados. Não concatenar argumentos numa linha de shell nem executar `sh -c`.
+Resolve apps through `.desktop` files and use `QProcess` with a separate executable and arguments. Do not join arguments into a shell line and do not run `sh -c`.
 
 ## 6. Plugins
 
-A API é versionada (`apiVersion` 1), declarativa e com permissões/capacidades explícitas.
-`PluginManifest::parse` é o único analisador: é usado por `PluginRegistry::discover()` e por
-`tools/plugin_tool.cpp` (`--validate`/`--template`), que partilham também o limite de 256 KiB
-(`PluginManifest::maxManifestBytes`). `PluginRegistry` guarda confiança/activação em KConfig do
-utilizador; a descoberta rejeita IDs duplicados e a CLI valida um ficheiro de cada vez.
-`examples/plugins/*.json` são manifestos de exemplo. **Nenhum código de plugin é carregado ou
-executado**: plugins nativos executariam código com os privilégios do utilizador e exigiriam uma
-nova decisão de segurança e versão de API (ADR-0001, ADR-0010).
+The API is versioned (`apiVersion` 1), declarative, and has explicit permissions/capabilities. `PluginManifest::parse` is the only parser: it is used by `PluginRegistry::discover()` and by `tools/plugin_tool.cpp` (`--validate`/`--template`), which also share the 256 KiB limit (`PluginManifest::maxManifestBytes`). `PluginRegistry` stores trust/enabled state in user KConfig; discovery rejects duplicate IDs and the CLI validates one file at a time. `examples/plugins/*.json` are example manifests. **No plugin code is loaded or executed**: native plugins would run with the user's privileges and would require a new security decision and API version (ADR-0001, ADR-0010).
 
-## 7. Concorrência
+## 7. Concurrency
 
-- A thread GUI nunca espera por processos, I/O de disco prolongado ou operações D-Bus lentas.
-- Serviços de activação comunicam progresso (`activationService.layoutProgress`) e resultados.
-- Operações de base de dados são curtas e transaccionais.
-- Cancelamento e timeout fazem parte dos contratos das operações demoradas; o restauro de janelas
-  usa um timeout central de 20 s por omissão e é tudo-ou-nada: nenhuma janela é movida se algum
-  selector ficar não resolvido, fraco ou ambíguo.
-- O motor de automatizações encadeia acções com `QTimer::singleShot`, nunca com espera síncrona;
-  o dispatcher usa `QFileSystemWatcher`/`QTimer` e releitura do repositório antes de disparar.
-  Reentrância e cooldown por chave impedem acumulação de execuções. `consentValid()` é a excepção
-  conhecida: uma leitura SQLite curta na thread da interface (ADR-0009).
+- The UI thread never waits for processes, long disk I/O, or slow D-Bus operations.
+- Activation services report progress (`activationService.layoutProgress`) and results.
+- Database operations are short and transactional.
+- Cancellation and timeout are part of long-operation contracts; window restore uses a central 20 s default timeout and is all-or-nothing: no window is moved if any selector remains unresolved, weak, or ambiguous.
+- The automation engine chains actions with `QTimer::singleShot`, never with synchronous waits; the dispatcher uses `QFileSystemWatcher`/`QTimer` and re-reads the repository before firing. Re-entry and cooldown by key prevent run pile-up. `consentValid()` is the known exception: a short SQLite read on the UI thread (ADR-0009).
 
-## 8. Estado do código incluído
+## 8. Current code state
 
-Domain, Application, Presentation e Infrastructure estão implementados: `Workspace` com
-`iconName`, `accentColor`, `tags`, `favorite`, `archived`, `sortOrder` e `updatedAt`; `Database`
-com migrações versionadas em transacção (`schema_migrations`, agora até à versão 5);
-`ActivationService`, `WindowMatcher` com atribuição global e regras do utilizador,
-`WindowStartupTracker`, `InstanceController`, `LayoutCompatibility`, serialização de esquema 4 (importa 1–4),
-repositório SQLite e backend KWin v2 com `listDisplays`. A Fase 4 acrescenta o editor de formulário
-e o restauro por perfil compatível (ADR-0008); a Fase 5 acrescenta variáveis, condições,
-`AutomationEngine`, `AutomationTriggerDispatcher`, permissões por acção, consentimento por revisão
-e repetição segura, com migração SQLite 6 (ADR-0009). A Fase 6 acrescenta
-`GlobalShortcutManager` (KF6::GlobalAccel), a fachada em `SettingsModel`, o menu de acções rápidas
-em `Main.qml` e a CLI `plugin_tool` com exemplos — todos os metadados, sem execução de plugins
-(ADR-0010). No shutdown
-limpo, `main.cpp` desregista os serviços e descarrega o script pelo caminho completo usado no
-carregamento, sem afectar scripts alheios.
+Domain, Application, Presentation, and Infrastructure are implemented: `Workspace` with `iconName`, `accentColor`, `tags`, `favorite`, `archived`, `sortOrder`, and `updatedAt`; `Database` with versioned transactional migrations (`schema_migrations`, now up to version 5 in the text above / 6 in current code path as documented by migrations); `ActivationService`, `WindowMatcher` with global assignment and user rules, `WindowStartupTracker`, `InstanceController`, `LayoutCompatibility`, schema 4 serialization (imports 1–4), SQLite repository, and KWin v2 backend with `listDisplays`. Phase 4 adds the form editor and compatible-profile restore (ADR-0008); Phase 5 adds variables, conditions, `AutomationEngine`, `AutomationTriggerDispatcher`, per-action permissions, consent per revision, and safe repeat, with SQLite migration 6 (ADR-0009). Phase 6 adds `GlobalShortcutManager` (KF6::GlobalAccel), the `SettingsModel` facade, the quick-actions menu in `Main.qml`, and the `plugin_tool` CLI with examples — all metadata, no plugin execution (ADR-0010). On clean shutdown, `main.cpp` unregisters services and unloads the script by the full path used at load time, without affecting other scripts.
 
-A Fase 12 modularizou o QML: `Main.qml` ficou limitado ao shell (janela, paleta, sidebar, StackView,
-diálogos globais e ligações/atalhos globais); as áreas funcionais vivem em `src/qml/pages/`, os
-diálogos em `src/qml/dialogs/`, os componentes reutilizáveis em `src/qml/components/` e os tokens
-visuais em `src/qml/theme/AppTheme.qml` (singleton). Os editores existentes foram preservados com a
-sua API e encapsulados por páginas wrapper. O estado `selectedWorkspaceId` é mantido no shell e
-passado por propriedades; nenhuma regra de negócio foi movida para QML.
-
-A Fase 13 consolidou a UX sobre essa estrutura: `AppTheme` passou a expor tokens transversais com
-fallback seguro para testes e o `Kirigami.Theme` da janela passa a ser a fonte de tema herdada pelas
-páginas; `NavigationController`/`NavigationHistory`/`NavigationStackController`/
-`WorkspaceSelectionGuard` tornam navegação e selecção previsíveis mesmo durante pesquisa/arquivo,
-Lista/Grelha usa `settingsModel.viewMode` como fonte única, e `WorkspaceListModel` fornece contagem
-global, identidade e favoritos independentes da pesquisa. Os editores de contexto foram
-reorganizados em secções: `AutomationEditor` usa `Automation*Section.qml`; `LayoutEditor` mantém
-modelos/drafts/validação no page e delega cartões de perfil e regras do utilizador a
-`LayoutProfileCard.qml`/`LayoutUserRuleCard.qml`; a sequência permite reordenar acções. Há melhorias
-de responsividade/acessibilidade. A superfície do modelo de apresentação C++ foi ampliada; esquema
-SQLite, formato de exportação, regras de negócio e contratos existentes do backend não foram
-alterados. Os quatro graus de evidência de ADR-0007 foram preservados.
-
-O QML continua dedicado à apresentação: o estado do
-backend, o progresso do restauro e `raiseRequested` chegam por propriedades/sinais expostos por
-C++, sem regras de negócio em QML.
-
-A evidência é mantida em quatro graus distintos — `unit-tested`, `simulated backend`,
-`actual compositor verification` e `unverified` — definidos em
-`docs/decisions/ADR-0007-instance-and-hardening.md` e aplicados em
-`docs/capability-matrix.md`. O ciclo real fechar→reabrir→restaurar correu em Plasma Wayland com
-um ecrã físico; a sondagem de dois ecrãs correu num KWin **virtual** real. A interface do editor
-foi exercitada em Wayland real; perfis, regras e `listDisplays` são `unit-tested` e permanecem
-`unverified` em KWin real com dois monitores físicos ou escala mista. A Fase 5 mantém os mesmos
-graus: motor, gatilhos, migração 6 e esquema 4 são `unit-tested` (17/17 alvos em dev e release);
-a interface do editor de automatizações, incluindo gravação e "Repetir", foi exercitada em
-Plasma Wayland real nas capturas `p5-automation-*.png` (obtidas na Task 4, não nesta task de QA);
-os gatilhos automáticos não foram observados a disparar no compositor (`unverified`). A Fase 6
-mantém os mesmos graus: gestor de atalhos e CLI são `unit-tested` (persistência e despacho D-Bus
-incluídos), o menu e os diálogos são `actual compositor verification` (`task2-*.png` em Plasma
-Wayland real); conflito real entre processos, leitura de alterações do kcm em tempo real, plugins
-executados e tema escuro/escala 150 % no menu permanecem `unverified`. Limitações e comandos em
-`docs/TESTING.md`, `docs/SECURITY_AUDIT.md`, ADR-0008, ADR-0009 e ADR-0010. A Fase 7 mantém os
-mesmos quatro graus: os adaptadores Sway/Hyprland são `unit-tested` contra servidor IPC falso
-(21/21 alvos em dev e release) e o contrato GNOME é `unit-tested`; os três permanecem `unverified`
-como compositores reais — nenhum foi executado nesta máquina, nenhum é seleccionado em produção e
-nenhum resultado de IPC falso é apresentado como evidência de compositor. `simulated backend`
-continua a designar apenas os simuladores já existentes; `actual compositor verification` continua
-a designar apenas Plasma Wayland/prova KWin real. Comandos e limitações em `docs/TESTING.md` e
-ADR-0011.
+Phase 12 modularized QML: `Main.qml` is limited to the shell (window, palette, sidebar, StackView, global dialogs, and global shortcut connections); functional areas live in `src/qml/pages/`, the dialogs in `src/qml/dialogs/`, and reusable controls in `src/qml/components/`. Business rules, validation, and repository access stay in C++.
