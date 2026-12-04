@@ -263,6 +263,9 @@ QList<WindowMatch> match(const QList<WindowSelector>& selectors, const QList<Win
                 if (!eligible(windows.at(i)) || !userRuleMatches(*userRule, windows.at(i))) {
                     continue;
                 }
+                if (!sameAppIdentity(selector, windows.at(i))) {
+                    continue;
+                }
                 if (ruleWindow >= 0) {
                     ruleWindow = -1; // several candidates: the rule produces no edge
                     break;

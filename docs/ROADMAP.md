@@ -547,3 +547,14 @@ anúncio de capacidades até POC real em sessão Sway.
 **Evidência:** `unit-tested` para modelo/migração/schema/compatibilidade/captura/restauro/UI. KWin
 real single-monitor `eDP-1` observado neste host; multi-monitor físico/escala mista/topologia
 dinâmica `unverified`. Sway/Hyprland permanecem POC-gated sem capacidades anunciadas (A1).
+
+## Fase 17 — Identidade alternativa de janelas (2026-12-03 / 2026-12-04)
+
+- [x] Fallback por `resourceClass` quando `desktopFileName` está ausente/inutilizável, sem criar matcher paralelo: identidade de aplicação central reutilizada por `score()`, `appPresentByRule` e ordinais (ADR-0017).
+- [x] Conflito de `desktopFileName` conhecido bloqueia fallback e promoção; `High` apenas em Case A (`sameApp + windowRole + resourceClass/resourceName`) e Case B (`sameApp + normalizedTitle` exacto), com atribuição global 1-para-1 fail-closed (ADR-0006/0007).
+- [x] Defeito Fase 17.1 corrigido: `UserMatchRule` não pode contornar conflito de `desktopFileName` entre selector e janela; `sameAppIdentity` aplicada antes de promoção por regra.
+- [x] Cobertura unitária/integrada: matcher (fallback nos dois sentidos, conflito, classe isolada, ambiguidade, regras do utilizador), `ActivationService` (restauro com identidade alternativa e bloqueio por conflito com regra), `WindowStartupTracker` (evento tardio sem `desktopFileName`, ambiguidade, conflito).
+- [x] Persistência/compatibilidade: sem migração SQLite nem bump de schema JSON/exportação; campos de `WindowSelector` já persistidos. Script KWin já expõe `desktopFileName/resourceClass/resourceName/windowRole`.
+- [ ] Validação real KWin Wayland com janela GTK/XWayland sem `desktopFileName` utilizável: `unverified` (nesta sessão não foi identificada/automatizada janela adequada sem instalar aplicações).
+
+**Evidência:** `unit-tested` e `simulated backend` nos testes Qt/C++; `actual compositor verification` para este caso específico não obtida; recuperação real GTK/XWayland sem `desktopFileName` permanece `unverified`.

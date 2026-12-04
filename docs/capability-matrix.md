@@ -167,6 +167,11 @@ Sway/Hyprland são apenas de sessão e nunca chaves persistidas.
   versões futuras. Migração SQLite 5 cria `layout_profiles`/`match_rules` com FK apenas para
   `workspaces`. Regras do utilizador usam igualdade exacta; o motivo `user-rule:<id>` é um contrato
   de facto (consumidores usam `startsWith`). Ver ADR-0008.
+- Fase 17 (ADR-0017): fallback por `resourceClass` quando `desktopFileName` está ausente/inutilizável,
+  com conflito de `desktopFileName` conhecido a bloquear fallback e promoção por `UserMatchRule`.
+  Sem migração SQLite ou bump de esquema JSON/exportação (campos já persistidos). `unit-tested` em
+  matcher, `ActivationService` e `WindowStartupTracker`; validação real GTK/XWayland sem
+  `desktopFileName` em KWin Wayland permanece `unverified`.
 
 ## Estados explícitos
 

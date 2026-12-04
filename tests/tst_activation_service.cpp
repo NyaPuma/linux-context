@@ -436,6 +436,8 @@ class ActivationServiceTest final : public QObject {
     void ambiguousMatchIsRejectedWithoutMovingWindows();
     void missingApplicationIsReportedExplicitly();
     void missingApplicationByResourceClassIsReportedExplicitly();
+    void restoreWithResourceClassFallbackIdentity();
+    void conflictingDesktopFileNameNeverMovedEvenWithUserRule();
     void missingWindowIsReportedExplicitly();
     void lateWindowStartIsTrackedWithoutBlocking();
     void cancelWhileWaitingClearsReasonAndProgress();
@@ -1413,6 +1415,80 @@ void ActivationServiceTest::missingApplicationByResourceClassIsReportedExplicitl
     QCOMPARE(fixture.backend.restoreCount, 0);
 }
 
+void ActivationServiceTest::restoreWithResourceClassFallbackIdentity() {
+    RestoreFixture fixture;
+    QString error;
+    WindowSelector selector;
+    selector.resourceClass = QStringLiteral("org.kde.kate");
+    selector.windowRole = QStringLiteral("mainWindow");
+    selector.normalizedTitle = normalizeTitle(QStringLiteral("Untitled — Kate"));
+    selector.titleKey = titleKeyFor(selector.normalizedTitle);
+
+    WindowLayout layout;
+    layout.id = QStringLiteral("layout-class-fallback");
+    layout.windows = {ruleFor(QStringLiteral("old-id"), selector)};
+    QVERIFY2(fixture.seedLayout(layout, &error), qPrintable(error));
+
+    fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
+    fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
+
+    WindowInfo relaunched;
+    relaunched.id = QStringLiteral("new-id");
+    relaunched.pid = 9999;
+    relaunched.resourceClass = QStringLiteral("org.kde.kate");
+    relaunched.windowRole = QStringLiteral("mainWindow");
+    relaunched.title = QStringLiteral("Untitled — Kate");
+    relaunched.geometry = QRect(10, 20, 800, 600);
+    relaunched.desktop = 1;
+    relaunched.screen = 0;
+    relaunched.normalWindow = true;
+    relaunched.transient = false;
+    fixture.backend.deliverList({relaunched});
+
+    QCOMPARE(fixture.backend.restoreCount, 1);
+    QCOMPARE(fixture.backend.restoredLayout.windows.first().windowId, QStringLiteral("new-id"));
+    fixture.backend.completeRestore({CapabilityStatus::Supported, {}, {}});
+    QVERIFY2(fixture.service.layoutStatus().startsWith(QStringLiteral("Disposição reposta")),
+             qPrintable(fixture.service.layoutStatus()));
+}
+
+void ActivationServiceTest::conflictingDesktopFileNameNeverMovedEvenWithUserRule() {
+    RestoreFixture fixture;
+    QString error;
+    WindowSelector selector;
+    selector.desktopFileName = QStringLiteral("org.kde.kate");
+    selector.resourceClass = QStringLiteral("shared-class");
+    selector.windowRole = QStringLiteral("mainwindow");
+    selector.userRuleId = QStringLiteral("rule-1");
+
+    WindowLayout layout;
+    layout.id = QStringLiteral("layout-conflict-rule");
+    layout.windows = {ruleFor(QStringLiteral("old-id"), selector)};
+    QVERIFY2(fixture.seedLayout(layout, &error), qPrintable(error));
+
+    UserMatchRule rule;
+    rule.id = QStringLiteral("rule-1");
+    rule.workspaceId = fixture.workspaceId;
+    rule.resourceClass = QStringLiteral("shared-class");
+    rule.windowRole = QStringLiteral("mainwindow");
+    rule.enabled = true;
+    QVERIFY2(fixture.repository.saveUserRule(rule, &error), qPrintable(error));
+
+    fixture.service.restoreWorkspaceLayout(fixture.workspaceId);
+    fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
+
+    WindowInfo conflicting =
+        liveWindow(QStringLiteral("new-id"), QStringLiteral("org.gnome.gedit"),
+                   QStringLiteral("mainwindow"), QStringLiteral("Conflicting"));
+    conflicting.resourceClass = QStringLiteral("shared-class");
+    fixture.backend.deliverList({conflicting});
+
+    QTRY_VERIFY_WITH_TIMEOUT(!fixture.service.layoutStatus().isEmpty(), 1000);
+    QCOMPARE(fixture.backend.restoreCount, 0);
+    QVERIFY2(!fixture.service.layoutStatus().startsWith(QStringLiteral("Disposição reposta")),
+             qPrintable(fixture.service.layoutStatus()));
+}
+
 void ActivationServiceTest::missingWindowIsReportedExplicitly() {
     RestoreFixture fixture;
     QString error;
@@ -2030,6 +2106,7 @@ void ActivationServiceTest::savedUserRuleIdIsConsumedByMatcher() {
     RestoreFixture fixture;
     QString error;
     WindowSelector selector;
+    selector.desktopFileName = kTestApp;
     selector.userRuleId = QStringLiteral("regra-1");
     QVERIFY2(fixture.repository.saveProfile(
                  profileFor(QStringLiteral("ligacao"), QStringLiteral("serial-1"),

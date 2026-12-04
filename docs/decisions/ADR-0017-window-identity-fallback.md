@@ -49,6 +49,22 @@ Nunca são promovidos a `High`: `resourceClass` isolada, `resourceName` isolada,
 `ordinal`, PID/sessão/internalId/endereço/ordem de lançamento. `Weak`/`Probable` continuam a não
 autorizar movimento. A atribuição global Exact/High mantém-se fail-closed (ADR-0007).
 
+### 2.1. Precedência e limites de `UserMatchRule`
+
+A política de identidade de aplicação aplica-se **antes** de qualquer promoção por
+`UserMatchRule`. A regra continua a exigir igualdade exacta nos seus campos preenchidos e só
+produz aresta `High` quando existe identidade de aplicação válida entre o selector e a janela
+(`sameAppIdentity`) e um único candidato. Conflito de `desktopFileName` conhecido entre selector e
+janela bloqueia a promoção por regra do utilizador. A regra não altera a precedência de
+`legacyWindowId` (ADR-0007).
+
+**Defeito encontrado na Fase 17.1 (auditoria):** a promoção por `UserMatchRule` podia ignorar o
+conflito de `desktopFileName` entre selector e janela, gerando `High` indevido. **Correcção:**
+`WindowMatcher::match()` filtra candidatos de regra por `sameAppIdentity` antes de os considerar.
+Cobertura: `tst_window_matcher` (`userRuleBlockedByDesktopFileNameConflict`,
+`userRuleWithContradictoryIdentityDoesNotPromote`, `userRuleConflictDoesNotEnterGlobalGraph`) e
+`tst_activation_service` (`conflictingDesktopFileNameNeverMovedEvenWithUserRule`).
+
 ### 3. Ordinais e presença de aplicação
 
 Os ordinais são calculados por grupo de `desktopFileName` e por grupo de `resourceClass`; o score
@@ -70,16 +86,21 @@ campos `desktopFileName`, `resourceClass`, `resourceName`, `windowRole`, `normal
 
 ## Evidência
 
-- `unit-tested`: `tst_window_matcher` cobre fallback Case A/B, conflito desktopFileName, classe
-  isolada, presença de aplicação sem falso `missing-application`, e ambiguidade fail-closed.
-  `tst_activation_service` cobre diagnóstico de `Aplicação em falta` por `resourceClass`.
-- `actual compositor verification`: não obtida nesta iteração para um caso real GTK/XWayland sem
-  `desktopFileName`; o script KWin foi inspecionado e continua a reportar
+- `unit-tested`: `tst_window_matcher` cobre fallback Case A/B, ambos os sentidos quando um lado não
+  tem `desktopFileName`, ausência de `resourceClass`, classe isolada, presença de aplicação sem
+  falso `missing-application`, ambiguidade fail-closed, e a regra de precedência de
+  `UserMatchRule` (incluindo o defeito de conflito desktopFileName). `tst_activation_service` cobre
+  ciclo de restauro com identidade alternativa por `resourceClass`, bloqueio de movimento com
+  conflito desktopFileName mesmo com `UserMatchRule` coincidente, e diagnóstico por `resourceClass`.
+  `tst_window_startup_tracker` cobre janela tardia sem `desktopFileName`, ambiguidade de identidade
+  alternativa e conflito desktopFileName sem resolução.
+- `actual compositor verification`: não obtida para um caso real GTK/XWayland sem `desktopFileName`;
+  o script KWin foi inspecionado e continua a reportar
   `desktopFileName/resourceClass/resourceName/windowRole`.
 - `unverified`: recuperação real em sessão KWin Wayland com janela GTK/XWayland sem
-  `desktopFileName` utilizável, incluindo comportamento do compositor para metadados incompletos.
-  Motivo concreto: não foi identificada/automatizada nesta sessão uma janela de teste adequada com
-  `desktopFileName` ausente sem instalar aplicações ou alterar o sistema.
+  `desktopFileName` utilizável. Motivo concreto: nesta sessão não foi identificada/automatizada uma
+  janela de teste adequada com `desktopFileName` ausente sem instalar aplicações ou alterar o
+  sistema.
 
 ## Consequências
 
