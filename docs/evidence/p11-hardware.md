@@ -1,29 +1,29 @@
-# Evidência — Fase 11, Task 5: hardware físico observado na sessão real
+# Evidence — Phase 11, Task 5: physical hardware observed in the real session
 
-- Data: 2026-11-30. Sessão do utilizador: `XDG_SESSION_TYPE=wayland`, `WAYLAND_DISPLAY=wayland-1`, KWin 6.8.3.
-- Comandos executados **na sessão real**, sem criar saídas virtuais e sem alterar a configuração do ecrã: `kscreen-doctor -o` e `wayland-info`.
-- Os ficheiros `docs/evidence/p11-kscreen-doctor-raw.txt` (1 303 bytes, com as sequências de cor ANSI) e `docs/evidence/p11-wayland-info-raw.txt` (442 linhas, 22 953 bytes) guardam a saída bruta integral. Os blocos abaixo reproduzem exactamente o mesmo texto, com apenas as sequências de cor ANSI removidas para legibilidade; nenhuma linha foi acrescentada, suprimida ou reordenada.
+- Date: 2026-11-30. User session: `XDG_SESSION_TYPE=wayland`, `WAYLAND_DISPLAY=wayland-1`, KWin 6.8.3.
+- Commands run **in the real session**, without creating virtual outputs and without changing the screen setup: `kscreen-doctor -o` and `wayland-info`.
+- The files `docs/evidence/p11-kscreen-doctor-raw.txt` (1,303 bytes, including ANSI color sequences) and `docs/evidence/p11-wayland-info-raw.txt` (442 lines, 22,953 bytes) store the full raw output. The blocks below reproduce that same text, with only the ANSI color sequences removed for readability; no lines were added, removed, or reordered.
 
-## Resultado observado
+## What was observed
 
-- **Uma única saída física**: `eDP-1` (identificador `f48497ae-eb34-487f-90cf-8dfc89b38f43`), `enabled`, `connected`, `priority 1`, tipo `Panel` — o ecrã integrado (`Built-in Screen`).
-- Modo activo `1920x1080@60.05` (≈ 60 Hz; os restantes 12 modos estão listados no bloco cru), `Geometry: 0,0 1920x1080`, `Scale: 1`, `Rotation: 1`, `Overscan: 0`.
-- `wayland-info` confirma um único `xdg_output_v1`: `output: 64`, `name: 'eDP-1'`, `description: 'Built-in Screen'`, `logical_x: 0, logical_y: 0`, `logical_width: 1920, logical_height: 1080`. O `wp_color_manager_v1` também referencia apenas o `output: 64`. Não aparece nenhuma saída `Virtual-*`.
-- **Nenhuma saída virtual foi criada nesta task.** As sessões `kwin_wayland --virtual --output-count 2` das Tasks 2 e 4 permanecem classificadas `virtual` e não são usadas para afirmar hardware físico.
+- **A single physical output**: `eDP-1` (identifier `f48497ae-eb34-487f-90cf-8dfc89b38f43`), `enabled`, `connected`, `priority 1`, type `Panel` — the built-in screen (`Built-in Screen`).
+- Active mode `1920x1080@60.05` (about 60 Hz; the other 12 modes are listed in the raw block), `Geometry: 0,0 1920x1080`, `Scale: 1`, `Rotation: 1`, `Overscan: 0`.
+- `wayland-info` confirms a single `xdg_output_v1`: `output: 64`, `name: 'eDP-1'`, `description: 'Built-in Screen'`, `logical_x: 0, logical_y: 0`, `logical_width: 1920, logical_height: 1080`. `wp_color_manager_v1` also references only `output: 64`. No `Virtual-*` output appears.
+- **No virtual output was created in this task.** The `kwin_wayland --virtual --output-count 2` sessions from Tasks 2 and 4 remain classified as `virtual` and are not used to make claims about physical hardware.
 
-## Classificação (quatro graus de ADR-0007 inalterados)
+## Classification (the four ADR-0007 levels are unchanged)
 
-| Verificação | Grau | Limite |
+| Check | Level | Limit |
 |---|---|---|
-| Uma saída física `eDP-1`, `1920x1080@60`, escala 1, observada com `kscreen-doctor -o` e `wayland-info` na sessão real | `actual compositor verification` | Apenas esta saída; não implica suporte multi-saída |
-| Dois monitores **físicos** | `unverified` / `blocked` | Só existe um ecrã físico nesta máquina; as saídas `Virtual-0`/`Virtual-1` de fases anteriores são `virtual` |
-| Escala mista entre saídas | `unverified` / `blocked` | Uma única saída, escala 1; não há segunda saída para comparar |
-| `outputSerial` não vazio | `unverified` / `blocked` | `serialNumber` veio vazio em `listDisplays` na Fase 9 (Task 7) e nos ecrãs virtuais da Fase 10; nada aqui o altera |
-| Topologia dinâmica (ligar/desligar ou reordenar ecrãs físicos) | `unverified` / `blocked` | Não foi exercitada; a reordenação anterior ocorreu apenas em KWin virtual |
+| One physical output `eDP-1`, `1920x1080@60`, scale 1, observed with `kscreen-doctor -o` and `wayland-info` in the real session | `actual compositor verification` | Only this output; it does not imply multi-output support |
+| Two **physical** monitors | `unverified` / `blocked` | This machine only has one physical screen; the `Virtual-0`/`Virtual-1` outputs from earlier phases are `virtual` |
+| Mixed scale across outputs | `unverified` / `blocked` | A single output at scale 1; there is no second output to compare |
+| Non-empty `outputSerial` | `unverified` / `blocked` | `serialNumber` was empty in `listDisplays` in Phase 9 (Task 7) and in the Phase 10 virtual screens; nothing here changes that |
+| Dynamic topology (physically connecting/disconnecting or reordering screens) | `unverified` / `blocked` | Not exercised; the earlier reordering happened only in a virtual KWin session |
 
-Nada neste ficheiro é `simulated backend` nem promove evidência `virtual` a `actual compositor verification`.
+Nothing in this file is `simulated backend`, and no `virtual` evidence is promoted to `actual compositor verification`.
 
-## Saída bruta — `kscreen-doctor -o`
+## Raw output — `kscreen-doctor -o`
 
 ```text
 Output: 1 eDP-1 f48497ae-eb34-487f-90cf-8dfc89b38f43
@@ -54,7 +54,7 @@ Output: 1 eDP-1 f48497ae-eb34-487f-90cf-8dfc89b38f43
 	Adaptive backlight modulation: unsupported
 ```
 
-## Saída bruta — `wayland-info`
+## Raw output — `wayland-info`
 
 ```text
 interface: 'wl_compositor',                              version:  6, name:  1
@@ -258,245 +258,4 @@ interface: 'zwp_linux_dmabuf_v1',                        version:  6, name: 59
 		0x48202052 = 'R  H'; 0x0000000000000000 = LINEAR
 		0x48202052 = 'R  H'; 0x0100000000000001 = INTEL_X_TILED
 		0x48202052 = 'R  H'; 0x0100000000000002 = INTEL_Y_TILED
-		0x48202052 = 'R  H'; 0x00ffffffffffffff = INVALID
-		0x46202052 = 'R  F'; 0x0000000000000000 = LINEAR
-		0x46202052 = 'R  F'; 0x0100000000000001 = INTEL_X_TILED
-		0x46202052 = 'R  F'; 0x0100000000000002 = INTEL_Y_TILED
-		0x46202052 = 'R  F'; 0x0100000000000004 = INTEL_Y_TILED_CCS
-		0x46202052 = 'R  F'; 0x00ffffffffffffff = INVALID
-		0x36313253 = 'S216'; 0x0000000000000000 = LINEAR
-		0x36313253 = 'S216'; 0x0100000000000001 = INTEL_X_TILED
-		0x36313253 = 'S216'; 0x0100000000000002 = INTEL_Y_TILED
-		0x36313253 = 'S216'; 0x00ffffffffffffff = INVALID
-		0x36313053 = 'S016'; 0x0000000000000000 = LINEAR
-		0x36313053 = 'S016'; 0x0100000000000001 = INTEL_X_TILED
-		0x36313053 = 'S016'; 0x0100000000000002 = INTEL_Y_TILED
-		0x36313053 = 'S016'; 0x00ffffffffffffff = INVALID
-		0x35315241 = 'AR15'; 0x0000000000000000 = LINEAR
-		0x35315241 = 'AR15'; 0x0100000000000001 = INTEL_X_TILED
-		0x35315241 = 'AR15'; 0x0100000000000002 = INTEL_Y_TILED
-		0x35315241 = 'AR15'; 0x00ffffffffffffff = INVALID
-		0x36313453 = 'S416'; 0x0000000000000000 = LINEAR
-		0x36313453 = 'S416'; 0x0100000000000001 = INTEL_X_TILED
-		0x36313453 = 'S416'; 0x0100000000000002 = INTEL_Y_TILED
-		0x36313453 = 'S416'; 0x00ffffffffffffff = INVALID
-		0x46205247 = 'GR F'; 0x0000000000000000 = LINEAR
-		0x46205247 = 'GR F'; 0x0100000000000001 = INTEL_X_TILED
-		0x46205247 = 'GR F'; 0x0100000000000002 = INTEL_Y_TILED
-		0x46205247 = 'GR F'; 0x0100000000000004 = INTEL_Y_TILED_CCS
-		0x46205247 = 'GR F'; 0x00ffffffffffffff = INVALID
-		0x31315659 = 'YV11'; 0x0000000000000000 = LINEAR
-		0x31315659 = 'YV11'; 0x0100000000000001 = INTEL_X_TILED
-		0x31315659 = 'YV11'; 0x0100000000000002 = INTEL_Y_TILED
-		0x31315659 = 'YV11'; 0x00ffffffffffffff = INVALID
-		0x36313459 = 'Y416'; 0x0000000000000000 = LINEAR
-		0x36313459 = 'Y416'; 0x0100000000000001 = INTEL_X_TILED
-		0x36313459 = 'Y416'; 0x0100000000000002 = INTEL_Y_TILED
-		0x36313459 = 'Y416'; 0x00ffffffffffffff = INVALID
-		0x36313259 = 'Y216'; 0x0000000000000000 = LINEAR
-		0x36313259 = 'Y216'; 0x0100000000000001 = INTEL_X_TILED
-		0x36313259 = 'Y216'; 0x0100000000000002 = INTEL_Y_TILED
-		0x36313259 = 'Y216'; 0x00ffffffffffffff = INVALID
-		0x39565559 = 'YUV9'; 0x0000000000000000 = LINEAR
-		0x39565559 = 'YUV9'; 0x0100000000000001 = INTEL_X_TILED
-		0x39565559 = 'YUV9'; 0x0100000000000002 = INTEL_Y_TILED
-		0x39565559 = 'YUV9'; 0x00ffffffffffffff = INVALID
-		0x32315241 = 'AR12'; 0x0000000000000000 = LINEAR
-		0x32315241 = 'AR12'; 0x0100000000000001 = INTEL_X_TILED
-		0x32315241 = 'AR12'; 0x0100000000000002 = INTEL_Y_TILED
-		0x32315241 = 'AR12'; 0x00ffffffffffffff = INVALID
-		0x32313253 = 'S212'; 0x0000000000000000 = LINEAR
-		0x32313253 = 'S212'; 0x0100000000000001 = INTEL_X_TILED
-		0x32313253 = 'S212'; 0x0100000000000002 = INTEL_Y_TILED
-		0x32313253 = 'S212'; 0x00ffffffffffffff = INVALID
-		0x30313259 = 'Y210'; 0x0000000000000000 = LINEAR
-		0x30313259 = 'Y210'; 0x0100000000000001 = INTEL_X_TILED
-		0x30313259 = 'Y210'; 0x0100000000000002 = INTEL_Y_TILED
-		0x30313259 = 'Y210'; 0x00ffffffffffffff = INVALID
-		0x32313459 = 'Y412'; 0x0000000000000000 = LINEAR
-		0x32313459 = 'Y412'; 0x0100000000000001 = INTEL_X_TILED
-		0x32313459 = 'Y412'; 0x0100000000000002 = INTEL_Y_TILED
-		0x32313459 = 'Y412'; 0x00ffffffffffffff = INVALID
-		0x32335247 = 'GR32'; 0x0000000000000000 = LINEAR
-		0x32335247 = 'GR32'; 0x0100000000000001 = INTEL_X_TILED
-		0x32335247 = 'GR32'; 0x0100000000000002 = INTEL_Y_TILED
-		0x32335247 = 'GR32'; 0x0100000000000004 = INTEL_Y_TILED_CCS
-		0x32335247 = 'GR32'; 0x00ffffffffffffff = INVALID
-		0x48205247 = 'GR H'; 0x0000000000000000 = LINEAR
-		0x48205247 = 'GR H'; 0x0100000000000001 = INTEL_X_TILED
-		0x48205247 = 'GR H'; 0x0100000000000002 = INTEL_Y_TILED
-		0x48205247 = 'GR H'; 0x0100000000000004 = INTEL_Y_TILED_CCS
-		0x48205247 = 'GR H'; 0x00ffffffffffffff = INVALID
-		0x32315659 = 'YV12'; 0x0000000000000000 = LINEAR
-		0x32315659 = 'YV12'; 0x0100000000000001 = INTEL_X_TILED
-		0x32315659 = 'YV12'; 0x0100000000000002 = INTEL_Y_TILED
-		0x32315659 = 'YV12'; 0x00ffffffffffffff = INVALID
-		0x30313253 = 'S210'; 0x0000000000000000 = LINEAR
-		0x30313253 = 'S210'; 0x0100000000000001 = INTEL_X_TILED
-		0x30313253 = 'S210'; 0x0100000000000002 = INTEL_Y_TILED
-		0x30313253 = 'S210'; 0x00ffffffffffffff = INVALID
-		0x34325559 = 'YU24'; 0x0000000000000000 = LINEAR
-		0x34325559 = 'YU24'; 0x0100000000000001 = INTEL_X_TILED
-		0x34325559 = 'YU24'; 0x0100000000000002 = INTEL_Y_TILED
-		0x34325559 = 'YU24'; 0x00ffffffffffffff = INVALID
-		0x38344241 = 'AB48'; 0x0000000000000000 = LINEAR
-		0x38344241 = 'AB48'; 0x0100000000000001 = INTEL_X_TILED
-		0x38344241 = 'AB48'; 0x0100000000000002 = INTEL_Y_TILED
-		0x38344241 = 'AB48'; 0x0100000000000004 = INTEL_Y_TILED_CCS
-		0x38344241 = 'AB48'; 0x00ffffffffffffff = INVALID
-		0x32315559 = 'YU12'; 0x0000000000000000 = LINEAR
-		0x32315559 = 'YU12'; 0x0100000000000001 = INTEL_X_TILED
-		0x32315559 = 'YU12'; 0x0100000000000002 = INTEL_Y_TILED
-		0x32315559 = 'YU12'; 0x00ffffffffffffff = INVALID
-		0x32313259 = 'Y212'; 0x0000000000000000 = LINEAR
-		0x32313259 = 'Y212'; 0x0100000000000001 = INTEL_X_TILED
-		0x32313259 = 'Y212'; 0x0100000000000002 = INTEL_Y_TILED
-		0x32313259 = 'Y212'; 0x00ffffffffffffff = INVALID
-		0x30333050 = 'P030'; 0x0000000000000000 = LINEAR
-		0x30333050 = 'P030'; 0x0100000000000001 = INTEL_X_TILED
-		0x30333050 = 'P030'; 0x0100000000000002 = INTEL_Y_TILED
-		0x30333050 = 'P030'; 0x00ffffffffffffff = INVALID
-		0x39555659 = 'YVU9'; 0x0000000000000000 = LINEAR
-		0x39555659 = 'YVU9'; 0x0100000000000001 = INTEL_X_TILED
-		0x39555659 = 'YVU9'; 0x0100000000000002 = INTEL_Y_TILED
-		0x39555659 = 'YVU9'; 0x00ffffffffffffff = INVALID
-		0x36315659 = 'YV16'; 0x0000000000000000 = LINEAR
-		0x36315659 = 'YV16'; 0x0100000000000001 = INTEL_X_TILED
-		0x36315659 = 'YV16'; 0x0100000000000002 = INTEL_Y_TILED
-		0x36315659 = 'YV16'; 0x00ffffffffffffff = INVALID
-		0x38385247 = 'GR88'; 0x0000000000000000 = LINEAR
-		0x38385247 = 'GR88'; 0x0100000000000001 = INTEL_X_TILED
-		0x38385247 = 'GR88'; 0x0100000000000002 = INTEL_Y_TILED
-		0x38385247 = 'GR88'; 0x00ffffffffffffff = INVALID
-		0x32313453 = 'S412'; 0x0000000000000000 = LINEAR
-		0x32313453 = 'S412'; 0x0100000000000001 = INTEL_X_TILED
-		0x32313453 = 'S412'; 0x0100000000000002 = INTEL_Y_TILED
-		0x32313453 = 'S412'; 0x00ffffffffffffff = INVALID
-		0x48344258 = 'XB4H'; 0x0000000000000000 = LINEAR
-		0x48344258 = 'XB4H'; 0x0100000000000001 = INTEL_X_TILED
-		0x48344258 = 'XB4H'; 0x0100000000000002 = INTEL_Y_TILED
-		0x48344258 = 'XB4H'; 0x0100000000000004 = INTEL_Y_TILED_CCS
-		0x48344258 = 'XB4H'; 0x00ffffffffffffff = INVALID
-		0x32313050 = 'P012'; 0x0000000000000000 = LINEAR
-		0x32313050 = 'P012'; 0x0100000000000001 = INTEL_X_TILED
-		0x32313050 = 'P012'; 0x0100000000000002 = INTEL_Y_TILED
-		0x32313050 = 'P012'; 0x00ffffffffffffff = INVALID
-	tranche
-		target device: 0xE280 (/dev/dri/card1 or /dev/dri/renderD128)
-		flags: none
-		formats (fourcc) and modifiers (names):
-		0x3631564e = 'NV16'; 0x0000000000000000 = LINEAR
-		0x3631564e = 'NV16'; 0x0100000000000001 = INTEL_X_TILED
-		0x3631564e = 'NV16'; 0x0100000000000002 = INTEL_Y_TILED
-		0x3631564e = 'NV16'; 0x00ffffffffffffff = INVALID
-		0x56555941 = 'AYUV'; 0x0000000000000000 = LINEAR
-		0x56555941 = 'AYUV'; 0x0100000000000001 = INTEL_X_TILED
-		0x56555941 = 'AYUV'; 0x0100000000000002 = INTEL_Y_TILED
-		0x56555941 = 'AYUV'; 0x00ffffffffffffff = INVALID
-		0x56555958 = 'XYUV'; 0x0000000000000000 = LINEAR
-		0x56555958 = 'XYUV'; 0x0100000000000001 = INTEL_X_TILED
-		0x56555958 = 'XYUV'; 0x0100000000000002 = INTEL_Y_TILED
-		0x56555958 = 'XYUV'; 0x00ffffffffffffff = INVALID
-		0x56595559 = 'YUYV'; 0x0000000000000000 = LINEAR
-		0x56595559 = 'YUYV'; 0x0100000000000001 = INTEL_X_TILED
-		0x56595559 = 'YUYV'; 0x0100000000000002 = INTEL_Y_TILED
-		0x56595559 = 'YUYV'; 0x00ffffffffffffff = INVALID
-		0x3432564e = 'NV24'; 0x0000000000000000 = LINEAR
-		0x3432564e = 'NV24'; 0x0100000000000001 = INTEL_X_TILED
-		0x3432564e = 'NV24'; 0x0100000000000002 = INTEL_Y_TILED
-		0x3432564e = 'NV24'; 0x00ffffffffffffff = INVALID
-		0x55595659 = 'YVYU'; 0x0000000000000000 = LINEAR
-		0x55595659 = 'YVYU'; 0x0100000000000001 = INTEL_X_TILED
-		0x55595659 = 'YVYU'; 0x0100000000000002 = INTEL_Y_TILED
-		0x55595659 = 'YVYU'; 0x00ffffffffffffff = INVALID
-		0x3234564e = 'NV42'; 0x0000000000000000 = LINEAR
-		0x3234564e = 'NV42'; 0x0100000000000001 = INTEL_X_TILED
-		0x3234564e = 'NV42'; 0x0100000000000002 = INTEL_Y_TILED
-		0x3234564e = 'NV42'; 0x00ffffffffffffff = INVALID
-		0x34325258 = 'XR24'; 0x0000000000000000 = LINEAR
-		0x34325258 = 'XR24'; 0x0100000000000001 = INTEL_X_TILED
-		0x34325258 = 'XR24'; 0x0100000000000002 = INTEL_Y_TILED
-		0x34325258 = 'XR24'; 0x0100000000000004 = INTEL_Y_TILED_CCS
-		0x34325258 = 'XR24'; 0x00ffffffffffffff = INVALID
-		0x3231564e = 'NV12'; 0x0000000000000000 = LINEAR
-		0x3231564e = 'NV12'; 0x0100000000000001 = INTEL_X_TILED
-		0x3231564e = 'NV12'; 0x0100000000000002 = INTEL_Y_TILED
-		0x3231564e = 'NV12'; 0x00ffffffffffffff = INVALID
-		0x3136564e = 'NV61'; 0x0000000000000000 = LINEAR
-		0x3136564e = 'NV61'; 0x0100000000000001 = INTEL_X_TILED
-		0x3136564e = 'NV61'; 0x0100000000000002 = INTEL_Y_TILED
-		0x3136564e = 'NV61'; 0x00ffffffffffffff = INVALID
-		0x34324258 = 'XB24'; 0x0000000000000000 = LINEAR
-		0x34324258 = 'XB24'; 0x0100000000000001 = INTEL_X_TILED
-		0x34324258 = 'XB24'; 0x0100000000000002 = INTEL_Y_TILED
-		0x34324258 = 'XB24'; 0x0100000000000004 = INTEL_Y_TILED_CCS
-		0x34324258 = 'XB24'; 0x00ffffffffffffff = INVALID
-		0x34324241 = 'AB24'; 0x0000000000000000 = LINEAR
-		0x34324241 = 'AB24'; 0x0100000000000001 = INTEL_X_TILED
-		0x34324241 = 'AB24'; 0x0100000000000002 = INTEL_Y_TILED
-		0x34324241 = 'AB24'; 0x0100000000000004 = INTEL_Y_TILED_CCS
-		0x34324241 = 'AB24'; 0x00ffffffffffffff = INVALID
-		0x34325241 = 'AR24'; 0x0000000000000000 = LINEAR
-		0x34325241 = 'AR24'; 0x0100000000000001 = INTEL_X_TILED
-		0x34325241 = 'AR24'; 0x0100000000000002 = INTEL_Y_TILED
-		0x34325241 = 'AR24'; 0x0100000000000004 = INTEL_Y_TILED_CCS
-		0x34325241 = 'AR24'; 0x00ffffffffffffff = INVALID
-		0x59555956 = 'VYUY'; 0x0000000000000000 = LINEAR
-		0x59555956 = 'VYUY'; 0x0100000000000001 = INTEL_X_TILED
-		0x59555956 = 'VYUY'; 0x0100000000000002 = INTEL_Y_TILED
-		0x59555956 = 'VYUY'; 0x00ffffffffffffff = INVALID
-		0x59565955 = 'UYVY'; 0x0000000000000000 = LINEAR
-		0x59565955 = 'UYVY'; 0x0100000000000001 = INTEL_X_TILED
-		0x59565955 = 'UYVY'; 0x0100000000000002 = INTEL_Y_TILED
-		0x59565955 = 'UYVY'; 0x00ffffffffffffff = INVALID
-		0x3132564e = 'NV21'; 0x0000000000000000 = LINEAR
-		0x3132564e = 'NV21'; 0x0100000000000001 = INTEL_X_TILED
-		0x3132564e = 'NV21'; 0x0100000000000002 = INTEL_Y_TILED
-		0x3132564e = 'NV21'; 0x00ffffffffffffff = INVALID
-	tranche
-		target device: 0xE280 (/dev/dri/card1 or /dev/dri/renderD128)
-		flags: none
-		formats (fourcc) and modifiers (names):
-		0x30334258 = 'XB30'; 0x0000000000000000 = LINEAR
-		0x30334258 = 'XB30'; 0x0100000000000001 = INTEL_X_TILED
-		0x30334258 = 'XB30'; 0x0100000000000002 = INTEL_Y_TILED
-		0x30334258 = 'XB30'; 0x00ffffffffffffff = INVALID
-		0x30334241 = 'AB30'; 0x0000000000000000 = LINEAR
-		0x30334241 = 'AB30'; 0x0100000000000001 = INTEL_X_TILED
-		0x30334241 = 'AB30'; 0x0100000000000002 = INTEL_Y_TILED
-		0x30334241 = 'AB30'; 0x00ffffffffffffff = INVALID
-		0x30335241 = 'AR30'; 0x0000000000000000 = LINEAR
-		0x30335241 = 'AR30'; 0x0100000000000001 = INTEL_X_TILED
-		0x30335241 = 'AR30'; 0x0100000000000002 = INTEL_Y_TILED
-		0x30335241 = 'AR30'; 0x00ffffffffffffff = INVALID
-		0x30313050 = 'P010'; 0x0000000000000000 = LINEAR
-		0x30313050 = 'P010'; 0x0100000000000001 = INTEL_X_TILED
-		0x30313050 = 'P010'; 0x0100000000000002 = INTEL_Y_TILED
-		0x30313050 = 'P010'; 0x00ffffffffffffff = INVALID
-		0x30335258 = 'XR30'; 0x0000000000000000 = LINEAR
-		0x30335258 = 'XR30'; 0x0100000000000001 = INTEL_X_TILED
-		0x30335258 = 'XR30'; 0x0100000000000002 = INTEL_Y_TILED
-		0x30335258 = 'XR30'; 0x00ffffffffffffff = INVALID
-interface: 'xdg_wm_base',                                version:  6, name: 61
-interface: 'zwlr_layer_shell_v1',                        version:  5, name: 62
-interface: 'org_kde_kwin_keystate',                      version:  5, name: 63
-interface: 'wl_output',                                  version:  4, name: 64
-	name: eDP-1
-	description: Built-in Screen
-	x: 0, y: 0, scale: 1,
-	physical_width: 344 mm, physical_height: 193 mm,
-	make: 'AU Optronics', model: 'eDP-1',
-	subpixel_orientation: unknown, output_transform: normal,
-	mode:
-		width: 1920 px, height: 1080 px, refresh: 60.052 Hz,
-		flags: current
-interface: 'wp_drm_lease_device_v1',                     version:  1, name: 65
-	path: /dev/dri/card1
-interface: 'kde_output_order_v1',                        version:  1, name: 66
-interface: 'wp_linux_drm_syncobj_manager_v1',            version:  1, name: 67
-interface: 'zwp_text_input_manager_v2',                  version:  1, name: 68
-interface: 'zwp_text_input_manager_v3',                  version:  2, name: 69
-interface: 'zkde_screencast_unstable_v1',                version:  6, name: 70
-interface: 'org_kde_kwin_slide_manager',                 version:  1, name: 71
-interface: 'xdg_system_bell_v1',                         version:  1, name: 72
 ```

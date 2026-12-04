@@ -1,32 +1,32 @@
-# Phase 14 — Sway backend: evidência e estado (Task 7)
+# Phase 14 — Sway backend: evidence and status (Task 7)
 
-- Data: 2026-12-02
+- Date: 2026-12-02
 - Worktree: `/home/puma/.local/share/opencode/worktree/c6eb2c/phase14-sway-backend`
 - Branch: `phase14-sway-backend`
-- Âmbito desta task: documentação/evidência apenas (sem alterações de C++/QML)
+- Scope for this task: documentation/evidence only (no C++/QML changes)
 
-## Ambiente
+## Environment
 
-- Sistema: CachyOS/Arch Linux (ver `<env>` da sessão), sessão Wayland (`XDG_SESSION_TYPE=wayland`).
-- Auditoria Sway local: `docs/evidence/phase14-sway-environment.md` regista `SWAYSOCK=` vazio,
-  `sway not installed`, `swaymsg unavailable`.
-- **Sem sessão Sway real nesta máquina.** Qualquer comportamento de compositor Sway real é
+- System: CachyOS/Arch Linux (see the session `<env>`), Wayland session (`XDG_SESSION_TYPE=wayland`).
+- Local Sway audit: `docs/evidence/phase14-sway-environment.md` records `SWAYSOCK=` as empty,
+  `sway not installed`, and `swaymsg unavailable`.
+- **No real Sway session on this machine.** Any behavior on a real Sway compositor is
   `unverified`.
 
-## Comandos executados nesta task
+## Commands run in this task
 
 ```bash
 git diff --check
 ctest --preset dev -R "sway-backend|compositor-backends|activation-service|window-protocol" --output-on-failure
 ```
 
-## Resultados
+## Results
 
 ### `git diff --check`
 
-Limpo após as edições de documentação (sem erros de whitespace/diff).
+Clean after the documentation edits (no whitespace/diff errors).
 
-### CTest alvo (preset dev)
+### Targeted CTest (dev preset)
 
 ```text
 Test project /home/puma/.local/share/opencode/worktree/c6eb2c/phase14-sway-backend/build/dev
@@ -46,36 +46,36 @@ Total Test time (real) =  10.87 sec
 
 ### Build / lint
 
-- Não houve alterações de C++/QML nesta task; não foram executados rebuild completo, clang-tidy,
-  clazy, qmllint ou suite CTest completa como parte desta task de documentação.
-- A validação de código das Tasks 1-6 está registada nos relatórios de task em
-  `.superpowers/sdd/2026-12-02-sway-backend-phase14/task-{1..6}-report.md`.
+- There were no C++/QML changes in this task, so a full rebuild, clang-tidy, clazy, qmllint, or a
+  full CTest run were not part of this documentation task.
+- Code validation for Tasks 1-6 was recorded in the task reports for that phase (those report files
+  are not stored in this repository).
 
-## Estado implementado (resumo factual)
+## Implemented status (factual summary)
 
-- **A1:** `CompositorBackends::capabilities(Compositor::Sway)` devolve vazio por omissão; sem
-  capacidades Sway anunciadas em produção. Deteção/init/IPC falso não promovem capacidades.
-- **B1:** identidade fail-closed; `app_id` primário; XWayland via
-  `window_properties.class/instance`; `con_id`/PID apenas sessão, nunca persistidos.
-- **C1:** captura/restauro POC-gated por seam de teste; preflight tudo-ou-nada antes do primeiro
-  `RUN_COMMAND`; falha após envio reportada como parcial, sem rollback.
-- **RUN_COMMAND:** `SwayCommandBuilder` tipado, sem shell/payload arbitrário/API pública; allowlist,
-  limites, inventário pré-validado; validação de resposta fail-closed.
-- `main.cpp` selecciona `SwayBackend` para `Compositor::Sway`, mas `ActivationService` não anuncia
-  capacidades sem policy A1 validada.
+- **A1:** `CompositorBackends::capabilities(Compositor::Sway)` returns empty by default; no Sway
+  capabilities are announced in production. False detection/init/IPC does not promote capabilities.
+- **B1:** fail-closed identity; `app_id` is primary; XWayland uses
+  `window_properties.class/instance`; `con_id`/PID are session-only and are never persisted.
+- **C1:** POC-gated capture/restore through a test seam; all-or-nothing preflight before the first
+  `RUN_COMMAND`; a failure after sending is reported as partial, with no rollback.
+- **RUN_COMMAND:** typed `SwayCommandBuilder`, with no shell/arbitrary payload/public API;
+  allowlist, limits, pre-validated inventory; fail-closed response validation.
+- `main.cpp` selects `SwayBackend` for `Compositor::Sway`, but `ActivationService` does not
+  announce capabilities without a validated A1 policy.
 
-## Não verificado (`unverified`)
+## Not verified (`unverified`)
 
-- Sessão Sway real, versão Sway/protocolo em compositor real, semântica real de `GET_*` e
-  `RUN_COMMAND`.
-- Identidade B1 observada em Sway real (Wayland nativo e XWayland).
-- Captura/restauro real, movimento de janelas, switch/move desktop em Sway real.
-- Outputs/workspaces reais, `current_workspace`, serial, escala mista, topologia dinâmica, dois
-  monitores físicos.
-- Qualquer comportamento fora do IPC falso usado nos testes.
+- A real Sway session, real Sway version/protocol behavior, and real `GET_*` / `RUN_COMMAND`
+  semantics.
+- B1 identity observed on a real Sway session (native Wayland and XWayland).
+- Real capture/restore, window movement, and desktop switch/move on a real Sway session.
+- Real outputs/workspaces, `current_workspace`, serial, mixed scale, dynamic topology, or two
+  physical monitors.
+- Any behavior outside the fake IPC used in tests.
 
-## Não anunciado em produção
+## Not announced in production
 
-- Capacidades Sway permanecem **não anunciadas** (A1). Nenhum suporte Sway completo é reivindicado.
-  Antes de anunciar, é necessária POC controlada em sessão Sway real com evidência reproduzível e
-  alteração explícita da policy.
+- Sway capabilities remain **not announced** (A1). No full Sway support is claimed. Before
+  announcing anything, a controlled POC on a real Sway session is needed, with reproducible
+  evidence and an explicit policy change.

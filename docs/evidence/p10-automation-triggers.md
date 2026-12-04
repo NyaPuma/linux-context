@@ -1,30 +1,30 @@
-# Evidência — Fase 10, Task 7: gatilhos automáticos em execução real
+# Evidence — Phase 10, Task 7: automatic triggers in a real run
 
-- Data: 2026-11-29 (UTC). Fix round 1/5 às 18:49–18:51Z.
-- HEAD de entrada: `5b148e6`. **Sem alterações de código nesta task.**
-- Objecto: `SessionStart`, `FileAppeared` e `Timer` na aplicação real, com dados/config isolados e
-  histórico SQLite como resultado determinístico.
-- Nível: **`actual compositor verification`** para os disparos observados (aplicação real em Plasma
-  Wayland **live**, sistema de ficheiros real, base SQLite isolada). Sub-casos não exercitados
-  estão explicitamente `unverified` / `unit-tested`.
-- **Resultado bruto** (todas as linhas abaixo, incluindo a coluna `log`, foram copiadas da saída
-  literal do `sqlite3`; nenhuma linha foi inventada ou editada).
+- Date: 2026-11-29 (UTC). Fix round 1/5 at 18:49–18:51Z.
+- Entry HEAD: `5b148e6`. **No code changes in this task.**
+- Subject: `SessionStart`, `FileAppeared`, and `Timer` in the real app, with isolated data/config
+  and SQLite history as the deterministic result.
+- Level: **`actual compositor verification`** for the triggers that were observed (real app on a
+  **live** Plasma Wayland session, real file system, isolated SQLite database). Cases that were not
+  exercised are explicitly marked `unverified` / `unit-tested`.
+- **Raw result** (every line below, including the `log` column, was copied from literal `sqlite3`
+  output; no line was invented or edited).
 
-## 1. Ambiente isolado, semente e comandos
+## 1. Isolated environment, seed, and commands
 
-Sessão live: `session_connect` em Wayland `wayland-1`, KWin 6.8.3,
-`DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus`. A árvore AT-SPI do kwin-mcp falhou
-(`AT-SPI2 worker exited (status -6)`); a observação usou `window_geometry`, capturas de ecrã e,
-sobretudo, o histórico SQLite. Nenhuma janela, atalho ou contexto do utilizador foi alterado.
+Live session: `session_connect` on Wayland `wayland-1`, KWin 6.8.3,
+`DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus`. The kwin-mcp AT-SPI tree failed
+(`AT-SPI2 worker exited (status -6)`); observation used `window_geometry`, screenshots, and above
+all the SQLite history. No user windows, shortcuts, or contexts were changed.
 
-A configuração exacta da semente está arquivada em **`docs/evidence/p10-automation-seed.sql`**
-(cópia byte-a-byte de `/tmp/opencode/p10t7/seed.sql`, SHA-256
-`e3477efb4d7074df683aa89f5b5da5011e2474132a7b8412a87832564b9dbad0`). Define o workspace
-`ws-p10t7`, os IDs, os tipos de gatilho, os **caminhos vigiados e o nome do ficheiro** de cada
-automatização, os intervalos (`timer-main` = 60000 ms), `enabled=1` e o consentimento
-(`consent_given=1`, revisão 1 autorizada na revisão 1). As acções são só `delay` (80 ms;
-3000 ms em `file-revoke`), `permissions_version=1`, sem permissões exigidas. Todos os caminhos
-vigiados ficam dentro de `$HOME` isolado (`/tmp/opencode/p10t7/home`), raiz permitida por
+The exact seed config is archived in **`docs/evidence/p10-automation-seed.sql`**
+(byte-for-byte copy of `/tmp/opencode/p10t7/seed.sql`, SHA-256
+`e3477efb4d7074df683aa89f5b5da5011e2474132a7b8412a87832564b9dbad0`). It defines the
+`ws-p10t7` workspace, the IDs, trigger types, each automation's **watched paths and file name**,
+intervals (`timer-main` = 60000 ms), `enabled=1`, and consent (`consent_given=1`, revision 1
+granted at revision 1). The actions are only `delay` (80 ms; 3000 ms in `file-revoke`),
+`permissions_version=1`, with no required permissions. All watched paths are inside the isolated
+`$HOME` (`/tmp/opencode/p10t7/home`), which is a root allowed by
 `src/application/automation_path_guard.h`.
 
 ```sh
@@ -32,12 +32,12 @@ BASE=/tmp/opencode/p10t7
 mkdir -p "$BASE/home" "$BASE/data" "$BASE/config" \
          "$BASE/home/watch" "$BASE/home/watch-pre" \
          "$BASE/home/watch-link" "$BASE/home/watch-revoke"
-touch "$BASE/home/watch-pre/entrada.txt"     # criado ANTES da semente e do registo
+touch "$BASE/home/watch-pre/entrada.txt"     # created BEFORE the seed and registration
 DB="$BASE/data/Linux Context/Linux Context/linux-context.sqlite3"
-sqlite3 "$DB" < docs/evidence/p10-automation-seed.sql   # 8 automatizações
+sqlite3 "$DB" < docs/evidence/p10-automation-seed.sql   # 8 automations
 ```
 
-Lançamento (kwin-mcp `launch_app`, uma instância de cada vez):
+Launch (kwin-mcp `launch_app`, one instance at a time):
 
 ```sh
 command: /home/puma/.local/share/opencode/worktree/c6eb2c/phase10-integration/build/dev/bin/linux-context
@@ -48,7 +48,7 @@ env: { HOME: "/tmp/opencode/p10t7/home",
        QT_LOGGING_RULES: "linuxcontext.automation=true" }
 ```
 
-Consulta canónica — usada em todos os resultados brutos abaixo:
+Canonical query — used in all raw results below:
 
 ```sh
 sqlite3 -header -column "$DB" \
@@ -56,13 +56,13 @@ sqlite3 -header -column "$DB" \
    from automation_history order by rowid;"
 ```
 
-PIDs: 42431 (baseline sem automatizações), **42686** (arranque principal), 42727 (segundo
-lançamento), **43513** (relaunch), **44113** (fix round). Fecho pelo botão **X** da janela da
-própria app. Logs `*app_linux-context_*.log` sem erros nem avisos. Capturas:
+PIDs: 42431 (baseline with no automations), **42686** (main startup), 42727 (second launch),
+**43513** (relaunch), **44113** (fix round). Closed with the app window's own **X** button.
+`*app_linux-context_*.log` files had no errors or warnings. Screenshots:
 `/tmp/kwin-mcp-screenshots-xorgm3uc/screenshot_20261129_182851.png`, `..._183218.png`,
 `..._183542.png`, `..._183757.png`, `..._184215.png`.
 
-## 2. Resultado bruto completo (consulta canónica, 2026-11-29T18:51:37Z)
+## 2. Full raw result (canonical query, 2026-11-29T18:51:37Z)
 
 ```
                  id                          started_at               finished_at          status    source_automation_id                            log
@@ -88,7 +88,7 @@ c7cb1243-e344-4633-b833-cf5063a277a7  2026-11-29T18:50:07.268Z  2026-11-29T18:50
 
 ## 3. SessionStart
 
-Resultado bruto por caso (mesmas colunas da consulta canónica, filtradas por origem):
+Raw result for this case (same canonical query columns, filtered by source):
 
 ```
                  id                          started_at               finished_at          status    source_automation_id        log
@@ -98,23 +98,23 @@ Resultado bruto por caso (mesmas colunas da consulta canónica, filtradas por or
 e84745ba-20be-4de9-8aee-84f1b0433a8c  2026-11-29T18:49:44.049Z  2026-11-29T18:49:44.471Z  Completed  start-a               ["delay: 80 ms"]
 ```
 
-- Seed + primeiro arranque (PID 42686, 18:30:11Z) → linha `4ad9cfc1…`, `Completed`,
+- Seed + first startup (PID 42686, 18:30:11Z) → row `4ad9cfc1…`, `Completed`,
   `["delay: 80 ms"]`.
-- **Segundo lançamento** (PID 42727, 18:30:28Z): `pgrep -af 'build/dev/bin/linux-context'`
-  mostrou apenas 42686; o pedido levantou a instância existente e o segundo processo terminou
-  sem registar run. **Não foi observada uma segunda instância em simultâneo** — a afirmação é
-  apenas "segundo lançamento pedido, instância existente levantada, processo 42727 saiu".
-  Não há captura da janela levantada: esse detalhe fica `unverified`.
-- Editor QML: criação e gravação de `Guarda Sem Refire` (18:35:54–18:36:10Z) e nova gravação
-  (18:37:37Z) chamaram `registerTriggers(false)`; não apareceu linha `start-a` nova nesse período.
-  A entidade criada foi `d8d68dd1-8c0c-4e95-8a34-16f4df56c29c` (`manual`, `delay` 1000 ms).
-- Fecho normal (18:41:13Z) + relaunch (PID 43513) → linha `24b68e95…`; fix-round relaunch
-  (PID 44113, 18:49:44Z) → linha `e84745ba…`. Três arranques, três linhas, uma por arranque.
-  `SessionStart` = arranque da aplicação, não login do sistema.
+- **Second launch** (PID 42727, 18:30:28Z): `pgrep -af 'build/dev/bin/linux-context'` showed only
+  42686; the request raised the existing instance and the second process exited without recording a
+  run. **No second instance was observed running at the same time** — the claim is only "second
+  launch requested, existing instance raised, process 42727 exited". There is no screenshot of the
+  raised window: that detail is `unverified`.
+- QML editor: creating and saving `Guarda Sem Refire` (18:35:54–18:36:10Z) and saving again
+  (18:37:37Z) called `registerTriggers(false)`; no new `start-a` row appeared during that period.
+  The created entity was `d8d68dd1-8c0c-4e95-8a34-16f4df56c29c` (`manual`, `delay` 1000 ms).
+- Normal close (18:41:13Z) + relaunch (PID 43513) → row `24b68e95…`; fix-round relaunch
+  (PID 44113, 18:49:44Z) → row `e84745ba…`. Three startups, three rows, one per startup.
+  `SessionStart` means app startup, not system login.
 
 ## 4. FileAppeared
 
-### 4.1 Criação, recriação e cooldown — resultado bruto
+### 4.1 Creation, recreation, and cooldown — raw result
 
 ```
                  id                          started_at               finished_at          status    source_automation_id                            log
@@ -124,16 +124,16 @@ a4a24bc9-012e-4f31-9d3e-43c6698c4337  2026-11-29T18:30:59.069Z  2026-11-29T18:30
 ee4cca1e-fca8-4300-b83e-a130e2119c14  2026-11-29T18:31:00.279Z  2026-11-29T18:31:00.279Z  Refused    file-once             ["Repetição recusada: cooldown de 5 s entre execuções."]
 ```
 
-Comandos (UTC): `touch .../watch/entrada.txt` às 18:30:43Z → `7ca6d2e3…`; `rm entrada.txt;
-sleep .4; touch entrada.txt` às 18:30:59Z → `a4a24bc9…`; repetição imediata às 18:31:00Z →
-`ee4cca1e…`, `Refused`, com o texto exacto do `log`.
+Commands (UTC): `touch .../watch/entrada.txt` at 18:30:43Z → `7ca6d2e3…`; `rm entrada.txt;
+sleep .4; touch entrada.txt` at 18:30:59Z → `a4a24bc9…`; immediate repeat at 18:31:00Z →
+`ee4cca1e…`, `Refused`, with the exact `log` text.
 
-### 4.2 Dedupe — reexecutado no fix round com notificações na mesma pasta
+### 4.2 Dedupe — rerun in the fix round with notifications in the same folder
 
-Sonda `file-dedupe-probe` (INSERT completo no fix round abaixo) vigia **`notify.tmp` na mesma
-pasta** de `file-once` (`entrada.txt`), com consentimento válido e `delay` 80 ms. Três ciclos
-às 18:50:01Z, 18:50:07Z e 18:50:13Z: `touch notify.tmp; sleep .4; rm notify.tmp; sleep 5.5`
-(intervalo > cooldown da sonda). Resultado bruto da sonda:
+The `file-dedupe-probe` probe (full INSERT in the fix round below) watches **`notify.tmp` in the
+same folder** as `file-once` (`entrada.txt`), with valid consent and an 80 ms `delay`. Three cycles
+at 18:50:01Z, 18:50:07Z, and 18:50:13Z: `touch notify.tmp; sleep .4; rm notify.tmp; sleep 5.5`
+(interval > the probe cooldown). Raw result for the probe:
 
 ```
                  id                          started_at               finished_at          status    source_automation_id        log
@@ -143,13 +143,13 @@ c7cb1243-e344-4633-b833-cf5063a277a7  2026-11-29T18:50:07.268Z  2026-11-29T18:50
 01fa5fdc-1d4e-4660-b5b8-dc29c792af0b  2026-11-29T18:50:13.177Z  2026-11-29T18:50:13.258Z  Completed  file-dedupe-probe     ["delay: 80 ms"]
 ```
 
-As três notificações de criação foram entregues ao dispatcher (três runs da sonda) enquanto
-`entrada.txt` **já existia e foi registado como visto**; `file-once` não acrescentou nenhuma linha
-(o bloco bruto de `file-once` em 4.1 contém apenas as três linhas das 18:30–18:31Z). Isto remove
-a explicação alternativa de "filtro por nome" ou "cooldown": as notificações ocorreram, a sonda
-disparou, o ficheiro vigiado não. O teste anterior com `ruido-N.tmp` não é usado como prova.
+All three creation notifications were delivered to the dispatcher (three probe runs) while
+`entrada.txt` **already existed and was already recorded as seen**; `file-once` did not add any
+row (the raw `file-once` block in 4.1 contains only the three rows from 18:30–18:31Z). This rules
+out the alternative explanation of "name filter" or "cooldown": notifications happened, the probe
+fired, and the watched file did not. The earlier test with `ruido-N.tmp` is not used as proof.
 
-### 4.3 Pré-existente, pasta ausente e symlink — resultados brutos (zero linhas)
+### 4.3 Pre-existing file, missing folder, and symlink — raw results (zero rows)
 
 ```
 RAW-CASE file-pre
@@ -163,27 +163,27 @@ id  started_at  finished_at  status  source_automation_id  log
 --  ----------  -----------  ------  --------------------  ---
 ```
 
-- **Pré-existente:** `touch "$BASE/home/watch-pre/entrada.txt"` foi executado às **18:29:53Z**,
-  *antes* da semente (18:30:01Z) e do registo no arranque (18:30:11Z). Às **18:31:16Z** o comando
-  foi apenas `touch` **novamente no mesmo ficheiro já existente** (actualização de metadados, não
-  criação) e 3 ciclos `touch/rm ruido.tmp` na mesma pasta. Não foi gerado nenhum evento de criação
-  de `entrada.txt`; a ausência de linhas é consistente com a dedupe de ficheiro pré-existente.
-  **Não se afirma** que um ficheiro criado antes do registo tenha sido "recriado" em execução.
-- **Pasta ausente:** `mkdir -p .../sem-pasta; touch .../sem-pasta/entrada.txt` às 18:31:23Z,
-  com a pasta inexistente no momento do registo → nenhum observador, zero linhas.
-- **Symlink (reexecutado no fix round):** às 18:50:29Z, com a app a correr e o observador registado
-  na pasta real: `mv watch-link watch-link-antiga`, `mkdir -p /tmp/p10t7-outside`,
-  `ln -s /tmp/p10t7-outside watch-link`, **`touch watch-link/entrada.txt`** — o ficheiro foi criado
-  **através do symlink, no caminho vigiado**, e `ls -l` confirmou
-  `/tmp/p10t7-outside/entrada.txt`. Depois `touch watch-link-antiga/sinal.tmp` gerou a notificação
-  no inode antigo que o `QFileSystemWatcher` observa; o dispatcher voltou a resolver o pai
-  canónico do caminho vigiado (`/tmp/p10t7-outside`, fora das raízes permitidas) e **não** executou
-  a automatização. Resultado bruto: bloco `RAW-CASE file-symlink` acima, zero linhas. A pasta foi
-  restaurada às 18:50:30Z e o directório externo removido. A tentativa original às 18:31:30Z
-  criou o ficheiro na pasta renomeada e **não** exercitou o guarda — está superada por esta
-  reexecução.
+- **Pre-existing:** `touch "$BASE/home/watch-pre/entrada.txt"` was run at **18:29:53Z**,
+  *before* the seed (18:30:01Z) and before startup registration (18:30:11Z). At **18:31:16Z** the
+  command was only `touch` **again on the same existing file** (metadata update, not creation), plus
+  3 `touch/rm ruido.tmp` cycles in the same folder. No creation event for `entrada.txt` was
+  produced; the lack of rows is consistent with dedupe for a pre-existing file. **This does not
+  claim** that a file created before registration was "recreated" during the run.
+- **Missing folder:** `mkdir -p .../sem-pasta; touch .../sem-pasta/entrada.txt` at 18:31:23Z, with
+  the folder missing at registration time → no watcher, zero rows.
+- **Symlink (rerun in the fix round):** at 18:50:29Z, with the app running and the watcher
+  registered on the real folder: `mv watch-link watch-link-antiga`, `mkdir -p /tmp/p10t7-outside`,
+  `ln -s /tmp/p10t7-outside watch-link`, **`touch watch-link/entrada.txt`** — the file was created
+  **through the symlink, in the watched path**, and `ls -l` confirmed
+  `/tmp/p10t7-outside/entrada.txt`. Then `touch watch-link-antiga/sinal.tmp` generated a
+  notification on the old inode that `QFileSystemWatcher` observes; the dispatcher resolved the
+  watched path's canonical parent again (`/tmp/p10t7-outside`, outside the allowed roots) and
+  **did not** run the automation. Raw result: `RAW-CASE file-symlink` block above, zero rows. The
+  folder was restored at 18:50:30Z and the external directory was removed. The original attempt at
+  18:31:30Z created the file in the renamed folder and **did not** exercise the guard — it is
+  superseded by this rerun.
 
-### 4.4 Revogação durante execução e shutdown
+### 4.4 Revocation during execution and shutdown
 
 ```
                  id                          started_at               finished_at          status    source_automation_id         log
@@ -191,19 +191,19 @@ id  started_at  finished_at  status  source_automation_id  log
 643add86-a39e-4ef7-8ec6-249d192a1479  2026-11-29T18:31:38.091Z  2026-11-29T18:31:41.207Z  Completed  file-revoke           ["delay: 3000 ms"]
 ```
 
-`touch .../watch-revoke/entrada.txt` às 18:31:38Z; ~0,3 s depois
+`touch .../watch-revoke/entrada.txt` at 18:31:38Z; about 0.3 s later
 `update automations set consent_given=0, consent_revision_at_grant=-1 where id='file-revoke'`.
-A execução em curso terminou `Completed` com `["delay: 3000 ms"]`; nova criação do ficheiro às
-18:31:43Z não gerou linha. Fecho com observadores activos às 18:41:13Z e relaunch às 18:41:19Z:
-nenhuma linha nova de ficheiro (o bloco bruto de `file-once` em 4.1 é o mesmo).
+The in-flight run finished as `Completed` with `["delay: 3000 ms"]`; creating the file again at
+18:31:43Z did not produce a row. Closing with active watchers at 18:41:13Z and relaunching at
+18:41:19Z produced no new file rows (the raw `file-once` block in 4.1 is the same).
 
-`unverified`: os rótulos exactos de **Gatilhos registados** (`active`, `trigger path unavailable`,
-`trigger path invalid`) não foram lidos — AT-SPI falhou e a roda do rato não deslocou o
-`ScrollView`. O comportamento é conclusivo pelo histórico; os rótulos não são afirmados.
+`unverified`: the exact **Registered triggers** labels (`active`, `trigger path unavailable`,
+`trigger path invalid`) were not read — AT-SPI failed and mouse wheel scrolling did not move the
+`ScrollView`. The behavior is conclusive from history; the labels are not claimed.
 
 ## 5. Timer
 
-Resultado bruto:
+Raw result:
 
 ```
                  id                          started_at               finished_at          status    source_automation_id        log
@@ -217,28 +217,28 @@ a1b3ef9a-456f-4580-8d36-43b6ac7a5537  2026-11-29T18:37:01.710Z  2026-11-29T18:37
 6b70aa24-9c85-4cf6-bbb2-fe7961671011  2026-11-29T18:38:43.708Z  2026-11-29T18:38:43.801Z  Completed  timer-main            ["delay: 80 ms"]
 ```
 
-Intervalo de produção inalterado: `kMinAutomationIntervalMs = 60000`. Janelas explícitas:
+Production interval unchanged: `kMinAutomationIntervalMs = 60000`. Explicit windows:
 
-| Janela | Conjunto de linhas do bloco bruto | Interpretação |
+| Window | Set of rows from the raw block | What it shows |
 |---|---|---|
-| 18:31:11–18:35:11Z, sem re-registo | 5 linhas (`1ba92148…`, `e0ded7fe…`, `7a4e550c…`, `bb92e266…`, `1c4f8f14…`), uma a cada 60 s | periodicidade |
-| gravação 18:35:54–18:36:10Z (`registerTriggers(false)`) | **nenhuma linha** às 18:36:11Z | timer reiniciado; janela de 18:36:11Z sem run |
-| após 1. re-registo (até 18:37:37Z) | **uma** linha: `a1b3ef9a…` às 18:37:01.710Z; nenhuma outra antes da 2. gravação | sem acumulação nesta janela |
-| após 2. re-registo (18:37:37Z → revogação 18:39:29Z) | **uma** linha: `6b70aa24…` às 18:38:43.708Z | sem acumulação nesta janela |
-| após revogação às 18:39:29Z (verificado 18:40:57Z) | **nenhuma** linha depois das 18:38:43Z; total permaneceu 7 | consentimento bloqueou o run esperado às 18:39:43Z |
+| 18:31:11–18:35:11Z, no re-registration | 5 rows (`1ba92148…`, `e0ded7fe…`, `7a4e550c…`, `bb92e266…`, `1c4f8f14…`), one every 60 s | periodicity |
+| save 18:35:54–18:36:10Z (`registerTriggers(false)`) | **no row** at 18:36:11Z | timer restarted; 18:36:11Z window had no run |
+| after 1st re-registration (until 18:37:37Z) | **one** row: `a1b3ef9a…` at 18:37:01.710Z; no other row before the 2nd save | no accumulation in this window |
+| after 2nd re-registration (18:37:37Z → revocation 18:39:29Z) | **one** row: `6b70aa24…` at 18:38:43.708Z | no accumulation in this window |
+| after revocation at 18:39:29Z (checked 18:40:57Z) | **no** row after 18:38:43Z; total stayed at 7 | consent blocked the expected 18:39:43Z run |
 
-A afirmação "sem acumulação" apoia-se nos conjuntos de linha por janela acima **e** na contagem
-final de 7 (5 periódicos + 2 após re-registos), não apenas na contagem.
+The "no accumulation" claim is based on the per-window row sets above **and** the final count of 7
+(5 periodic + 2 after re-registrations), not just the count.
 
-`unverified` em execução real: reentrância/cooldown **do próprio temporizador** com intervalo
-inferior a 60 s não foi exercitado — limite de produção mantido. O cooldown de 5 s foi observado
-na app real com `FileAppeared` (`ee4cca1e…`) e a reentrância do motor é `unit-tested`
+`unverified` in a real run: reentrancy/cooldown **for the timer itself** with an interval below
+60 s was not exercised — the production limit was kept. The 5 s cooldown was observed in the real
+app with `FileAppeared` (`ee4cca1e…`), and engine reentrancy is `unit-tested`
 (`tests/tst_automation_engine.cpp`, `tests/tst_automation_triggers.cpp`).
 
-## 6. Fix round 1/5 — configuração adicional e comandos
+## 6. Fix round 1/5 — extra config and commands
 
 ```sh
-# /tmp/opencode/p10t7/fix-round.sql (sonda; nome de ficheiro fixo notify.tmp)
+# /tmp/opencode/p10t7/fix-round.sql (probe; fixed file name notify.tmp)
 INSERT INTO automations (id, workspace_id, name, trigger, enabled, actions, trigger_path,
                          trigger_interval_ms, consent_given, consent_revision,
                          consent_revision_at_grant, granted_permissions, permissions_version)
@@ -248,33 +248,32 @@ VALUES ('file-dedupe-probe', 'ws-p10t7', 'Sonda Notificacoes', 'fileAppeared', 1
 
 sqlite3 "$DB" < /tmp/opencode/p10t7/fix-round.sql        # 18:49:28Z
 rm -f "$BASE/home/watch-link/entrada.txt" "$BASE/home/watch/notify.tmp"
-# relaunch PID 44113 às 18:49:44Z -> start-a e84745ba… (linha bruta em §2/§3)
+# relaunch PID 44113 at 18:49:44Z -> start-a e84745ba… (raw row in §2/§3)
 for i in 1 2 3; do touch "$BASE/home/watch/notify.tmp"; sleep .4; \
                  rm "$BASE/home/watch/notify.tmp"; sleep 5.5; done
-# 18:50:01Z / 18:50:07Z / 18:50:13Z -> três linhas file-dedupe-probe (§4.2)
-# symlink: ver comandos literais em §4.3; zero linhas file-symlink
+# 18:50:01Z / 18:50:07Z / 18:50:13Z -> three file-dedupe-probe rows (§4.2)
+# symlink: see literal commands in §4.3; zero file-symlink rows
 ```
 
-Nenhuma linha foi acrescentada artificialmente: a sonda é uma automatização real, gravada na
-mesma base isolada, com consentimento válido, e os seus runs são a prova de que as notificações
-da pasta foram entregues.
+No rows were added artificially: the probe is a real automation, stored in the same isolated
+database, with valid consent, and its runs are the proof that folder notifications were delivered.
 
-## 7. Classificação
+## 7. Classification
 
-| Item | Classificação |
+| Item | Classification |
 |---|---|
-| SessionStart (3 arranques, gravações, relaunch) | `actual compositor verification` |
-| Segundo lançamento: instância existente levantada, processo saiu | `actual compositor verification` (PID + ausência de run); janela levantada `unverified` |
-| FileAppeared criar/recriar/cooldown/dedupe/revogação/shutdown | `actual compositor verification` |
-| FileAppeared symlink (reexecutado através do symlink) | `actual compositor verification` |
-| FileAppeared pré-existente (sem evento de criação no teste) | `actual compositor verification` para ausência de disparo com notificações; criação antes do registo `unit-tested` |
-| Timer (60 s, janelas de re-registo, revogação, shutdown) | `actual compositor verification` |
-| Reentrância/cooldown interno do motor e limiares de intervalo | `unit-tested` |
-| Rótulos de estado em **Gatilhos registados** e árvore AT-SPI | `unverified` |
+| SessionStart (3 startups, saves, relaunch) | `actual compositor verification` |
+| Second launch: existing instance raised, process exited | `actual compositor verification` (PID + no run); raised window `unverified` |
+| FileAppeared create/recreate/cooldown/dedupe/revocation/shutdown | `actual compositor verification` |
+| FileAppeared symlink (rerun through the symlink) | `actual compositor verification` |
+| FileAppeared pre-existing (no creation event in the test) | `actual compositor verification` for no trigger with notifications; creation before registration `unit-tested` |
+| Timer (60 s, re-registration windows, revocation, shutdown) | `actual compositor verification` |
+| Engine internal reentrancy/cooldown and interval limits | `unit-tested` |
+| State labels in **Registered triggers** and the AT-SPI tree | `unverified` |
 
-Sem defeito de execução reproduzido: nenhuma alteração de código, nenhum teste enfraquecido e
-nenhum limite de produção alterado. Validação final (sem alterações de código):
-`cmake --build --preset dev` → `ninja: no work to do.`; `ctest --preset dev` → **22/22**, 17,40 s.
+No reproduced runtime defect: no code changes, no weakened tests, and no production limit changed.
+Final validation (no code changes): `cmake --build --preset dev` → `ninja: no work to do.`;
+`ctest --preset dev` → **22/22**, 17.40 s.
 
-Limpeza: `session_stop` no fim; apenas os PIDs lançados foram fechados; `/tmp/opencode/p10t7/*`
-são dados isolados e não pertencem ao utilizador.
+Cleanup: `session_stop` at the end; only the launched PIDs were closed; `/tmp/opencode/p10t7/*` is
+isolated data and does not belong to the user.
