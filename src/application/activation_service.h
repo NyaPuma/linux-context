@@ -91,8 +91,8 @@ class ActivationService final : public QObject {
     void restoreProfileWorkspace(const QString& workspaceId, const QString& profileId,
                                  bool appendResult);
     void applyLayoutRestore(const WindowLayout& layout, const QList<UserMatchRule>& userRules,
-                            const std::function<void(const QString&)>& report);
-    void applyRestoredLayout(const WindowLayout& layout,
+                            quint64 requestId, const std::function<void(const QString&)>& report);
+    void applyRestoredLayout(const WindowLayout& layout, quint64 requestId,
                              const std::function<void(const QString&)>& report);
     void handleResult(int index, LaunchResult result);
     void activateNext();
@@ -120,6 +120,8 @@ class ActivationService final : public QObject {
     QString m_profileCompatibilityError;
     QString m_profileCompatibilityWorkspaceId;
     quint64 m_profileCompatibilityRequest = 0;
+    QString m_layoutWorkspaceId;
+    quint64 m_layoutRequest = 0;
     std::function<void(LaunchResult, int)> m_callback;
     int m_index = 0;
     int m_restoreTimeoutMs = 20000;

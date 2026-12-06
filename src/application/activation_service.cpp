@@ -775,9 +775,12 @@ void ActivationService::captureWorkspaceLayout(const QString& workspaceId) {
         return;
     }
 
+    m_layoutWorkspaceId = workspaceId;
+    const quint64 requestId = ++m_layoutRequest;
+
     QPointer<ActivationService> guard(this);
-    m_backend->listDisplays([guard, this, workspaceId](BackendResult inventoryA) {
-        if (!guard) {
+    m_backend->listDisplays([guard, this, workspaceId, requestId](BackendResult inventoryA) {
+        if (!guard || requestId != m_layoutRequest || workspaceId != m_layoutWorkspaceId) {
             return;
         }
         const QString statusA = backendStatusName(inventoryA.status);
@@ -795,9 +798,9 @@ void ActivationService::captureWorkspaceLayout(const QString& workspaceId) {
             return;
         }
 
-        m_backend->captureLayout([guard, this, workspaceId,
+        m_backend->captureLayout([guard, this, workspaceId, requestId,
                                   initialDisplays = inventoryA.displays](BackendResult captured) {
-            if (!guard) {
+            if (!guard || requestId != m_layoutRequest || workspaceId != m_layoutWorkspaceId) {
                 return;
             }
             const QString status = backendStatusName(captured.status);
@@ -809,9 +812,9 @@ void ActivationService::captureWorkspaceLayout(const QString& workspaceId) {
                 return;
             }
 
-            m_backend->listDisplays([guard, this, workspaceId, initialDisplays, captured,
+            m_backend->listDisplays([guard, this, workspaceId, requestId, initialDisplays, captured,
                                      status](BackendResult inventoryB) {
-                if (!guard) {
+                if (!guard || requestId != m_layoutRequest || workspaceId != m_layoutWorkspaceId) {
                     return;
                 }
                 const QString statusB = backendStatusName(inventoryB.status);
@@ -1114,18 +1117,21 @@ void ActivationService::stopRestoreTracking(bool reportCancellation) {
     setLayoutProgress({});
 }
 
-void ActivationService::applyRestoredLayout(const WindowLayout& layout,
+void ActivationService::applyRestoredLayout(const WindowLayout& layout, quint64 requestId,
                                             const std::function<void(const QString&)>& report) {
     QPointer<ActivationService> guard(this);
-    m_backend->restoreLayout(layout, [guard, this, report, layout](const BackendResult& result) {
-        if (guard) {
+    m_backend->restoreLayout(
+        layout, [guard, this, report, layout, requestId](const BackendResult& result) {
+            if (!guard || requestId != m_layoutRequest) {
+                return;
+            }
             reportRestoreBackend(layout, report, result);
-        }
-    });
+        });
 }
 
 void ActivationService::applyLayoutRestore(const WindowLayout& layout,
                                            const QList<UserMatchRule>& userRules,
+                                           quint64 requestId,
                                            const std::function<void(const QString&)>& report) {
     // Legacy layouts only know the windowId: keep the direct behavior.
     bool allLegacy = true;
@@ -1138,12 +1144,15 @@ void ActivationService::applyLayoutRestore(const WindowLayout& layout,
         selectors.append(rule.selector);
     }
     if (allLegacy) {
-        applyRestoredLayout(layout, report);
+        applyRestoredLayout(layout, requestId, report);
         return;
     }
 
-    const auto onFinished = [this, report, layout](bool success, const QString& message,
-                                                   const QList<WindowMatch>& matches) {
+    const auto onFinished = [this, report, layout, requestId](bool success, const QString& message,
+                                                              const QList<WindowMatch>& matches) {
+        if (requestId != m_layoutRequest) {
+            return;
+        }
         m_restorePending = false;
         setLayoutProgress({});
         if (!success) {
@@ -1164,20 +1173,29 @@ void ActivationService::applyLayoutRestore(const WindowLayout& layout,
             resolvedRule.windowId = match.matchedWindowId;
             resolved.windows.replace(match.ruleIndex, resolvedRule);
         }
-        applyRestoredLayout(resolved, report);
+        applyRestoredLayout(resolved, requestId, report);
     };
 
-    QObject::connect(
-        m_restoreTracker, &WindowStartupTracker::progress, this, [this](int matched, int total) {
-            setLayoutProgress(QStringLiteral("Windows: %1/%2").arg(matched).arg(total));
-        });
+    QObject::connect(m_restoreTracker, &WindowStartupTracker::progress, this,
+                     [this, requestId](int matched, int total) {
+                         if (requestId != m_layoutRequest) {
+                             return;
+                         }
+                         setLayoutProgress(QStringLiteral("Windows: %1/%2").arg(matched).arg(total));
+                     });
     QObject::connect(m_restoreTracker, &WindowStartupTracker::finished, this, onFinished);
     m_restorePending = true;
     m_restoreTracker->start(selectors, m_restoreTimeoutMs, userRules);
 }
 
 void ActivationService::restoreLayoutForWorkspace(const QString& workspaceId, bool appendResult) {
-    const auto report = [this, appendResult](const QString& message) {
+    m_layoutWorkspaceId = workspaceId;
+    const quint64 requestId = ++m_layoutRequest;
+
+    const auto report = [this, appendResult, requestId](const QString& message) {
+        if (requestId != m_layoutRequest) {
+            return;
+        }
         setLayoutStatus(message);
         if (appendResult) {
             m_resultList.append(message);
@@ -1213,21 +1231,27 @@ void ActivationService::restoreLayoutForWorkspace(const QString& workspaceId, bo
         return;
     }
 
-    applyLayoutRestore(*layout, {}, report);
+    applyLayoutRestore(*layout, {}, requestId, report);
 }
 
 void ActivationService::restoreProfileWorkspace(const QString& workspaceId,
                                                 const QString& profileId, bool appendResult) {
-    const auto report = [this, appendResult](const QString& message) {
+    stopRestoreTracking(false);
+    setLayoutStatus({});
+
+    m_layoutWorkspaceId = workspaceId;
+    const quint64 requestId = ++m_layoutRequest;
+
+    const auto report = [this, appendResult, requestId](const QString& message) {
+        if (requestId != m_layoutRequest) {
+            return;
+        }
         setLayoutStatus(message);
         if (appendResult) {
             m_resultList.append(message);
             Q_EMIT resultListChanged();
         }
     };
-
-    stopRestoreTracking(false);
-    setLayoutStatus({});
 
     const QString unavailable = layoutBackendError(Capability::IdentifyDisplays);
     if (!unavailable.isEmpty()) {
@@ -1266,9 +1290,9 @@ void ActivationService::restoreProfileWorkspace(const QString& workspaceId,
 
     const LayoutProfile manualProfile = profileId.isEmpty() ? LayoutProfile{} : *found;
     QPointer<ActivationService> guard(this);
-    m_backend->listDisplays([guard, this, workspaceId, profileId, profiles, manualProfile,
+    m_backend->listDisplays([guard, this, workspaceId, requestId, profileId, profiles, manualProfile,
                              report](BackendResult result) {
-        if (!guard) {
+        if (!guard || requestId != m_layoutRequest || workspaceId != m_layoutWorkspaceId) {
             return;
         }
         if (result.status != CapabilityStatus::Supported || result.displays.isEmpty()) {
@@ -1317,7 +1341,7 @@ void ActivationService::restoreProfileWorkspace(const QString& workspaceId,
         layout.workspaceId = selected.workspaceId;
         layout.name = selected.name;
         layout.windows = remap.rules;
-        applyLayoutRestore(layout, userRules, report);
+        applyLayoutRestore(layout, userRules, requestId, report);
     });
 }
 

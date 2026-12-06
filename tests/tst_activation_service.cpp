@@ -468,6 +468,11 @@ class ActivationServiceTest final : public QObject {
 
     // Phase 16 — transactional capture and topology recapture.
     void captureTwoMonitorsCreatesOneProfileWithAllDisplays();
+
+    // P1 stale async callback race.
+    void staleCaptureDisplayCallbackIsIgnored();
+    void staleCaptureResultCallbackIsIgnored();
+    void staleRestoreProfileCallbackIsIgnored();
     void captureIncludesMonitorWithoutWindows();
     void captureFailsWhenWindowCannotBeAssociatedToInventoryMonitor();
     void captureFailsWhenNoNormalWindowsAndPersistsNothing();
@@ -2451,6 +2456,99 @@ void ActivationServiceTest::recaptureSameTopologyUpdatesMatchingProfileDifferent
     }
     QVERIFY(keptAB);
     QVERIFY(gotSingle);
+}
+
+void ActivationServiceTest::staleCaptureDisplayCallbackIsIgnored() {
+    RestoreFixture fixture;
+
+    fixture.service.captureWorkspaceLayout(fixture.workspaceId);
+    QCOMPARE(fixture.backend.displayListCount, 1);
+    const auto staleDisplaysCb = fixture.backend.displayCallback;
+    QVERIFY(staleDisplaysCb);
+
+    // Newer capture starts before the first display inventory arrives.
+    fixture.service.captureWorkspaceLayout(fixture.workspaceId);
+    QCOMPARE(fixture.backend.displayListCount, 2);
+    const auto freshDisplaysCb = fixture.backend.displayCallback;
+    QVERIFY(freshDisplaysCb);
+
+    // Deliver the stale callback: it must not advance the capture.
+    staleDisplaysCb({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
+    QCOMPARE(fixture.backend.captureCount, 0);
+    QVERIFY2(!fixture.service.layoutStatus().contains(QStringLiteral("no normal window")),
+             qPrintable(fixture.service.layoutStatus()));
+
+    // The fresh callback proceeds normally.
+    freshDisplaysCb({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
+    QCOMPARE(fixture.backend.captureCount, 1);
+}
+
+void ActivationServiceTest::staleCaptureResultCallbackIsIgnored() {
+    RestoreFixture fixture;
+
+    fixture.service.captureWorkspaceLayout(fixture.workspaceId);
+    fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
+    QCOMPARE(fixture.backend.captureCount, 1);
+    const auto staleCaptureCb = fixture.backend.captureCallback;
+    QVERIFY(staleCaptureCb);
+
+    // Newer capture supersedes while the first captureLayout is in flight.
+    fixture.service.captureWorkspaceLayout(fixture.workspaceId);
+    // Drain the newer request up to its own captureLayout callback.
+    const auto freshDisplaysCb = fixture.backend.displayCallback;
+    QVERIFY(freshDisplaysCb);
+    freshDisplaysCb({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
+    QCOMPARE(fixture.backend.captureCount, 2);
+    const auto freshCaptureCb = fixture.backend.captureCallback;
+    QVERIFY(freshCaptureCb);
+    const int displayCountBeforeStale = fixture.backend.displayListCount;
+
+    // Stale capture result must not trigger the post-capture display inventory.
+    staleCaptureCb({CapabilityStatus::Supported,
+                    {},
+                    {liveWindow(QStringLiteral("old-id"), kTestApp, QStringLiteral("mainWindow"),
+                                QStringLiteral("Untitled — Kate"), QStringLiteral("eDP-1"))}});
+    QCOMPARE(fixture.backend.displayListCount, displayCountBeforeStale);
+
+    // Fresh capture completes normally.
+    WindowInfo captured = liveWindow(QStringLiteral("new-id"), kTestApp,
+                                     QStringLiteral("mainWindow"), QStringLiteral("Untitled — Kate"),
+                                     QStringLiteral("eDP-1"));
+    captured.outputSerial = QStringLiteral("serial-1");
+    freshCaptureCb({CapabilityStatus::Supported, {}, {captured}});
+    QCOMPARE(fixture.backend.displayListCount, displayCountBeforeStale + 1);
+}
+
+void ActivationServiceTest::staleRestoreProfileCallbackIsIgnored() {
+    RestoreFixture fixture;
+    QString error;
+    const WindowRule rule =
+        ruleFor(QStringLiteral("old-id"),
+                identitySelector(kTestApp, QStringLiteral("mainWindow"),
+                                 QStringLiteral("One — Kate"), QStringLiteral("old-id")));
+    const LayoutProfile profile =
+        profileFor(QStringLiteral("p1"), QStringLiteral("serial-1"), rule);
+    QVERIFY2(fixture.repository.saveProfile(profile, &error), qPrintable(error));
+
+    fixture.service.restoreWorkspaceLayoutForProfile(fixture.workspaceId, QStringLiteral("p1"));
+    QCOMPARE(fixture.backend.displayListCount, 1);
+    const auto staleDisplaysCb = fixture.backend.displayCallback;
+    QVERIFY(staleDisplaysCb);
+
+    // Newer restore starts before the first display inventory arrives.
+    fixture.service.restoreWorkspaceLayoutForProfile(fixture.workspaceId, QStringLiteral("p1"));
+    QCOMPARE(fixture.backend.displayListCount, 2);
+    const auto freshDisplaysCb = fixture.backend.displayCallback;
+    QVERIFY(freshDisplaysCb);
+
+    // Stale display result must not start the restore/matching.
+    staleDisplaysCb({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
+    QCOMPARE(fixture.backend.listCount, 0);
+    QCOMPARE(fixture.backend.restoreCount, 0);
+
+    // Fresh callback proceeds.
+    freshDisplaysCb({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
+    QCOMPARE(fixture.backend.listCount, 1);
 }
 
 void ActivationServiceTest::capturePersistenceFailureLeavesNoPartialSuccess() {
