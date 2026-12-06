@@ -52,6 +52,17 @@ struct PluginManifest final {
         }
 
         const QJsonObject object = document.object();
+        static const QStringList allowedKeys = {
+            QStringLiteral("id"),           QStringLiteral("name"),
+            QStringLiteral("version"),      QStringLiteral("author"),
+            QStringLiteral("license"),      QStringLiteral("apiVersion"),
+            QStringLiteral("capabilities"), QStringLiteral("description")};
+        for (const QString& key : object.keys()) {
+            if (!allowedKeys.contains(key)) {
+                return fail(QStringLiteral("Unknown top-level key: %1").arg(key));
+            }
+        }
+
         const auto required = [&object](const char* key, QString& target) {
             const QJsonValue value = object.value(QLatin1String(key));
             if (!value.isString() || value.toString().trimmed().isEmpty()) {

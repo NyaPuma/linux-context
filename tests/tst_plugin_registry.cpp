@@ -59,6 +59,7 @@ class PluginRegistryTest final : public QObject {
     void invalidIdRejected();
     void incompatibleApiVersionRejected();
     void unknownCapabilityRejected();
+    void unknownTopLevelKeyRejected();
     void untrustedPluginRemainsDisabled();
     void trustAndEnablePersist();
     void invalidManifestSkippedDuringDiscovery();
@@ -104,6 +105,28 @@ void PluginRegistryTest::unknownCapabilityRejected() {
     QVERIFY(!PluginManifest::parse(manifestData(1, QByteArrayLiteral("execShell")), &error)
                  .has_value());
     QVERIFY(!error.isEmpty());
+}
+
+void PluginRegistryTest::unknownTopLevelKeyRejected() {
+    QString error;
+    const QByteArray data = QByteArrayLiteral(R"({
+  "id": "org.example.clock",
+  "name": "Relogio de foco",
+  "version": "1.2.0",
+  "author": "Ana Example",
+  "license": "MIT",
+  "apiVersion": 1,
+  "capabilities": ["window.list"],
+  "description": "Mostra a hora no contexto",
+  "script": "evil.js"
+})");
+    QVERIFY(!PluginManifest::parse(data, &error).has_value());
+    QVERIFY(error.contains(QStringLiteral("Unknown"), Qt::CaseInsensitive));
+    QVERIFY(error.contains(QStringLiteral("script")));
+
+    // Known schema still accepted.
+    QString okError;
+    QVERIFY2(PluginManifest::parse(manifestData(), &okError).has_value(), qPrintable(okError));
 }
 
 void PluginRegistryTest::untrustedPluginRemainsDisabled() {
