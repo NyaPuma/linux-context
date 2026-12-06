@@ -576,6 +576,27 @@ target_link_libraries(tst_hyprland_backend
 add_test(NAME hyprland-backend COMMAND tst_hyprland_backend)
 set_tests_properties(hyprland-backend PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+add_executable(tst_xdg_desktop_entry
+    tst_xdg_desktop_entry.cpp
+    ../src/infrastructure/xdg_desktop_entry.cpp
+    ../src/infrastructure/xdg_desktop_entry.h
+    ../src/domain/launch_entry.h
+)
+
+target_include_directories(tst_xdg_desktop_entry
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src
+)
+
+target_link_libraries(tst_xdg_desktop_entry
+    PRIVATE
+        Qt6::Core
+        Qt6::Test
+)
+
+add_test(NAME xdg-desktop-entry COMMAND tst_xdg_desktop_entry)
+set_tests_properties(xdg-desktop-entry PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 add_subdirectory(qml)
 
 find_program(NODE_EXECUTABLE node)
