@@ -502,7 +502,7 @@ bool WorkspaceRepository::reorder(const QStringList& ids, QString* error) {
 
     if (ids.isEmpty() || QSet<QString>(ids.cbegin(), ids.cend()).size() != ids.size()) {
         setError(error,
-                 QStringLiteral("A ordem indicada tem identificadores repetidos ou vazios."));
+                 QStringLiteral("The provided order contains duplicate or empty identifiers."));
         return false;
     }
 
@@ -1428,7 +1428,8 @@ bool WorkspaceRepository::saveLayoutDraft(const QString& workspaceId,
         return false;
     }
 
-    // A foreign id never deletes the original record: DELETE and INSERT are always scoped to the workspace.
+    // A foreign id never deletes the original record: DELETE and INSERT are always scoped to the
+    // workspace.
     QSqlQuery query(database);
     query.prepare(QStringLiteral("DELETE FROM layout_profiles "
                                  "WHERE id = :id AND workspace_id = :workspace_id"));

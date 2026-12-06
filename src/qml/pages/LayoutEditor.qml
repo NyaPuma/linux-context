@@ -304,8 +304,12 @@ Kirigami.Page {
 
                         delegate: LayoutUserRuleCard {
                             ruleIndex: index
-                            onFieldChanged: editor.changeUserRuleField(ruleIndex, key, value)
-                            onRemoveRequested: editor.removeUserRuleAt(ruleIndex)
+                            onFieldChanged: function(changedRuleIndex, key, value) {
+                                editor.changeUserRuleField(changedRuleIndex, key, value)
+                            }
+                            onRemoveRequested: function(requestedRuleIndex) {
+                                editor.removeUserRuleAt(requestedRuleIndex)
+                            }
                         }
                     }
 

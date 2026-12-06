@@ -90,9 +90,10 @@ Item {
     }
 
     function applyRoute(route) {
-        if (route.transition === root.navigationController.pushTransition) {
+        const controller = root.navigationController
+        if (controller && route.transition === controller.pushTransition) {
             root.pushRoute(route)
-        } else if (route.transition === root.navigationController.popTransition) {
+        } else if (controller && route.transition === controller.popTransition) {
             root.popToRoute(route)
         } else {
             root.resetRouteStack(route)

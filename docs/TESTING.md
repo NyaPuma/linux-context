@@ -208,19 +208,19 @@ KWin script atomicity is exercised separately by
 
 ```text
 cmake --preset dev && cmake --build --preset dev && ctest --preset dev --output-on-failure
-   14/14 aprovados (appstreamtest, workspace-repository, workspace-list-model,
+   14/14 passed (appstreamtest, workspace-repository, workspace-list-model,
    workspace-serializer, schema-migrations, activation-service, window-protocol,
    settings, automation-engine, plugin-registry, desktop-environment,
    window-identity, window-matcher, window-startup-tracker)
    Total Test time (real) = 2.56 sec
 cmake --preset release && cmake --build --preset release && ctest --preset release --output-on-failure
-   14/14 aprovados; build completo de 136 passos; Total Test time (real) = 4.46 sec
+   14/14 passed; full build of 136 steps; Total Test time (real) = 4.46 sec
 git clang-format --diff HEAD                  -> "no modified files to format"
-clang-tidy -p /tmp/opencode/compile-db --quiet --warnings-as-errors=   (19 ficheiros src/*.cpp)
-   154 warnings, 0 errors; compile DB filtrada para remover -mno-direct-extern-access, como no CI
+clang-tidy -p /tmp/opencode/compile-db --quiet --warnings-as-errors=   (19 source files src/*.cpp)
+   154 warnings, 0 errors; compile DB filtered to remove -mno-direct-extern-access, as in CI
    (novos: window_matcher.cpp: complexidade cognitive 30; window_startup_tracker.cpp: 2 warnings
    performance-unnecessary-value-param — nenhum erro)
-clazy-standalone -p /tmp/opencode/compile-db (19 ficheiros src/*.cpp)
+clazy-standalone -p /tmp/opencode/compile-db (19 source files src/*.cpp)
    0 errors; warnings conhecidos (range-loop-detach, qgetenv, empty-qstringliteral, etc.)
    The first attempt with --quiet failed (option not supported); it was repeated without that option.
 qmllint 6.12.1 (/usr/lib/qt6/bin/qmllint, not in PATH) -E src/qml/*.qml
@@ -369,7 +369,7 @@ report are `unit-tested`, `simulated backend`, `actual compositor verification`,
 
 ```text
 cmake --preset dev && cmake --build --preset dev && ctest --preset dev --output-on-failure
-  exit 0; 15/15 alvos aprovados; Total Test time (real) = 2.92 sec
+  exit 0; 15/15 targets passed; Total Test time (real) = 2.92 sec
   (later real runs: 3.76 sec; verification for this fix wave: 2.94 sec — always 15/15)
   1/15 appstreamtest, 2/15 workspace-repository, 3/15 workspace-list-model,
   4/15 workspace-serializer, 5/15 schema-migrations, 6/15 activation-service,
@@ -377,9 +377,9 @@ cmake --preset dev && cmake --build --preset dev && ctest --preset dev --output-
   11/15 desktop-environment, 12/15 window-identity, 13/15 window-matcher,
   14/15 window-startup-tracker, 15/15 instance-controller
 cmake --preset release && cmake --build --preset release && ctest --preset release --output-on-failure
-  exit 0; 15/15 alvos aprovados; Total Test time (real) = 4.79 sec
+  exit 0; 15/15 targets passed; Total Test time (real) = 4.79 sec
   (verification for this fix wave: 2.59 sec — 15/15)
-  build completo: [142/142] Linking CXX executable bin/tst_window_startup_tracker
+  full build: [142/142] Linking CXX executable bin/tst_window_startup_tracker
 ```
 
 Phase 3.2 tests include: local tie with unique global assignment, dense and
@@ -393,10 +393,10 @@ Task 6 do SDD.
 ```text
 git clang-format --diff HEAD        -> exit 0; "no modified files to format"
 git diff --check                    -> exit 0
-clang-tidy -p /tmp/opencode/p32qa/compile-db --quiet --warnings-as-errors=  (20 ficheiros src/*.cpp)
+clang-tidy -p /tmp/opencode/p32qa/compile-db --quiet --warnings-as-errors=  (20 source files src/*.cpp)
   exit 0; 174 diagnostics "warning:", 0 errors
   compile DB filtrada como no CI: removido -mno-direct-extern-access (96 entradas)
-clazy-standalone -p /tmp/opencode/p32qa/compile-db  (20 ficheiros src/*.cpp)
+clazy-standalone -p /tmp/opencode/p32qa/compile-db  (20 source files src/*.cpp)
   exit 0; 0 errors; 249 linhas de aviso (39 unique), incluindo noise conhecido
   -Wunknown-warning-option (-Wlogical-op is flag GCC) e range-loop-detach preexistente
 /usr/lib/qt6/bin/qmllint -E src/qml/*.qml
@@ -495,10 +495,10 @@ draft validation/save with isolation between workspaces.
 git clang-format --diff HEAD            -> exit 0; "no modified files to format"
 git diff --check                        -> exit 0
 clang-tidy -p /tmp/opencode/phase4qa/compile-db --quiet --warnings-as-errors=
-  (21 ficheiros src/*.cpp; compile DB filtrada como no CI: -mno-direct-extern-access removido)
+  (21 source files src/*.cpp; compile DB filtered as in CI: -mno-direct-extern-access removed)
   exit 0; 204 warnings, 0 errors; mostly style pre-existing (trailing comma,
   complexidade cognitive, conversions implicits em loops, parameters by value)
-clazy-standalone -p /tmp/opencode/phase4qa/compile-db (mesmos 21 ficheiros)
+clazy-standalone -p /tmp/opencode/phase4qa/compile-db (same 21 files)
   exit 0; 0 errors; 304 lines with "warning:" in total, of which 118 are noise from
   -Wunknown-warning-option (-Wlogical-op is flag GCC) e 186 warnings clazy pre-existing
   (the old count of 118 was only the noise, not the total)
@@ -615,10 +615,10 @@ rejection of orphan references, and file/timer watchers with revoked consent.
 git clang-format --diff HEAD            -> exit 0; "no modified files to format"
 git diff --check                        -> exit 0
 clang-tidy -p /tmp/opencode/phase5qa/compile-db --quiet --warnings-as-errors=
-  (22 ficheiros src/*.cpp; compile DB filtrada como no CI: -mno-direct-extern-access removido)
+  (22 source files src/*.cpp; compile DB filtered as in CI: -mno-direct-extern-access removed)
   exit 0; 260 linhas "warning:", 0 errors (101 mensagens unique, maioria estilo/complexidade
   pre-existing: trailing comma, parameters by value, complexidade cognitive)
-clazy-standalone -p /tmp/opencode/phase5qa/compile-db (mesmos 22 ficheiros src/*.cpp)
+clazy-standalone -p /tmp/opencode/phase5qa/compile-db (mesmos 22 source files src/*.cpp)
   exit 0; 373 lines with "warning:", 0 errors (14 unique messages; 130 lines are noise
   -Wunknown-warning-option / -Wlogical-op de flag GCC)
 /usr/lib/qt6/bin/qmllint -E src/qml/*.qml
@@ -873,9 +873,9 @@ git diff --check               -> exit 0
 compile DB filtrada (/tmp/opencode/p7qa/compile-db/compile_commands.json):
   127 entradas; -mno-direct-extern-access removido em 127 (flag exclusiva do GCC, como no CI)
 clang-tidy -p <db> --quiet --warnings-as-errors= $(find src -name '*.cpp' | sort)
-  (26 ficheiros src/**/*.cpp)   -> exit 0; 282 linhas "warning:"; 0 errors
+  (26 source files src/**/*.cpp)   -> exit 0; 282 linhas "warning:"; 0 errors
 clazy-standalone -p <db> $(find src -name '*.cpp' | sort)
-  (mesmos 26 ficheiros)         -> exit 0; 426 linhas "warning:"; 0 errors
+  (same 26 files)         -> exit 0; 426 linhas "warning:"; 0 errors
 /usr/lib/qt6/bin/qmllint -E src/qml/*.qml
   exit 0; 0 linhas "Error:"; 774 linhas "Warning:" (principalmente `unqualified access` de
   C++-injected context properties); qmllint is not in PATH
@@ -958,11 +958,11 @@ git diff --check              -> exit 0
 compile DB filtrada (/tmp/opencode/phase8qa/compile-db/compile_commands.json):
    126 entradas; -mno-direct-extern-access removido em 126 (flag exclusiva do GCC, como no CI)
 clang-tidy -p <db> --quiet --warnings-as-errors= $(find src -name '*.cpp' | sort)
-   (26 ficheiros src/**/*.cpp)   -> exit 0; 283 linhas "warning:"; 0 errors
+   (26 source files src/**/*.cpp)   -> exit 0; 283 linhas "warning:"; 0 errors
    (run in 4 parallel groups, per file; 4 files interrupted by a signal were
    repetidos isoladamente — todos terminaram exit 0)
 clazy-standalone -p <db> $(find src -name '*.cpp' | sort)
-   (mesmos 26 ficheiros)         -> exit 0; 418 linhas "warning:"; 0 errors
+   (same 26 files)         -> exit 0; 418 linhas "warning:"; 0 errors
 /usr/lib/qt6/bin/qmllint -E src/qml/*.qml
    exit 0; 0 linhas "Error:"; 774 linhas "Warning:" (principalmente `unqualified access` de
    C++-injected context properties); qmllint is not in PATH
@@ -1715,11 +1715,11 @@ below distinguishes the CI of the base commit from the modified tree in this ses
 
 ### CI of the base commit
 
-Run [46533599275](https://github.with/NyaPuma/linux-context/actions/runs/46533599275), no HEAD before
-of the changes in this review: `dev` configure and build passed; CTest had **22/23** cases
-aprovados. Falhou `automation-triggers`, caso `timerRebuildReplacesOldTimers`, em
+Run [46533599275](https://github.with/NyaPuma/linux-context/actions/runs/46533599275), on the HEAD before
+the changes in this review: `dev` configure and build passed; CTest had **22/23** cases
+passed. `automation-triggers`, case `timerRebuildReplacesOldTimers`, failed at
 `tests/tst_automation_triggers.cpp:561`: the event limit expected at most 2 and observed 3 under
-carga. O resto da matriz (including Release) was ignorado pelo workflow after a failure. O test was
+load. The rest of the matrix (including Release) was skipped by the workflow after the failure. The test was
 changed in this review to verify destruction of the replaced timer and a single active timer,
 without depending on the event timing window.
 

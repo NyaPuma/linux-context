@@ -428,6 +428,7 @@ class WorkspaceSerializerTest final : public QObject {
     void rejectsInvalidAutomationActionsAndAppearance();
     void exportsSchema5WithSelectorsAndRoundTrips();
     void importsSchema1LegacyLayoutMigratingSelector();
+    void rejectsUnsafeSelectorUserRuleId();
     void rejectsUnknownSelectorKeysAndWrongTypes();
     void exportsSchema5WithProfilesAndRulesRoundTrip();
     void importsOlderSchemasMigratingMissingProfilesAndRules();
@@ -596,12 +597,16 @@ void WorkspaceSerializerTest::rejectsTraversalPaths() {
 
 void WorkspaceSerializerTest::rejectsShellMetacharacters() {
     const QStringList dangerous{QStringLiteral("foo; rm -rf /"), QStringLiteral("foo | bar"),
-                                QStringLiteral("foo `whoami`"), QStringLiteral("foo $(id)")};
+                                QStringLiteral("foo `whoami`"),  QStringLiteral("foo $(id)"),
+                                QStringLiteral("$HOME"),         QStringLiteral("foo > /tmp/x"),
+                                QStringLiteral("foo < /tmp/x"),  QStringLiteral("foo & bg"),
+                                QStringLiteral("line\nbreak")};
     for (const QString& argument : dangerous) {
         const QJsonObject object = withEntryField(
             rootObject(sampleExport()), QStringLiteral("arguments"), QJsonArray{argument});
         QString error;
-        QVERIFY(!WorkspaceSerializer::validate(QJsonDocument(object).toJson(), &error));
+        QVERIFY2(!WorkspaceSerializer::validate(QJsonDocument(object).toJson(), &error),
+                 qPrintable(QStringLiteral("argument should be rejected: %1").arg(argument)));
         QVERIFY(!error.isEmpty());
     }
 }
@@ -1129,7 +1134,8 @@ void WorkspaceSerializerTest::exportsSchema5WithVariablesConditionsAndPermission
     QCOMPARE(condition.value(QStringLiteral("id")).toString(), QStringLiteral("cond-1"));
     QCOMPARE(condition.value(QStringLiteral("automationId")).toString(),
              QStringLiteral("automation-1"));
-    QCOMPARE(condition.value(QStringLiteral("variableName")).toString(), QStringLiteral("destination"));
+    QCOMPARE(condition.value(QStringLiteral("variableName")).toString(),
+             QStringLiteral("destination"));
     QCOMPARE(condition.value(QStringLiteral("op")).toString(), QStringLiteral("Equals"));
 
     const QJsonObject triggerConfig = automation.value(QStringLiteral("triggerConfig")).toObject();
@@ -1882,7 +1888,7 @@ void WorkspaceSerializerTest::rejectsInvalidDisplaysFailClosed() {
         QString error;
         const QByteArray data = QJsonDocument(object).toJson(QJsonDocument::Compact);
         QVERIFY2(!WorkspaceSerializer::validate(data, &error),
-                 qPrintable(QStringLiteral("deveria rejeitar: %1").arg(QString::fromUtf8(data))));
+                 qPrintable(QStringLiteral("should reject: %1").arg(QString::fromUtf8(data))));
         QVERIFY2(!error.isEmpty(), "rejection without reason");
 
         QTemporaryDir directory;
@@ -1896,6 +1902,27 @@ void WorkspaceSerializerTest::rejectsInvalidDisplaysFailClosed() {
         QCOMPARE(tableRowCount(database, QStringLiteral("SELECT COUNT(*) FROM layout_profiles")),
                  0);
     }
+}
+
+void WorkspaceSerializerTest::rejectsUnsafeSelectorUserRuleId() {
+    QJsonObject object = rootObject(sampleExport());
+    QJsonObject workspace = object.value(QStringLiteral("workspace")).toObject();
+    QJsonObject layout = workspace.value(QStringLiteral("windowLayout")).toObject();
+    QJsonArray windows = layout.value(QStringLiteral("windows")).toArray();
+    QJsonObject window = windows.at(0).toObject();
+    QJsonObject selector = window.value(QStringLiteral("selector")).toObject();
+    selector.insert(QStringLiteral("userRuleId"), QStringLiteral("bad;id"));
+    window.insert(QStringLiteral("selector"), selector);
+    windows.replace(0, window);
+    layout.insert(QStringLiteral("windows"), windows);
+    workspace.insert(QStringLiteral("windowLayout"), layout);
+    object.insert(QStringLiteral("workspace"), workspace);
+
+    QString error;
+    QVERIFY2(!WorkspaceSerializer::validate(QJsonDocument(object).toJson(QJsonDocument::Compact),
+                                            &error),
+             "unsafe selector userRuleId should be rejected");
+    QVERIFY(error.contains(QStringLiteral("userRuleId")));
 }
 
 QTEST_GUILESS_MAIN(WorkspaceSerializerTest)

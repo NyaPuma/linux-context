@@ -156,9 +156,17 @@ bool safePath(const QString& path) {
     return !path.contains(QStringLiteral(".."));
 }
 
+bool safeRuleText(const QString& value);
+
 bool safeArgument(const QString& argument) {
-    return !argument.contains(u';') && !argument.contains(u'|') && !argument.contains(u'`') &&
-           !argument.contains(QStringLiteral("$("));
+    for (const QChar character : argument) {
+        if (character == u';' || character == u'|' || character == u'`' || character == u'$' ||
+            character == u'>' || character == u'<' || character == u'&' || character == u'\n' ||
+            character == u'\r') {
+            return false;
+        }
+    }
+    return true;
 }
 
 bool validateEntry(const QJsonValue& value, QString* error) {
@@ -223,6 +231,11 @@ bool validSelector(const QJsonValue& value, const QString& where, QString* error
         if (selector.contains(key) && !isBool(selector, key, where, error)) {
             return false;
         }
+    }
+    if (selector.contains(QStringLiteral("userRuleId")) &&
+        !safeRuleText(selector.value(QStringLiteral("userRuleId")).toString())) {
+        return invalid(error,
+                       fieldError(where, QStringLiteral("'userRuleId' contains unsafe text")));
     }
     return !selector.contains(QStringLiteral("ordinal")) ||
            isInteger(selector, QStringLiteral("ordinal"), where, error);

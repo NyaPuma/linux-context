@@ -8,6 +8,7 @@
 #include <QFileInfo>
 #include <QLoggingCategory>
 #include <QMetaType>
+#include <QPointer>
 #include <QRegularExpression>
 #include <QTimer>
 #include <QUrl>
@@ -250,10 +251,10 @@ QString AutomationEngine::run(const Automation& automation, const QString& guard
     }
     const TriggerKind kind = triggerKindOf(automation.trigger);
     if (needsConsent(kind) && !consentGiven) {
-        return refuseRun(automation, key,
-                         QStringLiteral("Trigger requires explicit consent: %1")
-                             .arg(static_cast<int>(kind)),
-                         std::move(callback), consentGiven);
+        return refuseRun(
+            automation, key,
+            QStringLiteral("Trigger requires explicit consent: %1").arg(static_cast<int>(kind)),
+            std::move(callback), consentGiven);
     }
     // Only a run that actually started occupies the key's cooldown slot.
     const QString runId = createPending(automation, key, std::move(callback), consentGiven, true);
@@ -277,17 +278,15 @@ bool AutomationEngine::resolveRepeatSource(const QString& runId, QString* source
     }
     if (m_keyByRunId.value(runId).startsWith(QStringLiteral("draft:"))) {
         // A draft has no saved record to re-evaluate consent/permissions against.
-        setSaveError(QStringLiteral(
-            "Cannot repeat a draft run. Save the automation first."));
+        setSaveError(QStringLiteral("Cannot repeat a draft run. Save the automation first."));
         qCWarning(automationEngine) << "Repeat refused: draft run.";
         return false;
     }
     *sourceWorkspaceId = previous->sourceWorkspaceId;
     *sourceAutomationId = previous->sourceAutomationId;
     if (sourceAutomationId->isEmpty()) {
-        setSaveError(
-            QStringLiteral("This run does not record the automation source and cannot be "
-                           "repetida."));
+        setSaveError(QStringLiteral("This run does not record the automation source and cannot be "
+                                    "repetida."));
         qCWarning(automationEngine) << "Repeat refused: record has no source.";
         return false;
     }
@@ -304,8 +303,7 @@ bool AutomationEngine::loadRepeatAutomation(const QString& runId, const QString&
         const QList<Automation> stored = m_repository->automations(sourceWorkspaceId, &error);
         if (!error.isEmpty()) {
             setSaveError(QStringLiteral("Could not validate the automation to repeat."));
-            qCWarning(automationEngine)
-                << "Repeat refused: error reading automations:" << error;
+            qCWarning(automationEngine) << "Repeat refused: error reading automations:" << error;
             return false;
         }
         const auto found = std::find_if(stored.cbegin(), stored.cend(),
@@ -320,7 +318,8 @@ bool AutomationEngine::loadRepeatAutomation(const QString& runId, const QString&
         *automation = *found;
         return true;
     }
-    // Without a repository there is no saved entity: the in-memory copy is the only possible source.
+    // Without a repository there is no saved entity: the in-memory copy is the only possible
+    // source.
     const auto source = m_runSources.constFind(runId);
     if (source == m_runSources.cend() || source->first.id != sourceAutomationId ||
         source->first.workspaceId != sourceWorkspaceId) {
@@ -355,8 +354,7 @@ QString AutomationEngine::repeat(const QString& runId) {
 
     if (!automation.enabled) {
         setSaveError(QStringLiteral("Automation disabled."));
-        return refuseRun(automation, sourceAutomationId,
-                         QStringLiteral("Automation disabled."));
+        return refuseRun(automation, sourceAutomationId, QStringLiteral("Automation disabled."));
     }
     const TriggerKind kind = triggerKindOf(automation.trigger);
     // Current consent of the loaded entity, never the boolean from the original run.
@@ -460,7 +458,7 @@ QString AutomationEngine::runDraft(const QString& workspaceId, const QString& na
 }
 
 QString AutomationEngine::runSaved(const QString& workspaceId, const QString& automationId,
-                                   bool consentGiven) {
+                                   bool /*consentGiven*/) {
     if (m_repository == nullptr) {
         return {};
     }
@@ -471,9 +469,19 @@ QString AutomationEngine::runSaved(const QString& workspaceId, const QString& au
         return {};
     }
     for (const Automation& automation : automations) {
-        if (automation.id == automationId) {
-            return run(automation, {}, consentGiven);
+        if (automation.id != automationId) {
+            continue;
         }
+        const TriggerKind kind = triggerKindOf(automation.trigger);
+        const bool consent =
+            automation.consentGiven &&
+            automation.consentRevisionAtGrant == static_cast<qint64>(automation.consentRevision);
+        if (needsConsent(kind) && !consent) {
+            const QString message = QStringLiteral("Trigger requires updated consent.");
+            setSaveError(message);
+            return refuseRun(automation, automationId, message);
+        }
+        return run(automation, {}, needsConsent(kind));
     }
     return {};
 }
@@ -508,8 +516,7 @@ bool AutomationEngine::validTriggerConfig(const Automation& automation, QString*
             return false;
         }
         if (!QDir::isAbsolutePath(resolved) || !AutomationPathGuard::insideAllowedRoots(resolved)) {
-            return rejectDraft(error,
-                               QStringLiteral("Trigger path outside allowed roots."));
+            return rejectDraft(error, QStringLiteral("Trigger path outside allowed roots."));
         }
     } else if (kind == TriggerKind::FileAppeared) {
         return rejectDraft(error, QStringLiteral("File trigger requires a path."));
@@ -663,8 +670,7 @@ bool AutomationEngine::readDraft(const QVariantMap& draft, const QStringList& en
     }
     for (const QString& permission : parsed.grantedPermissions) {
         if (!automationPermissionFromName(permission).has_value()) {
-            return rejectDraft(error,
-                               QStringLiteral("Unknown permission: %1.").arg(permission));
+            return rejectDraft(error, QStringLiteral("Unknown permission: %1.").arg(permission));
         }
     }
 
@@ -674,15 +680,14 @@ bool AutomationEngine::readDraft(const QVariantMap& draft, const QStringList& en
         return rejectDraft(error, errors.join(QStringLiteral("; ")));
     }
     if (parsed.actions.isEmpty()) {
-        return rejectDraft(error,
-                           QStringLiteral("The automation needs at least one action."));
+        return rejectDraft(error, QStringLiteral("The automation needs at least one action."));
     }
     static const QStringList types{QStringLiteral("delay"), QStringLiteral("launch"),
                                    QStringLiteral("openUrl"), QStringLiteral("setDesktop")};
     for (const AutomationAction& candidate : parsed.actions) {
         if (!types.contains(candidate.type)) {
-            return rejectDraft(
-                error, QStringLiteral("Unknown action type: %1").arg(candidate.type));
+            return rejectDraft(error,
+                               QStringLiteral("Unknown action type: %1").arg(candidate.type));
         }
         if (candidate.type == QStringLiteral("delay")) {
             if (candidate.delayMs < 0 || candidate.delayMs > kMaxAutomationDelayMs) {
@@ -853,8 +858,7 @@ QString AutomationEngine::saveAutomationDraft(const QString& workspaceId, const 
         return {};
     }
     if (!m_repository->saveAutomation(automation, &error)) {
-        setSaveError(error.isEmpty() ? QStringLiteral("Could not save the automation.")
-                                     : error);
+        setSaveError(error.isEmpty() ? QStringLiteral("Could not save the automation.") : error);
         return {};
     }
     setSaveError({});
@@ -883,7 +887,7 @@ QStringList AutomationEngine::previewDraft(const QStringList& encodedActions,
     }
     for (const AutomationAction& action : actions) {
         if (action.type == QStringLiteral("delay")) {
-            lines.append(QStringLiteral("Atraso: %1 ms").arg(action.delayMs));
+            lines.append(QStringLiteral("Delay: %1 ms").arg(action.delayMs));
         } else if (action.type == QStringLiteral("launch") ||
                    action.type == QStringLiteral("openUrl") ||
                    action.type == QStringLiteral("setDesktop")) {
@@ -994,8 +998,7 @@ bool AutomationEngine::validVariable(const AutomationVariable& variable, QString
     }
     case AutomationVariableKind::Path:
         if (!AutomationPathGuard::insideAllowedRoots(variable.value)) {
-            *error =
-                QStringLiteral("Path variable outside allowed roots: %1").arg(variable.name);
+            *error = QStringLiteral("Path variable outside allowed roots: %1").arg(variable.name);
             return false;
         }
         return true;
@@ -1080,8 +1083,8 @@ bool AutomationEngine::evaluateConditions(const QList<QString>& ids, const Autom
             bool reserved = false;
             actual = reservedValue(condition.variableName, state, &reserved);
             if (!reserved) {
-                *error = QStringLiteral("unknown reserved variable: %1")
-                             .arg(condition.variableName);
+                *error =
+                    QStringLiteral("unknown reserved variable: %1").arg(condition.variableName);
                 return false;
             }
         } else {
@@ -1222,14 +1225,19 @@ void AutomationEngine::executeNext(const QString& runId) {
             entry.workspaceId = pending.automation.workspaceId;
             entry.desktopId = target;
             entry.type = QStringLiteral("application");
-            m_launcher->launch(entry, [this, runId, target](const LaunchResult& result) {
+            QPointer<AutomationEngine> guard(this);
+            m_launcher->launch(entry, [guard, runId, target](const LaunchResult& result) {
+                if (!guard) {
+                    return;
+                }
                 const bool failed = result.status != LaunchStatus::Launched;
-                recordStep(runId,
-                           QStringLiteral("%1: %2 — %3")
-                               .arg(failed ? QStringLiteral("Failed") : QStringLiteral("launch"),
-                                    target, result.message),
-                           failed);
-                continueAfter(runId, 0);
+                guard->recordStep(
+                    runId,
+                    QStringLiteral("%1: %2 — %3")
+                        .arg(failed ? QStringLiteral("Failed") : QStringLiteral("launch"), target,
+                             result.message),
+                    failed);
+                guard->continueAfter(runId, 0);
             });
             return;
         }
@@ -1258,8 +1266,7 @@ void AutomationEngine::executeNext(const QString& runId) {
         return;
     }
     if (action.type == QStringLiteral("setDesktop")) {
-        const QString description =
-            QStringLiteral("Switch virtual desktop to %1?").arg(target);
+        const QString description = QStringLiteral("Switch virtual desktop to %1?").arg(target);
         if (!m_confirmation || !m_confirmation(description)) {
             recordStep(runId, QStringLiteral("Failed: setDesktop without confirmation."), true);
         } else {

@@ -526,11 +526,9 @@ selectCompatibleProfile(const QList<LayoutProfile>& profiles, const QList<Displa
         }
         if (matches == 1) {
             if (!match->serialNumber.isEmpty()) {
-                *reason =
-                    QStringLiteral(
-                        "window refers to output '%1' by name, but the inventory reports a serial; "
-                        "identidade ambiguous")
-                        .arg(outputName);
+                *reason = QStringLiteral("window refers to output '%1' by name, but the inventory "
+                                         "reports a serial; identity is ambiguous")
+                              .arg(outputName);
                 return nullptr;
             }
             return match;
@@ -1451,8 +1449,13 @@ void ActivationService::activateNext() {
             handleResult(index,
                          {LaunchStatus::MissingApplication, QStringLiteral("No launch backend.")});
         } else {
-            m_launcher->launch(current,
-                               [this, index](LaunchResult result) { handleResult(index, result); });
+            QPointer<ActivationService> guard(this);
+            m_launcher->launch(current, [guard, index](LaunchResult result) {
+                if (!guard) {
+                    return;
+                }
+                guard->handleResult(index, result);
+            });
         }
         break;
     case Kind::File:
