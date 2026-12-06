@@ -1566,7 +1566,7 @@ business rule was duplicated in the test QML and there is no pixel diff.
   `wayland-info` in the user's session show **one** physical output `eDP-1`
   (`1920x1080@60.05`, ≈60 Hz, `Geometry: 0,0 1920x1080`, `Scale: 1`), descrita por
   `wayland-info` como `Built-in Screen`. Raw output and readable blocks in
-  `docs/evidence/p11-hardware.md`; ficheiros integrais em `docs/evidence/p11-kscreen-doctor-raw.txt`
+  `docs/evidence/p11-hardware.md`; full files in `docs/evidence/p11-kscreen-doctor-raw.txt`
   e `docs/evidence/p11-wayland-info-raw.txt`. **No virtual output was created in this task.**
 - **`unverified` / `blocked` (unchanged)**: two physical monitors, scale mista, `outputSerial`
   non-empty and dynamic topology. The `virtual` label from Tasks 2 and 4 is not promoted and the four
@@ -1696,7 +1696,7 @@ below distinguishes the CI of the base commit from the modified tree in this ses
   passou **24/24** (`Total Test time = 44.93 sec`), including `qml-navigation` e `qml-contexts-page`.
 - `clang-format --dry-run --Werror` on the changed C++ files and `git diff --check` passed.
 - `clang-tidy` focused on the six changed C++ files finished with exit 0, 0 errors, and 378 warning
-  de warnings; o `compile_commands.json` repete alguns ficheiros for diferentes alvos de test. A
+  of warnings; `compile_commands.json` repeats some files for different test targets. The
   occurrences; the full CI scan was interrupted by slowness on the Windows bind mount. `clazy` is not
   installed no container.
 - Recursive `qmllint` finished with exit 0, 0 errors, and 1,069 warnings using the generated module on the import path
@@ -1891,8 +1891,8 @@ Hyprland backend implemented and unit-tested; production capabilities disabled; 
 
 ### Automated verification (unit-tested)
 
-- `cmake --build --preset dev && ctest --preset dev --output-on-failure` → **26/26 PASS**.
-- `cmake --preset release && cmake --build --preset release && ctest --preset release --output-on-failure` → **26/26 PASS**.
+- `cmake --build --preset dev && ctest --preset dev --output-on-failure` → **27/27 PASS**.
+- `cmake --preset release && cmake --build --preset release && ctest --preset release --output-on-failure` → **27/27 PASS**.
 - `clang-format --dry-run --Werror` on the C++ files changed on the branch → clean.
 - `git diff --check` → clean.
 - `node --check src/infrastructure/kwin/script/contents/code/main.js` → OK.
@@ -1919,8 +1919,8 @@ Hyprland backend implemented and unit-tested; production capabilities disabled; 
 
 ### Automated verification (unit-tested)
 
-- `cmake --build --preset dev && ctest --preset dev --output-on-failure` → **26/26 PASS**.
-- `cmake --preset release && ctest --preset release --output-on-failure` → **26/26 PASS**.
+- `cmake --build --preset dev && ctest --preset dev --output-on-failure` → **27/27 PASS**.
+- `cmake --preset release && ctest --preset release --output-on-failure` → **27/27 PASS**.
 - `clang-format -i` on changed C++; `git diff --check` clean.
 - `clang-tidy -p build/dev` on changed src: **inconclusive due to tooling** (`-mno-direct-extern-access` in compile_commands; GCC flag unknown to clang-tidy in this environment). No compilation error.
 

@@ -2432,7 +2432,8 @@ void ActivationServiceTest::recaptureSameTopologyUpdatesMatchingProfileDifferent
     QCOMPARE(profiles.constFirst().rules.size(), 1);
     QCOMPARE(profiles.constFirst().rules.constFirst().x, 55);
 
-    // Different topology: preserves the previous profile and creates/updates the one for the new topology.
+    // Different topology: preserves the previous profile and creates/updates the one for the new
+    // topology.
     fixture.service.captureWorkspaceLayout(fixture.workspaceId);
     fixture.backend.deliverDisplays({CapabilityStatus::Supported, {}, {}, {laptopDisplay()}});
     fixture.backend.completeCapture({CapabilityStatus::Supported, {}, {onLaptop}});
@@ -2511,9 +2512,9 @@ void ActivationServiceTest::staleCaptureResultCallbackIsIgnored() {
     QCOMPARE(fixture.backend.displayListCount, displayCountBeforeStale);
 
     // Fresh capture completes normally.
-    WindowInfo captured = liveWindow(QStringLiteral("new-id"), kTestApp,
-                                     QStringLiteral("mainWindow"), QStringLiteral("Untitled — Kate"),
-                                     QStringLiteral("eDP-1"));
+    WindowInfo captured =
+        liveWindow(QStringLiteral("new-id"), kTestApp, QStringLiteral("mainWindow"),
+                   QStringLiteral("Untitled — Kate"), QStringLiteral("eDP-1"));
     captured.outputSerial = QStringLiteral("serial-1");
     freshCaptureCb({CapabilityStatus::Supported, {}, {captured}});
     QCOMPARE(fixture.backend.displayListCount, displayCountBeforeStale + 1);

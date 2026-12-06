@@ -1120,18 +1120,17 @@ void ActivationService::stopRestoreTracking(bool reportCancellation) {
 void ActivationService::applyRestoredLayout(const WindowLayout& layout, quint64 requestId,
                                             const std::function<void(const QString&)>& report) {
     QPointer<ActivationService> guard(this);
-    m_backend->restoreLayout(
-        layout, [guard, this, report, layout, requestId](const BackendResult& result) {
-            if (!guard || requestId != m_layoutRequest) {
-                return;
-            }
-            reportRestoreBackend(layout, report, result);
-        });
+    m_backend->restoreLayout(layout,
+                             [guard, this, report, layout, requestId](const BackendResult& result) {
+                                 if (!guard || requestId != m_layoutRequest) {
+                                     return;
+                                 }
+                                 reportRestoreBackend(layout, report, result);
+                             });
 }
 
 void ActivationService::applyLayoutRestore(const WindowLayout& layout,
-                                           const QList<UserMatchRule>& userRules,
-                                           quint64 requestId,
+                                           const QList<UserMatchRule>& userRules, quint64 requestId,
                                            const std::function<void(const QString&)>& report) {
     // Legacy layouts only know the windowId: keep the direct behavior.
     bool allLegacy = true;
@@ -1181,7 +1180,8 @@ void ActivationService::applyLayoutRestore(const WindowLayout& layout,
                          if (requestId != m_layoutRequest) {
                              return;
                          }
-                         setLayoutProgress(QStringLiteral("Windows: %1/%2").arg(matched).arg(total));
+                         setLayoutProgress(
+                             QStringLiteral("Windows: %1/%2").arg(matched).arg(total));
                      });
     QObject::connect(m_restoreTracker, &WindowStartupTracker::finished, this, onFinished);
     m_restorePending = true;
@@ -1290,8 +1290,8 @@ void ActivationService::restoreProfileWorkspace(const QString& workspaceId,
 
     const LayoutProfile manualProfile = profileId.isEmpty() ? LayoutProfile{} : *found;
     QPointer<ActivationService> guard(this);
-    m_backend->listDisplays([guard, this, workspaceId, requestId, profileId, profiles, manualProfile,
-                             report](BackendResult result) {
+    m_backend->listDisplays([guard, this, workspaceId, requestId, profileId, profiles,
+                             manualProfile, report](BackendResult result) {
         if (!guard || requestId != m_layoutRequest || workspaceId != m_layoutWorkspaceId) {
             return;
         }

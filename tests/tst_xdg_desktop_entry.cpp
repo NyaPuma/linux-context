@@ -125,9 +125,8 @@ void XdgDesktopEntryTest::findParsesBenignEntry() {
     QVERIFY(found.has_value());
     QCOMPARE(found->name, QStringLiteral("Example App"));
     QCOMPARE(found->icon, QStringLiteral("example-icon"));
-    QCOMPARE(found->execTokens,
-             QStringList({QStringLiteral("/usr/bin/example"), QStringLiteral("--flag"),
-                          QStringLiteral("%f")}));
+    QCOMPARE(found->execTokens, QStringList({QStringLiteral("/usr/bin/example"),
+                                             QStringLiteral("--flag"), QStringLiteral("%f")}));
     QVERIFY(found->error.isEmpty());
     QVERIFY(!found->tryExecMissing);
     QVERIFY(found->location.endsWith(QStringLiteral("applications/org.example.App.desktop")));
@@ -181,8 +180,7 @@ void XdgDesktopEntryTest::findParsesQuotedExec() {
     QVERIFY(found.has_value());
     QVERIFY(found->error.isEmpty());
     QCOMPARE(found->execTokens,
-             QStringList({QStringLiteral("/usr/bin/example"),
-                          QStringLiteral("--title=Hello World"),
+             QStringList({QStringLiteral("/usr/bin/example"), QStringLiteral("--title=Hello World"),
                           QStringLiteral("--plain")}));
 }
 
@@ -254,7 +252,8 @@ void XdgDesktopEntryTest::buildAcceptsBenignCommand() {
         makeLaunch({}, {QStringLiteral("--extra")}), &error);
     QVERIFY2(command.has_value(), qPrintable(error));
     QCOMPARE(command->program, QStringLiteral("/usr/bin/example"));
-    QCOMPARE(command->arguments, QStringList({QStringLiteral("--flag"), QStringLiteral("--extra")}));
+    QCOMPARE(command->arguments,
+             QStringList({QStringLiteral("--flag"), QStringLiteral("--extra")}));
     QVERIFY(command->workingDirectory.isEmpty());
 }
 
@@ -267,9 +266,9 @@ void XdgDesktopEntryTest::buildExpandsPercentEscapesAndFieldCodes() {
     file.write("hi");
     file.close();
 
-    XdgDesktopEntry entry = makeEntry({QStringLiteral("/usr/bin/example"), QStringLiteral("%%"),
-                                       QStringLiteral("%f"), QStringLiteral("%i"),
-                                       QStringLiteral("%c"), QStringLiteral("%k")});
+    XdgDesktopEntry entry =
+        makeEntry({QStringLiteral("/usr/bin/example"), QStringLiteral("%%"), QStringLiteral("%f"),
+                   QStringLiteral("%i"), QStringLiteral("%c"), QStringLiteral("%k")});
     QString error;
     const auto command = buildLaunchCommand(entry, makeLaunch(filePath), &error);
     QVERIFY2(command.has_value(), qPrintable(error));
@@ -281,25 +280,25 @@ void XdgDesktopEntryTest::buildExpandsPercentEscapesAndFieldCodes() {
     QCOMPARE(command->arguments.at(5), entry.location);
 
     // %u with http URL
-    XdgDesktopEntry urlEntry = makeEntry({QStringLiteral("/usr/bin/example"), QStringLiteral("%u")});
+    XdgDesktopEntry urlEntry =
+        makeEntry({QStringLiteral("/usr/bin/example"), QStringLiteral("%u")});
     error.clear();
-    const auto urlCmd = buildLaunchCommand(urlEntry,
-                                           makeLaunch(QStringLiteral("https://example.com/path?q=1")),
-                                           &error);
+    const auto urlCmd = buildLaunchCommand(
+        urlEntry, makeLaunch(QStringLiteral("https://example.com/path?q=1")), &error);
     QVERIFY2(urlCmd.has_value(), qPrintable(error));
     QCOMPARE(urlCmd->arguments, QStringList({QStringLiteral("https://example.com/path?q=1")}));
 
     // %U standalone with URL list value (single URL in our model)
     XdgDesktopEntry listUrl = makeEntry({QStringLiteral("/usr/bin/example"), QStringLiteral("%U")});
     error.clear();
-    const auto listUrlCmd = buildLaunchCommand(listUrl,
-                                               makeLaunch(QStringLiteral("mailto:test@example.com")),
-                                               &error);
+    const auto listUrlCmd =
+        buildLaunchCommand(listUrl, makeLaunch(QStringLiteral("mailto:test@example.com")), &error);
     QVERIFY2(listUrlCmd.has_value(), qPrintable(error));
     QCOMPARE(listUrlCmd->arguments, QStringList({QStringLiteral("mailto:test@example.com")}));
 
     // %F standalone with file
-    XdgDesktopEntry listFile = makeEntry({QStringLiteral("/usr/bin/example"), QStringLiteral("%F")});
+    XdgDesktopEntry listFile =
+        makeEntry({QStringLiteral("/usr/bin/example"), QStringLiteral("%F")});
     error.clear();
     const auto listFileCmd = buildLaunchCommand(listFile, makeLaunch(filePath), &error);
     QVERIFY2(listFileCmd.has_value(), qPrintable(error));
@@ -334,10 +333,10 @@ void XdgDesktopEntryTest::buildRejectsMultipleFileCodes() {
 
 void XdgDesktopEntryTest::buildAcceptsFlatpakRun() {
     QString error;
-    const auto command = buildLaunchCommand(
-        makeEntry({QStringLiteral("flatpak"), QStringLiteral("run"),
-                   QStringLiteral("org.kde.Kate")}),
-        makeLaunch(), &error);
+    const auto command =
+        buildLaunchCommand(makeEntry({QStringLiteral("flatpak"), QStringLiteral("run"),
+                                      QStringLiteral("org.kde.Kate")}),
+                           makeLaunch(), &error);
     QVERIFY2(command.has_value(), qPrintable(error));
     QCOMPARE(command->program, QStringLiteral("flatpak"));
     QCOMPARE(command->arguments,
@@ -369,25 +368,25 @@ void XdgDesktopEntryTest::buildValidatesFilePathArgument() {
     QCOMPARE(error, QStringLiteral("The specified file does not exist."));
 
     error.clear();
-    const auto traversal = buildLaunchCommand(
-        makeEntry({QStringLiteral("/usr/bin/example"), QStringLiteral("%f")}),
-        makeLaunch(QStringLiteral("/tmp/../etc/passwd")), &error);
+    const auto traversal =
+        buildLaunchCommand(makeEntry({QStringLiteral("/usr/bin/example"), QStringLiteral("%f")}),
+                           makeLaunch(QStringLiteral("/tmp/../etc/passwd")), &error);
     QVERIFY(!traversal.has_value());
     QCOMPARE(error, QStringLiteral("The file path is invalid."));
 }
 
 void XdgDesktopEntryTest::buildValidatesUrlArgument() {
     QString error;
-    const auto badScheme = buildLaunchCommand(
-        makeEntry({QStringLiteral("/usr/bin/example"), QStringLiteral("%u")}),
-        makeLaunch(QStringLiteral("ftp://example.com/file")), &error);
+    const auto badScheme =
+        buildLaunchCommand(makeEntry({QStringLiteral("/usr/bin/example"), QStringLiteral("%u")}),
+                           makeLaunch(QStringLiteral("ftp://example.com/file")), &error);
     QVERIFY(!badScheme.has_value());
     QCOMPARE(error, QStringLiteral("The specified URL is not supported."));
 
     error.clear();
-    const auto traversal = buildLaunchCommand(
-        makeEntry({QStringLiteral("/usr/bin/example"), QStringLiteral("%u")}),
-        makeLaunch(QStringLiteral("https://example.com/../secret")), &error);
+    const auto traversal =
+        buildLaunchCommand(makeEntry({QStringLiteral("/usr/bin/example"), QStringLiteral("%u")}),
+                           makeLaunch(QStringLiteral("https://example.com/../secret")), &error);
     QVERIFY(!traversal.has_value());
     QCOMPARE(error, QStringLiteral("The URL is invalid."));
 }
@@ -397,9 +396,8 @@ void XdgDesktopEntryTest::buildValidatesWorkingDirectory() {
     QVERIFY(dir.isValid());
 
     QString error;
-    const auto ok = buildLaunchCommand(
-        makeEntry({QStringLiteral("/usr/bin/example")}),
-        makeLaunch({}, {}, dir.path()), &error);
+    const auto ok = buildLaunchCommand(makeEntry({QStringLiteral("/usr/bin/example")}),
+                                       makeLaunch({}, {}, dir.path()), &error);
     QVERIFY2(ok.has_value(), qPrintable(error));
     QCOMPARE(ok->workingDirectory, QFileInfo(dir.path()).absoluteFilePath());
 

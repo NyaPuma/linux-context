@@ -25,7 +25,7 @@ jobs:
             qt6-base qt6-declarative qt6-tools \
             kirigami ki18n kcoreaddons kiconthemes kconfig kcolorscheme kglobalaccel \
             qqc2-desktop-style breeze \
-            clang appstream desktop-file-utils gettext python-yaml git
+            clang appstream desktop-file-utils gettext python-yaml git nodejs
 
       - name: Configure (dev preset)
         run: cmake --preset dev
