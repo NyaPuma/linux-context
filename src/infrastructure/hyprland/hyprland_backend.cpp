@@ -819,10 +819,12 @@ bool appendHyprlandGeometryCommands(const WindowRule& rule, int index, const QSt
 
 // reason: internal helper/signature order is stable
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
-bool appendHyprlandPlacementCommands(const WindowRule& rule, int index, const QString& address,
-                                     [[maybe_unused]] const QSet<QString>& knownOutputs,
-                                     [[maybe_unused]] const QSet<QString>& knownWorkspaces,
-                                     QList<PlannedHyprlandCommand>* commands, QString* error) {
+bool appendHyprlandPlacementCommands(
+    const WindowRule& rule, int index, const QString& address,
+    [[maybe_unused]] const QSet<QString>&
+        knownOutputs, // NOLINT(bugprone-easily-swappable-parameters)
+    [[maybe_unused]] const QSet<QString>& knownWorkspaces, QList<PlannedHyprlandCommand>* commands,
+    QString* error) {
     QString commandError;
     if (!rule.selector.outputName.isEmpty()) {
         const auto monitorCmd =

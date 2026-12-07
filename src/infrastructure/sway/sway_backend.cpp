@@ -537,10 +537,10 @@ bool appendSwayGeometryCommands(const WindowRule& rule, int index, const QString
 
 // reason: internal/protocol signature; parameter order is stable
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
-bool appendSwayPlacementCommands(const WindowRule& rule, int index, const QString& conId,
-                                 const QSet<QString>& knownOutputs,
-                                 const QSet<QString>& knownWorkspaces,
-                                 QList<PlannedSwayCommand>* commands, QString* error) {
+bool appendSwayPlacementCommands(
+    const WindowRule& rule, int index, const QString& conId,
+    const QSet<QString>& knownOutputs, // NOLINT(bugprone-easily-swappable-parameters)
+    const QSet<QString>& knownWorkspaces, QList<PlannedSwayCommand>* commands, QString* error) {
     QString commandError;
     if (!rule.selector.outputName.isEmpty()) {
         const auto outputCmd = SwayCommandBuilder::moveContainerToOutput(

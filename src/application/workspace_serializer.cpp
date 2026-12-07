@@ -159,14 +159,11 @@ bool safePath(const QString& path) {
 bool safeRuleText(const QString& value);
 
 bool safeArgument(const QString& argument) {
-    for (const QChar character : argument) {
-        if (character == u';' || character == u'|' || character == u'`' || character == u'$' ||
-            character == u'>' || character == u'<' || character == u'&' || character == u'\n' ||
-            character == u'\r') {
-            return false;
-        }
-    }
-    return true;
+    return std::ranges::none_of(argument, [](QChar character) {
+        return character == u';' || character == u'|' || character == u'`' || character == u'$' ||
+               character == u'>' || character == u'<' || character == u'&' || character == u'\n' ||
+               character == u'\r';
+    });
 }
 
 bool validateEntry(const QJsonValue& value, QString* error) {
@@ -297,15 +294,11 @@ bool validateLayout(const QJsonValue& value, bool allowSelector, QString* error)
         !isArray(layout, QStringLiteral("windows"), where, error)) {
         return false;
     }
-    for (const QJsonValue& window : layout.value(QStringLiteral("windows")).toArray()) {
-        if (!validateWindowRule(window, where, allowSelector, error)) {
-            return false;
-        }
-    }
-    return true;
+    const QJsonArray windows = layout.value(QStringLiteral("windows")).toArray();
+    return std::ranges::all_of(windows, [&](const QJsonValue& window) {
+        return validateWindowRule(window, where, allowSelector, error);
+    });
 }
-
-bool safeRuleText(const QString& value); // Defined below, also used by the new sections.
 
 // Saved paths may start with ${name}: replace the placeholder with an allowed root
 // before requiring an absolute path, just like the engine does with the real variable value.
@@ -536,6 +529,8 @@ bool validateAutomationV4(const QJsonObject& automation, QSet<QString>* conditio
     return true;
 }
 
+// linear schema validation; splitting would scatter field checks
+// NOLINTNEXTLINE(readability-function-cognitive-complexity)
 bool validateAutomationAction(const QJsonValue& action, int schemaVersion,
                               const QSet<QString>& localConditionIds, QString* error) {
     const QString where = QStringLiteral("automations");
@@ -641,12 +636,10 @@ bool validateAutomation(const QJsonValue& value, int schemaVersion, QSet<QString
         return false;
     }
 
-    for (const QJsonValue& action : automation.value(QStringLiteral("actions")).toArray()) {
-        if (!validateAutomationAction(action, schemaVersion, localConditionIds, error)) {
-            return false;
-        }
-    }
-    return true;
+    const QJsonArray actions = automation.value(QStringLiteral("actions")).toArray();
+    return std::ranges::all_of(actions, [&](const QJsonValue& action) {
+        return validateAutomationAction(action, schemaVersion, localConditionIds, error);
+    });
 }
 
 bool safeRuleText(const QString& value) {
@@ -693,8 +686,8 @@ bool validateDisplay(const QJsonValue& value, QString* error) {
     return isBool(display, QStringLiteral("hasLogicalOrigin"), where, error);
 }
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity) - linear schema validation; splitting
-// would scatter field checks
+// linear schema validation; splitting would scatter field checks
+// NOLINTNEXTLINE(readability-function-cognitive-complexity)
 bool validateProfile(const QJsonValue& value, int schemaVersion, QString* error) {
     const QString where = QStringLiteral("profiles");
     if (!value.isObject()) {
@@ -1088,8 +1081,8 @@ Automation readAutomation(const QJsonObject& object, int schemaVersion) {
     automation.consentGiven = triggerConfig.value(QStringLiteral("consentGiven")).toBool();
     automation.consentRevision =
         static_cast<quint64>(triggerConfig.value(QStringLiteral("consentRevision")).toInteger());
-    automation.consentRevisionAtGrant = static_cast<qint64>(
-        triggerConfig.value(QStringLiteral("consentRevisionAtGrant")).toInteger(-1));
+    automation.consentRevisionAtGrant =
+        triggerConfig.value(QStringLiteral("consentRevisionAtGrant")).toInteger(-1);
     const QJsonObject permissions = object.value(QStringLiteral("permissions")).toObject();
     automation.grantedPermissions =
         arrayToStringList(permissions.value(QStringLiteral("grantedPermissions")).toArray());

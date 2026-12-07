@@ -196,7 +196,7 @@ void parseDesktopEntryLine(const QByteArray& line, bool* inDesktopGroup, XdgDesk
     } else if (key == QStringLiteral("Exec")) {
         QString error;
         if (!tokenizeExec(value, result->execTokens, &error)) {
-            result->error = error;
+            result->error = std::move(error);
         }
     }
 }
@@ -216,8 +216,8 @@ void finalizeDesktopEntry(const QString& tryExec, XdgDesktopEntry* result) {
 
 } // namespace
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity) - complex XDG exec parsing; split would
-// obscure spec-driven control flow
+// complex XDG exec parsing; split would obscure spec-driven control flow
+// NOLINTNEXTLINE(readability-function-cognitive-complexity)
 std::optional<XdgDesktopEntry> XdgDesktopEntry::find(const QString& desktopId) {
     if (!safeDesktopId(desktopId)) {
         return std::nullopt;
@@ -256,6 +256,8 @@ std::optional<XdgDesktopEntry> XdgDesktopEntry::find(const QString& desktopId) {
 
 namespace {
 
+// complex XDG field-code expansion; split would obscure spec-driven control flow
+// NOLINTNEXTLINE(readability-function-cognitive-complexity)
 template <typename FileArg, typename UrlArg>
 bool expandExecToken(const QString& token, const XdgDesktopEntry& application,
                      const LaunchEntry& entry, bool* fileCodeUsed, QString* expanded,
@@ -317,8 +319,8 @@ bool expandExecToken(const QString& token, const XdgDesktopEntry& application,
 
 } // namespace
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity) - complex XDG exec parsing; split would
-// obscure spec-driven control flow
+// complex XDG exec parsing; split would obscure spec-driven control flow
+// NOLINTNEXTLINE(readability-function-cognitive-complexity)
 std::optional<LaunchCommand> buildLaunchCommand(const XdgDesktopEntry& application,
                                                 const LaunchEntry& entry, QString* error) {
     if (!application.error.isEmpty()) {
