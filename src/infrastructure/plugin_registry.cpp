@@ -7,18 +7,19 @@
 #include <QDebug>
 #include <QDir>
 #include <QFile>
+#include <QLatin1StringView>
 #include <QStandardPaths>
 #include <QVariantMap>
 
 namespace {
 
-constexpr char kPluginsGroup[] = "Plugins";
-constexpr char kTrustedKey[] = "trusted";
-constexpr char kEnabledKey[] = "enabled";
-constexpr char kPluginDirectory[] = "linuxcontext/plugins";
+constexpr QLatin1StringView kPluginsGroup("Plugins");
+constexpr QLatin1StringView kTrustedKey("trusted");
+constexpr QLatin1StringView kEnabledKey("enabled");
+constexpr QLatin1StringView kPluginDirectory("linuxcontext/plugins");
 
 KConfigGroup stateGroup(KConfig* config, const QString& id) {
-    KConfigGroup pluginsGroup(config, QLatin1String(kPluginsGroup));
+    KConfigGroup pluginsGroup(config, QString(kPluginsGroup));
     return KConfigGroup(&pluginsGroup, id);
 }
 
@@ -50,7 +51,7 @@ void PluginRegistry::discover() {
 
     const QString directoryPath =
         QDir(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation))
-            .filePath(QLatin1String(kPluginDirectory));
+            .filePath(QString(kPluginDirectory));
     QDir directory(directoryPath);
     const QStringList files = directory.exists() ? directory.entryList({QStringLiteral("*.json")},
                                                                        QDir::Files, QDir::Name)

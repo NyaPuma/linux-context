@@ -2,7 +2,10 @@
 
 #include "xdg_desktop_entry.h"
 
+#include <QCoreApplication>
+#include <QEvent>
 #include <QProcess>
+#include <memory>
 
 namespace {
 constexpr int startupTimeoutMs = 30'000;
@@ -11,8 +14,7 @@ constexpr int startupTimeoutMs = 30'000;
 ProcessLauncher::ProcessLauncher(QObject* parent) : QObject(parent) {
     m_timeout.setSingleShot(true);
     connect(&m_timeout, &QTimer::timeout, this, [this] {
-        complete(
-            {LaunchStatus::TimedOut, QStringLiteral("Launch took more than 30 seconds.")});
+        complete({LaunchStatus::TimedOut, QStringLiteral("Launch took more than 30 seconds.")});
     });
 }
 
@@ -53,21 +55,23 @@ void ProcessLauncher::launch(const LaunchEntry& entry, std::function<void(Launch
     }
 
     m_callback = std::move(callback);
-    auto* process = new QProcess(this);
-    m_process = process;
+    auto process = std::make_unique<QProcess>(this);
+    m_process = process.get();
     if (!command->workingDirectory.isEmpty()) {
         process->setWorkingDirectory(command->workingDirectory);
     }
 
-    connect(process, &QProcess::started, this,
+    connect(process.get(), &QProcess::started, this,
             [this] { complete({LaunchStatus::Launched, QStringLiteral("Application started.")}); });
-    connect(process, &QProcess::errorOccurred, this,
-            [this, process] { complete({LaunchStatus::Failed, process->errorString()}); });
-    connect(process, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), process,
+    connect(process.get(), &QProcess::errorOccurred, this, [this, processPtr = process.get()] {
+        complete({LaunchStatus::Failed, processPtr->errorString()});
+    });
+    connect(process.get(), qOverload<int, QProcess::ExitStatus>(&QProcess::finished), process.get(),
             &QObject::deleteLater);
 
     m_timeout.start(startupTimeoutMs);
     process->start(command->program, command->arguments);
+    process.release();
 }
 
 void ProcessLauncher::cancel() {
@@ -86,6 +90,8 @@ void ProcessLauncher::complete(LaunchResult result) {
         if (m_process->state() != QProcess::NotRunning) {
             m_process->kill();
         }
+        m_process->disconnect(this);
+        m_process->setParent(nullptr);
         m_process->deleteLater();
     }
     m_process = nullptr;

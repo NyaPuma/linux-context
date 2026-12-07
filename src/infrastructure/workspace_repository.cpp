@@ -178,7 +178,7 @@ QJsonArray storedArray(const QString& json) {
 
 QList<WindowRule> windowsFromJson(const QString& json) {
     QList<WindowRule> windows;
-    for (const QJsonValue& value : storedArray(json)) {
+    for (const auto& value : storedArray(json)) {
         const QJsonObject object = value.toObject();
         WindowRule rule;
         rule.windowId = object.value(QStringLiteral("windowId")).toString();
@@ -201,7 +201,7 @@ QList<WindowRule> windowsFromJson(const QString& json) {
 
 QList<AutomationAction> actionsFromJson(const QString& json) {
     QList<AutomationAction> actions;
-    for (const QJsonValue& value : storedArray(json)) {
+    for (const auto& value : storedArray(json)) {
         const QJsonObject object = value.toObject();
         AutomationAction action;
         action.id = object.value(QStringLiteral("id")).toString();
@@ -236,11 +236,10 @@ Workspace workspaceFromQuery(const QSqlQuery& query) {
 
 } // namespace
 
-WorkspaceRepository::WorkspaceRepository(QString databasePath)
+WorkspaceRepository::WorkspaceRepository(const QString& databasePath)
     : m_database(new Database(databasePath)), m_ownedDatabase(true) {}
 
-WorkspaceRepository::WorkspaceRepository(Database* database)
-    : m_database(database), m_ownedDatabase(false) {}
+WorkspaceRepository::WorkspaceRepository(Database* database) : m_database(database) {}
 
 WorkspaceRepository::~WorkspaceRepository() {
     if (m_ownedDatabase) {
@@ -467,6 +466,7 @@ bool WorkspaceRepository::setFavorite(const QString& id, bool favorite, QString*
     return setFlag(id, QStringLiteral("favorite"), favorite, error);
 }
 
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) - public API signature kept stable
 bool WorkspaceRepository::setFlag(const QString& id, const QString& column, bool value,
                                   QString* error) {
     if (!m_initialized) {
@@ -1116,6 +1116,7 @@ QString WorkspaceRepository::saveVariable(const QString& automationId,
     return stored.id;
 }
 
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) - public API signature kept stable
 bool WorkspaceRepository::removeVariable(const QString& automationId, const QString& id,
                                          QString* error) {
     if (!m_initialized) {
@@ -1198,6 +1199,7 @@ QString WorkspaceRepository::saveCondition(const QString& automationId,
     return stored.id;
 }
 
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) - public API signature kept stable
 bool WorkspaceRepository::removeCondition(const QString& automationId, const QString& id,
                                           QString* error) {
     if (!m_initialized) {
@@ -1302,6 +1304,7 @@ bool WorkspaceRepository::saveProfile(const LayoutProfile& profile, QString* err
     return true;
 }
 
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) - public API signature kept stable
 bool WorkspaceRepository::removeProfile(const QString& workspaceId, const QString& id,
                                         QString* error) {
     if (!m_initialized) {
@@ -1392,6 +1395,7 @@ bool WorkspaceRepository::saveUserRule(const UserMatchRule& rule, QString* error
     return true;
 }
 
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) - public API signature kept stable
 bool WorkspaceRepository::removeUserRule(const QString& workspaceId, const QString& id,
                                          QString* error) {
     if (!m_initialized) {
@@ -1484,7 +1488,7 @@ bool WorkspaceRepository::saveLayoutDraft(const QString& workspaceId,
     return true;
 }
 
-void WorkspaceRepository::setError(QString* target, const QString& message) const {
+void WorkspaceRepository::setError(QString* target, const QString& message) {
     if (target != nullptr) {
         *target = message;
     }

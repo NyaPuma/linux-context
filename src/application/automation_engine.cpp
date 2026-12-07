@@ -70,6 +70,8 @@ bool rejectDraft(QString* error, const QString& message) {
     return false;
 }
 
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) - output pointers have distinct semantic
+// roles
 bool readStringField(const QVariantMap& source, const QString& key, int maxLength, QString* target,
                      QString* error) {
     const QVariant value = source.value(key);
@@ -187,10 +189,11 @@ QString AutomationEngine::createPending(const Automation& automation, const QStr
         automation.workspaceId.isEmpty() ? QStringLiteral("") : automation.workspaceId;
     pending.sourceAutomationId = automation.id.isEmpty() ? QStringLiteral("") : automation.id;
     const QString runId = pending.run.id;
-    const QString effectiveKey = !key.isEmpty() ? key
-                                 : automation.id.isEmpty()
-                                     ? QStringLiteral("draft:") + pending.run.id
-                                     : automation.id;
+    QString effectiveKey = key;
+    if (effectiveKey.isEmpty()) {
+        effectiveKey =
+            automation.id.isEmpty() ? QStringLiteral("draft:") + pending.run.id : automation.id;
+    }
     m_pending.insert(runId, pending);
     m_runSources.insert(runId, qMakePair(automation, consentGiven));
     m_keyByRunId.insert(runId, effectiveKey);
@@ -203,6 +206,7 @@ QString AutomationEngine::createPending(const Automation& automation, const QStr
     return runId;
 }
 
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) -- parameters have distinct semantic roles)
 QString AutomationEngine::refuseRun(const Automation& automation, const QString& key,
                                     const QString& reason, Callback callback, bool consentGiven) {
     const QString runId = createPending(automation, key, std::move(callback), consentGiven, false);
@@ -266,6 +270,8 @@ QString AutomationEngine::run(const Automation& automation, Callback callback, b
     return run(automation, {}, std::move(callback), consentGiven);
 }
 
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) - output pointers have distinct semantic
+// roles
 bool AutomationEngine::resolveRepeatSource(const QString& runId, QString* sourceWorkspaceId,
                                            QString* sourceAutomationId, QString* key) {
     const auto previous =
@@ -295,6 +301,7 @@ bool AutomationEngine::resolveRepeatSource(const QString& runId, QString* source
     return true;
 }
 
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) -- parameters have distinct semantic roles)
 bool AutomationEngine::loadRepeatAutomation(const QString& runId, const QString& sourceWorkspaceId,
                                             const QString& sourceAutomationId,
                                             Automation* automation) {
@@ -417,7 +424,8 @@ QVariantList AutomationEngine::runHistory() const {
             {QStringLiteral("log"), run.log},
             {QStringLiteral("isDraft"), isDraft},
             {QStringLiteral("repeatable"), !isDraft && !run.sourceAutomationId.isEmpty() &&
-                                               run.status == QStringLiteral("Completed")}});
+                                               run.status == QStringLiteral("Completed")},
+        });
     }
     return result;
 }
@@ -457,6 +465,7 @@ QString AutomationEngine::runDraft(const QString& workspaceId, const QString& na
     return runId;
 }
 
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) -- parameters have distinct semantic roles)
 QString AutomationEngine::runSaved(const QString& workspaceId, const QString& automationId,
                                    bool /*consentGiven*/) {
     if (m_repository == nullptr) {
@@ -498,15 +507,17 @@ void AutomationEngine::setSaveError(const QString& message) {
     Q_EMIT saveErrorChanged();
 }
 
+// NOLINTNEXTLINE(readability-convert-member-functions-to-static) -- Q_INVOKABLE)
 QString AutomationEngine::createId() const {
     return QUuid::createUuid().toString(QUuid::WithoutBraces);
 }
 
+// NOLINTNEXTLINE(readability-convert-member-functions-to-static) -- Q_INVOKABLE)
 bool AutomationEngine::triggerRequiresConsent(const QString& trigger) const {
     return needsConsent(triggerKindOf(trigger));
 }
 
-bool AutomationEngine::validTriggerConfig(const Automation& automation, QString* error) const {
+bool AutomationEngine::validTriggerConfig(const Automation& automation, QString* error) {
     const TriggerKind kind = triggerKindOf(automation.trigger);
     if (!automation.triggerPath.trimmed().isEmpty()) {
         EngineState state;
@@ -545,8 +556,149 @@ bool AutomationEngine::validConditionReferences(const Automation& automation, QS
     return true;
 }
 
+bool AutomationEngine::readDraftVariables(const QVariantMap& draft, DraftConfig* parsed,
+                                          QString* error) {
+    parsed->hasVariables = draft.contains(QStringLiteral("variables"));
+    if (!parsed->hasVariables) {
+        return true;
+    }
+    const QVariant raw = draft.value(QStringLiteral("variables"));
+    if (raw.typeId() != QMetaType::QVariantList) {
+        return rejectDraft(error, QStringLiteral("Invalid variables."));
+    }
+    QStringList names;
+    for (const QVariant& item : raw.toList()) {
+        if (item.typeId() != QMetaType::QVariantMap) {
+            return rejectDraft(error, QStringLiteral("Each variable must be an object."));
+        }
+        const QVariantMap object = item.toMap();
+        QString name;
+        QString kindName;
+        QString value;
+        if (!readStringField(object, QStringLiteral("name"), 64, &name, error) ||
+            !readStringField(object, QStringLiteral("kind"), 16, &kindName, error) ||
+            !readStringField(object, QStringLiteral("value"), 256, &value, error)) {
+            return false;
+        }
+        const auto variableKind = automationVariableKindFromName(kindName);
+        if (name.isEmpty() || names.contains(name) || !variableKind.has_value()) {
+            return rejectDraft(error, QStringLiteral("Invalid variable: %1.").arg(name));
+        }
+        AutomationVariable variable;
+        variable.name = name;
+        variable.kind = *variableKind;
+        variable.value = value;
+        if (!validVariable(variable, error)) {
+            return false;
+        }
+        names.append(name);
+        parsed->variables.append(variable);
+    }
+    return true;
+}
+
+bool AutomationEngine::readDraftConditions(const QVariantMap& draft, DraftConfig* parsed,
+                                           QString* error) {
+    parsed->hasConditions = draft.contains(QStringLiteral("conditions"));
+    if (!parsed->hasConditions) {
+        return true;
+    }
+    const QVariant raw = draft.value(QStringLiteral("conditions"));
+    if (raw.typeId() != QMetaType::QVariantList) {
+        return rejectDraft(error, QStringLiteral("Invalid conditions."));
+    }
+    QStringList ids;
+    QStringList names;
+    for (const AutomationVariable& variable : parsed->variables) {
+        names.append(variable.name);
+    }
+    for (const QVariant& item : raw.toList()) {
+        if (item.typeId() != QMetaType::QVariantMap) {
+            return rejectDraft(error, QStringLiteral("Each condition must be an object."));
+        }
+        const QVariantMap object = item.toMap();
+        QString id;
+        QString variableName;
+        QString opName;
+        QString value;
+        if (!readStringField(object, QStringLiteral("id"), 64, &id, error) ||
+            !readStringField(object, QStringLiteral("variableName"), 64, &variableName, error) ||
+            !readStringField(object, QStringLiteral("op"), 16, &opName, error) ||
+            !readStringField(object, QStringLiteral("value"), 256, &value, error)) {
+            return false;
+        }
+        const auto op = automationConditionOpFromName(opName);
+        bool reserved = false;
+        (void)reservedValue(variableName, EngineState{}, &reserved);
+        if (!op.has_value() || (!reserved && !names.contains(variableName)) ||
+            (!id.isEmpty() && !safeInputText(id)) || (!id.isEmpty() && ids.contains(id)) ||
+            !safeInputText(value)) {
+            return rejectDraft(error, QStringLiteral("Invalid condition: %1.").arg(id));
+        }
+        AutomationCondition condition;
+        condition.id = id;
+        condition.variableName = variableName;
+        condition.op = *op;
+        condition.value = value;
+        ids.append(id);
+        parsed->conditions.append(condition);
+    }
+    return true;
+}
+
+bool AutomationEngine::readDraftPermissions(const QVariantMap& draft, DraftConfig* parsed,
+                                            QString* error) {
+    parsed->hasPermissions = draft.contains(QStringLiteral("grantedPermissions"));
+    if (parsed->hasPermissions &&
+        !readStringListValue(draft.value(QStringLiteral("grantedPermissions")),
+                             &parsed->grantedPermissions, error)) {
+        return false;
+    }
+    for (const QString& permission : parsed->grantedPermissions) {
+        if (!automationPermissionFromName(permission).has_value()) {
+            return rejectDraft(error, QStringLiteral("Unknown permission: %1.").arg(permission));
+        }
+    }
+    return true;
+}
+
+bool AutomationEngine::readDraftActions(const QStringList& encodedActions, DraftConfig* parsed,
+                                        QString* error) {
+    QStringList errors;
+    parsed->actions = decodeActions(encodedActions, &errors, &parsed->actionHasExtras);
+    if (!errors.isEmpty()) {
+        return rejectDraft(error, errors.join(QStringLiteral("; ")));
+    }
+    if (parsed->actions.isEmpty()) {
+        return rejectDraft(error, QStringLiteral("The automation needs at least one action."));
+    }
+    static const QStringList types{
+        QStringLiteral("delay"),
+        QStringLiteral("launch"),
+        QStringLiteral("openUrl"),
+        QStringLiteral("setDesktop"),
+    };
+    for (const AutomationAction& candidate : parsed->actions) {
+        if (!types.contains(candidate.type)) {
+            return rejectDraft(error,
+                               QStringLiteral("Unknown action type: %1").arg(candidate.type));
+        }
+        if (candidate.type == QStringLiteral("delay")) {
+            if (candidate.delayMs < 0 || candidate.delayMs > kMaxAutomationDelayMs) {
+                return rejectDraft(error, QStringLiteral("Delay is outside the allowed range."));
+            }
+            if (!candidate.target.isEmpty()) {
+                return rejectDraft(error, QStringLiteral("Delay action cannot have a target."));
+            }
+        } else if (!safeTarget(candidate.target)) {
+            return rejectDraft(error, QStringLiteral("Invalid action target."));
+        }
+    }
+    return true;
+}
+
 bool AutomationEngine::readDraft(const QVariantMap& draft, const QStringList& encodedActions,
-                                 DraftConfig* result, QString* error) const {
+                                 DraftConfig* result, QString* error) {
     DraftConfig parsed;
     if (!readStringField(draft, QStringLiteral("name"), 128, &parsed.name, error) ||
         parsed.name.trimmed().isEmpty()) {
@@ -581,126 +733,12 @@ bool AutomationEngine::readDraft(const QVariantMap& draft, const QStringList& en
         return false;
     }
 
-    parsed.hasVariables = draft.contains(QStringLiteral("variables"));
-    if (parsed.hasVariables) {
-        const QVariant raw = draft.value(QStringLiteral("variables"));
-        if (raw.typeId() != QMetaType::QVariantList) {
-            return rejectDraft(error, QStringLiteral("Invalid variables."));
-        }
-        QStringList names;
-        for (const QVariant& item : raw.toList()) {
-            if (item.typeId() != QMetaType::QVariantMap) {
-                return rejectDraft(error, QStringLiteral("Each variable must be an object."));
-            }
-            const QVariantMap object = item.toMap();
-            QString name;
-            QString kindName;
-            QString value;
-            if (!readStringField(object, QStringLiteral("name"), 64, &name, error) ||
-                !readStringField(object, QStringLiteral("kind"), 16, &kindName, error) ||
-                !readStringField(object, QStringLiteral("value"), 256, &value, error)) {
-                return false;
-            }
-            const auto variableKind = automationVariableKindFromName(kindName);
-            if (name.isEmpty() || names.contains(name) || !variableKind.has_value()) {
-                return rejectDraft(error, QStringLiteral("Invalid variable: %1.").arg(name));
-            }
-            AutomationVariable variable;
-            variable.name = name;
-            variable.kind = *variableKind;
-            variable.value = value;
-            if (!validVariable(variable, error)) {
-                return false;
-            }
-            names.append(name);
-            parsed.variables.append(variable);
-        }
-    }
-
-    parsed.hasConditions = draft.contains(QStringLiteral("conditions"));
-    if (parsed.hasConditions) {
-        const QVariant raw = draft.value(QStringLiteral("conditions"));
-        if (raw.typeId() != QMetaType::QVariantList) {
-            return rejectDraft(error, QStringLiteral("Invalid conditions."));
-        }
-        QStringList ids;
-        QStringList names;
-        for (const AutomationVariable& variable : parsed.variables) {
-            names.append(variable.name);
-        }
-        for (const QVariant& item : raw.toList()) {
-            if (item.typeId() != QMetaType::QVariantMap) {
-                return rejectDraft(error, QStringLiteral("Each condition must be an object."));
-            }
-            const QVariantMap object = item.toMap();
-            QString id;
-            QString variableName;
-            QString opName;
-            QString value;
-            if (!readStringField(object, QStringLiteral("id"), 64, &id, error) ||
-                !readStringField(object, QStringLiteral("variableName"), 64, &variableName,
-                                 error) ||
-                !readStringField(object, QStringLiteral("op"), 16, &opName, error) ||
-                !readStringField(object, QStringLiteral("value"), 256, &value, error)) {
-                return false;
-            }
-            const auto op = automationConditionOpFromName(opName);
-            bool reserved = false;
-            (void)reservedValue(variableName, EngineState{}, &reserved);
-            if (!op.has_value() || (!reserved && !names.contains(variableName)) ||
-                (!id.isEmpty() && !safeInputText(id)) || (!id.isEmpty() && ids.contains(id)) ||
-                !safeInputText(value)) {
-                return rejectDraft(error, QStringLiteral("Invalid condition: %1.").arg(id));
-            }
-            AutomationCondition condition;
-            condition.id = id;
-            condition.variableName = variableName;
-            condition.op = *op;
-            condition.value = value;
-            ids.append(id);
-            parsed.conditions.append(condition);
-        }
-    }
-
-    parsed.hasPermissions = draft.contains(QStringLiteral("grantedPermissions"));
-    if (parsed.hasPermissions &&
-        !readStringListValue(draft.value(QStringLiteral("grantedPermissions")),
-                             &parsed.grantedPermissions, error)) {
+    if (!readDraftVariables(draft, &parsed, error) || !readDraftConditions(draft, &parsed, error) ||
+        !readDraftPermissions(draft, &parsed, error) ||
+        !readDraftActions(encodedActions, &parsed, error)) {
         return false;
     }
-    for (const QString& permission : parsed.grantedPermissions) {
-        if (!automationPermissionFromName(permission).has_value()) {
-            return rejectDraft(error, QStringLiteral("Unknown permission: %1.").arg(permission));
-        }
-    }
-
-    QStringList errors;
-    parsed.actions = decodeActions(encodedActions, &errors, &parsed.actionHasExtras);
-    if (!errors.isEmpty()) {
-        return rejectDraft(error, errors.join(QStringLiteral("; ")));
-    }
-    if (parsed.actions.isEmpty()) {
-        return rejectDraft(error, QStringLiteral("The automation needs at least one action."));
-    }
-    static const QStringList types{QStringLiteral("delay"), QStringLiteral("launch"),
-                                   QStringLiteral("openUrl"), QStringLiteral("setDesktop")};
-    for (const AutomationAction& candidate : parsed.actions) {
-        if (!types.contains(candidate.type)) {
-            return rejectDraft(error,
-                               QStringLiteral("Unknown action type: %1").arg(candidate.type));
-        }
-        if (candidate.type == QStringLiteral("delay")) {
-            if (candidate.delayMs < 0 || candidate.delayMs > kMaxAutomationDelayMs) {
-                return rejectDraft(error, QStringLiteral("Delay is outside the allowed range."));
-            }
-            if (!candidate.target.isEmpty()) {
-                return rejectDraft(error, QStringLiteral("Delay action cannot have a target."));
-            }
-        } else if (!safeTarget(candidate.target)) {
-            return rejectDraft(error, QStringLiteral("Invalid action target."));
-        }
-    }
-    *result = parsed;
+    *result = std::move(parsed);
     return true;
 }
 
@@ -728,6 +766,105 @@ bool AutomationEngine::validateAutomationDraft(const QVariantMap& draft,
     return true;
 }
 
+bool AutomationEngine::draftActionsDiffer(const QList<AutomationAction>& lhs,
+                                          const QList<AutomationAction>& rhs) {
+    if (lhs.size() != rhs.size()) {
+        return true;
+    }
+    for (qsizetype index = 0; index < lhs.size(); ++index) {
+        const AutomationAction& before = lhs.at(index);
+        const AutomationAction& after = rhs.at(index);
+        if (before.type != after.type || before.target != after.target ||
+            before.delayMs != after.delayMs || before.conditions != after.conditions ||
+            before.requiredPermissions != after.requiredPermissions ||
+            before.confirmBeforeRun != after.confirmBeforeRun) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void AutomationEngine::mergeDraftActions(const Automation& previous, bool isNew,
+                                         DraftConfig* parsed) {
+    for (qsizetype index = 0; index < parsed->actions.size(); ++index) {
+        if ((index >= parsed->actionHasExtras.size() || !parsed->actionHasExtras.at(index)) &&
+            index < previous.actions.size()) {
+            // Legacy channel (type|target|delay): keep the already saved options.
+            AutomationAction action = parsed->actions.at(index);
+            action.conditions = previous.actions.at(index).conditions;
+            action.requiredPermissions = previous.actions.at(index).requiredPermissions;
+            action.confirmBeforeRun = previous.actions.at(index).confirmBeforeRun;
+            parsed->actions.replace(index, action);
+        }
+        if (!isNew && index < previous.actions.size()) {
+            AutomationAction action = parsed->actions.at(index);
+            action.id = previous.actions.at(index).id;
+            parsed->actions.replace(index, action);
+        }
+    }
+}
+
+// NOLINTNEXTLINE(readability-function-cognitive-complexity) - complex validation/dispatch flow;
+// extracted helpers would obscure behavior
+void AutomationEngine::applyDraftConfig(const DraftConfig& parsed, bool isNew,
+                                        Automation* automation, const Automation& previous) {
+    automation->name = parsed.name.trimmed();
+    automation->trigger = parsed.trigger;
+    automation->actions = parsed.actions;
+    bool configChanged = !isNew && (previous.trigger != automation->trigger ||
+                                    draftActionsDiffer(previous.actions, automation->actions));
+    if (parsed.hasVariables) {
+        automation->variables = parsed.variables;
+        for (AutomationVariable& variable : automation->variables) {
+            if (variable.id.isEmpty()) {
+                variable.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+            }
+        }
+        configChanged = configChanged || variablesDiffer(previous.variables, automation->variables);
+    }
+    if (parsed.hasConditions) {
+        automation->conditions = parsed.conditions;
+        for (AutomationCondition& condition : automation->conditions) {
+            if (condition.id.isEmpty()) {
+                condition.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+            }
+        }
+        configChanged =
+            configChanged || conditionsDiffer(previous.conditions, automation->conditions);
+    }
+    if (parsed.hasPermissions) {
+        configChanged = configChanged || previous.grantedPermissions != parsed.grantedPermissions ||
+                        previous.permissionsVersion != automation->permissionsVersion;
+        automation->grantedPermissions = parsed.grantedPermissions;
+        automation->permissionsVersion = 1;
+    }
+    if (parsed.hasTriggerPath) {
+        configChanged = configChanged || previous.triggerPath != parsed.triggerPath;
+        automation->triggerPath = parsed.triggerPath;
+    }
+    if (parsed.hasInterval) {
+        configChanged = configChanged || previous.triggerIntervalMs != parsed.triggerIntervalMs;
+        automation->triggerIntervalMs = parsed.triggerIntervalMs;
+    }
+    if (isNew) {
+        configChanged = false; // comparisons with an empty record are not a change.
+    }
+    if (configChanged) {
+        ++automation->consentRevision;
+        // A configuration change always revokes: only a later save, with no changes,
+        // can grant consent again for the new revision.
+        automation->consentGiven = false;
+        automation->consentRevisionAtGrant = -1;
+    } else if (parsed.hasConsent) {
+        automation->consentGiven = parsed.consentGiven;
+        automation->consentRevisionAtGrant =
+            parsed.consentGiven && needsConsent(triggerKindOf(automation->trigger))
+                ? static_cast<qint64>(automation->consentRevision)
+                : -1;
+    }
+}
+
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) -- parameters have distinct semantic roles)
 QString AutomationEngine::saveAutomationDraft(const QString& workspaceId, const QString& id,
                                               const QVariantMap& draft,
                                               const QStringList& encodedActions) {
@@ -744,7 +881,8 @@ QString AutomationEngine::saveAutomationDraft(const QString& workspaceId, const 
 
     Automation automation;
     Automation previous;
-    if (id.isEmpty()) {
+    const bool isNew = id.isEmpty();
+    if (isNew) {
         automation.id = createId();
         automation.permissionsVersion = 1;
     } else {
@@ -758,96 +896,14 @@ QString AutomationEngine::saveAutomationDraft(const QString& workspaceId, const 
         automation = *found;
         previous = automation;
     }
-    for (qsizetype index = 0; index < parsed.actions.size(); ++index) {
-        if ((index >= parsed.actionHasExtras.size() || !parsed.actionHasExtras.at(index)) &&
-            index < previous.actions.size()) {
-            // Legacy channel (type|target|delay): keep the already saved options.
-            parsed.actions[index].conditions = previous.actions.at(index).conditions;
-            parsed.actions[index].requiredPermissions =
-                previous.actions.at(index).requiredPermissions;
-            parsed.actions[index].confirmBeforeRun = previous.actions.at(index).confirmBeforeRun;
-        }
-        if (!id.isEmpty() && index < previous.actions.size()) {
-            parsed.actions[index].id = previous.actions.at(index).id;
-        }
-    }
-
-    const auto actionsDiffer = [](const QList<AutomationAction>& lhs,
-                                  const QList<AutomationAction>& rhs) {
-        if (lhs.size() != rhs.size()) {
-            return true;
-        }
-        for (qsizetype index = 0; index < lhs.size(); ++index) {
-            const AutomationAction& before = lhs.at(index);
-            const AutomationAction& after = rhs.at(index);
-            if (before.type != after.type || before.target != after.target ||
-                before.delayMs != after.delayMs || before.conditions != after.conditions ||
-                before.requiredPermissions != after.requiredPermissions ||
-                before.confirmBeforeRun != after.confirmBeforeRun) {
-                return true;
-            }
-        }
-        return false;
-    };
+    mergeDraftActions(previous, isNew, &parsed);
 
     automation.workspaceId = workspaceId; // The client never chooses the write context.
-    automation.name = parsed.name.trimmed();
-    automation.trigger = parsed.trigger;
-    automation.actions = parsed.actions;
-    if (id.isEmpty()) {
+    if (isNew) {
         automation.permissionsVersion = 1;
     }
-    bool configChanged = !id.isEmpty() && (previous.trigger != automation.trigger ||
-                                           actionsDiffer(previous.actions, automation.actions));
-    if (parsed.hasVariables) {
-        for (AutomationVariable& variable : parsed.variables) {
-            if (variable.id.isEmpty()) {
-                variable.id = createId();
-            }
-        }
-        configChanged = configChanged || variablesDiffer(previous.variables, parsed.variables);
-        automation.variables = parsed.variables;
-    }
-    if (parsed.hasConditions) {
-        for (AutomationCondition& condition : parsed.conditions) {
-            if (condition.id.isEmpty()) {
-                condition.id = createId();
-            }
-        }
-        configChanged = configChanged || conditionsDiffer(previous.conditions, parsed.conditions);
-        automation.conditions = parsed.conditions;
-    }
-    if (parsed.hasPermissions) {
-        automation.grantedPermissions = parsed.grantedPermissions;
-        automation.permissionsVersion = 1;
-        configChanged = configChanged ||
-                        previous.grantedPermissions != automation.grantedPermissions ||
-                        previous.permissionsVersion != automation.permissionsVersion;
-    }
-    if (parsed.hasTriggerPath) {
-        configChanged = configChanged || previous.triggerPath != parsed.triggerPath;
-        automation.triggerPath = parsed.triggerPath;
-    }
-    if (parsed.hasInterval) {
-        configChanged = configChanged || previous.triggerIntervalMs != parsed.triggerIntervalMs;
-        automation.triggerIntervalMs = parsed.triggerIntervalMs;
-    }
-    if (id.isEmpty()) {
-        configChanged = false; // comparisons with an empty record are not a change.
-    }
-    if (configChanged) {
-        ++automation.consentRevision;
-        // A configuration change always revokes: only a later save, with no changes,
-        // can grant consent again for the new revision.
-        automation.consentGiven = false;
-        automation.consentRevisionAtGrant = -1;
-    } else if (parsed.hasConsent) {
-        automation.consentGiven = parsed.consentGiven;
-        automation.consentRevisionAtGrant =
-            parsed.consentGiven && needsConsent(triggerKindOf(automation.trigger))
-                ? static_cast<qint64>(automation.consentRevision)
-                : -1;
-    }
+    applyDraftConfig(parsed, isNew, &automation, previous);
+
     if ((parsed.hasTriggerPath || parsed.hasInterval || parsed.hasConsent) &&
         !validTriggerConfig(automation, &error)) {
         setSaveError(error);
@@ -874,6 +930,7 @@ QString AutomationEngine::saveAutomation(const QString& workspaceId, const QStri
         encodedActions);
 }
 
+// NOLINTNEXTLINE(readability-convert-member-functions-to-static) -- Q_INVOKABLE)
 QStringList AutomationEngine::previewDraft(const QStringList& encodedActions,
                                            const QString& trigger, bool consentGiven) const {
     QStringList lines;
@@ -913,29 +970,32 @@ QVariantList AutomationEngine::savedAutomations(const QString& workspaceId) cons
     for (const Automation& automation : automations) {
         QVariantList actions;
         for (const AutomationAction& action : automation.actions) {
-            actions.append(
-                QVariantMap{{QStringLiteral("type"), action.type},
-                            {QStringLiteral("target"), action.target},
-                            {QStringLiteral("delayMs"), action.delayMs},
-                            {QStringLiteral("conditions"), action.conditions},
-                            {QStringLiteral("requiredPermissions"), action.requiredPermissions},
-                            {QStringLiteral("confirmBeforeRun"), action.confirmBeforeRun}});
+            actions.append(QVariantMap{
+                {QStringLiteral("type"), action.type},
+                {QStringLiteral("target"), action.target},
+                {QStringLiteral("delayMs"), action.delayMs},
+                {QStringLiteral("conditions"), action.conditions},
+                {QStringLiteral("requiredPermissions"), action.requiredPermissions},
+                {QStringLiteral("confirmBeforeRun"), action.confirmBeforeRun},
+            });
         }
         QVariantList variables;
         for (const AutomationVariable& variable : automation.variables) {
-            variables.append(
-                QVariantMap{{QStringLiteral("id"), variable.id},
-                            {QStringLiteral("name"), variable.name},
-                            {QStringLiteral("kind"), automationVariableKindName(variable.kind)},
-                            {QStringLiteral("value"), variable.value}});
+            variables.append(QVariantMap{
+                {QStringLiteral("id"), variable.id},
+                {QStringLiteral("name"), variable.name},
+                {QStringLiteral("kind"), automationVariableKindName(variable.kind)},
+                {QStringLiteral("value"), variable.value},
+            });
         }
         QVariantList conditions;
         for (const AutomationCondition& condition : automation.conditions) {
-            conditions.append(
-                QVariantMap{{QStringLiteral("id"), condition.id},
-                            {QStringLiteral("variableName"), condition.variableName},
-                            {QStringLiteral("op"), automationConditionOpName(condition.op)},
-                            {QStringLiteral("value"), condition.value}});
+            conditions.append(QVariantMap{
+                {QStringLiteral("id"), condition.id},
+                {QStringLiteral("variableName"), condition.variableName},
+                {QStringLiteral("op"), automationConditionOpName(condition.op)},
+                {QStringLiteral("value"), condition.value},
+            });
         }
         result.append(QVariantMap{
             {QStringLiteral("id"), automation.id},
@@ -950,7 +1010,8 @@ QVariantList AutomationEngine::savedAutomations(const QString& workspaceId) cons
             {QStringLiteral("grantedPermissions"), automation.grantedPermissions},
             {QStringLiteral("variables"), variables},
             {QStringLiteral("conditions"), conditions},
-            {QStringLiteral("actions"), actions}});
+            {QStringLiteral("actions"), actions},
+        });
     }
     return result;
 }
@@ -963,6 +1024,8 @@ void AutomationEngine::clearError() {
     setSaveError({});
 }
 
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters,readability-convert-member-functions-to-static)
+// - Q_INVOKABLE; parameters have distinct semantic roles
 bool AutomationEngine::consentValid(const QString& workspaceId, const QString& automationId) const {
     if (m_repository == nullptr) {
         return false;
@@ -1006,6 +1069,10 @@ bool AutomationEngine::validVariable(const AutomationVariable& variable, QString
     return false;
 }
 
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) -- output pointers have distinct semantic
+// roles)
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) - output pointers have distinct semantic
+// roles
 bool AutomationEngine::resolveVariables(const QString& input,
                                         const QList<AutomationVariable>& variables,
                                         const EngineState& state, QString* output, QString* error) {
@@ -1062,7 +1129,7 @@ bool AutomationEngine::resolveVariables(const QString& input,
         *error = QStringLiteral("invalid resolved value");
         return false;
     }
-    *output = result;
+    *output = std::move(result);
     return true;
 }
 
@@ -1137,7 +1204,7 @@ bool AutomationEngine::permissionsAllowed(const Automation& automation,
     if (automation.permissionsVersion == 0) {
         return true;
     }
-    for (const QString& permission : action.requiredPermissions) {
+    return std::ranges::all_of(action.requiredPermissions, [&](const QString& permission) {
         if (!automationPermissionFromName(permission).has_value()) {
             *error = QStringLiteral("unknown permission: %1").arg(permission);
             return false;
@@ -1146,10 +1213,12 @@ bool AutomationEngine::permissionsAllowed(const Automation& automation,
             *error = QStringLiteral("permission denied: %1").arg(permission);
             return false;
         }
-    }
-    return true;
+        return true;
+    });
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity) - complex validation/dispatch flow;
+// extracted helpers would obscure behavior
 void AutomationEngine::executeNext(const QString& runId) {
     if (!m_pending.contains(runId)) {
         return;
@@ -1286,6 +1355,7 @@ void AutomationEngine::continueAfter(const QString& runId, int delayMs) {
     QTimer::singleShot(delayMs, this, [this, runId] { executeNext(runId); });
 }
 
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) -- parameters have distinct semantic roles)
 void AutomationEngine::recordStep(const QString& runId, const QString& line, bool failed) {
     if (!m_pending.contains(runId)) {
         return;
@@ -1301,6 +1371,7 @@ void AutomationEngine::recordStep(const QString& runId, const QString& line, boo
     }
 }
 
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) -- parameters have distinct semantic roles)
 void AutomationEngine::finish(const QString& runId, const QString& status, const QString& logLine) {
     if (!m_pending.contains(runId)) {
         return;
@@ -1363,6 +1434,76 @@ bool AutomationEngine::safeTarget(const QString& target) {
            !hasShellCharacters(target) && !target.contains(u'|');
 }
 
+namespace {
+
+void appendDecodeError(QStringList* errors, const QString& message) {
+    if (errors != nullptr) {
+        errors->append(message);
+    }
+}
+
+void parseDelayPart(const QStringList& parts, AutomationAction* action, QStringList* errors) {
+    if (parts.size() <= 2) {
+        return;
+    }
+    bool ok = false;
+    action->delayMs = parts.at(2).toInt(&ok);
+    if (!ok) {
+        appendDecodeError(errors, QStringLiteral("Invalid delay: %1").arg(parts.at(2)));
+        action->delayMs = 0;
+    }
+}
+
+void parseConditionIds(const QString& raw, AutomationAction* action) {
+    const QStringList ids = raw.split(u',', Qt::SkipEmptyParts);
+    for (const QString& item : ids) {
+        if (!item.trimmed().isEmpty()) {
+            action->conditions.append(item.trimmed());
+        }
+    }
+}
+
+void parsePermissions(const QString& raw, AutomationAction* action, QStringList* errors) {
+    const QStringList permissions = raw.split(u',', Qt::SkipEmptyParts);
+    for (const QString& item : permissions) {
+        const QString name = item.trimmed();
+        if (!automationPermissionFromName(name).has_value()) {
+            appendDecodeError(errors, QStringLiteral("Unknown permission: %1").arg(name));
+        } else {
+            action->requiredPermissions.append(name);
+        }
+    }
+}
+
+void parseConfirmFlag(const QString& raw, AutomationAction* action, QStringList* errors) {
+    const QString flag = raw.trimmed();
+    if (flag == QStringLiteral("1") ||
+        flag.compare(QStringLiteral("true"), Qt::CaseInsensitive) == 0) {
+        action->confirmBeforeRun = true;
+        return;
+    }
+    if (flag != QStringLiteral("0") &&
+        flag.compare(QStringLiteral("false"), Qt::CaseInsensitive) != 0) {
+        appendDecodeError(errors, QStringLiteral("Invalid confirmation: %1").arg(flag));
+    }
+}
+
+void parseExtrasPart(const QStringList& parts, const QString& encoded, AutomationAction* action,
+                     QStringList* errors) {
+    if (parts.size() <= 3) {
+        return;
+    }
+    if (parts.size() != 6) {
+        appendDecodeError(errors, QStringLiteral("Invalid action: %1").arg(encoded));
+        return;
+    }
+    parseConditionIds(parts.at(3), action);
+    parsePermissions(parts.at(4), action, errors);
+    parseConfirmFlag(parts.at(5), action, errors);
+}
+
+} // namespace
+
 QList<AutomationAction> AutomationEngine::decodeActions(const QStringList& encodedActions,
                                                         QStringList* errors,
                                                         QList<bool>* hasExtras) {
@@ -1370,61 +1511,17 @@ QList<AutomationAction> AutomationEngine::decodeActions(const QStringList& encod
     for (const QString& encoded : encodedActions) {
         const QStringList parts = encoded.split(u'|');
         if (parts.size() < 2 || parts.size() > 6 || parts.at(0).trimmed().isEmpty()) {
-            if (errors != nullptr) {
-                errors->append(QStringLiteral("Invalid action: %1").arg(encoded));
-            }
+            appendDecodeError(errors, QStringLiteral("Invalid action: %1").arg(encoded));
             continue;
         }
         AutomationAction action;
         action.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
         action.type = parts.at(0).trimmed();
         action.target = parts.at(1);
-        if (parts.size() > 2) {
-            bool ok = false;
-            action.delayMs = parts.at(2).toInt(&ok);
-            if (!ok) {
-                if (errors != nullptr) {
-                    errors->append(QStringLiteral("Invalid delay: %1").arg(parts.at(2)));
-                }
-                action.delayMs = 0;
-            }
-        }
-        bool extras = parts.size() == 6;
-        if (parts.size() > 3 && parts.size() < 6) {
-            if (errors != nullptr) {
-                errors->append(QStringLiteral("Invalid action: %1").arg(encoded));
-            }
-        } else if (extras) {
-            const QStringList ids = parts.at(3).split(u',', Qt::SkipEmptyParts);
-            for (const QString& item : ids) {
-                if (!item.trimmed().isEmpty()) {
-                    action.conditions.append(item.trimmed());
-                }
-            }
-            const QStringList permissions = parts.at(4).split(u',', Qt::SkipEmptyParts);
-            for (const QString& item : permissions) {
-                const QString name = item.trimmed();
-                if (!automationPermissionFromName(name).has_value()) {
-                    if (errors != nullptr) {
-                        errors->append(QStringLiteral("Unknown permission: %1").arg(name));
-                    }
-                } else {
-                    action.requiredPermissions.append(name);
-                }
-            }
-            const QString flag = parts.at(5).trimmed();
-            if (flag == QStringLiteral("1") ||
-                flag.compare(QStringLiteral("true"), Qt::CaseInsensitive) == 0) {
-                action.confirmBeforeRun = true;
-            } else if (flag != QStringLiteral("0") &&
-                       flag.compare(QStringLiteral("false"), Qt::CaseInsensitive) != 0) {
-                if (errors != nullptr) {
-                    errors->append(QStringLiteral("Invalid confirmation: %1").arg(flag));
-                }
-            }
-        }
+        parseDelayPart(parts, &action, errors);
+        parseExtrasPart(parts, encoded, &action, errors);
         if (hasExtras != nullptr) {
-            hasExtras->append(extras);
+            hasExtras->append(parts.size() == 6);
         }
         actions.append(action);
     }

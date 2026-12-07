@@ -3,16 +3,14 @@
 #include <QString>
 #include <QStringList>
 #include <QtGlobal>
+#include <algorithm>
 
 namespace {
 
 bool hasDesktopToken(const QString& desktop, QLatin1String token) {
-    for (const QString& entry : desktop.split(u':', Qt::SkipEmptyParts)) {
-        if (entry.trimmed().compare(token, Qt::CaseInsensitive) == 0) {
-            return true;
-        }
-    }
-    return false;
+    return std::ranges::any_of(desktop.split(u':', Qt::SkipEmptyParts), [&](const QString& entry) {
+        return entry.trimmed().compare(token, Qt::CaseInsensitive) == 0;
+    });
 }
 
 } // namespace

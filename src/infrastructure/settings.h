@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QLatin1StringView>
 #include <QObject>
 #include <QString>
 
@@ -38,7 +39,7 @@ class Settings final : public QObject {
 
   private:
     [[nodiscard]] KConfigGroup group() const;
-    void persist(const char* key, const QString& value);
+    void persist(QLatin1StringView key, const QString& value);
 
     KConfig* m_config = nullptr;
 };

@@ -93,13 +93,13 @@ void WindowStartupTracker::start(const QList<WindowSelector>& selectors, int tim
         return;
     }
     QPointer<WindowStartupTracker> guard(this);
-    m_backend->subscribeWindowEvents([guard, this, generation](WindowInfo info, bool added) {
+    m_backend->subscribeWindowEvents([guard, this, generation](const WindowInfo& info, bool added) {
         if (!guard || !m_active || generation != m_generation) {
             return;
         }
         onWindowEvent(info, added);
     });
-    m_backend->listWindows([guard, this, generation](BackendResult result) {
+    m_backend->listWindows([guard, this, generation](const BackendResult& result) {
         if (!guard || !m_active || generation != m_generation) {
             return;
         }

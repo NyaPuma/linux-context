@@ -6,8 +6,8 @@
 #include <QString>
 #include <functional>
 
-// GNOME does not expose a documented and stable API to enumerate or move windows without an extension
-// of the Shell. No operation is attempted and no D-Bus service is registered or called.
+// GNOME does not expose a documented and stable API to enumerate or move windows without an
+// extension of the Shell. No operation is attempted and no D-Bus service is registered or called.
 class GnomeBackend final : public WindowManagerBackend {
   public:
     [[nodiscard]] QString backendId() const override;
@@ -22,7 +22,7 @@ class GnomeBackend final : public WindowManagerBackend {
                        std::function<void(BackendResult)> callback) override;
 
   private:
-    void reportUnsupported(std::function<void(BackendResult)> callback);
+    void reportUnsupported(const std::function<void(BackendResult)>& callback);
 
     QString m_lastError;
 };

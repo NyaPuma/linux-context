@@ -82,7 +82,7 @@ class ActivationService final : public QObject {
 
   private:
     [[nodiscard]] QStringList previewLines(const QString& workspaceId, bool* error) const;
-    [[nodiscard]] LaunchResult openTarget(const LaunchEntry& entry) const;
+    [[nodiscard]] static LaunchResult openTarget(const LaunchEntry& entry);
     [[nodiscard]] QString layoutBackendError(Capability capability) const;
     void setLayoutStatus(const QString& status);
     void appendLayoutStatus(const QString& text);
@@ -95,7 +95,9 @@ class ActivationService final : public QObject {
                             quint64 requestId, const std::function<void(const QString&)>& report);
     void applyRestoredLayout(const WindowLayout& layout, quint64 requestId,
                              const std::function<void(const QString&)>& report);
-    void handleResult(int index, LaunchResult result);
+    void finishCapture(const QString& workspaceId, const QList<DisplayInfo>& initialDisplays,
+                       const QList<WindowInfo>& capturedWindows, const QString& backendStatus);
+    void handleResult(int index, const LaunchResult& result);
     void activateNext();
     void setActive(bool value);
     void setBackendState(const QString& status, const QString& message,

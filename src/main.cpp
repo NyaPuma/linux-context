@@ -67,7 +67,7 @@ int main(int argc, char* argv[]) {
     WorkspaceListModel workspaceModel(&repository);
 
     GlobalShortcutManager globalShortcuts;
-    const auto syncGlobalShortcuts = [&repository, &globalShortcuts]() {
+    const auto syncGlobalShortcuts = [&repository, &globalShortcuts] {
         QString error;
         const QList<Workspace> workspaces = repository.listAll(false, &error);
         QStringList ids;
@@ -97,7 +97,7 @@ int main(int argc, char* argv[]) {
     }
     if (kwinBackend != nullptr) {
         QObject::connect(&app, &QCoreApplication::aboutToQuit, kwinBackend,
-                         [kwinBackend]() { kwinBackend->shutdown(); });
+                         [kwinBackend] { kwinBackend->shutdown(); });
     }
     ActivationService activationService(&repository, &launcher, windowBackend.get());
     activationService.setCompositor(detectedCompositor);
@@ -108,7 +108,7 @@ int main(int argc, char* argv[]) {
     Settings settings(preferencesConfig.data());
     SettingsModel settingsModel(&settings, &globalShortcuts);
     QApplication::setPalette(settingsModel.applicationPalette());
-    QObject::connect(&settings, &Settings::changed, &app, [&settingsModel]() {
+    QObject::connect(&settings, &Settings::changed, &app, [&settingsModel] {
         QApplication::setPalette(settingsModel.applicationPalette());
     });
 
@@ -155,7 +155,7 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    const int exitCode = app.exec();
+    const int exitCode = QApplication::exec();
 
     triggerDispatcher.shutdown();
     if (kwinBackend != nullptr) {

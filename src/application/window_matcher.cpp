@@ -187,8 +187,8 @@ constexpr int kWorkBudget = 1000000;
                 continue;
             }
             seen.insert(edge.windowIndex);
-            if (owner[edge.windowIndex] == -1 || self(self, owner[edge.windowIndex], seen)) {
-                owner[edge.windowIndex] = rulePos;
+            if (owner.at(edge.windowIndex) == -1 || self(self, owner.at(edge.windowIndex), seen)) {
+                owner.replace(edge.windowIndex, rulePos);
                 return true;
             }
         }
@@ -219,18 +219,26 @@ constexpr int kWorkBudget = 1000000;
 
 } // namespace
 
-QList<WindowMatch> match(const QList<WindowSelector>& selectors, const QList<WindowInfo>& windows,
-                         const QList<UserMatchRule>& userRules) {
+struct RuleContext final {
+    QList<QList<Candidate>> candidatesByRule;
+    QList<bool> appPresentByRule;
+};
+
+[[nodiscard]] QHash<QString, const UserMatchRule*>
+enabledUserRules(const QList<UserMatchRule>& userRules) {
     QHash<QString, const UserMatchRule*> rulesById;
     for (const UserMatchRule& rule : userRules) {
         if (rule.enabled && hasUserRuleIdentity(rule)) {
             rulesById.insert(rule.id, &rule);
         }
     }
+    return rulesById;
+}
 
-    // Ordinal is the position inside the per-app group of the live stacking order.
-    QList<int> ordinalsByDesktopFile(windows.size(), -1);
-    QList<int> ordinalsByResourceClass(windows.size(), -1);
+void computeOrdinals(const QList<WindowInfo>& windows, QList<int>* byDesktopFile,
+                     QList<int>* byResourceClass) {
+    byDesktopFile->fill(-1, windows.size());
+    byResourceClass->fill(-1, windows.size());
     QHash<QString, int> nextDesktopOrdinal;
     QHash<QString, int> nextResourceOrdinal;
     for (int i = 0; i < windows.size(); ++i) {
@@ -240,39 +248,69 @@ QList<WindowMatch> match(const QList<WindowSelector>& selectors, const QList<Win
         const WindowInfo& window = windows.at(i);
         if (hasUsableDesktopFileName(window.desktopFileName)) {
             const int ordinal = nextDesktopOrdinal.value(window.desktopFileName, 0);
-            ordinalsByDesktopFile.replace(i, ordinal);
+            byDesktopFile->replace(i, ordinal);
             nextDesktopOrdinal.insert(window.desktopFileName, ordinal + 1);
         }
         if (!window.resourceClass.isEmpty()) {
             const int ordinal = nextResourceOrdinal.value(window.resourceClass, 0);
-            ordinalsByResourceClass.replace(i, ordinal);
+            byResourceClass->replace(i, ordinal);
             nextResourceOrdinal.insert(window.resourceClass, ordinal + 1);
         }
     }
+}
 
-    QList<QList<Candidate>> candidatesByRule;
-    QList<bool> appPresentByRule;
-    candidatesByRule.reserve(selectors.size());
+[[nodiscard]] int findUserRuleWindow(const WindowSelector& selector, const UserMatchRule* userRule,
+                                     const QList<WindowInfo>& windows) {
+    if (userRule == nullptr) {
+        return -1;
+    }
+    int ruleWindow = -1;
+    for (int i = 0; i < windows.size(); ++i) {
+        if (!eligible(windows.at(i)) || !userRuleMatches(*userRule, windows.at(i))) {
+            continue;
+        }
+        if (!sameAppIdentity(selector, windows.at(i))) {
+            continue;
+        }
+        if (ruleWindow >= 0) {
+            return -1; // several candidates: the rule produces no edge
+        }
+        ruleWindow = i;
+    }
+    return ruleWindow;
+}
+
+void appendUserRuleCandidate(const WindowSelector& selector, int ruleWindow, int windowIndex,
+                             const Scoring& scoring, QList<Candidate>* candidates) {
+    if (ruleWindow != windowIndex) {
+        return;
+    }
+    const QString reason = userRuleReason(selector.userRuleId);
+    if (scoring.confidence == MatchConfidence::Exact) {
+        return; // legacy identity keeps its Exact rank and reason
+    }
+    if (scoring.confidence == MatchConfidence::High) {
+        candidates->last().reason = reason;
+        return;
+    }
+    candidates->append({windowIndex, MatchConfidence::High, reason});
+}
+
+[[nodiscard]] RuleContext collectRuleCandidates(const QList<WindowSelector>& selectors,
+                                                const QList<WindowInfo>& windows,
+                                                const QList<UserMatchRule>& userRules) {
+    const QHash<QString, const UserMatchRule*> rulesById = enabledUserRules(userRules);
+    QList<int> ordinalsByDesktopFile;
+    QList<int> ordinalsByResourceClass;
+    computeOrdinals(windows, &ordinalsByDesktopFile, &ordinalsByResourceClass);
+
+    RuleContext context;
+    context.candidatesByRule.reserve(selectors.size());
     for (int ruleIndex = 0; ruleIndex < selectors.size(); ++ruleIndex) {
         const WindowSelector& selector = selectors.at(ruleIndex);
         const UserMatchRule* userRule =
             selector.userRuleId.isEmpty() ? nullptr : rulesById.value(selector.userRuleId, nullptr);
-        int ruleWindow = -1;
-        if (userRule != nullptr) {
-            for (int i = 0; i < windows.size(); ++i) {
-                if (!eligible(windows.at(i)) || !userRuleMatches(*userRule, windows.at(i))) {
-                    continue;
-                }
-                if (!sameAppIdentity(selector, windows.at(i))) {
-                    continue;
-                }
-                if (ruleWindow >= 0) {
-                    ruleWindow = -1; // several candidates: the rule produces no edge
-                    break;
-                }
-                ruleWindow = i;
-            }
-        }
+        const int ruleWindow = findUserRuleWindow(selector, userRule, windows);
 
         QList<Candidate> candidates;
         bool appPresent = false;
@@ -288,26 +326,22 @@ QList<WindowMatch> match(const QList<WindowSelector>& selectors, const QList<Win
             if (scoring.confidence != MatchConfidence::None) {
                 candidates.append({i, scoring.confidence, scoring.reason});
             }
-            if (ruleWindow != i) {
-                continue;
-            }
-            const QString reason = userRuleReason(selector.userRuleId);
-            if (scoring.confidence == MatchConfidence::Exact) {
-                continue; // legacy identity keeps its Exact rank and reason
-            }
-            if (scoring.confidence == MatchConfidence::High) {
-                candidates.last().reason = reason;
-            } else {
-                candidates.append({i, MatchConfidence::High, reason});
-            }
+            appendUserRuleCandidate(selector, ruleWindow, i, scoring, &candidates);
         }
-        candidatesByRule.append(candidates);
-        appPresentByRule.append(appPresent);
+        context.candidatesByRule.append(candidates);
+        context.appPresentByRule.append(appPresent);
     }
+    return context;
+}
 
-    // Only Exact/High edges enter the graph; Weak/Probable are never promoted.
+struct OrderedEdges final {
+    QList<int> order;
+    QList<QList<Edge>> byPosition;
+};
+
+[[nodiscard]] OrderedEdges buildOrderedEdges(const QList<QList<Candidate>>& candidatesByRule) {
     QList<QList<Edge>> edgesByRule;
-    edgesByRule.reserve(selectors.size());
+    edgesByRule.reserve(candidatesByRule.size());
     for (const QList<Candidate>& candidates : candidatesByRule) {
         QList<Edge> edges;
         for (const Candidate& candidate : candidates) {
@@ -319,7 +353,7 @@ QList<WindowMatch> match(const QList<WindowSelector>& selectors, const QList<Win
     }
 
     QList<int> order;
-    for (int ruleIndex = 0; ruleIndex < selectors.size(); ++ruleIndex) {
+    for (int ruleIndex = 0; ruleIndex < candidatesByRule.size(); ++ruleIndex) {
         order.append(ruleIndex);
     }
     std::stable_sort(order.begin(), order.end(), [&edgesByRule](int left, int right) {
@@ -328,200 +362,233 @@ QList<WindowMatch> match(const QList<WindowSelector>& selectors, const QList<Win
         }
         return left < right;
     });
-    QList<QList<Edge>> edgesByPosition;
+    OrderedEdges result;
+    result.order = order;
     for (int ruleIndex : order) {
-        edgesByPosition.append(edgesByRule.at(ruleIndex));
+        result.byPosition.append(edgesByRule.at(ruleIndex));
     }
+    return result;
+}
 
-    // Maximum cardinality by augmenting paths, deterministic in selector order.
-    QList<int> owner(windows.size(), -1);
+[[nodiscard]] int computeTargetMatches(const OrderedEdges& edges, int windowCount) {
+    QList<int> owner(windowCount, -1);
     const auto assign = [&](const auto& self, int rulePos, QSet<int>& seen) -> bool {
-        for (const Edge& edge : edgesByPosition.at(rulePos)) {
+        for (const Edge& edge : edges.byPosition.at(rulePos)) {
             if (seen.contains(edge.windowIndex)) {
                 continue;
             }
             seen.insert(edge.windowIndex);
-            if (owner[edge.windowIndex] == -1 || self(self, owner[edge.windowIndex], seen)) {
-                owner[edge.windowIndex] = rulePos;
+            if (owner.at(edge.windowIndex) == -1 || self(self, owner.at(edge.windowIndex), seen)) {
+                owner.replace(edge.windowIndex, rulePos);
                 return true;
             }
         }
         return false;
     };
     int targetMatches = 0;
-    for (int rulePos = 0; rulePos < order.size(); ++rulePos) {
+    for (int rulePos = 0; rulePos < edges.order.size(); ++rulePos) {
         QSet<int> seen;
         if (assign(assign, rulePos, seen)) {
             ++targetMatches;
         }
     }
+    return targetMatches;
+}
 
+struct SolveContext final {
+    const QList<QList<Edge>>* edgesByPosition = nullptr;
+    int windowCount = 0;
+    int targetMatches = 0;
     int budgetUsed = 0;
     int workUsed = 0;
     bool budgetExceeded = false;
     QHash<QByteArray, SolveResult> memo;
-    const auto solve = [&](const auto& self, int pos, const QList<int>& used) -> SolveResult {
-        if (budgetExceeded) {
-            return {};
-        }
-        if (pos >= order.size()) {
-            SolveResult done;
-            done.valid = used.size() == targetMatches;
-            return done;
-        }
-        const QByteArray key = stateKey(pos, used);
-        if (memo.contains(key)) {
-            return memo.value(key);
-        }
-        if (++budgetUsed > kSearchBudget) {
-            budgetExceeded = true;
-            return {};
-        }
+};
 
-        const int required = targetMatches - used.size();
-        const int maximum = matchingBound(pos, used, windows.size(), edgesByPosition, workUsed);
-        if (maximum < 0) {
-            budgetExceeded = true;
-            return {};
-        }
-        SolveResult best;
-        if (required < 0 || maximum < required) {
-            return {};
-        }
-
-        QList<QPair<int, int>> options{{0, -1}};
-        if (required > 0) {
-            for (const Edge& edge : edgesByPosition.at(pos)) {
-                if (!used.contains(edge.windowIndex)) {
-                    options.append({confidenceRank(edge.confidence), edge.windowIndex});
-                }
-            }
-        }
-        std::stable_sort(options.begin(), options.end(),
-                         [](const QPair<int, int>& left, const QPair<int, int>& right) {
-                             if (left.first != right.first) {
-                                 return left.first > right.first;
-                             }
-                             return left.second < right.second;
-                         });
-        for (const QPair<int, int>& option : options) {
-            const int rank = option.first;
-            const int windowIndex = option.second;
-            // A lower rank at this position can never match the best profile found.
-            if (best.valid && rank < best.profile.constFirst()) {
-                break;
-            }
-            QList<int> nextUsed = used;
-            if (windowIndex >= 0) {
-                const auto at = std::lower_bound(nextUsed.begin(), nextUsed.end(), windowIndex);
-                nextUsed.insert(at, windowIndex);
-            }
-            const SolveResult child = self(self, pos + 1, nextUsed);
-            if (!child.valid) {
-                if (budgetExceeded) {
-                    break;
-                }
-                continue;
-            }
-            QList<int> profile{rank};
-            profile.append(child.profile);
-            const int comparison = best.valid ? compareProfiles(profile, best.profile) : 1;
-            if (comparison > 0) {
-                QList<int> choice{windowIndex};
-                choice.append(child.choice);
-                best = {true, profile, choice, child.possible};
-                best.possible.insert(qMakePair(pos, windowIndex));
-            } else if (comparison == 0) {
-                best.possible.unite(child.possible);
-                best.possible.insert(qMakePair(pos, windowIndex));
-            }
-            if (budgetExceeded) {
-                break;
-            }
-        }
-        memo.insert(key, best);
-        return best;
-    };
-
-    SolveResult solution;
-    if (targetMatches > 0) {
-        solution = solve(solve, 0, {});
-    } else {
-        solution.valid = true;
+[[nodiscard]] SolveResult solveAssignments(SolveContext* context, int pos, const QList<int>& used) {
+    if (context->budgetExceeded) {
+        return {};
+    }
+    if (pos >= context->edgesByPosition->size()) {
+        SolveResult done;
+        done.valid = used.size() == context->targetMatches;
+        return done;
+    }
+    const QByteArray key = stateKey(pos, used);
+    if (context->memo.contains(key)) {
+        return context->memo.value(key);
+    }
+    if (++context->budgetUsed > kSearchBudget) {
+        context->budgetExceeded = true;
+        return {};
     }
 
-    QSet<int> differing;
+    const int required = context->targetMatches - static_cast<int>(used.size());
+    const int maximum = matchingBound(pos, used, context->windowCount, *context->edgesByPosition,
+                                      context->workUsed);
+    if (maximum < 0) {
+        context->budgetExceeded = true;
+        return {};
+    }
+    SolveResult best;
+    if (required < 0 || maximum < required) {
+        return {};
+    }
+
+    QList<QPair<int, int>> options{{0, -1}};
+    if (required > 0) {
+        for (const Edge& edge : context->edgesByPosition->at(pos)) {
+            if (!used.contains(edge.windowIndex)) {
+                options.append({confidenceRank(edge.confidence), edge.windowIndex});
+            }
+        }
+    }
+    std::stable_sort(options.begin(), options.end(),
+                     [](const QPair<int, int>& left, const QPair<int, int>& right) {
+                         if (left.first != right.first) {
+                             return left.first > right.first;
+                         }
+                         return left.second < right.second;
+                     });
+    for (const QPair<int, int>& option : options) {
+        const int rank = option.first;
+        const int windowIndex = option.second;
+        // A lower rank at this position can never match the best profile found.
+        if (best.valid && rank < best.profile.constFirst()) {
+            break;
+        }
+        QList<int> nextUsed = used;
+        if (windowIndex >= 0) {
+            const auto at = std::lower_bound(nextUsed.begin(), nextUsed.end(), windowIndex);
+            nextUsed.insert(at, windowIndex);
+        }
+        const SolveResult child = solveAssignments(context, pos + 1, nextUsed);
+        if (!child.valid) {
+            if (context->budgetExceeded) {
+                break;
+            }
+            continue;
+        }
+        QList<int> profile{rank};
+        profile.append(child.profile);
+        const int comparison = best.valid ? compareProfiles(profile, best.profile) : 1;
+        if (comparison > 0) {
+            QList<int> choice{windowIndex};
+            choice.append(child.choice);
+            best = {true, profile, choice, child.possible};
+            best.possible.insert(qMakePair(pos, windowIndex));
+        } else if (comparison == 0) {
+            best.possible.unite(child.possible);
+            best.possible.insert(qMakePair(pos, windowIndex));
+        }
+        if (context->budgetExceeded) {
+            break;
+        }
+    }
+    context->memo.insert(key, best);
+    return best;
+}
+
+[[nodiscard]] QSet<int> differingPositions(const SolveResult& solution) {
     QHash<int, QSet<int>> observedValues;
     for (const auto& value : solution.possible) {
-        observedValues[value.first].insert(value.second);
+        auto it = observedValues.find(value.first);
+        if (it == observedValues.end()) {
+            observedValues.insert(value.first, {value.second});
+        } else {
+            it->insert(value.second);
+        }
     }
+    QSet<int> differing;
     for (auto it = observedValues.constBegin(); it != observedValues.constEnd(); ++it) {
         if (it.value().size() > 1) {
             differing.insert(it.key());
         }
     }
+    return differing;
+}
 
+[[nodiscard]] QList<WindowMatch> initialMatches(int count) {
     QList<WindowMatch> matches;
-    matches.reserve(selectors.size());
-    for (int ruleIndex = 0; ruleIndex < selectors.size(); ++ruleIndex) {
+    matches.reserve(count);
+    for (int ruleIndex = 0; ruleIndex < count; ++ruleIndex) {
         WindowMatch result;
         result.ruleIndex = ruleIndex;
         matches.append(result);
     }
+    return matches;
+}
 
-    QSet<int> consumed;
+void applySolvedMatches(const OrderedEdges& edges, const SolveResult& solution,
+                        const QList<WindowInfo>& windows, bool budgetExceeded,
+                        QList<WindowMatch>* matches, QSet<int>* consumed) {
     if (budgetExceeded || !solution.valid) {
-        for (int pos = 0; pos < order.size(); ++pos) {
-            if (!edgesByPosition.at(pos).isEmpty()) {
-                matches[order.at(pos)].reason = QStringLiteral("ambiguous");
+        for (int pos = 0; pos < edges.order.size(); ++pos) {
+            if (!edges.byPosition.at(pos).isEmpty()) {
+                WindowMatch updated = matches->at(edges.order.at(pos));
+                updated.reason = QStringLiteral("ambiguous");
+                matches->replace(edges.order.at(pos), updated);
             }
         }
-    } else {
-        for (int pos = 0; pos < order.size(); ++pos) {
-            if (differing.contains(pos)) {
-                matches[order.at(pos)].reason = QStringLiteral("ambiguous");
-                continue;
-            }
-            const int windowIndex = solution.choice.value(pos, -1);
-            if (windowIndex < 0) {
-                continue;
-            }
-            const QList<Edge>& edges = edgesByPosition.at(pos);
-            for (const Edge& edge : edges) {
-                if (edge.windowIndex == windowIndex) {
-                    WindowMatch& result = matches[order.at(pos)];
-                    result.windowIndex = edge.windowIndex;
-                    result.matchedWindowId = windows.at(edge.windowIndex).id;
-                    result.confidence = edge.confidence;
-                    result.reason = edge.reason;
-                    consumed.insert(edge.windowIndex);
-                    break;
-                }
-            }
-        }
+        return;
     }
 
+    const QSet<int> differing = differingPositions(solution);
+    for (int pos = 0; pos < edges.order.size(); ++pos) {
+        if (differing.contains(pos)) {
+            WindowMatch updated = matches->at(edges.order.at(pos));
+            updated.reason = QStringLiteral("ambiguous");
+            matches->replace(edges.order.at(pos), updated);
+            continue;
+        }
+        const int windowIndex = solution.choice.value(pos, -1);
+        if (windowIndex < 0) {
+            continue;
+        }
+        for (const Edge& edge : edges.byPosition.at(pos)) {
+            if (edge.windowIndex != windowIndex) {
+                continue;
+            }
+            WindowMatch updated = matches->at(edges.order.at(pos));
+            updated.windowIndex = edge.windowIndex;
+            updated.matchedWindowId = windows.at(edge.windowIndex).id;
+            updated.confidence = edge.confidence;
+            updated.reason = edge.reason;
+            matches->replace(edges.order.at(pos), updated);
+            consumed->insert(edge.windowIndex);
+            break;
+        }
+    }
+}
+
+[[nodiscard]] bool hasAnyAppIdentity(const WindowSelector& selector) {
+    return hasUsableDesktopFileName(selector.desktopFileName) || !selector.resourceClass.isEmpty();
+}
+
+void finalizeWeakMatches(const QList<WindowSelector>& selectors, const QList<WindowInfo>& windows,
+                         const RuleContext& context, QList<WindowMatch>* matches,
+                         QSet<int>* consumed) {
     // Weak/Probable remain unresolved for movement, with the same reasons as before.
     for (int ruleIndex = 0; ruleIndex < selectors.size(); ++ruleIndex) {
-        WindowMatch& result = matches[ruleIndex];
+        WindowMatch result = matches->at(ruleIndex);
         if (!result.reason.isEmpty()) {
             continue;
         }
         QList<Candidate> weakCandidates;
-        for (const Candidate& candidate : candidatesByRule.at(ruleIndex)) {
-            if (!consumed.contains(candidate.windowIndex) && !isStrong(candidate.confidence)) {
+        for (const Candidate& candidate : context.candidatesByRule.at(ruleIndex)) {
+            if (!consumed->contains(candidate.windowIndex) && !isStrong(candidate.confidence)) {
                 weakCandidates.append(candidate);
             }
         }
         const WindowSelector& selector = selectors.at(ruleIndex);
-        if (!appPresentByRule.at(ruleIndex) &&
-            (hasUsableDesktopFileName(selector.desktopFileName) ||
-             !selector.resourceClass.isEmpty())) {
+        if (!context.appPresentByRule.at(ruleIndex) && hasAnyAppIdentity(selector)) {
             result.reason = QStringLiteral("missing-application");
+            matches->replace(ruleIndex, result);
             continue;
         }
         if (weakCandidates.isEmpty()) {
             result.reason = QStringLiteral("no-candidate");
+            matches->replace(ruleIndex, result);
             continue;
         }
         MatchConfidence best = MatchConfidence::None;
@@ -536,6 +603,7 @@ QList<WindowMatch> match(const QList<WindowSelector>& selectors, const QList<Win
         }
         if (bestCandidates.size() != 1) {
             result.reason = QStringLiteral("ambiguous");
+            matches->replace(ruleIndex, result);
             continue;
         }
         const Candidate& winner = bestCandidates.constFirst();
@@ -543,9 +611,32 @@ QList<WindowMatch> match(const QList<WindowSelector>& selectors, const QList<Win
         result.matchedWindowId = windows.at(winner.windowIndex).id;
         result.confidence = winner.confidence;
         result.reason = winner.reason;
-        consumed.insert(winner.windowIndex);
+        matches->replace(ruleIndex, result);
+        consumed->insert(winner.windowIndex);
+    }
+}
+
+QList<WindowMatch> match(const QList<WindowSelector>& selectors, const QList<WindowInfo>& windows,
+                         const QList<UserMatchRule>& userRules) {
+    const RuleContext context = collectRuleCandidates(selectors, windows, userRules);
+    const OrderedEdges edges = buildOrderedEdges(context.candidatesByRule);
+    const int targetMatches = computeTargetMatches(edges, static_cast<int>(windows.size()));
+
+    SolveContext solveContext;
+    solveContext.edgesByPosition = &edges.byPosition;
+    solveContext.windowCount = static_cast<int>(windows.size());
+    solveContext.targetMatches = targetMatches;
+    SolveResult solution;
+    if (targetMatches > 0) {
+        solution = solveAssignments(&solveContext, 0, {});
+    } else {
+        solution.valid = true;
     }
 
+    QList<WindowMatch> matches = initialMatches(selectors.size());
+    QSet<int> consumed;
+    applySolvedMatches(edges, solution, windows, solveContext.budgetExceeded, &matches, &consumed);
+    finalizeWeakMatches(selectors, windows, context, &matches, &consumed);
     return matches;
 }
 

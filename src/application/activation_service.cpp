@@ -15,12 +15,14 @@
 #include <QUuid>
 #include <QVariantMap>
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstdint>
 #include <optional>
 
 namespace {
 
-enum class Kind { Application, File, Url, Invalid };
+enum class Kind : std::uint8_t { Application, File, Url, Invalid };
 
 Kind kindOf(const LaunchEntry& entry) {
     const QString type = entry.type.trimmed().toLower();
@@ -116,9 +118,11 @@ QString compositorName(Compositor compositor) {
     return QStringLiteral("unidentified");
 }
 
-constexpr Capability kKnownCapabilities[] = {
-    Capability::EnumerateWindows, Capability::MoveResizeWindows, Capability::SwitchVirtualDesktop,
-    Capability::MoveWindowBetweenDesktops, Capability::IdentifyDisplays};
+constexpr std::array kKnownCapabilities = {
+    Capability::EnumerateWindows,     Capability::MoveResizeWindows,
+    Capability::SwitchVirtualDesktop, Capability::MoveWindowBetweenDesktops,
+    Capability::IdentifyDisplays,
+};
 
 [[nodiscard]] bool strongEnough(MatchConfidence confidence) {
     return confidence == MatchConfidence::High || confidence == MatchConfidence::Exact;
@@ -182,6 +186,35 @@ void reportRestoreBackend(const WindowLayout& layout,
     return messages.join(QStringLiteral("; "));
 }
 
+[[nodiscard]] QStringList previewApplicationLines(const LaunchEntry& entry) {
+    const auto application = XdgDesktopEntry::find(entry.desktopId);
+    if (!application.has_value()) {
+        return {QStringLiteral("Application not found: %1").arg(entry.desktopId)};
+    }
+    if (!application->error.isEmpty()) {
+        return {QStringLiteral("Invalid application: %1").arg(entry.desktopId)};
+    }
+    if (application->tryExecMissing) {
+        return {QStringLiteral("Application unavailable: %1").arg(entry.desktopId)};
+    }
+    QString commandError;
+    const auto command = buildLaunchCommand(*application, entry, &commandError);
+    if (!command.has_value()) {
+        return {QStringLiteral("Invalid action: %1").arg(commandError)};
+    }
+    const QString name = application->name.isEmpty() ? application->desktopId : application->name;
+    return {
+        QStringLiteral("Application: %1 (%2)").arg(name, entry.desktopId),
+        QStringLiteral("Executable: %1").arg(command->program),
+        QStringLiteral("Arguments: %1")
+            .arg(command->arguments.isEmpty() ? QStringLiteral("(none)")
+                                              : command->arguments.join(u' ')),
+        QStringLiteral("Working directory: %1")
+            .arg(command->workingDirectory.isEmpty() ? QStringLiteral("(default)")
+                                                     : command->workingDirectory),
+    };
+}
+
 [[nodiscard]] QList<DisplaySnapshot> normalizedProfileDisplays(const LayoutProfile& profile) {
     if (!profile.displays.isEmpty()) {
         return profile.displays;
@@ -222,33 +255,34 @@ struct RemapResult final {
     QList<WindowRule> rules;
 };
 
-[[nodiscard]] RemapResult remapProfileRules(const LayoutProfile& profile,
-                                            const QList<DisplayInfo>& displays) {
-    const QList<DisplaySnapshot> savedDisplays = normalizedProfileDisplays(profile);
-    if (savedDisplays.isEmpty()) {
-        return {false, QStringLiteral("profile topology unavailable"), {}};
-    }
+struct DisplayMapping final {
+    int actualIndex = -1;
+    int deltaX = 0;
+    int deltaY = 0;
+    bool applyDelta = false;
+};
 
-    struct Mapping final {
-        int actualIndex = -1;
-        int deltaX = 0;
-        int deltaY = 0;
-        bool applyDelta = false;
-    };
-    QHash<QString, Mapping> bySerial;
-    QHash<QString, Mapping> byName;
+struct DisplayMappingTable final {
+    QHash<QString, DisplayMapping> bySerial;
+    QHash<QString, DisplayMapping> byName;
     QSet<QString> ambiguousNames;
+};
+
+[[nodiscard]] std::optional<DisplayMappingTable>
+buildDisplayMappingTable(const QList<DisplaySnapshot>& savedDisplays,
+                         const QList<DisplayInfo>& displays, QString* reason) {
+    DisplayMappingTable table;
     for (const DisplaySnapshot& saved : savedDisplays) {
         const int actualIndex = findActualDisplayIndex(displays, saved);
         if (actualIndex < 0 || actualIndex >= displays.size()) {
             const QString label = !saved.serialNumber.isEmpty()
                                       ? QStringLiteral("serial %1").arg(saved.serialNumber)
                                       : saved.name;
-            return {
-                false, QStringLiteral("output '%1' missing from current inventory").arg(label), {}};
+            *reason = QStringLiteral("output '%1' missing from current inventory").arg(label);
+            return std::nullopt;
         }
         const DisplayInfo& actual = displays.at(actualIndex);
-        Mapping mapping;
+        DisplayMapping mapping;
         mapping.actualIndex = actualIndex;
         mapping.applyDelta = saved.hasLogicalOrigin && actual.hasLogicalOrigin;
         if (mapping.applyDelta) {
@@ -256,74 +290,104 @@ struct RemapResult final {
             mapping.deltaY = actual.logicalOriginY - saved.logicalOriginY;
         }
         if (!saved.serialNumber.isEmpty()) {
-            bySerial.insert(saved.serialNumber, mapping);
+            table.bySerial.insert(saved.serialNumber, mapping);
         }
         if (!saved.name.isEmpty()) {
-            if (ambiguousNames.contains(saved.name) || byName.contains(saved.name)) {
-                byName.remove(saved.name);
-                ambiguousNames.insert(saved.name);
+            if (table.ambiguousNames.contains(saved.name) || table.byName.contains(saved.name)) {
+                table.byName.remove(saved.name);
+                table.ambiguousNames.insert(saved.name);
             } else {
-                byName.insert(saved.name, mapping);
+                table.byName.insert(saved.name, mapping);
             }
         }
+    }
+    return table;
+}
+
+[[nodiscard]] const DisplayMapping* resolveRuleMapping(const WindowRule& source, int index,
+                                                       const DisplayMappingTable& table,
+                                                       QString* reason) {
+    const QString& serial = source.selector.outputSerial;
+    const QString& name = source.selector.outputName;
+    if (!serial.isEmpty()) {
+        const auto it = table.bySerial.constFind(serial);
+        if (it != table.bySerial.constEnd()) {
+            return &it.value();
+        }
+    } else if (!name.isEmpty()) {
+        if (table.ambiguousNames.contains(name)) {
+            *reason =
+                QStringLiteral("rule %1 references ambiguous output: %2").arg(index).arg(name);
+            return nullptr;
+        }
+        const auto it = table.byName.constFind(name);
+        if (it != table.byName.constEnd()) {
+            return &it.value();
+        }
+    }
+    *reason = QStringLiteral("rule %1 references output outside profile topology").arg(index);
+    return nullptr;
+}
+
+[[nodiscard]] std::optional<WindowRule> remapRule(const WindowRule& source, int index,
+                                                  const DisplayMapping& mapping,
+                                                  const QList<DisplayInfo>& displays,
+                                                  QString* reason) {
+    if (mapping.actualIndex < 0 || mapping.actualIndex >= displays.size()) {
+        *reason = QStringLiteral("invalid monitor mapping");
+        return std::nullopt;
+    }
+    const DisplayInfo& actual = displays.at(mapping.actualIndex);
+    WindowRule rule = source;
+    if (mapping.applyDelta) {
+        rule.x = source.x + mapping.deltaX;
+        rule.y = source.y + mapping.deltaY;
+    }
+    rule.screen = mapping.actualIndex;
+    rule.selector.outputName = actual.name;
+    rule.selector.outputSerial = actual.serialNumber;
+
+    if (rule.width <= 0 || rule.height <= 0) {
+        *reason = QStringLiteral("rule %1 has invalid geometry after transformation").arg(index);
+        return std::nullopt;
+    }
+    // Fail closed on obviously invalid transformed geometry. Absolute coords may be negative
+    // in multi-monitor layouts, so only reject extreme overflow relative to actual display.
+    const long long maxAbs = 1'000'000LL;
+    if (std::abs(static_cast<long long>(rule.x)) > maxAbs ||
+        std::abs(static_cast<long long>(rule.y)) > maxAbs) {
+        *reason = QStringLiteral("rule %1 has invalid coordinates after transformation").arg(index);
+        return std::nullopt;
+    }
+    return rule;
+}
+
+[[nodiscard]] RemapResult remapProfileRules(const LayoutProfile& profile,
+                                            const QList<DisplayInfo>& displays) {
+    const QList<DisplaySnapshot> savedDisplays = normalizedProfileDisplays(profile);
+    if (savedDisplays.isEmpty()) {
+        return {false, QStringLiteral("profile topology unavailable"), {}};
+    }
+
+    QString reason;
+    const auto table = buildDisplayMappingTable(savedDisplays, displays, &reason);
+    if (!table.has_value()) {
+        return {false, reason, {}};
     }
 
     QList<WindowRule> remapped;
     remapped.reserve(profile.rules.size());
     for (int i = 0; i < profile.rules.size(); ++i) {
         const WindowRule& source = profile.rules.at(i);
-        const QString& serial = source.selector.outputSerial;
-        const QString& name = source.selector.outputName;
-        const Mapping* mapping = nullptr;
-        if (!serial.isEmpty()) {
-            const auto it = bySerial.constFind(serial);
-            if (it != bySerial.constEnd()) {
-                mapping = &it.value();
-            }
-        } else if (!name.isEmpty()) {
-            if (ambiguousNames.contains(name)) {
-                return {false,
-                        QStringLiteral("rule %1 references ambiguous output: %2").arg(i).arg(name),
-                        {}};
-            }
-            const auto it = byName.constFind(name);
-            if (it != byName.constEnd()) {
-                mapping = &it.value();
-            }
-        }
+        const DisplayMapping* mapping = resolveRuleMapping(source, i, *table, &reason);
         if (mapping == nullptr) {
-            return {false,
-                    QStringLiteral("rule %1 references output outside profile topology").arg(i),
-                    {}};
+            return {false, reason, {}};
         }
-        if (mapping->actualIndex < 0 || mapping->actualIndex >= displays.size()) {
-            return {false, QStringLiteral("invalid monitor mapping"), {}};
+        const auto rule = remapRule(source, i, *mapping, displays, &reason);
+        if (!rule.has_value()) {
+            return {false, reason, {}};
         }
-        const DisplayInfo& actual = displays.at(mapping->actualIndex);
-        WindowRule rule = source;
-        if (mapping->applyDelta) {
-            rule.x = source.x + mapping->deltaX;
-            rule.y = source.y + mapping->deltaY;
-        }
-        rule.screen = mapping->actualIndex;
-        rule.selector.outputName = actual.name;
-        rule.selector.outputSerial = actual.serialNumber;
-
-        if (rule.width <= 0 || rule.height <= 0) {
-            return {false,
-                    QStringLiteral("rule %1 has invalid geometry after transformation").arg(i),
-                    {}};
-        }
-        // Fail closed on obviously invalid transformed geometry. Absolute coords may be negative
-        // in multi-monitor layouts, so only reject extreme overflow relative to actual display.
-        const long long maxAbs = 1'000'000LL;
-        if (std::abs(static_cast<long long>(rule.x)) > maxAbs ||
-            std::abs(static_cast<long long>(rule.y)) > maxAbs) {
-            return {false,
-                    QStringLiteral("rule %1 has invalid coordinates after transformation").arg(i),
-                    {}};
-        }
-        remapped.append(rule);
+        remapped.append(*rule);
     }
 
     return {true, {}, remapped};
@@ -366,6 +430,50 @@ selectCompatibleProfile(const QList<LayoutProfile>& profiles, const QList<Displa
     return compatible.first();
 }
 
+struct RestoreResolution final {
+    bool ok = false;
+    WindowLayout layout;
+    QString error;
+};
+
+[[nodiscard]] RestoreResolution
+resolveRestoreProfile(const QList<LayoutProfile>& profiles, const LayoutProfile& manualProfile,
+                      bool manualSelection, const QList<DisplayInfo>& displays, int desktopCount) {
+    QString reason;
+    LayoutProfile selected;
+    if (!manualSelection) {
+        const std::optional<LayoutProfile> chosen =
+            selectCompatibleProfile(profiles, displays, desktopCount, &reason);
+        if (!chosen.has_value()) {
+            return {false, {}, reason};
+        }
+        selected = *chosen;
+    } else {
+        selected = manualProfile;
+    }
+    const LayoutCompatibilityResult compatibility =
+        LayoutCompatibility::check(selected, displays, desktopCount);
+    if (!compatibility.compatible) {
+        return {false,
+                {},
+                QStringLiteral("profile '%1' is incompatible: %2")
+                    .arg(selected.name, issueDetails(compatibility.issues))};
+    }
+    const RemapResult remap = remapProfileRules(selected, displays);
+    if (!remap.ok) {
+        return {
+            false,
+            {},
+            QStringLiteral("profile '%1' is incompatible: %2").arg(selected.name, remap.reason)};
+    }
+    WindowLayout layout;
+    layout.id = selected.id;
+    layout.workspaceId = selected.workspaceId;
+    layout.name = selected.name;
+    layout.windows = remap.rules;
+    return {true, layout, {}};
+}
+
 [[nodiscard]] QString unresolvedDetail(const QString& message, const QList<WindowMatch>& matches,
                                        const WindowLayout& layout) {
     QStringList unresolved;
@@ -377,10 +485,10 @@ selectCompatibleProfile(const QList<LayoutProfile>& profiles, const QList<Displa
         const WindowSelector& selector = layout.windows.at(match.ruleIndex).selector;
         const QString label = selectorLabel(selector, match.ruleIndex);
         if (match.reason == QStringLiteral("missing-application")) {
-            const QString appIdentity =
-                !selector.desktopFileName.isEmpty()
-                    ? selector.desktopFileName
-                    : (!selector.resourceClass.isEmpty() ? selector.resourceClass : label);
+            QString appIdentity = selector.desktopFileName;
+            if (appIdentity.isEmpty()) {
+                appIdentity = selector.resourceClass.isEmpty() ? label : selector.resourceClass;
+            }
             unresolved.append(QStringLiteral("Application not found: %1").arg(appIdentity));
         } else if (match.reason == QStringLiteral("ambiguous")) {
             unresolved.append(QStringLiteral("Ambiguous match: %1").arg(label));
@@ -544,6 +652,136 @@ selectCompatibleProfile(const QList<LayoutProfile>& profiles, const QList<Displa
     return nullptr;
 }
 
+struct CaptureBuildResult final {
+    WindowLayout layout;
+    QString error;
+    bool ok = false;
+};
+
+[[nodiscard]] WindowRule buildCapturedRule(const WindowInfo& info, const DisplayInfo& display,
+                                           QHash<QString, int>* nextOrdinal) {
+    WindowRule rule;
+    rule.selector.desktopFileName = info.desktopFileName;
+    rule.selector.resourceClass = info.resourceClass;
+    rule.selector.resourceName = info.resourceName;
+    rule.selector.windowRole = info.windowRole;
+    rule.selector.normalizedTitle = normalizeTitle(info.title);
+    rule.selector.titleKey = titleKeyFor(rule.selector.normalizedTitle);
+    rule.selector.outputName = display.name;
+    rule.selector.outputSerial = display.serialNumber;
+    rule.selector.normalWindow = info.normalWindow;
+    rule.selector.transient = info.transient;
+    rule.selector.ordinal = nextOrdinal->value(info.desktopFileName, 0);
+    nextOrdinal->insert(info.desktopFileName, rule.selector.ordinal + 1);
+    rule.x = info.geometry.x();
+    rule.y = info.geometry.y();
+    rule.width = info.geometry.width();
+    rule.height = info.geometry.height();
+    rule.desktop = info.desktop;
+    rule.screen = info.screen;
+    const bool hasStableIdentity =
+        !rule.selector.desktopFileName.isEmpty() || !rule.selector.resourceClass.isEmpty() ||
+        !rule.selector.resourceName.isEmpty() || !rule.selector.windowRole.isEmpty() ||
+        !rule.selector.normalizedTitle.isEmpty() || !rule.selector.titleKey.isEmpty();
+    const bool volatileId = info.id.startsWith(QStringLiteral("0x"), Qt::CaseInsensitive);
+    if (!hasStableIdentity && !volatileId) {
+        rule.windowId = info.id;
+        rule.selector.legacyWindowId = info.id;
+    }
+    return rule;
+}
+
+[[nodiscard]] CaptureBuildResult buildCapturedLayout(const QString& workspaceId,
+                                                     const QList<WindowInfo>& windows,
+                                                     const QList<DisplayInfo>& displays) {
+    WindowLayout layout;
+    layout.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    layout.workspaceId = workspaceId;
+    layout.name = QStringLiteral("Captured layout");
+    QHash<QString, int> nextOrdinal;
+    for (const WindowInfo& info : windows) {
+        if (!info.normalWindow || info.transient || info.id.isEmpty()) {
+            continue;
+        }
+        QString associationReason;
+        const DisplayInfo* display =
+            findInventoryDisplay(displays, info.outputSerial, info.outputName, &associationReason);
+        if (display == nullptr) {
+            return {{},
+                    QStringLiteral("Failed to capture windows: window '%1' has "
+                                   "no identifiable monitor: "
+                                   "%2; nothing was persisted.")
+                        .arg(info.title.isEmpty() ? info.id : info.title, associationReason),
+                    false};
+        }
+        layout.windows.append(buildCapturedRule(info, *display, &nextOrdinal));
+    }
+    return {layout, {}, true};
+}
+
+[[nodiscard]] LayoutProfile buildCapturedProfile(const QString& workspaceId,
+                                                 const WindowLayout& layout,
+                                                 const QList<DisplayInfo>& displays) {
+    LayoutProfile profile;
+    profile.workspaceId = workspaceId;
+    profile.name = QStringLiteral("Captured layout");
+    for (const DisplayInfo& display : displays) {
+        profile.displays.append(snapshotFromDisplayInfo(display));
+    }
+    if (!profile.displays.isEmpty()) {
+        const DisplaySnapshot& primary = profile.displays.constFirst();
+        profile.outputKey = primary.name;
+        profile.outputSerial = primary.serialNumber;
+        profile.width = primary.width;
+        profile.height = primary.height;
+        profile.scalePercent = primary.scalePercent;
+    }
+    profile.rules = layout.windows;
+    return profile;
+}
+
+struct ExistingProfileMatch final {
+    bool ambiguous = false;
+    std::optional<LayoutProfile> profile;
+};
+
+[[nodiscard]] ExistingProfileMatch findMatchingProfile(const QList<LayoutProfile>& existingProfiles,
+                                                       const QList<DisplayInfo>& displays) {
+    const QString captureKey = topologyKeyForDisplays(displays);
+    QList<LayoutProfile> matching;
+    for (const LayoutProfile& existing : existingProfiles) {
+        if (topologyKeyForSnapshots(existing.displays) == captureKey) {
+            matching.append(existing);
+        }
+    }
+    if (matching.size() > 1) {
+        return {true, std::nullopt};
+    }
+    if (matching.isEmpty()) {
+        return {false, std::nullopt};
+    }
+    return {false, matching.first()};
+}
+
+[[nodiscard]] QString captureSaveStatus(const WindowLayout& layout, const LayoutProfile& profile,
+                                        const QString& backendStatus, bool replacingRules,
+                                        bool hadMatch) {
+    QString statusMessage = QStringLiteral("Layout saved: %1 window(s), %2 monitor(s) "
+                                           "[backend: %3]")
+                                .arg(layout.windows.size())
+                                .arg(profile.displays.size())
+                                .arg(backendStatus);
+    if (replacingRules) {
+        statusMessage += QStringLiteral(" Profile '%1': existing rules replaced by recapture.")
+                             .arg(profile.name);
+    } else if (hadMatch) {
+        statusMessage += QStringLiteral(" Profile '%1' updated.").arg(profile.name);
+    } else {
+        statusMessage += QStringLiteral(" Profile saved: %1.").arg(profile.name);
+    }
+    return statusMessage;
+}
+
 } // namespace
 
 ActivationService::ActivationService(WorkspaceRepository* repository, ApplicationLauncher* launcher,
@@ -556,7 +794,6 @@ QStringList ActivationService::preview(const QString& workspaceId) const {
 }
 
 QStringList ActivationService::previewLines(const QString& workspaceId, bool* error) const {
-    QStringList lines;
     if (error != nullptr) {
         *error = false;
     }
@@ -576,38 +813,12 @@ QStringList ActivationService::previewLines(const QString& workspaceId, bool* er
         return {QStringLiteral("Error: %1").arg(errorText)};
     }
 
+    QStringList lines;
     for (const LaunchEntry& entry : entries) {
         switch (kindOf(entry)) {
-        case Kind::Application: {
-            const auto application = XdgDesktopEntry::find(entry.desktopId);
-            if (!application.has_value()) {
-                lines.append(QStringLiteral("Application not found: %1").arg(entry.desktopId));
-            } else if (!application->error.isEmpty()) {
-                lines.append(QStringLiteral("Invalid application: %1").arg(entry.desktopId));
-            } else if (application->tryExecMissing) {
-                lines.append(QStringLiteral("Application unavailable: %1").arg(entry.desktopId));
-            } else {
-                QString commandError;
-                const auto command = buildLaunchCommand(*application, entry, &commandError);
-                if (!command.has_value()) {
-                    lines.append(QStringLiteral("Invalid action: %1").arg(commandError));
-                    break;
-                }
-                const QString name =
-                    application->name.isEmpty() ? application->desktopId : application->name;
-                lines.append(QStringLiteral("Application: %1 (%2)").arg(name, entry.desktopId));
-                lines.append(QStringLiteral("Executable: %1").arg(command->program));
-                lines.append(QStringLiteral("Arguments: %1")
-                                 .arg(command->arguments.isEmpty()
-                                          ? QStringLiteral("(none)")
-                                          : command->arguments.join(u' ')));
-                lines.append(QStringLiteral("Working directory: %1")
-                                 .arg(command->workingDirectory.isEmpty()
-                                          ? QStringLiteral("(default)")
-                                          : command->workingDirectory));
-            }
+        case Kind::Application:
+            lines.append(previewApplicationLines(entry));
             break;
-        }
         case Kind::File:
             lines.append(
                 QStringLiteral("%1File: %2")
@@ -680,14 +891,17 @@ bool ActivationService::active() const {
 void ActivationService::showPreview(const QString& workspaceId) {
     bool error = false;
     const QStringList lines = previewLines(workspaceId, &error);
-    const QString status = error             ? QStringLiteral("error")
-                           : lines.isEmpty() ? QStringLiteral("empty")
-                                             : QStringLiteral("ready");
+    QString status = QStringLiteral("ready");
+    if (error) {
+        status = QStringLiteral("error");
+    } else if (lines.isEmpty()) {
+        status = QStringLiteral("empty");
+    }
     const bool listChanged = m_previewList != lines;
     if (listChanged) {
         m_previewList = lines;
     }
-    m_previewStatus = status;
+    m_previewStatus = std::move(status);
     Q_EMIT previewStatusChanged();
     if (listChanged) {
         Q_EMIT previewListChanged();
@@ -759,6 +973,66 @@ QString ActivationService::layoutBackendError(Capability capability) const {
     return {};
 }
 
+void ActivationService::finishCapture(const QString& workspaceId,
+                                      const QList<DisplayInfo>& initialDisplays,
+                                      const QList<WindowInfo>& capturedWindows,
+                                      const QString& backendStatus) {
+    const CaptureBuildResult built =
+        buildCapturedLayout(workspaceId, capturedWindows, initialDisplays);
+    if (!built.ok) {
+        setLayoutStatus(built.error);
+        return;
+    }
+    if (built.layout.windows.isEmpty()) {
+        setLayoutStatus(QStringLiteral("Failed to capture windows [backend: %1]: "
+                                       "no normal window observed; nothing was "
+                                       "persisted.")
+                            .arg(backendStatus));
+        return;
+    }
+
+    LayoutProfile profile = buildCapturedProfile(workspaceId, built.layout, initialDisplays);
+
+    QString error;
+    const QList<LayoutProfile> existingProfiles = m_repository->profiles(workspaceId, &error);
+    if (!error.isEmpty()) {
+        setLayoutStatus(QStringLiteral("Failed to capture windows: %1").arg(error));
+        return;
+    }
+    const ExistingProfileMatch match = findMatchingProfile(existingProfiles, initialDisplays);
+    if (match.ambiguous) {
+        setLayoutStatus(QStringLiteral("Failed to capture windows: ambiguous topology "
+                                       "among existing profiles; nothing "
+                                       "was persisted."));
+        return;
+    }
+    const bool replacingRules = match.profile.has_value() && !match.profile->rules.isEmpty();
+    if (!match.profile.has_value()) {
+        profile.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        profile.isDefault = std::none_of(existingProfiles.cbegin(), existingProfiles.cend(),
+                                         [](const LayoutProfile& item) { return item.isDefault; });
+    } else {
+        profile.id = match.profile->id;
+        profile.name = match.profile->name;
+        profile.isDefault = match.profile->isDefault;
+    }
+
+    QString saveError;
+    if (!m_repository->saveCapturedLayoutAndProfile(workspaceId, built.layout, profile,
+                                                    &saveError)) {
+        setLayoutStatus(QStringLiteral("Failed to save layout [backend: %1]: %2")
+                            .arg(backendStatus, saveError.isEmpty()
+                                                    ? QStringLiteral("unknown error")
+                                                    : saveError));
+        return;
+    }
+
+    setLayoutStatus(captureSaveStatus(built.layout, profile, backendStatus, replacingRules,
+                                      match.profile.has_value()));
+}
+
+// NOLINTNEXTLINE(readability-function-cognitive-complexity) - complex validation/dispatch flow;
+// extracted helpers would obscure behavior
 void ActivationService::captureWorkspaceLayout(const QString& workspaceId) {
     const QString enumerateUnavailable = layoutBackendError(Capability::EnumerateWindows);
     if (!enumerateUnavailable.isEmpty()) {
@@ -779,7 +1053,9 @@ void ActivationService::captureWorkspaceLayout(const QString& workspaceId) {
     const quint64 requestId = ++m_layoutRequest;
 
     QPointer<ActivationService> guard(this);
-    m_backend->listDisplays([guard, this, workspaceId, requestId](BackendResult inventoryA) {
+    // NOLINTNEXTLINE(readability-function-cognitive-complexity) - complex validation/dispatch flow;
+    // extracted helpers would obscure behavior
+    m_backend->listDisplays([guard, this, workspaceId, requestId](const BackendResult& inventoryA) {
         if (!guard || requestId != m_layoutRequest || workspaceId != m_layoutWorkspaceId) {
             return;
         }
@@ -799,7 +1075,8 @@ void ActivationService::captureWorkspaceLayout(const QString& workspaceId) {
         }
 
         m_backend->captureLayout([guard, this, workspaceId, requestId,
-                                  initialDisplays = inventoryA.displays](BackendResult captured) {
+                                  initialDisplays =
+                                      inventoryA.displays](const BackendResult& captured) {
             if (!guard || requestId != m_layoutRequest || workspaceId != m_layoutWorkspaceId) {
                 return;
             }
@@ -813,7 +1090,7 @@ void ActivationService::captureWorkspaceLayout(const QString& workspaceId) {
             }
 
             m_backend->listDisplays([guard, this, workspaceId, requestId, initialDisplays, captured,
-                                     status](BackendResult inventoryB) {
+                                     status](const BackendResult& inventoryB) {
                 if (!guard || requestId != m_layoutRequest || workspaceId != m_layoutWorkspaceId) {
                     return;
                 }
@@ -840,143 +1117,7 @@ void ActivationService::captureWorkspaceLayout(const QString& workspaceId) {
                     return;
                 }
 
-                WindowLayout layout;
-                layout.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
-                layout.workspaceId = workspaceId;
-                layout.name = QStringLiteral("Captured layout");
-                QHash<QString, int> nextOrdinal;
-                for (const WindowInfo& info : captured.windows) {
-                    if (!info.normalWindow || info.transient || info.id.isEmpty()) {
-                        continue;
-                    }
-                    QString associationReason;
-                    const DisplayInfo* display = findInventoryDisplay(
-                        initialDisplays, info.outputSerial, info.outputName, &associationReason);
-                    if (display == nullptr) {
-                        setLayoutStatus(QStringLiteral("Failed to capture windows: window '%1' has "
-                                                       "no identifiable monitor: "
-                                                       "%2; nothing was persisted.")
-                                            .arg(info.title.isEmpty() ? info.id : info.title,
-                                                 associationReason));
-                        return;
-                    }
-
-                    WindowRule rule;
-                    rule.selector.desktopFileName = info.desktopFileName;
-                    rule.selector.resourceClass = info.resourceClass;
-                    rule.selector.resourceName = info.resourceName;
-                    rule.selector.windowRole = info.windowRole;
-                    rule.selector.normalizedTitle = normalizeTitle(info.title);
-                    rule.selector.titleKey = titleKeyFor(rule.selector.normalizedTitle);
-                    rule.selector.outputName = display->name;
-                    rule.selector.outputSerial = display->serialNumber;
-                    rule.selector.normalWindow = info.normalWindow;
-                    rule.selector.transient = info.transient;
-                    rule.selector.ordinal = nextOrdinal.value(info.desktopFileName, 0);
-                    nextOrdinal.insert(info.desktopFileName, rule.selector.ordinal + 1);
-                    rule.x = info.geometry.x();
-                    rule.y = info.geometry.y();
-                    rule.width = info.geometry.width();
-                    rule.height = info.geometry.height();
-                    rule.desktop = info.desktop;
-                    rule.screen = info.screen;
-                    const bool hasStableIdentity = !rule.selector.desktopFileName.isEmpty() ||
-                                                   !rule.selector.resourceClass.isEmpty() ||
-                                                   !rule.selector.resourceName.isEmpty() ||
-                                                   !rule.selector.windowRole.isEmpty() ||
-                                                   !rule.selector.normalizedTitle.isEmpty() ||
-                                                   !rule.selector.titleKey.isEmpty();
-                    const bool volatileId =
-                        info.id.startsWith(QStringLiteral("0x"), Qt::CaseInsensitive);
-                    if (!hasStableIdentity && !volatileId) {
-                        rule.windowId = info.id;
-                        rule.selector.legacyWindowId = info.id;
-                    }
-                    layout.windows.append(rule);
-                }
-
-                if (layout.windows.isEmpty()) {
-                    setLayoutStatus(QStringLiteral("Failed to capture windows [backend: %1]: "
-                                                   "no normal window observed; nothing was "
-                                                   "persisted.")
-                                        .arg(status));
-                    return;
-                }
-
-                LayoutProfile profile;
-                profile.workspaceId = workspaceId;
-                profile.name = QStringLiteral("Captured layout");
-                for (const DisplayInfo& display : initialDisplays) {
-                    profile.displays.append(snapshotFromDisplayInfo(display));
-                }
-                if (!profile.displays.isEmpty()) {
-                    const DisplaySnapshot& primary = profile.displays.constFirst();
-                    profile.outputKey = primary.name;
-                    profile.outputSerial = primary.serialNumber;
-                    profile.width = primary.width;
-                    profile.height = primary.height;
-                    profile.scalePercent = primary.scalePercent;
-                }
-                profile.rules = layout.windows;
-
-                QString error;
-                const QList<LayoutProfile> existingProfiles =
-                    m_repository->profiles(workspaceId, &error);
-                if (!error.isEmpty()) {
-                    setLayoutStatus(QStringLiteral("Failed to capture windows: %1").arg(error));
-                    return;
-                }
-                const QString captureKey = topologyKeyForDisplays(initialDisplays);
-                QList<LayoutProfile> matching;
-                for (const LayoutProfile& existing : existingProfiles) {
-                    if (topologyKeyForSnapshots(existing.displays) == captureKey) {
-                        matching.append(existing);
-                    }
-                }
-                if (matching.size() > 1) {
-                    setLayoutStatus(QStringLiteral("Failed to capture windows: ambiguous topology "
-                                                   "among existing profiles; nothing "
-                                                   "was persisted."));
-                    return;
-                }
-                const bool replacingRules =
-                    !matching.isEmpty() && !matching.first().rules.isEmpty();
-                if (matching.isEmpty()) {
-                    profile.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
-                    profile.isDefault =
-                        std::none_of(existingProfiles.cbegin(), existingProfiles.cend(),
-                                     [](const LayoutProfile& item) { return item.isDefault; });
-                } else {
-                    profile.id = matching.first().id;
-                    profile.name = matching.first().name;
-                    profile.isDefault = matching.first().isDefault;
-                }
-
-                QString saveError;
-                if (!m_repository->saveCapturedLayoutAndProfile(workspaceId, layout, profile,
-                                                                &saveError)) {
-                    setLayoutStatus(QStringLiteral("Failed to save layout [backend: %1]: %2")
-                                        .arg(status, saveError.isEmpty()
-                                                         ? QStringLiteral("unknown error")
-                                                         : saveError));
-                    return;
-                }
-
-                QString statusMessage = QStringLiteral("Layout saved: %1 window(s), %2 monitor(s) "
-                                                       "[backend: %3]")
-                                            .arg(layout.windows.size())
-                                            .arg(profile.displays.size())
-                                            .arg(status);
-                if (replacingRules) {
-                    statusMessage +=
-                        QStringLiteral(" Profile '%1': existing rules replaced by recapture.")
-                            .arg(profile.name);
-                } else if (!matching.isEmpty()) {
-                    statusMessage += QStringLiteral(" Profile '%1' updated.").arg(profile.name);
-                } else {
-                    statusMessage += QStringLiteral(" Profile saved: %1.").arg(profile.name);
-                }
-                setLayoutStatus(statusMessage);
+                finishCapture(workspaceId, initialDisplays, captured.windows, status);
             });
         });
     });
@@ -1041,10 +1182,12 @@ void ActivationService::refreshProfileCompatibilities(const QString& workspaceId
         QVariantMap result;
         for (const LayoutProfile& profile : profiles) {
             result.insert(profile.id,
-                          QVariantMap{{QStringLiteral("compatible"), false},
-                                      {QStringLiteral("reasons"),
-                                       QStringList{QStringLiteral("window backend unavailable")}},
-                                      {QStringLiteral("issues"), QVariantList{}}});
+                          QVariantMap{
+                              {QStringLiteral("compatible"), false},
+                              {QStringLiteral("reasons"),
+                               QStringList{QStringLiteral("window backend unavailable")}},
+                              {QStringLiteral("issues"), QVariantList{}},
+                          });
         }
         m_profileCompatibilityError.clear();
         m_profileCompatibilities = result;
@@ -1054,7 +1197,7 @@ void ActivationService::refreshProfileCompatibilities(const QString& workspaceId
 
     QPointer<ActivationService> guard(this);
     m_backend->listDisplays([guard, this, workspaceId, requestId,
-                             profiles](BackendResult backendResult) {
+                             profiles](const BackendResult& backendResult) {
         if (!guard || requestId != m_profileCompatibilityRequest ||
             workspaceId != m_profileCompatibilityWorkspaceId) {
             return;
@@ -1065,10 +1208,11 @@ void ActivationService::refreshProfileCompatibilities(const QString& workspaceId
                                        : backendResult.message;
             QVariantMap result;
             for (const LayoutProfile& profile : profiles) {
-                result.insert(profile.id,
-                              QVariantMap{{QStringLiteral("compatible"), false},
-                                          {QStringLiteral("reasons"), QStringList{detail}},
-                                          {QStringLiteral("issues"), QVariantList{}}});
+                result.insert(profile.id, QVariantMap{
+                                              {QStringLiteral("compatible"), false},
+                                              {QStringLiteral("reasons"), QStringList{detail}},
+                                              {QStringLiteral("issues"), QVariantList{}},
+                                          });
             }
             m_profileCompatibilityError = detail;
             m_profileCompatibilities = result;
@@ -1091,10 +1235,11 @@ void ActivationService::refreshProfileCompatibilities(const QString& workspaceId
                     {QStringLiteral("message"), issue.message},
                 });
             }
-            result.insert(profile.id,
-                          QVariantMap{{QStringLiteral("compatible"), compatibility.compatible},
-                                      {QStringLiteral("reasons"), reasons},
-                                      {QStringLiteral("issues"), issues}});
+            result.insert(profile.id, QVariantMap{
+                                          {QStringLiteral("compatible"), compatibility.compatible},
+                                          {QStringLiteral("reasons"), reasons},
+                                          {QStringLiteral("issues"), issues},
+                                      });
         }
         m_profileCompatibilityError.clear();
         m_profileCompatibilities = result;
@@ -1291,7 +1436,7 @@ void ActivationService::restoreProfileWorkspace(const QString& workspaceId,
     const LayoutProfile manualProfile = profileId.isEmpty() ? LayoutProfile{} : *found;
     QPointer<ActivationService> guard(this);
     m_backend->listDisplays([guard, this, workspaceId, requestId, profileId, profiles,
-                             manualProfile, report](BackendResult result) {
+                             manualProfile, report](const BackendResult& result) {
         if (!guard || requestId != m_layoutRequest || workspaceId != m_layoutWorkspaceId) {
             return;
         }
@@ -1304,30 +1449,10 @@ void ActivationService::restoreProfileWorkspace(const QString& workspaceId,
         }
         // The compositor reports a single global desktopCount, not one copy per profile.
         const int desktopCount = result.displays.constFirst().desktopCount;
-        QString reason;
-        LayoutProfile selected;
-        if (profileId.isEmpty()) {
-            const std::optional<LayoutProfile> chosen =
-                selectCompatibleProfile(profiles, result.displays, desktopCount, &reason);
-            if (!chosen.has_value()) {
-                report(QStringLiteral("Failed to restore windows: %1").arg(reason));
-                return;
-            }
-            selected = *chosen;
-        } else {
-            selected = manualProfile;
-        }
-        const LayoutCompatibilityResult compatibility =
-            LayoutCompatibility::check(selected, result.displays, desktopCount);
-        if (!compatibility.compatible) {
-            report(QStringLiteral("Failed to restore windows: profile '%1' is incompatible: %2")
-                       .arg(selected.name, issueDetails(compatibility.issues)));
-            return;
-        }
-        const RemapResult remap = remapProfileRules(selected, result.displays);
-        if (!remap.ok) {
-            report(QStringLiteral("Failed to restore windows: profile '%1' is incompatible: %2")
-                       .arg(selected.name, remap.reason));
+        const RestoreResolution resolved = resolveRestoreProfile(
+            profiles, manualProfile, !profileId.isEmpty(), result.displays, desktopCount);
+        if (!resolved.ok) {
+            report(QStringLiteral("Failed to restore windows: %1").arg(resolved.error));
             return;
         }
         QString userRuleError;
@@ -1336,21 +1461,18 @@ void ActivationService::restoreProfileWorkspace(const QString& workspaceId,
             report(QStringLiteral("Failed to restore windows: %1").arg(userRuleError));
             return;
         }
-        WindowLayout layout;
-        layout.id = selected.id;
-        layout.workspaceId = selected.workspaceId;
-        layout.name = selected.name;
-        layout.windows = remap.rules;
-        applyLayoutRestore(layout, userRules, requestId, report);
+        applyLayoutRestore(resolved.layout, userRules, requestId, report);
     });
 }
 
 void ActivationService::refreshBackendStatus() {
     // A1: only capabilities that are announceable/validated by policy may be exposed.
     const QSet<Capability> announced = CompositorBackends::capabilities(m_compositor);
-    m_backendId = announced.isEmpty() ? compositorName(m_compositor)
-                                      : (m_backend == nullptr ? QStringLiteral("unavailable")
-                                                              : m_backend->backendId());
+    QString backendId = compositorName(m_compositor);
+    if (!announced.isEmpty()) {
+        backendId = m_backend == nullptr ? QStringLiteral("unavailable") : m_backend->backendId();
+    }
+    m_backendId = std::move(backendId);
     setBackendState(QStringLiteral("checking"), {}, {});
     if (announced.isEmpty()) {
         // Without a validated backend no window action is started.
@@ -1377,9 +1499,10 @@ void ActivationService::refreshBackendStatus() {
                                                ? m_backend->capabilities() & announced
                                                : QSet<Capability>{};
         for (Capability capability : kKnownCapabilities) {
-            entries.append(
-                QVariantMap{{QStringLiteral("name"), capabilityName(capability)},
-                            {QStringLiteral("supported"), supported.contains(capability)}});
+            entries.append(QVariantMap{
+                {QStringLiteral("name"), capabilityName(capability)},
+                {QStringLiteral("supported"), supported.contains(capability)},
+            });
         }
         const QString message =
             status == CapabilityStatus::Supported ? QString() : m_backend->lastError();
@@ -1418,7 +1541,7 @@ void ActivationService::cancelActivation() {
     m_callback = {};
 }
 
-LaunchResult ActivationService::openTarget(const LaunchEntry& entry) const {
+LaunchResult ActivationService::openTarget(const LaunchEntry& entry) {
     const Kind kind = kindOf(entry);
     if (kind == Kind::File) {
         if (!validLocalPath(entry.path)) {
@@ -1474,7 +1597,7 @@ void ActivationService::activateNext() {
                          {LaunchStatus::MissingApplication, QStringLiteral("No launch backend.")});
         } else {
             QPointer<ActivationService> guard(this);
-            m_launcher->launch(current, [guard, index](LaunchResult result) {
+            m_launcher->launch(current, [guard, index](const LaunchResult& result) {
                 if (!guard) {
                     return;
                 }
@@ -1492,7 +1615,7 @@ void ActivationService::activateNext() {
     }
 }
 
-void ActivationService::handleResult(int index, LaunchResult result) {
+void ActivationService::handleResult(int index, const LaunchResult& result) {
     if (!m_active || index != m_index) {
         return;
     }

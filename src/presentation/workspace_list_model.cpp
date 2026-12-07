@@ -92,8 +92,7 @@ bool safeRuleFields(const QVariantMap& object, const QStringList& keys, QString*
             return rejectRule(error, QStringLiteral("Invalid '%1' field.").arg(key));
         }
         if (!safeRuleText(object.value(key).toString())) {
-            return rejectRule(error,
-                              QStringLiteral("Field '%1' contains unsafe text.").arg(key));
+            return rejectRule(error, QStringLiteral("Field '%1' contains unsafe text.").arg(key));
         }
     }
     return true;
@@ -750,7 +749,8 @@ bool WorkspaceListModel::saveProfile(const QString& workspaceId, const QVariantM
         return false;
     }
     profile.id = resolvedRecordId(value.value(QStringLiteral("id")), existingIds);
-    // The workspace is always the one from the call: the client cannot save profiles to another context.
+    // The workspace is always the one from the call: the client cannot save profiles to another
+    // context.
     profile.workspaceId = workspaceId;
     if (!m_repository->saveProfile(profile, &error)) {
         setErrorMessage(error);
@@ -1012,8 +1012,7 @@ bool WorkspaceListModel::importWorkspaceFromFile(const QUrl& fileUrl) {
     QString error;
     const auto imported = WorkspaceSerializer::importWorkspace(data, m_repository, &error);
     if (!imported.has_value()) {
-        setErrorMessage(error.isEmpty() ? QStringLiteral("Invalid import file.")
-                                        : error);
+        setErrorMessage(error.isEmpty() ? QStringLiteral("Invalid import file.") : error);
         return false;
     }
 
@@ -1037,27 +1036,27 @@ qsizetype WorkspaceListModel::rowOf(const QString& id) const {
     return -1;
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity) - linear refresh aggregation; splitting
+// would scatter state updates
 void WorkspaceListModel::refresh() {
     QString allWorkspacesError;
     const QList<Workspace> allWorkspaces = m_repository->listAll(true, &allWorkspacesError);
 
     QString visibleWorkspacesError;
     QList<Workspace> workspaces;
-    if (allWorkspacesError.isEmpty()) {
-        if (m_searchFilter.isEmpty()) {
-            for (const Workspace& workspace : allWorkspaces) {
-                if (m_showArchived || !workspace.archived) {
-                    workspaces.append(workspace);
-                }
+    if (allWorkspacesError.isEmpty() && m_searchFilter.isEmpty()) {
+        for (const Workspace& workspace : allWorkspaces) {
+            if (m_showArchived || !workspace.archived) {
+                workspaces.append(workspace);
             }
-        } else {
-            workspaces =
-                m_repository->search(m_searchFilter, m_showArchived, &visibleWorkspacesError);
         }
+    } else if (allWorkspacesError.isEmpty()) {
+        workspaces = m_repository->search(m_searchFilter, m_showArchived, &visibleWorkspacesError);
     }
     const QString error =
         allWorkspacesError.isEmpty() ? visibleWorkspacesError : allWorkspacesError;
-    const int totalCount = allWorkspacesError.isEmpty() ? allWorkspaces.size() : m_totalCount;
+    const int totalCount =
+        allWorkspacesError.isEmpty() ? static_cast<int>(allWorkspaces.size()) : m_totalCount;
     QVariantList favoriteWorkspaces;
     QHash<QString, Workspace> allWorkspacesById;
     if (allWorkspacesError.isEmpty()) {
@@ -1083,7 +1082,7 @@ void WorkspaceListModel::refresh() {
         m_favoriteWorkspaces = favoriteWorkspaces;
     }
     beginResetModel();
-    m_workspaces = workspaces;
+    m_workspaces = std::move(workspaces);
     endResetModel();
     if (count() != previousCount) {
         Q_EMIT countChanged();

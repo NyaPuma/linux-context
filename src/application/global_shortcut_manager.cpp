@@ -8,6 +8,7 @@
 #include <QKeySequence>
 #include <QSet>
 #include <QVariantMap>
+#include <memory>
 
 namespace {
 
@@ -46,11 +47,11 @@ GlobalShortcutManager::GlobalShortcutManager(QObject* parent, const QString& dae
 GlobalShortcutManager::~GlobalShortcutManager() {
     // Do not unregister here: destroying the QAction uses KGlobalAccel's SetInactive and preserves
     // the shortcut configuration for the next startup.
-    for (const QMetaObject::Connection& connection : m_triggerConnections) {
+    for (const QMetaObject::Connection& connection : std::as_const(m_triggerConnections)) {
         disconnect(connection);
     }
     m_triggerConnections.clear();
-    qDeleteAll(m_actions);
+    m_actions.clear();
 }
 
 QStringList GlobalShortcutManager::workspaceIds() const {
@@ -84,6 +85,8 @@ void GlobalShortcutManager::setWorkspaceName(const QString& workspaceId, const Q
     }
 }
 
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) - public API; workspaceId/sequence order is
+// stable
 bool GlobalShortcutManager::setShortcut(const QString& workspaceId, const QString& sequence) {
     QAction* action = m_actions.value(workspaceId, nullptr);
     if (action == nullptr) {
@@ -184,25 +187,26 @@ void GlobalShortcutManager::sync(const QStringList& workspaceIds) {
         if (m_actions.contains(workspaceId)) {
             continue;
         }
-        auto* action = new QAction(this);
+        auto action = std::make_unique<QAction>(this);
         action->setObjectName(actionName(workspaceId));
         action->setText(m_names.value(workspaceId, workspaceId));
-        m_actions.insert(workspaceId, action);
+        auto* actionPtr = action.release();
+        m_actions.insert(workspaceId, actionPtr);
         m_triggerConnections.insert(
-            workspaceId, connect(action, &QAction::triggered, this, [this, workspaceId]() {
+            workspaceId, connect(actionPtr, &QAction::triggered, this, [this, workspaceId] {
                 Q_EMIT globalActivationRequested(workspaceId);
             }));
 
         // Autoloading restores the saved sequence. KGlobalAccel has already resolved conflicts
         // external: checking availability here would make the shortcut itself look like a conflict.
-        autoloadShortcut(action);
-        for (const QKeySequence& stored : storedShortcut(action)) {
+        autoloadShortcut(actionPtr);
+        for (const QKeySequence& stored : storedShortcut(actionPtr)) {
             if (stored.isEmpty()) {
                 continue;
             }
             const QString normalized = stored.toString(QKeySequence::PortableText);
             if (m_sequences.values().contains(normalized)) {
-                removeStoredShortcuts(action);
+                removeStoredShortcuts(actionPtr);
                 setError(QStringLiteral(
                     "Saved shortcut conflicts with another workspace; it was removed."));
             } else {
@@ -253,8 +257,8 @@ void GlobalShortcutManager::refreshShortcuts() {
     if (changed) {
         Q_EMIT contextsChanged();
     }
-    // The daemon is the source of truth: we keep the mirrored value and do not erase the entry. We also do not
-    // clear m_errorMessage — it may belong to an in-progress setShortcut.
+    // The daemon is the source of truth: we keep the mirrored value and do not erase the entry. We
+    // also do not clear m_errorMessage — it may belong to an in-progress setShortcut.
     if (duplicate) {
         setError(QStringLiteral("Saved shortcuts conflict with another workspace; values from "
                                 "KGlobalAccel mirrored."));
@@ -315,7 +319,8 @@ void GlobalShortcutManager::removeAction(const QString& workspaceId) {
     removeStoredShortcuts(action);
     m_sequences.remove(workspaceId);
     m_names.remove(workspaceId);
-    delete action;
+    action->setParent(nullptr);
+    action->deleteLater();
     Q_EMIT shortcutChanged(workspaceId, QString());
     Q_EMIT contextsChanged();
 }

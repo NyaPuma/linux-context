@@ -23,7 +23,7 @@ QString GnomeBackend::lastError() const {
     return m_lastError;
 }
 
-void GnomeBackend::reportUnsupported(std::function<void(BackendResult)> callback) {
+void GnomeBackend::reportUnsupported(const std::function<void(BackendResult)>& callback) {
     m_lastError = unsupportedMessage();
     if (callback) {
         callback({CapabilityStatus::Unsupported, m_lastError, {}});
@@ -38,19 +38,19 @@ void GnomeBackend::initialize(std::function<void(CapabilityStatus)> callback) {
 }
 
 void GnomeBackend::listWindows(std::function<void(BackendResult)> callback) {
-    reportUnsupported(std::move(callback));
+    reportUnsupported(callback);
 }
 
 void GnomeBackend::listDisplays(std::function<void(BackendResult)> callback) {
-    reportUnsupported(std::move(callback));
+    reportUnsupported(callback);
 }
 
 void GnomeBackend::captureLayout(std::function<void(BackendResult)> callback) {
-    reportUnsupported(std::move(callback));
+    reportUnsupported(callback);
 }
 
 void GnomeBackend::restoreLayout(const WindowLayout& layout,
                                  std::function<void(BackendResult)> callback) {
     Q_UNUSED(layout)
-    reportUnsupported(std::move(callback));
+    reportUnsupported(callback);
 }

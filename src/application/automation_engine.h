@@ -143,9 +143,19 @@ class AutomationEngine final : public QObject {
     static QList<AutomationAction> decodeActions(const QStringList& encodedActions,
                                                  QStringList* errors,
                                                  QList<bool>* hasExtras = nullptr);
-    [[nodiscard]] bool readDraft(const QVariantMap& draft, const QStringList& encodedActions,
-                                 DraftConfig* result, QString* error) const;
-    [[nodiscard]] bool validTriggerConfig(const Automation& automation, QString* error) const;
+    [[nodiscard]] static bool readDraft(const QVariantMap& draft, const QStringList& encodedActions,
+                                        DraftConfig* result, QString* error);
+    static bool readDraftVariables(const QVariantMap& draft, DraftConfig* parsed, QString* error);
+    static bool readDraftConditions(const QVariantMap& draft, DraftConfig* parsed, QString* error);
+    static bool readDraftPermissions(const QVariantMap& draft, DraftConfig* parsed, QString* error);
+    static bool readDraftActions(const QStringList& encodedActions, DraftConfig* parsed,
+                                 QString* error);
+    static void mergeDraftActions(const Automation& previous, bool isNew, DraftConfig* parsed);
+    static bool draftActionsDiffer(const QList<AutomationAction>& lhs,
+                                   const QList<AutomationAction>& rhs);
+    static void applyDraftConfig(const DraftConfig& parsed, bool isNew, Automation* automation,
+                                 const Automation& previous);
+    [[nodiscard]] static bool validTriggerConfig(const Automation& automation, QString* error);
     [[nodiscard]] static bool validConditionReferences(const Automation& automation,
                                                        QString* error);
 

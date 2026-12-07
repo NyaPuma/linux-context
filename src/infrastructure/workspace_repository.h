@@ -14,7 +14,7 @@
 
 class WorkspaceRepository final {
   public:
-    explicit WorkspaceRepository(QString databasePath);
+    explicit WorkspaceRepository(const QString& databasePath);
     explicit WorkspaceRepository(Database* database);
     ~WorkspaceRepository();
 
@@ -99,7 +99,7 @@ class WorkspaceRepository final {
     bool insertUserRule(const UserMatchRule& rule, const QString& workspaceId,
                         QString* error) const;
     bool setFlag(const QString& id, const QString& column, bool value, QString* error);
-    void setError(QString* target, const QString& message) const;
+    static void setError(QString* target, const QString& message);
 
     Database* m_database = nullptr;
     bool m_ownedDatabase = false;

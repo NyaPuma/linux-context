@@ -60,7 +60,7 @@ class KWinWindowBackend final : public QObject, public WindowManagerBackend, pub
     void switchDesktop(int desktop, int screen, std::function<void(BackendResult)> callback);
 
     [[nodiscard]] bool installScript(QString* error) const;
-    [[nodiscard]] QString scriptDirectory() const;
+    [[nodiscard]] static QString scriptDirectory();
     [[nodiscard]] QString lastError() const override;
     void shutdown();
     void unloadScript(const QString& scriptPath,

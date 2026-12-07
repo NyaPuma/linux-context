@@ -4,22 +4,18 @@ QSet<Capability> CompositorBackends::capabilities(Compositor compositor) {
     switch (compositor) {
     case Compositor::PlasmaWayland:
         // Only backend proven in a real session (KWin 6.8.3); see docs/capability-matrix.md.
-        return {Capability::EnumerateWindows, Capability::MoveResizeWindows,
-                Capability::SwitchVirtualDesktop, Capability::MoveWindowBetweenDesktops,
-                Capability::IdentifyDisplays};
+        return {
+            Capability::EnumerateWindows,     Capability::MoveResizeWindows,
+            Capability::SwitchVirtualDesktop, Capability::MoveWindowBetweenDesktops,
+            Capability::IdentifyDisplays,
+        };
     case Compositor::Sway:
-        // Conservative A1: without a validated real POC in this environment, no capability is announced.
-        // Future activation requires an explicit policy change with real evidence; detection,
-        // init or fake IPC never promote capabilities.
-        return {};
     case Compositor::Hyprland:
-        // Conservative A1: without a validated real POC, Hyprland announces no capabilities in production.
-        // Detection, initialization, or fake IPC never promote capabilities.
-        return {};
-    // Research adapters with no validated real proof: nothing announced.
     case Compositor::PlasmaX11:
     case Compositor::GnomeWayland:
     case Compositor::Unknown:
+        // Conservative A1: no validated real POC in this environment. Detection/init/fake IPC
+        // never promote capabilities.
         return {};
     }
     return {};

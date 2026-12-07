@@ -6,6 +6,7 @@
 #include <QRegularExpression>
 #include <QStandardPaths>
 #include <QUrl>
+#include <algorithm>
 
 namespace {
 
@@ -21,14 +22,10 @@ bool safeDesktopId(const QString& id) {
     if (!id.endsWith(u".desktop") || id.contains(QStringLiteral(".."))) {
         return false;
     }
-    for (const QChar character : id) {
-        if (character.isLetterOrNumber() || character == u'.' || character == u'-' ||
-            character == u'_' || character == u'@' || character == u'+') {
-            continue;
-        }
-        return false;
-    }
-    return true;
+    return std::ranges::all_of(id, [](QChar character) {
+        return character.isLetterOrNumber() || character == u'.' || character == u'-' ||
+               character == u'_' || character == u'@' || character == u'+';
+    });
 }
 
 QStringList desktopDirectories() {
@@ -56,37 +53,26 @@ bool shellMeta(const QChar character) {
 }
 
 bool safeArgument(const QString& argument) {
-    for (const QChar character : argument) {
-        if (shellMeta(character)) {
-            return false;
-        }
-    }
-    return true;
+    return std::ranges::none_of(argument, shellMeta);
 }
 
 // shortcut: deny-list only, except for the narrow "flatpak run <app-id>" form;
 // upgrade to a real Exec validator if new wrappers appear.
 bool validFlatpakAppId(const QString& id) {
-    static const QRegularExpression segment(QStringLiteral("^[A-Za-z0-9][A-Za-z0-9_-]*$"));
     const QStringList parts = id.split(u'.', Qt::KeepEmptyParts);
     if (parts.size() < 3) {
         return false;
     }
-    for (const QString& part : parts) {
-        if (!segment.match(part).hasMatch()) {
-            return false;
-        }
-    }
-    return true;
+    return std::ranges::all_of(parts, [](const QString& part) {
+        static const QRegularExpression segment(QStringLiteral("^[A-Za-z0-9][A-Za-z0-9_-]*$"));
+        return segment.match(part).hasMatch();
+    });
 }
 
 bool hasShellCommandArgument(const QStringList& tokens) {
-    for (const QString& token : tokens) {
-        if (token == QStringLiteral("-c") || token == QStringLiteral("/c")) {
-            return true;
-        }
-    }
-    return false;
+    return std::ranges::any_of(tokens, [](const QString& token) {
+        return token == QStringLiteral("-c") || token == QStringLiteral("/c");
+    });
 }
 
 bool safeExec(const QStringList& tokens) {
@@ -99,7 +85,8 @@ bool safeExec(const QStringList& tokens) {
         QStringLiteral("csh"),         QStringLiteral("tcsh"),    QStringLiteral("env"),
         QStringLiteral("pkexec"),      QStringLiteral("sudo"),    QStringLiteral("xargs"),
         QStringLiteral("nohup"),       QStringLiteral("setsid"),  QStringLiteral("nice"),
-        QStringLiteral("flatpak-run"), QStringLiteral("toolbox"), QStringLiteral("distrobox")};
+        QStringLiteral("flatpak-run"), QStringLiteral("toolbox"), QStringLiteral("distrobox"),
+    };
     const QString program = QFileInfo(tokens.constFirst()).fileName().toLower();
     if (blocked.contains(program)) {
         return false;
@@ -116,8 +103,8 @@ bool validFieldCodes(const QString& token) {
         if (token.at(index) != u'%') {
             continue;
         }
-        if (++index >= token.size() ||
-            !QStringLiteral("fFuUickdDnNvme%").contains(token.at(index))) {
+        ++index;
+        if (index >= token.size() || !QStringLiteral("fFuUickdDnNvme%").contains(token.at(index))) {
             return false;
         }
     }
@@ -166,11 +153,11 @@ bool tokenizeExec(const QString& exec, QStringList& tokens, QString* error) {
     if (hasToken) {
         tokens.append(current);
     }
-    for (const QString& token : tokens) {
-        if (!validFieldCodes(token)) {
-            fail(error, QStringLiteral("Exec contains an unknown field code."));
-            return false;
-        }
+    const bool valid =
+        std::ranges::all_of(tokens, [](const QString& token) { return validFieldCodes(token); });
+    if (!valid) {
+        fail(error, QStringLiteral("Exec contains an unknown field code."));
+        return false;
     }
     return true;
 }
@@ -182,6 +169,55 @@ QString valueOf(const QByteArray& line) {
 
 } // namespace
 
+namespace {
+
+void parseDesktopEntryLine(const QByteArray& line, bool* inDesktopGroup, XdgDesktopEntry* result,
+                           QString* tryExec) {
+    if (line.isEmpty() || line.startsWith('#')) {
+        return;
+    }
+    if (line.startsWith('[')) {
+        *inDesktopGroup = line == "[Desktop Entry]";
+        return;
+    }
+    if (!*inDesktopGroup) {
+        return;
+    }
+    const QString key = QString::fromUtf8(line.split('=').constFirst()).trimmed();
+    const QString value = valueOf(line);
+    if (key == QStringLiteral("Name")) {
+        result->name = value;
+    } else if (key == QStringLiteral("Icon")) {
+        result->icon = value;
+    } else if (key == QStringLiteral("NoDisplay")) {
+        result->noDisplay = value.compare(QStringLiteral("true"), Qt::CaseInsensitive) == 0;
+    } else if (key == QStringLiteral("TryExec")) {
+        *tryExec = value;
+    } else if (key == QStringLiteral("Exec")) {
+        QString error;
+        if (!tokenizeExec(value, result->execTokens, &error)) {
+            result->error = error;
+        }
+    }
+}
+
+void finalizeDesktopEntry(const QString& tryExec, XdgDesktopEntry* result) {
+    if (result->error.isEmpty() && !tryExec.isEmpty() &&
+        QStandardPaths::findExecutable(tryExec).isEmpty()) {
+        result->tryExecMissing = true;
+    }
+    if (result->error.isEmpty() && result->execTokens.isEmpty()) {
+        result->error = QStringLiteral("The .desktop entry has no Exec.");
+    }
+    if (result->error.isEmpty() && !safeExec(result->execTokens)) {
+        result->error = QStringLiteral("Exec cannot run a shell or pass it a command.");
+    }
+}
+
+} // namespace
+
+// NOLINTNEXTLINE(readability-function-cognitive-complexity) - complex XDG exec parsing; split would
+// obscure spec-driven control flow
 std::optional<XdgDesktopEntry> XdgDesktopEntry::find(const QString& desktopId) {
     if (!safeDesktopId(desktopId)) {
         return std::nullopt;
@@ -210,50 +246,79 @@ std::optional<XdgDesktopEntry> XdgDesktopEntry::find(const QString& desktopId) {
         bool inDesktopGroup = false;
         QString tryExec;
         while (!file.atEnd()) {
-            const QByteArray line = file.readLine().trimmed();
-            if (line.isEmpty() || line.startsWith('#')) {
-                continue;
-            }
-            if (line.startsWith('[')) {
-                inDesktopGroup = line == "[Desktop Entry]";
-                continue;
-            }
-            if (!inDesktopGroup) {
-                continue;
-            }
-            const QString key = QString::fromUtf8(line.split('=').constFirst()).trimmed();
-            const QString value = valueOf(line);
-            if (key == QStringLiteral("Name")) {
-                result.name = value;
-            } else if (key == QStringLiteral("Icon")) {
-                result.icon = value;
-            } else if (key == QStringLiteral("NoDisplay")) {
-                result.noDisplay = value.compare(QStringLiteral("true"), Qt::CaseInsensitive) == 0;
-            } else if (key == QStringLiteral("TryExec")) {
-                tryExec = value;
-            } else if (key == QStringLiteral("Exec")) {
-                QString error;
-                if (!tokenizeExec(value, result.execTokens, &error)) {
-                    result.error = error;
-                }
-            }
+            parseDesktopEntryLine(file.readLine().trimmed(), &inDesktopGroup, &result, &tryExec);
         }
-        if (result.error.isEmpty() && !tryExec.isEmpty() &&
-            QStandardPaths::findExecutable(tryExec).isEmpty()) {
-            result.tryExecMissing = true;
-        }
-        if (result.error.isEmpty() && result.execTokens.isEmpty()) {
-            result.error = QStringLiteral("The .desktop entry has no Exec.");
-        }
-        if (result.error.isEmpty() && !safeExec(result.execTokens)) {
-            result.error =
-                QStringLiteral("Exec cannot run a shell or pass it a command.");
-        }
+        finalizeDesktopEntry(tryExec, &result);
         return result;
     }
     return std::nullopt;
 }
 
+namespace {
+
+template <typename FileArg, typename UrlArg>
+bool expandExecToken(const QString& token, const XdgDesktopEntry& application,
+                     const LaunchEntry& entry, bool* fileCodeUsed, QString* expanded,
+                     const FileArg& fileArgument, const UrlArg& urlArgument, QString* error) {
+    for (qsizetype position = 0; position < token.size(); ++position) {
+        if (token.at(position) != u'%') {
+            expanded->append(token.at(position));
+            continue;
+        }
+        const QChar code = token.at(++position);
+        if (code == u'%') {
+            expanded->append(u'%');
+            continue;
+        }
+        if (code == u'i' || code == u'c' || code == u'k') {
+            if (code == u'i') {
+                expanded->append(application.icon);
+            } else if (code == u'c') {
+                expanded->append(application.name.isEmpty() ? application.desktopId
+                                                            : application.name);
+            } else {
+                expanded->append(application.location);
+            }
+            continue;
+        }
+        if (code == u'd' || code == u'D' || code == u'n' || code == u'N' || code == u'v' ||
+            code == u'm' || code == u'e') {
+            continue; // obsolete codes
+        }
+        if (code == u'f' || code == u'F' || code == u'u' || code == u'U') {
+            if ((code == u'F' || code == u'U') && token.size() > 2) {
+                fail(error, QStringLiteral("%F and %U can only be standalone arguments."));
+                return false;
+            }
+            if (*fileCodeUsed) {
+                fail(error, QStringLiteral("Exec uses more than one file or URL field code."));
+                return false;
+            }
+            *fileCodeUsed = true;
+            if (entry.path.isEmpty()) {
+                continue;
+            }
+            QString value;
+            if (code == u'f' || code == u'F') {
+                if (!fileArgument(value)) {
+                    return false;
+                }
+            } else if (!urlArgument(value)) {
+                return false;
+            }
+            expanded->append(value);
+            continue;
+        }
+        fail(error, QStringLiteral("Exec contains an unknown field code."));
+        return false;
+    }
+    return true;
+}
+
+} // namespace
+
+// NOLINTNEXTLINE(readability-function-cognitive-complexity) - complex XDG exec parsing; split would
+// obscure spec-driven control flow
 std::optional<LaunchCommand> buildLaunchCommand(const XdgDesktopEntry& application,
                                                 const LaunchEntry& entry, QString* error) {
     if (!application.error.isEmpty()) {
@@ -343,56 +408,8 @@ std::optional<LaunchCommand> buildLaunchCommand(const XdgDesktopEntry& applicati
         }
 
         QString expanded;
-        for (qsizetype position = 0; position < token.size(); ++position) {
-            if (token.at(position) != u'%') {
-                expanded.append(token.at(position));
-                continue;
-            }
-            const QChar code = token.at(++position);
-            if (code == u'%') {
-                expanded.append(u'%');
-                continue;
-            }
-            if (code == u'i' || code == u'c' || code == u'k') {
-                if (code == u'i') {
-                    expanded.append(application.icon);
-                } else if (code == u'c') {
-                    expanded.append(application.name.isEmpty() ? application.desktopId
-                                                               : application.name);
-                } else {
-                    expanded.append(application.location);
-                }
-                continue;
-            }
-            if (code == u'd' || code == u'D' || code == u'n' || code == u'N' || code == u'v' ||
-                code == u'm' || code == u'e') {
-                continue; // obsolete codes
-            }
-            if (code == u'f' || code == u'F' || code == u'u' || code == u'U') {
-                if ((code == u'F' || code == u'U') && token.size() > 2) {
-                    fail(error, QStringLiteral("%F and %U can only be standalone arguments."));
-                    return std::nullopt;
-                }
-                if (fileCodeUsed) {
-                    fail(error, QStringLiteral("Exec uses more than one file or URL field code."));
-                    return std::nullopt;
-                }
-                fileCodeUsed = true;
-                if (entry.path.isEmpty()) {
-                    continue;
-                }
-                QString value;
-                if (code == u'f' || code == u'F') {
-                    if (!fileArgument(value)) {
-                        return std::nullopt;
-                    }
-                } else if (!urlArgument(value)) {
-                    return std::nullopt;
-                }
-                expanded.append(value);
-                continue;
-            }
-            fail(error, QStringLiteral("Exec contains an unknown field code."));
+        if (!expandExecToken(token, application, entry, &fileCodeUsed, &expanded, fileArgument,
+                             urlArgument, error)) {
             return std::nullopt;
         }
         if (!expanded.isEmpty()) {

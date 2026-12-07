@@ -122,7 +122,7 @@ bool isTextArray(const QJsonObject& object, const QString& key, const QString& w
         return false;
     }
     const QJsonArray array = object.value(key).toArray();
-    for (const QJsonValue& value : array) {
+    for (const auto& value : array) {
         if (!value.isString()) {
             return invalid(error, fieldError(where, QStringLiteral("'%1' contains a value that "
                                                                    "is not text")
@@ -146,7 +146,7 @@ bool isValidTimestamp(const QJsonObject& object, const QString& key, const QStri
 
 QStringList arrayToStringList(const QJsonArray& array) {
     QStringList result;
-    for (const QJsonValue& value : array) {
+    for (const auto& value : array) {
         result.append(value.toString());
     }
     return result;
@@ -197,7 +197,7 @@ bool validateEntry(const QJsonValue& value, QString* error) {
         !safePath(entry.value(QStringLiteral("workingDirectory")).toString())) {
         return invalid(error, fieldError(where, QStringLiteral("path contains '..'")));
     }
-    for (const QJsonValue& argument : entry.value(QStringLiteral("arguments")).toArray()) {
+    for (const auto& argument : entry.value(QStringLiteral("arguments")).toArray()) {
         if (!safeArgument(argument.toString())) {
             return invalid(error, fieldError(where, QStringLiteral("argument contains a "
                                                                    "shell metacharacter")));
@@ -488,6 +488,123 @@ bool validatePermissions(const QJsonValue& value, QString* error) {
     return true;
 }
 
+bool validateAutomationV4(const QJsonObject& automation, QSet<QString>* conditionIds,
+                          QSet<QString>* localConditionIds, QString* error) {
+    const QString where = QStringLiteral("automations");
+    if (!isArray(automation, QStringLiteral("variables"), where, error) ||
+        !isArray(automation, QStringLiteral("conditions"), where, error) ||
+        !validatePermissions(automation.value(QStringLiteral("permissions")), error)) {
+        return false;
+    }
+    QSet<QString> variableNames;
+    QSet<QString> variableIds;
+    for (const QJsonValue& variable : automation.value(QStringLiteral("variables")).toArray()) {
+        if (!validateVariable(variable, error)) {
+            return false;
+        }
+        const QJsonObject object = variable.toObject();
+        const QString id = object.value(QStringLiteral("id")).toString();
+        const QString name = object.value(QStringLiteral("name")).toString();
+        if (variableIds.contains(id) || variableNames.contains(name)) {
+            return invalid(error, fieldError(where, QStringLiteral("duplicate variable")));
+        }
+        variableIds.insert(id);
+        variableNames.insert(name);
+    }
+    if (!validateTriggerConfig(automation.value(QStringLiteral("triggerConfig")), variableNames,
+                               error)) {
+        return false;
+    }
+    for (const QJsonValue& condition : automation.value(QStringLiteral("conditions")).toArray()) {
+        if (!validateCondition(condition, conditionIds, error)) {
+            return false;
+        }
+        const QJsonObject object = condition.toObject();
+        if (object.value(QStringLiteral("automationId")).toString() !=
+            automation.value(QStringLiteral("id")).toString()) {
+            return invalid(
+                error,
+                fieldError(where, QStringLiteral("the condition belongs to another automation")));
+        }
+        if (!variableNames.contains(object.value(QStringLiteral("variableName")).toString())) {
+            return invalid(
+                error, fieldError(where, QStringLiteral(
+                                             "the condition refers to a non-existent variable")));
+        }
+        localConditionIds->insert(object.value(QStringLiteral("id")).toString());
+    }
+    return true;
+}
+
+bool validateAutomationAction(const QJsonValue& action, int schemaVersion,
+                              const QSet<QString>& localConditionIds, QString* error) {
+    const QString where = QStringLiteral("automations");
+    static const QStringList actionBaseKeys{QStringLiteral("id"), QStringLiteral("type"),
+                                            QStringLiteral("target"), QStringLiteral("delayMs")};
+    static const QStringList actionV4Keys{QStringLiteral("conditions"),
+                                          QStringLiteral("requiredPermissions"),
+                                          QStringLiteral("confirmBeforeRun")};
+    QStringList actionKeys = actionBaseKeys;
+    if (schemaVersion >= 4) {
+        actionKeys += actionV4Keys;
+    }
+
+    const QJsonObject object = action.toObject();
+    if (!action.isObject() || !knownKeysOnly(object, actionKeys, where, error) ||
+        !hasKeys(object, {QStringLiteral("id"), QStringLiteral("type")}, where, error) ||
+        !isString(object, QStringLiteral("id"), where, error) ||
+        !isString(object, QStringLiteral("type"), where, error) ||
+        !validAutomationType(object.value(QStringLiteral("type")).toString())) {
+        return false;
+    }
+    if (schemaVersion >= 4) {
+        if (!exactKeys(object, actionKeys, where, error) ||
+            !isString(object, QStringLiteral("target"), where, error) ||
+            !isInteger(object, QStringLiteral("delayMs"), where, error) ||
+            !isTextArray(object, QStringLiteral("conditions"), where, error) ||
+            !isTextArray(object, QStringLiteral("requiredPermissions"), where, error) ||
+            !isBool(object, QStringLiteral("confirmBeforeRun"), where, error)) {
+            return false;
+        }
+        for (const QJsonValue& id : object.value(QStringLiteral("conditions")).toArray()) {
+            if (id.toString().isEmpty() || !safeRuleText(id.toString())) {
+                return invalid(error, fieldError(where, QStringLiteral("invalid condition id")));
+            }
+            if (!localConditionIds.contains(id.toString())) {
+                return invalid(
+                    error, fieldError(where, QStringLiteral(
+                                                 "the action refers to a non-existent condition")));
+            }
+        }
+        for (const QJsonValue& item :
+             object.value(QStringLiteral("requiredPermissions")).toArray()) {
+            if (!automationPermissionFromName(item.toString()).has_value()) {
+                return invalid(error, fieldError(where, QStringLiteral("invalid permission")));
+            }
+        }
+    }
+    // Schema 1 accepts old actions without target/delayMs; new exports write both.
+    const bool extended =
+        object.contains(QStringLiteral("target")) || object.contains(QStringLiteral("delayMs"));
+    if (schemaVersion < 4 && extended &&
+        (!exactKeys(object, actionBaseKeys, where, error) ||
+         !isString(object, QStringLiteral("target"), where, error) ||
+         !isInteger(object, QStringLiteral("delayMs"), where, error))) {
+        return false;
+    }
+    if (extended) {
+        const int delay = object.value(QStringLiteral("delayMs")).toInt();
+        const QString target = object.value(QStringLiteral("target")).toString();
+        const bool typeIsDelay =
+            object.value(QStringLiteral("type")).toString() == QStringLiteral("delay");
+        if (delay < 0 || delay > kMaxAutomationDelayMs ||
+            (typeIsDelay ? !target.isEmpty() : !safeAutomationTarget(target))) {
+            return invalid(error, fieldError(where, QStringLiteral("invalid action")));
+        }
+    }
+    return true;
+}
+
 bool validateAutomation(const QJsonValue& value, int schemaVersion, QSet<QString>* conditionIds,
                         QString* error) {
     const QString where = QStringLiteral("automations");
@@ -517,117 +634,16 @@ bool validateAutomation(const QJsonValue& value, int schemaVersion, QSet<QString
     if (!isBool(automation, QStringLiteral("enabled"), where, error)) {
         return false;
     }
-    QSet<QString> variableNames;
+
     QSet<QString> localConditionIds;
-    if (schemaVersion >= 4) {
-        if (!isArray(automation, QStringLiteral("variables"), where, error) ||
-            !isArray(automation, QStringLiteral("conditions"), where, error) ||
-            !validatePermissions(automation.value(QStringLiteral("permissions")), error)) {
-            return false;
-        }
-        QSet<QString> variableIds;
-        for (const QJsonValue& variable : automation.value(QStringLiteral("variables")).toArray()) {
-            if (!validateVariable(variable, error)) {
-                return false;
-            }
-            const QJsonObject object = variable.toObject();
-            const QString id = object.value(QStringLiteral("id")).toString();
-            const QString name = object.value(QStringLiteral("name")).toString();
-            if (variableIds.contains(id) || variableNames.contains(name)) {
-                return invalid(error, fieldError(where, QStringLiteral("duplicate variable")));
-            }
-            variableIds.insert(id);
-            variableNames.insert(name);
-        }
-        if (!validateTriggerConfig(automation.value(QStringLiteral("triggerConfig")), variableNames,
-                                   error)) {
-            return false;
-        }
-        for (const QJsonValue& condition :
-             automation.value(QStringLiteral("conditions")).toArray()) {
-            if (!validateCondition(condition, conditionIds, error)) {
-                return false;
-            }
-            const QJsonObject object = condition.toObject();
-            if (object.value(QStringLiteral("automationId")).toString() !=
-                automation.value(QStringLiteral("id")).toString()) {
-                return invalid(
-                    error, fieldError(where, QStringLiteral(
-                                                 "the condition belongs to another automation")));
-            }
-            if (!variableNames.contains(object.value(QStringLiteral("variableName")).toString())) {
-                return invalid(
-                    error,
-                    fieldError(where,
-                               QStringLiteral("the condition refers to a non-existent variable")));
-            }
-            localConditionIds.insert(object.value(QStringLiteral("id")).toString());
-        }
+    if (schemaVersion >= 4 &&
+        !validateAutomationV4(automation, conditionIds, &localConditionIds, error)) {
+        return false;
     }
-    static const QStringList actionBaseKeys{QStringLiteral("id"), QStringLiteral("type"),
-                                            QStringLiteral("target"), QStringLiteral("delayMs")};
-    static const QStringList actionV4Keys{QStringLiteral("conditions"),
-                                          QStringLiteral("requiredPermissions"),
-                                          QStringLiteral("confirmBeforeRun")};
-    QStringList actionKeys = actionBaseKeys;
-    if (schemaVersion >= 4) {
-        actionKeys += actionV4Keys;
-    }
+
     for (const QJsonValue& action : automation.value(QStringLiteral("actions")).toArray()) {
-        const QJsonObject object = action.toObject();
-        if (!action.isObject() || !knownKeysOnly(object, actionKeys, where, error) ||
-            !hasKeys(object, {QStringLiteral("id"), QStringLiteral("type")}, where, error) ||
-            !isString(object, QStringLiteral("id"), where, error) ||
-            !isString(object, QStringLiteral("type"), where, error) ||
-            !validAutomationType(object.value(QStringLiteral("type")).toString())) {
+        if (!validateAutomationAction(action, schemaVersion, localConditionIds, error)) {
             return false;
-        }
-        if (schemaVersion >= 4) {
-            if (!exactKeys(object, actionKeys, where, error) ||
-                !isString(object, QStringLiteral("target"), where, error) ||
-                !isInteger(object, QStringLiteral("delayMs"), where, error) ||
-                !isTextArray(object, QStringLiteral("conditions"), where, error) ||
-                !isTextArray(object, QStringLiteral("requiredPermissions"), where, error) ||
-                !isBool(object, QStringLiteral("confirmBeforeRun"), where, error)) {
-                return false;
-            }
-            for (const QJsonValue& id : object.value(QStringLiteral("conditions")).toArray()) {
-                if (id.toString().isEmpty() || !safeRuleText(id.toString())) {
-                    return invalid(error,
-                                   fieldError(where, QStringLiteral("invalid condition id")));
-                }
-                if (!localConditionIds.contains(id.toString())) {
-                    return invalid(
-                        error,
-                        fieldError(where, QStringLiteral(
-                                              "the action refers to a non-existent condition")));
-                }
-            }
-            for (const QJsonValue& item :
-                 object.value(QStringLiteral("requiredPermissions")).toArray()) {
-                if (!automationPermissionFromName(item.toString()).has_value()) {
-                    return invalid(error, fieldError(where, QStringLiteral("invalid permission")));
-                }
-            }
-        }
-        // Schema 1 accepts old actions without target/delayMs; new exports write both.
-        const bool extended =
-            object.contains(QStringLiteral("target")) || object.contains(QStringLiteral("delayMs"));
-        if (schemaVersion < 4 && extended &&
-            (!exactKeys(object, actionBaseKeys, where, error) ||
-             !isString(object, QStringLiteral("target"), where, error) ||
-             !isInteger(object, QStringLiteral("delayMs"), where, error))) {
-            return false;
-        }
-        if (extended) {
-            const int delay = object.value(QStringLiteral("delayMs")).toInt();
-            const QString target = object.value(QStringLiteral("target")).toString();
-            const bool typeIsDelay =
-                object.value(QStringLiteral("type")).toString() == QStringLiteral("delay");
-            if (delay < 0 || delay > kMaxAutomationDelayMs ||
-                (typeIsDelay ? !target.isEmpty() : !safeAutomationTarget(target))) {
-                return invalid(error, fieldError(where, QStringLiteral("invalid action")));
-            }
         }
     }
     return true;
@@ -677,6 +693,8 @@ bool validateDisplay(const QJsonValue& value, QString* error) {
     return isBool(display, QStringLiteral("hasLogicalOrigin"), where, error);
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity) - linear schema validation; splitting
+// would scatter field checks
 bool validateProfile(const QJsonValue& value, int schemaVersion, QString* error) {
     const QString where = QStringLiteral("profiles");
     if (!value.isObject()) {
@@ -956,7 +974,7 @@ WindowLayout readLayout(const QJsonObject& object) {
     WindowLayout layout;
     layout.id = object.value(QStringLiteral("id")).toString();
     layout.name = object.value(QStringLiteral("name")).toString();
-    for (const QJsonValue& value : object.value(QStringLiteral("windows")).toArray()) {
+    for (const auto& value : object.value(QStringLiteral("windows")).toArray()) {
         layout.windows.append(readWindow(value.toObject()));
     }
     return layout;
@@ -990,12 +1008,12 @@ LayoutProfile readProfile(const QJsonObject& object) {
     profile.scalePercent =
         static_cast<int>(object.value(QStringLiteral("scalePercent")).toInteger(100));
     profile.isDefault = object.value(QStringLiteral("isDefault")).toBool();
-    for (const QJsonValue& value : object.value(QStringLiteral("rules")).toArray()) {
+    for (const auto& value : object.value(QStringLiteral("rules")).toArray()) {
         profile.rules.append(readWindow(value.toObject()));
     }
     const QJsonValue displaysValue = object.value(QStringLiteral("displays"));
     if (displaysValue.isArray()) {
-        for (const QJsonValue& value : displaysValue.toArray()) {
+        for (const auto& value : displaysValue.toArray()) {
             profile.displays.append(readDisplay(value.toObject()));
         }
     } else {
@@ -1023,7 +1041,7 @@ Automation readAutomation(const QJsonObject& object, int schemaVersion) {
     automation.name = object.value(QStringLiteral("name")).toString();
     automation.trigger = object.value(QStringLiteral("trigger")).toString();
     automation.enabled = object.value(QStringLiteral("enabled")).toBool();
-    for (const QJsonValue& value : object.value(QStringLiteral("actions")).toArray()) {
+    for (const auto& value : object.value(QStringLiteral("actions")).toArray()) {
         const QJsonObject action = value.toObject();
         AutomationAction item;
         item.id = action.value(QStringLiteral("id")).toString();
@@ -1041,7 +1059,7 @@ Automation readAutomation(const QJsonObject& object, int schemaVersion) {
         automation.permissionsVersion = 0;
         return automation;
     }
-    for (const QJsonValue& value : object.value(QStringLiteral("variables")).toArray()) {
+    for (const auto& value : object.value(QStringLiteral("variables")).toArray()) {
         const QJsonObject variable = value.toObject();
         AutomationVariable item;
         item.id = variable.value(QStringLiteral("id")).toString();
@@ -1052,7 +1070,7 @@ Automation readAutomation(const QJsonObject& object, int schemaVersion) {
         item.value = variable.value(QStringLiteral("value")).toString();
         automation.variables.append(item);
     }
-    for (const QJsonValue& value : object.value(QStringLiteral("conditions")).toArray()) {
+    for (const auto& value : object.value(QStringLiteral("conditions")).toArray()) {
         const QJsonObject condition = value.toObject();
         AutomationCondition item;
         item.id = condition.value(QStringLiteral("id")).toString();
@@ -1135,6 +1153,91 @@ QJsonObject WorkspaceSerializer::exportWorkspace(const Workspace& workspace,
     return root;
 }
 
+bool validateWorkspaceMetadata(const QJsonObject& workspace, int schemaVersion, QString* error) {
+    QStringList keys{
+        QStringLiteral("id"),           QStringLiteral("name"),
+        QStringLiteral("description"),  QStringLiteral("createdAt"),
+        QStringLiteral("updatedAt"),    QStringLiteral("iconName"),
+        QStringLiteral("accentColor"),  QStringLiteral("tags"),
+        QStringLiteral("favorite"),     QStringLiteral("archived"),
+        QStringLiteral("sortOrder"),    QStringLiteral("launchEntries"),
+        QStringLiteral("windowLayout"), QStringLiteral("automations"),
+    };
+    if (schemaVersion >= 3) {
+        keys.append(QStringLiteral("profiles"));
+        keys.append(QStringLiteral("matchRules"));
+    }
+    if (!exactKeys(workspace, keys, QStringLiteral("workspace"), error)) {
+        return false;
+    }
+    for (const QString& key : {
+             QStringLiteral("id"),
+             QStringLiteral("name"),
+             QStringLiteral("description"),
+             QStringLiteral("iconName"),
+             QStringLiteral("accentColor"),
+         }) {
+        if (!isString(workspace, key, QStringLiteral("workspace"), error)) {
+            return false;
+        }
+    }
+    if (workspace.value(QStringLiteral("id")).toString().isEmpty() ||
+        workspace.value(QStringLiteral("name")).toString().trimmed().isEmpty()) {
+        return invalid(error, QStringLiteral("The context must have an identifier and a name."));
+    }
+    if (!WorkspaceSerializer::validIconName(
+            workspace.value(QStringLiteral("iconName")).toString()) ||
+        !WorkspaceSerializer::validAccentColor(
+            workspace.value(QStringLiteral("accentColor")).toString())) {
+        return invalid(error,
+                       QStringLiteral("Invalid icon or accent color in imported workspace."));
+    }
+    return isValidTimestamp(workspace, QStringLiteral("createdAt"), QStringLiteral("workspace"),
+                            error) &&
+           isValidTimestamp(workspace, QStringLiteral("updatedAt"), QStringLiteral("workspace"),
+                            error) &&
+           isTextArray(workspace, QStringLiteral("tags"), QStringLiteral("workspace"), error) &&
+           isBool(workspace, QStringLiteral("favorite"), QStringLiteral("workspace"), error) &&
+           isBool(workspace, QStringLiteral("archived"), QStringLiteral("workspace"), error) &&
+           isInteger(workspace, QStringLiteral("sortOrder"), QStringLiteral("workspace"), error) &&
+           isArray(workspace, QStringLiteral("launchEntries"), QStringLiteral("workspace"),
+                   error) &&
+           validateLayout(workspace.value(QStringLiteral("windowLayout")), schemaVersion >= 2,
+                          error) &&
+           isArray(workspace, QStringLiteral("automations"), QStringLiteral("workspace"), error);
+}
+
+bool validateWorkspaceCollections(const QJsonObject& workspace, int schemaVersion, QString* error) {
+    for (const auto& value : workspace.value(QStringLiteral("launchEntries")).toArray()) {
+        if (!validateEntry(value, error)) {
+            return false;
+        }
+    }
+    QSet<QString> conditionIds;
+    for (const auto& value : workspace.value(QStringLiteral("automations")).toArray()) {
+        if (!validateAutomation(value, schemaVersion, &conditionIds, error)) {
+            return false;
+        }
+    }
+    if (schemaVersion >= 3) {
+        if (!isArray(workspace, QStringLiteral("profiles"), QStringLiteral("workspace"), error) ||
+            !isArray(workspace, QStringLiteral("matchRules"), QStringLiteral("workspace"), error)) {
+            return false;
+        }
+        for (const auto& value : workspace.value(QStringLiteral("profiles")).toArray()) {
+            if (!validateProfile(value, schemaVersion, error)) {
+                return false;
+            }
+        }
+        for (const auto& value : workspace.value(QStringLiteral("matchRules")).toArray()) {
+            if (!validateUserRule(value, error)) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 bool WorkspaceSerializer::validate(const QByteArray& data, QString* error) {
     if (data.size() > maxImportBytes) {
         return invalid(error, QStringLiteral("The file is too large (maximum 1 MiB)."));
@@ -1147,8 +1250,11 @@ bool WorkspaceSerializer::validate(const QByteArray& data, QString* error) {
     }
     const QJsonObject root = document.object();
     if (!exactKeys(root,
-                   {QStringLiteral("format"), QStringLiteral("schemaVersion"),
-                    QStringLiteral("workspace")},
+                   {
+                       QStringLiteral("format"),
+                       QStringLiteral("schemaVersion"),
+                       QStringLiteral("workspace"),
+                   },
                    QStringLiteral("raiz"), error)) {
         return false;
     }
@@ -1173,80 +1279,10 @@ bool WorkspaceSerializer::validate(const QByteArray& data, QString* error) {
         return invalid(error, QStringLiteral("The 'workspace' field must be an object."));
     }
     const QJsonObject workspace = workspaceValue.toObject();
-    QStringList keys{QStringLiteral("id"),           QStringLiteral("name"),
-                     QStringLiteral("description"),  QStringLiteral("createdAt"),
-                     QStringLiteral("updatedAt"),    QStringLiteral("iconName"),
-                     QStringLiteral("accentColor"),  QStringLiteral("tags"),
-                     QStringLiteral("favorite"),     QStringLiteral("archived"),
-                     QStringLiteral("sortOrder"),    QStringLiteral("launchEntries"),
-                     QStringLiteral("windowLayout"), QStringLiteral("automations")};
-    if (schemaVersion >= 3) {
-        keys.append(QStringLiteral("profiles"));
-        keys.append(QStringLiteral("matchRules"));
-    }
-    if (!exactKeys(workspace, keys, QStringLiteral("workspace"), error)) {
+    if (!validateWorkspaceMetadata(workspace, schemaVersion, error)) {
         return false;
     }
-    for (const QString& key :
-         {QStringLiteral("id"), QStringLiteral("name"), QStringLiteral("description"),
-          QStringLiteral("iconName"), QStringLiteral("accentColor")}) {
-        if (!isString(workspace, key, QStringLiteral("workspace"), error)) {
-            return false;
-        }
-    }
-    if (workspace.value(QStringLiteral("id")).toString().isEmpty() ||
-        workspace.value(QStringLiteral("name")).toString().trimmed().isEmpty()) {
-        return invalid(error, QStringLiteral("The context must have an identifier and a name."));
-    }
-    if (!WorkspaceSerializer::validIconName(
-            workspace.value(QStringLiteral("iconName")).toString()) ||
-        !WorkspaceSerializer::validAccentColor(
-            workspace.value(QStringLiteral("accentColor")).toString())) {
-        return invalid(error,
-                       QStringLiteral("Invalid icon or accent color in imported workspace."));
-    }
-    if (!isValidTimestamp(workspace, QStringLiteral("createdAt"), QStringLiteral("workspace"),
-                          error) ||
-        !isValidTimestamp(workspace, QStringLiteral("updatedAt"), QStringLiteral("workspace"),
-                          error) ||
-        !isTextArray(workspace, QStringLiteral("tags"), QStringLiteral("workspace"), error) ||
-        !isBool(workspace, QStringLiteral("favorite"), QStringLiteral("workspace"), error) ||
-        !isBool(workspace, QStringLiteral("archived"), QStringLiteral("workspace"), error) ||
-        !isInteger(workspace, QStringLiteral("sortOrder"), QStringLiteral("workspace"), error) ||
-        !isArray(workspace, QStringLiteral("launchEntries"), QStringLiteral("workspace"), error) ||
-        !validateLayout(workspace.value(QStringLiteral("windowLayout")), schemaVersion >= 2,
-                        error) ||
-        !isArray(workspace, QStringLiteral("automations"), QStringLiteral("workspace"), error)) {
-        return false;
-    }
-    for (const QJsonValue& value : workspace.value(QStringLiteral("launchEntries")).toArray()) {
-        if (!validateEntry(value, error)) {
-            return false;
-        }
-    }
-    QSet<QString> conditionIds;
-    for (const QJsonValue& value : workspace.value(QStringLiteral("automations")).toArray()) {
-        if (!validateAutomation(value, schemaVersion, &conditionIds, error)) {
-            return false;
-        }
-    }
-    if (schemaVersion >= 3) {
-        if (!isArray(workspace, QStringLiteral("profiles"), QStringLiteral("workspace"), error) ||
-            !isArray(workspace, QStringLiteral("matchRules"), QStringLiteral("workspace"), error)) {
-            return false;
-        }
-        for (const QJsonValue& value : workspace.value(QStringLiteral("profiles")).toArray()) {
-            if (!validateProfile(value, schemaVersion, error)) {
-                return false;
-            }
-        }
-        for (const QJsonValue& value : workspace.value(QStringLiteral("matchRules")).toArray()) {
-            if (!validateUserRule(value, error)) {
-                return false;
-            }
-        }
-    }
-    return true;
+    return validateWorkspaceCollections(workspace, schemaVersion, error);
 }
 
 std::optional<Workspace> WorkspaceSerializer::importWorkspace(const QByteArray& data,
@@ -1285,7 +1321,7 @@ std::optional<Workspace> WorkspaceSerializer::importWorkspace(const QByteArray& 
             .toUTC();
 
     QList<LaunchEntry> entries;
-    for (const QJsonValue& value : workspace.value(QStringLiteral("launchEntries")).toArray()) {
+    for (const auto& value : workspace.value(QStringLiteral("launchEntries")).toArray()) {
         entries.append(readEntry(value.toObject()));
     }
 
@@ -1296,14 +1332,14 @@ std::optional<Workspace> WorkspaceSerializer::importWorkspace(const QByteArray& 
     }
 
     QList<Automation> automations;
-    for (const QJsonValue& value : workspace.value(QStringLiteral("automations")).toArray()) {
+    for (const auto& value : workspace.value(QStringLiteral("automations")).toArray()) {
         automations.append(readAutomation(value.toObject(), schemaVersion));
     }
 
     QList<LayoutProfile> profiles;
     const QJsonValue profilesValue = workspace.value(QStringLiteral("profiles"));
     if (profilesValue.isArray()) {
-        for (const QJsonValue& value : profilesValue.toArray()) {
+        for (const auto& value : profilesValue.toArray()) {
             profiles.append(readProfile(value.toObject()));
         }
     }
@@ -1311,7 +1347,7 @@ std::optional<Workspace> WorkspaceSerializer::importWorkspace(const QByteArray& 
     QList<UserMatchRule> userRules;
     const QJsonValue rulesValue = workspace.value(QStringLiteral("matchRules"));
     if (rulesValue.isArray()) {
-        for (const QJsonValue& value : rulesValue.toArray()) {
+        for (const auto& value : rulesValue.toArray()) {
             userRules.append(readUserRule(value.toObject()));
         }
     }

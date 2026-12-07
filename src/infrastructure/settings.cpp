@@ -5,15 +5,16 @@
 #include <KConfig>
 #include <KConfigGroup>
 #include <QKeySequence>
+#include <QLatin1StringView>
 
 namespace {
 
-constexpr char kGroup[] = "General";
-constexpr char kThemeKey[] = "theme";
-constexpr char kDensityKey[] = "density";
-constexpr char kViewModeKey[] = "viewMode";
-constexpr char kConfirmKey[] = "confirmBeforeActivate";
-constexpr char kShortcutKey[] = "shortcut";
+constexpr QLatin1StringView kGroup("General");
+constexpr QLatin1StringView kThemeKey("theme");
+constexpr QLatin1StringView kDensityKey("density");
+constexpr QLatin1StringView kViewModeKey("viewMode");
+constexpr QLatin1StringView kConfirmKey("confirmBeforeActivate");
+constexpr QLatin1StringView kShortcutKey("shortcut");
 
 QString normalizedShortcut(const QString& shortcut) {
     if (shortcut.isEmpty()) {
@@ -52,10 +53,10 @@ QString toString(Settings::ViewMode viewMode) {
 Settings::Settings(KConfig* config, QObject* parent) : QObject(parent), m_config(config) {}
 
 KConfigGroup Settings::group() const {
-    return KConfigGroup(m_config, QString::fromLatin1(kGroup));
+    return KConfigGroup(m_config, QString(kGroup));
 }
 
-void Settings::persist(const char* key, const QString& value) {
+void Settings::persist(QLatin1StringView key, const QString& value) {
     group().writeEntry(key, value);
     m_config->sync();
     FilePermissions::restrictToOwner(

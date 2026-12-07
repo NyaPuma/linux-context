@@ -6,6 +6,7 @@
 #include <QJsonValue>
 #include <QTimer>
 #include <cmath>
+#include <memory>
 
 namespace {
 
@@ -500,7 +501,7 @@ std::optional<Result> resultFromJson(const QJsonObject& json, QString* error) {
     if (error != nullptr && !error->isEmpty()) {
         return std::nullopt;
     }
-    for (const QJsonValue& value : windowsValue.toArray()) {
+    for (const auto& value : windowsValue.toArray()) {
         const std::optional<WindowInfo> window = windowFromJson(value.toObject(), error);
         if (!window.has_value()) {
             return std::nullopt;
@@ -515,7 +516,7 @@ std::optional<Result> resultFromJson(const QJsonObject& json, QString* error) {
             reject(error, QStringLiteral("displays must be an array of at most 256 items"));
             return std::nullopt;
         }
-        for (const QJsonValue& value : displaysValue.toArray()) {
+        for (const auto& value : displaysValue.toArray()) {
             const std::optional<DisplayInfo> display = displayFromJson(value.toObject(), error);
             if (!display.has_value()) {
                 return std::nullopt;
@@ -572,12 +573,14 @@ BackendResult toBackendResult(const Result& result) {
 }
 
 WindowTarget targetFromRule(const WindowRule& rule) {
-    return WindowTarget{.windowId = rule.windowId,
-                        .geometry = QRect(rule.x, rule.y, rule.width, rule.height),
-                        .desktop = rule.desktop,
-                        .screen = rule.screen,
-                        .outputName = rule.selector.outputName,
-                        .outputSerial = rule.selector.outputSerial};
+    return WindowTarget{
+        .windowId = rule.windowId,
+        .geometry = QRect(rule.x, rule.y, rule.width, rule.height),
+        .desktop = rule.desktop,
+        .screen = rule.screen,
+        .outputName = rule.selector.outputName,
+        .outputSerial = rule.selector.outputSerial,
+    };
 }
 
 // No caller in production: the KWin script resolves outputs in applyTargets(); here it only serves
@@ -617,24 +620,28 @@ void WindowProtocolSession::execute(const WindowProtocol::Command& command,
     QString error;
     if (!WindowProtocol::commandFromJson(json, &error).has_value()) {
         if (callback) {
-            callback(
-                {CapabilityStatus::Failed, QStringLiteral("invalid command: %1").arg(error), {}});
+            callback({
+                CapabilityStatus::Failed,
+                QStringLiteral("invalid command: %1").arg(error),
+                {},
+            });
         }
         return;
     }
     const QString encoded = QString::fromUtf8(QJsonDocument(json).toJson(QJsonDocument::Compact));
     m_outbox.append(encoded);
 
-    auto* timer = new QTimer(this);
+    auto timer = std::make_unique<QTimer>(this);
     timer->setSingleShot(true);
-    connect(timer, &QTimer::timeout, this, [this, id = command.id] {
+    auto* timerPtr = timer.get();
+    connect(timerPtr, &QTimer::timeout, this, [this, id = command.id] {
         complete(id, {CapabilityStatus::Failed,
                       QStringLiteral("timeout: no response from KWin script for %1").arg(id),
                       {}});
     });
-    timer->start(m_timeoutMs);
-    m_pending.insert(command.id,
-                     PendingRequest{std::move(callback), encoded, command.kind, timer, 0});
+    timerPtr->start(m_timeoutMs);
+    m_pending.insert(
+        command.id, PendingRequest{std::move(callback), encoded, command.kind, timer.release(), 0});
 }
 
 void WindowProtocolSession::handleMessage(const QJsonObject& message) {
@@ -644,9 +651,9 @@ void WindowProtocolSession::handleMessage(const QJsonObject& message) {
     if (!result.has_value()) {
         const QString id = message.value(QStringLiteral("id")).toString();
         if (!id.isEmpty()) {
-            complete(id, {CapabilityStatus::Failed,
-                          QStringLiteral("invalid response (%1)").arg(error),
-                          {}});
+            complete(
+                id,
+                {CapabilityStatus::Failed, QStringLiteral("invalid response (%1)").arg(error), {}});
         }
         return;
     }
@@ -702,7 +709,7 @@ QString WindowProtocolSession::nextCommand() {
 }
 
 int WindowProtocolSession::pendingCount() const {
-    return m_pending.size();
+    return static_cast<int>(m_pending.size());
 }
 
 void WindowProtocolSession::cancelPending(const QString& message) {
@@ -726,4 +733,4 @@ void WindowProtocolSession::complete(const QString& id, BackendResult result) {
     }
 }
 
-#include "moc_window_protocol.cpp"
+#include "moc_window_protocol.cpp" // NOLINT(bugprone-suspicious-include) -- Qt moc source include pattern

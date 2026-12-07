@@ -16,6 +16,7 @@
 #include <QRegularExpression>
 #include <QTimer>
 #include <QUuid>
+#include <memory>
 #include <optional>
 #include <unistd.h>
 #include <utility>
@@ -24,7 +25,7 @@ namespace {
 
 constexpr int kDbusTimeoutMs = 3000;
 constexpr qint64 kMaxScriptBytes = 65536;
-constexpr qsizetype kMaxPayloadBytes = 64 * 1024;
+constexpr qsizetype kMaxPayloadBytes = static_cast<qsizetype>(64) * 1024;
 
 void asyncCall(QObject* context, const QString& service, const QString& path,
                const QString& interface, const QString& method, const QVariantList& arguments,
@@ -32,25 +33,31 @@ void asyncCall(QObject* context, const QString& service, const QString& path,
     QDBusMessage message = QDBusMessage::createMethodCall(service, path, interface, method);
     message.setArguments(arguments);
     QDBusPendingCall pending = QDBusConnection::sessionBus().asyncCall(message, kDbusTimeoutMs);
-    auto* watcher = new QDBusPendingCallWatcher(pending, context);
-    auto* timer = new QTimer(context);
+    auto watcher = std::make_unique<QDBusPendingCallWatcher>(pending, context);
+    auto timer = std::make_unique<QTimer>(context);
     timer->setSingleShot(true);
+    auto* watcherPtr = watcher.get();
+    auto* timerPtr = timer.get();
     auto guard = std::make_shared<bool>(false);
-    const auto finish = [guard, timer, watcher, callback](bool ok, const QDBusMessage& reply) {
+    const auto finish = [guard, timerPtr, watcherPtr, callback](bool ok,
+                                                                const QDBusMessage& reply) {
         if (*guard) {
             return;
         }
         *guard = true;
-        timer->stop();
-        watcher->deleteLater();
-        timer->deleteLater();
+        timerPtr->stop();
+        watcherPtr->deleteLater();
+        timerPtr->deleteLater();
         callback(ok, reply);
     };
     QObject::connect(
-        watcher, &QDBusPendingCallWatcher::finished, context,
+        watcherPtr, &QDBusPendingCallWatcher::finished, context,
         [finish](QDBusPendingCallWatcher* self) { finish(!self->isError(), self->reply()); });
-    QObject::connect(timer, &QTimer::timeout, context, [finish] { finish(false, QDBusMessage{}); });
-    timer->start(kDbusTimeoutMs);
+    QObject::connect(timerPtr, &QTimer::timeout, context,
+                     [finish] { finish(false, QDBusMessage{}); });
+    timerPtr->start(kDbusTimeoutMs);
+    (void)watcher.release();
+    (void)timer.release();
 }
 
 bool copyResource(const QString& source, const QString& target, QString* error) {
@@ -101,6 +108,8 @@ KWinAgentAdaptor::KWinAgentAdaptor(WindowProtocolSession* protocol, QObject* par
 
 namespace {
 
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) - internal helper; both QString IDs/payloads
+// by protocol
 std::optional<QJsonObject> payloadFromJson(const QString& requestId, const QString& payloadJson) {
     QJsonParseError parseError;
     const QJsonDocument document = QJsonDocument::fromJson(payloadJson.toUtf8(), &parseError);
@@ -217,7 +226,7 @@ QString KWinWindowBackend::lastError() const {
     return m_lastError;
 }
 
-QString KWinWindowBackend::scriptDirectory() const {
+QString KWinWindowBackend::scriptDirectory() {
     QByteArray dataHome = qgetenv("XDG_DATA_HOME");
     if (dataHome.isEmpty()) {
         dataHome = QDir(QDir::homePath()).filePath(QStringLiteral(".local/share")).toUtf8();
@@ -250,6 +259,8 @@ void KWinWindowBackend::finishInitialize(CapabilityStatus status, const QString&
     callback(status);
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity) - complex validation/dispatch flow;
+// extracted helpers would obscure behavior
 void KWinWindowBackend::initialize(std::function<void(CapabilityStatus)> callback) {
     if (m_protocol && !m_capabilities.isEmpty()) {
         callback(CapabilityStatus::Supported);
@@ -334,9 +345,10 @@ void KWinWindowBackend::initialize(std::function<void(CapabilityStatus)> callbac
                             return;
                         }
                         m_capabilities = {
-                            Capability::EnumerateWindows, Capability::MoveResizeWindows,
+                            Capability::EnumerateWindows,     Capability::MoveResizeWindows,
                             Capability::SwitchVirtualDesktop, Capability::MoveWindowBetweenDesktops,
-                            Capability::IdentifyDisplays};
+                            Capability::IdentifyDisplays,
+                        };
                         finishInitialize(CapabilityStatus::Supported, {}, callback);
                     };
 
@@ -366,13 +378,17 @@ void KWinWindowBackend::initialize(std::function<void(CapabilityStatus)> callbac
         });
 }
 
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) - protocol signature; desktop/screen order
+// is stable
 void KWinWindowBackend::run(Capability capability, WindowProtocol::CommandKind kind,
                             const QList<WindowProtocol::WindowTarget>& targets, int desktop,
                             int screen, std::function<void(BackendResult)> callback) {
     if (!m_capabilities.contains(capability)) {
-        callback({CapabilityStatus::Unsupported,
-                  QStringLiteral("capability not supported by backend %1").arg(backendId()),
-                  {}});
+        callback({
+            CapabilityStatus::Unsupported,
+            QStringLiteral("capability not supported by backend %1").arg(backendId()),
+            {},
+        });
         return;
     }
     if (!m_protocol) {
@@ -475,7 +491,10 @@ void KWinWindowBackend::shutdown() {
     if (m_protocol) {
         m_protocol->cancelPending(QStringLiteral("backend terminado"));
     }
-    delete findChild<KWinAgentAdaptor*>();
+    if (auto* adaptor = findChild<KWinAgentAdaptor*>()) {
+        adaptor->setParent(nullptr);
+        adaptor->deleteLater();
+    }
     auto bus = QDBusConnection::sessionBus();
     bus.unregisterObject(QStringLiteral("/linuxcontext"));
     bus.unregisterService(QStringLiteral("org.linuxcontext.Agent"));
@@ -484,4 +503,4 @@ void KWinWindowBackend::shutdown() {
     unloadScript(std::exchange(m_scriptPath, QString{}));
 }
 
-#include "moc_kwin_window_backend.cpp"
+#include "moc_kwin_window_backend.cpp" // NOLINT(bugprone-suspicious-include) -- Qt moc source include pattern

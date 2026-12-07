@@ -22,7 +22,7 @@ QString logToJson(const QStringList& log) {
 QStringList logFromJson(const QString& json) {
     QStringList result;
     const QJsonArray array = QJsonDocument::fromJson(json.toUtf8()).array();
-    for (const QJsonValue& value : array) {
+    for (const auto& value : array) {
         if (value.isString()) {
             result.append(value.toString());
         }
