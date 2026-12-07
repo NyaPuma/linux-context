@@ -85,8 +85,8 @@ void GlobalShortcutManager::setWorkspaceName(const QString& workspaceId, const Q
     }
 }
 
-// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) - public API; workspaceId/sequence order is
-// stable
+// reason: public API; workspaceId/sequence order is stable
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
 bool GlobalShortcutManager::setShortcut(const QString& workspaceId, const QString& sequence) {
     QAction* action = m_actions.value(workspaceId, nullptr);
     if (action == nullptr) {

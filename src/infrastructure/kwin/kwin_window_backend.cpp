@@ -108,8 +108,8 @@ KWinAgentAdaptor::KWinAgentAdaptor(WindowProtocolSession* protocol, QObject* par
 
 namespace {
 
-// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) - internal helper; both QString IDs/payloads
-// by protocol
+// reason: internal/protocol signature; parameter order is stable
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
 std::optional<QJsonObject> payloadFromJson(const QString& requestId, const QString& payloadJson) {
     QJsonParseError parseError;
     const QJsonDocument document = QJsonDocument::fromJson(payloadJson.toUtf8(), &parseError);
@@ -259,8 +259,8 @@ void KWinWindowBackend::finishInitialize(CapabilityStatus status, const QString&
     callback(status);
 }
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity) - complex validation/dispatch flow;
-// extracted helpers would obscure behavior
+// reason: complex validation/dispatch flow; extracted helpers would obscure behavior
+// NOLINTNEXTLINE(readability-function-cognitive-complexity)
 void KWinWindowBackend::initialize(std::function<void(CapabilityStatus)> callback) {
     if (m_protocol && !m_capabilities.isEmpty()) {
         callback(CapabilityStatus::Supported);
@@ -378,8 +378,8 @@ void KWinWindowBackend::initialize(std::function<void(CapabilityStatus)> callbac
         });
 }
 
-// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) - protocol signature; desktop/screen order
-// is stable
+// reason: internal/protocol signature; parameter order is stable
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
 void KWinWindowBackend::run(Capability capability, WindowProtocol::CommandKind kind,
                             const QList<WindowProtocol::WindowTarget>& targets, int desktop,
                             int screen, std::function<void(BackendResult)> callback) {

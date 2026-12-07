@@ -1031,8 +1031,8 @@ void ActivationService::finishCapture(const QString& workspaceId,
                                       match.profile.has_value()));
 }
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity) - complex validation/dispatch flow;
-// extracted helpers would obscure behavior
+// reason: complex validation/dispatch flow; extracted helpers would obscure behavior
+// NOLINTNEXTLINE(readability-function-cognitive-complexity)
 void ActivationService::captureWorkspaceLayout(const QString& workspaceId) {
     const QString enumerateUnavailable = layoutBackendError(Capability::EnumerateWindows);
     if (!enumerateUnavailable.isEmpty()) {
@@ -1053,8 +1053,8 @@ void ActivationService::captureWorkspaceLayout(const QString& workspaceId) {
     const quint64 requestId = ++m_layoutRequest;
 
     QPointer<ActivationService> guard(this);
-    // NOLINTNEXTLINE(readability-function-cognitive-complexity) - complex validation/dispatch flow;
-    // extracted helpers would obscure behavior
+    // reason: complex validation/dispatch flow; extracted helpers would obscure behavior
+    // NOLINTNEXTLINE(readability-function-cognitive-complexity)
     m_backend->listDisplays([guard, this, workspaceId, requestId](const BackendResult& inventoryA) {
         if (!guard || requestId != m_layoutRequest || workspaceId != m_layoutWorkspaceId) {
             return;

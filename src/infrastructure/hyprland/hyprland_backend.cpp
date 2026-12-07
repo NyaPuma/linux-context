@@ -124,8 +124,8 @@ void setError(QString* error, const QString& message) {
     }
 }
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity) - complex validation/dispatch flow;
-// extracted helpers would obscure behavior
+// reason: complex validation/dispatch flow; extracted helpers would obscure behavior
+// NOLINTNEXTLINE(readability-function-cognitive-complexity)
 QList<WindowInfo> parseWindows(const QByteArray& payload, QString* error) {
     QJsonParseError parseError;
     const QJsonDocument document = QJsonDocument::fromJson(payload, &parseError);
@@ -817,8 +817,8 @@ bool appendHyprlandGeometryCommands(const WindowRule& rule, int index, const QSt
     return true;
 }
 
-// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) - internal helper; set types are distinct by
-// role
+// reason: internal helper/signature order is stable
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
 bool appendHyprlandPlacementCommands(const WindowRule& rule, int index, const QString& address,
                                      [[maybe_unused]] const QSet<QString>& knownOutputs,
                                      [[maybe_unused]] const QSet<QString>& knownWorkspaces,
@@ -936,8 +936,8 @@ bool buildHyprlandRestoreCommands(const WindowLayout& layout,
 
 } // namespace
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity) - complex validation/dispatch flow;
-// extracted helpers would obscure behavior
+// reason: complex validation/dispatch flow; extracted helpers would obscure behavior
+// NOLINTNEXTLINE(readability-function-cognitive-complexity)
 void HyprlandBackend::restoreValidated(const WindowLayout& layout,
                                        std::function<void(BackendResult)> callback) {
     if (!m_capabilities.contains(Capability::EnumerateWindows)) {
@@ -950,8 +950,8 @@ void HyprlandBackend::restoreValidated(const WindowLayout& layout,
     }
 
     // C1: full preflight before the first send - current inventory.
-    // NOLINTNEXTLINE(readability-function-cognitive-complexity) - complex validation/dispatch flow;
-    // extracted helpers would obscure behavior
+    // reason: complex validation/dispatch flow; extracted helpers would obscure behavior
+    // NOLINTNEXTLINE(readability-function-cognitive-complexity)
     request(QByteArrayLiteral("j/clients"), [this, layout, callback = std::move(callback)](
                                                 bool clientsOk,
                                                 const QByteArray& clientsPayload) mutable {

@@ -70,7 +70,8 @@ bool rejectDraft(QString* error, const QString& message) {
     return false;
 }
 
-// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) - output pointers have distinct semantic
+// reason: output pointers have distinct semantic roles
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
 // roles
 bool readStringField(const QVariantMap& source, const QString& key, int maxLength, QString* target,
                      QString* error) {
@@ -206,7 +207,8 @@ QString AutomationEngine::createPending(const Automation& automation, const QStr
     return runId;
 }
 
-// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) -- parameters have distinct semantic roles)
+// reason: output pointers have distinct semantic roles
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
 QString AutomationEngine::refuseRun(const Automation& automation, const QString& key,
                                     const QString& reason, Callback callback, bool consentGiven) {
     const QString runId = createPending(automation, key, std::move(callback), consentGiven, false);
@@ -270,7 +272,8 @@ QString AutomationEngine::run(const Automation& automation, Callback callback, b
     return run(automation, {}, std::move(callback), consentGiven);
 }
 
-// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) - output pointers have distinct semantic
+// reason: output pointers have distinct semantic roles
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
 // roles
 bool AutomationEngine::resolveRepeatSource(const QString& runId, QString* sourceWorkspaceId,
                                            QString* sourceAutomationId, QString* key) {
@@ -301,7 +304,8 @@ bool AutomationEngine::resolveRepeatSource(const QString& runId, QString* source
     return true;
 }
 
-// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) -- parameters have distinct semantic roles)
+// reason: output pointers have distinct semantic roles
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
 bool AutomationEngine::loadRepeatAutomation(const QString& runId, const QString& sourceWorkspaceId,
                                             const QString& sourceAutomationId,
                                             Automation* automation) {
@@ -465,7 +469,8 @@ QString AutomationEngine::runDraft(const QString& workspaceId, const QString& na
     return runId;
 }
 
-// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) -- parameters have distinct semantic roles)
+// reason: output pointers have distinct semantic roles
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
 QString AutomationEngine::runSaved(const QString& workspaceId, const QString& automationId,
                                    bool /*consentGiven*/) {
     if (m_repository == nullptr) {
@@ -507,12 +512,14 @@ void AutomationEngine::setSaveError(const QString& message) {
     Q_EMIT saveErrorChanged();
 }
 
-// NOLINTNEXTLINE(readability-convert-member-functions-to-static) -- Q_INVOKABLE)
+// reason: Q_INVOKABLE; parameters have distinct semantic roles
+// NOLINTNEXTLINE(readability-convert-member-functions-to-static)
 QString AutomationEngine::createId() const {
     return QUuid::createUuid().toString(QUuid::WithoutBraces);
 }
 
-// NOLINTNEXTLINE(readability-convert-member-functions-to-static) -- Q_INVOKABLE)
+// reason: Q_INVOKABLE; parameters have distinct semantic roles
+// NOLINTNEXTLINE(readability-convert-member-functions-to-static)
 bool AutomationEngine::triggerRequiresConsent(const QString& trigger) const {
     return needsConsent(triggerKindOf(trigger));
 }
@@ -804,7 +811,8 @@ void AutomationEngine::mergeDraftActions(const Automation& previous, bool isNew,
     }
 }
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity) - complex validation/dispatch flow;
+// reason: complex validation/dispatch flow; extracted helpers would obscure behavior
+// NOLINTNEXTLINE(readability-function-cognitive-complexity)
 // extracted helpers would obscure behavior
 void AutomationEngine::applyDraftConfig(const DraftConfig& parsed, bool isNew,
                                         Automation* automation, const Automation& previous) {
@@ -864,7 +872,8 @@ void AutomationEngine::applyDraftConfig(const DraftConfig& parsed, bool isNew,
     }
 }
 
-// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) -- parameters have distinct semantic roles)
+// reason: output pointers have distinct semantic roles
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
 QString AutomationEngine::saveAutomationDraft(const QString& workspaceId, const QString& id,
                                               const QVariantMap& draft,
                                               const QStringList& encodedActions) {
@@ -930,7 +939,8 @@ QString AutomationEngine::saveAutomation(const QString& workspaceId, const QStri
         encodedActions);
 }
 
-// NOLINTNEXTLINE(readability-convert-member-functions-to-static) -- Q_INVOKABLE)
+// reason: Q_INVOKABLE; parameters have distinct semantic roles
+// NOLINTNEXTLINE(readability-convert-member-functions-to-static)
 QStringList AutomationEngine::previewDraft(const QStringList& encodedActions,
                                            const QString& trigger, bool consentGiven) const {
     QStringList lines;
@@ -1024,8 +1034,8 @@ void AutomationEngine::clearError() {
     setSaveError({});
 }
 
+// reason: output pointers have distinct semantic roles
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters,readability-convert-member-functions-to-static)
-// - Q_INVOKABLE; parameters have distinct semantic roles
 bool AutomationEngine::consentValid(const QString& workspaceId, const QString& automationId) const {
     if (m_repository == nullptr) {
         return false;
@@ -1069,9 +1079,11 @@ bool AutomationEngine::validVariable(const AutomationVariable& variable, QString
     return false;
 }
 
-// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) -- output pointers have distinct semantic
+// reason: output pointers have distinct semantic roles
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
 // roles)
-// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) - output pointers have distinct semantic
+// reason: output pointers have distinct semantic roles
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
 // roles
 bool AutomationEngine::resolveVariables(const QString& input,
                                         const QList<AutomationVariable>& variables,
@@ -1217,7 +1229,8 @@ bool AutomationEngine::permissionsAllowed(const Automation& automation,
     });
 }
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity) - complex validation/dispatch flow;
+// reason: complex validation/dispatch flow; extracted helpers would obscure behavior
+// NOLINTNEXTLINE(readability-function-cognitive-complexity)
 // extracted helpers would obscure behavior
 void AutomationEngine::executeNext(const QString& runId) {
     if (!m_pending.contains(runId)) {
@@ -1355,7 +1368,8 @@ void AutomationEngine::continueAfter(const QString& runId, int delayMs) {
     QTimer::singleShot(delayMs, this, [this, runId] { executeNext(runId); });
 }
 
-// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) -- parameters have distinct semantic roles)
+// reason: output pointers have distinct semantic roles
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
 void AutomationEngine::recordStep(const QString& runId, const QString& line, bool failed) {
     if (!m_pending.contains(runId)) {
         return;
@@ -1371,7 +1385,8 @@ void AutomationEngine::recordStep(const QString& runId, const QString& line, boo
     }
 }
 
-// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) -- parameters have distinct semantic roles)
+// reason: output pointers have distinct semantic roles
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
 void AutomationEngine::finish(const QString& runId, const QString& status, const QString& logLine) {
     if (!m_pending.contains(runId)) {
         return;

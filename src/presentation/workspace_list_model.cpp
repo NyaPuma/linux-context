@@ -33,6 +33,7 @@ bool safeEntryText(const QString& value) {
            !value.contains(QStringLiteral("$(")) && !value.contains(u'\n');
 }
 
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) - validated field bundle; order matches UI/schema
 bool validLaunchEntryData(const QString& desktopId, const QString& path,
                           const QStringList& arguments, const QString& workingDirectory,
                           const QString& type, int sortOrder, QString* error) {
@@ -59,7 +60,7 @@ bool validLaunchEntryData(const QString& desktopId, const QString& path,
     if (cleanType == QStringLiteral("url")) {
         const QUrl url(path, QUrl::TolerantMode);
         static const QStringList schemes{QStringLiteral("http"), QStringLiteral("https"),
-                                         QStringLiteral("mailto"), QStringLiteral("file")};
+                                         QStringLiteral("mailto"), QStringLiteral("file"),};
         if (!url.isValid() || !schemes.contains(url.scheme())) {
             return reject(QStringLiteral("The specified URL is not supported."));
         }
@@ -134,7 +135,7 @@ QVariantMap selectorToMap(const WindowSelector& selector) {
             {QStringLiteral("userRuleId"), selector.userRuleId},
             {QStringLiteral("normalWindow"), selector.normalWindow},
             {QStringLiteral("transient"), selector.transient},
-            {QStringLiteral("ordinal"), selector.ordinal}};
+            {QStringLiteral("ordinal"), selector.ordinal},};
 }
 
 bool readSelector(const QVariantMap& value, WindowSelector* selector, QString* error) {
@@ -148,7 +149,7 @@ bool readSelector(const QVariantMap& value, WindowSelector* selector, QString* e
         {QStringLiteral("outputName"), &WindowSelector::outputName},
         {QStringLiteral("outputSerial"), &WindowSelector::outputSerial},
         {QStringLiteral("legacyWindowId"), &WindowSelector::legacyWindowId},
-        {QStringLiteral("userRuleId"), &WindowSelector::userRuleId}};
+        {QStringLiteral("userRuleId"), &WindowSelector::userRuleId},};
     if (!safeRuleFields(value, fields.keys(), error) ||
         !readBoolField(value, QStringLiteral("normalWindow"), &selector->normalWindow, error) ||
         !readBoolField(value, QStringLiteral("transient"), &selector->transient, error)) {
@@ -157,9 +158,8 @@ bool readSelector(const QVariantMap& value, WindowSelector* selector, QString* e
     for (auto it = fields.cbegin(); it != fields.cend(); ++it) {
         selector->*it.value() = value.value(it.key()).toString();
     }
-    if (value.contains(QStringLiteral("ordinal")) &&
-        !readIntField(value, QStringLiteral("ordinal"), -1, &selector->ordinal, error)) {
-        return false;
+    if (value.contains(QStringLiteral("ordinal"))) {
+        return readIntField(value, QStringLiteral("ordinal"), -1, &selector->ordinal, error);
     }
     return true;
 }
@@ -172,7 +172,7 @@ QVariantMap windowRuleToMap(const WindowRule& rule) {
             {QStringLiteral("width"), rule.width},
             {QStringLiteral("height"), rule.height},
             {QStringLiteral("desktop"), rule.desktop},
-            {QStringLiteral("screen"), rule.screen}};
+            {QStringLiteral("screen"), rule.screen},};
 }
 
 bool readWindowRule(const QVariant& value, WindowRule* rule, QString* error) {
@@ -211,7 +211,7 @@ QVariantMap displayToMap(const DisplaySnapshot& display) {
             {QStringLiteral("scalePercent"), display.scalePercent},
             {QStringLiteral("logicalOriginX"), display.logicalOriginX},
             {QStringLiteral("logicalOriginY"), display.logicalOriginY},
-            {QStringLiteral("hasLogicalOrigin"), display.hasLogicalOrigin}};
+            {QStringLiteral("hasLogicalOrigin"), display.hasLogicalOrigin},};
 }
 
 bool readDisplay(const QVariant& value, DisplaySnapshot* display, QString* error) {
@@ -244,10 +244,9 @@ bool readDisplay(const QVariant& value, DisplaySnapshot* display, QString* error
                        error)) {
         return false;
     }
-    if (!display->serialNumber.isEmpty() || !display->name.isEmpty()) {
-        if (display->width <= 0 || display->height <= 0 || display->scalePercent <= 0) {
-            return rejectRule(error, QStringLiteral("Invalid display geometry."));
-        }
+    if ((!display->serialNumber.isEmpty() || !display->name.isEmpty()) &&
+        (display->width <= 0 || display->height <= 0 || display->scalePercent <= 0)) {
+        return rejectRule(error, QStringLiteral("Invalid display geometry."));
     }
     return true;
 }
@@ -293,7 +292,7 @@ QVariantMap profileToMap(const LayoutProfile& profile) {
             {QStringLiteral("displays"), displayMaps},
             {QStringLiteral("displayCount"), displayMaps.size()},
             {QStringLiteral("legacy"), legacy},
-            {QStringLiteral("identityByNameOnly"), identityByNameOnly}};
+            {QStringLiteral("identityByNameOnly"), identityByNameOnly},};
 }
 
 QVariantMap userRuleToMap(const UserMatchRule& rule) {
@@ -304,7 +303,7 @@ QVariantMap userRuleToMap(const UserMatchRule& rule) {
             {QStringLiteral("windowRole"), rule.windowRole},
             {QStringLiteral("normalizedTitle"), rule.normalizedTitle},
             {QStringLiteral("outputName"), rule.outputName},
-            {QStringLiteral("enabled"), rule.enabled}};
+            {QStringLiteral("enabled"), rule.enabled},};
 }
 
 } // namespace
@@ -363,7 +362,7 @@ QHash<int, QByteArray> WorkspaceListModel::roleNames() const {
             {TagsRole, "tags"},
             {FavoriteRole, "favorite"},
             {ArchivedRole, "archived"},
-            {SortOrderRole, "sortOrder"}};
+            {SortOrderRole, "sortOrder"},};
 }
 
 int WorkspaceListModel::count() const {
@@ -407,6 +406,7 @@ bool WorkspaceListModel::createWorkspace(const QString& name, const QString& des
     return true;
 }
 
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) - QML-facing API; id precedes name by convention
 bool WorkspaceListModel::updateWorkspace(const QString& id, const QString& name,
                                          const QString& description, const QStringList& tags,
                                          const QString& iconName, const QString& accentColor) {
@@ -521,7 +521,7 @@ bool WorkspaceListModel::moveWorkspace(const QString& id, int direction) {
     for (const Workspace& workspace : m_workspaces) {
         ids.append(workspace.id);
     }
-    std::swap(ids[row], ids[target]);
+    ids.swapItemsAt(row, target);
 
     QString error;
     if (!m_repository->reorder(ids, &error)) {
@@ -547,7 +547,7 @@ QVariantList WorkspaceListModel::launchEntries(const QString& workspaceId) {
                                   {QStringLiteral("arguments"), entry.arguments},
                                   {QStringLiteral("workingDirectory"), entry.workingDirectory},
                                   {QStringLiteral("type"), entry.type},
-                                  {QStringLiteral("sortOrder"), entry.sortOrder}});
+                                  {QStringLiteral("sortOrder"), entry.sortOrder},});
     }
     if (!error.isEmpty()) {
         setErrorMessage(error);
@@ -555,6 +555,7 @@ QVariantList WorkspaceListModel::launchEntries(const QString& workspaceId) {
     return result;
 }
 
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) - QML-facing API; workspaceId precedes entry fields by convention
 bool WorkspaceListModel::addLaunchEntry(const QString& workspaceId, const QString& desktopId,
                                         const QString& path, const QStringList& arguments,
                                         const QString& workingDirectory, const QString& type,
@@ -582,6 +583,7 @@ bool WorkspaceListModel::addLaunchEntry(const QString& workspaceId, const QStrin
     return true;
 }
 
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) - QML-facing API; id precedes entry fields by convention
 bool WorkspaceListModel::updateLaunchEntry(const QString& id, const QString& desktopId,
                                            const QString& path, const QStringList& arguments,
                                            const QString& workingDirectory, const QString& type,
@@ -689,7 +691,7 @@ bool readUserRule(const QVariantMap& value, UserMatchRule* rule, QString* error)
     if (!safeRuleFields(value,
                         {QStringLiteral("desktopFileName"), QStringLiteral("resourceClass"),
                          QStringLiteral("windowRole"), QStringLiteral("normalizedTitle"),
-                         QStringLiteral("outputName")},
+                         QStringLiteral("outputName"),},
                         error)) {
         return false;
     }
@@ -824,6 +826,7 @@ bool WorkspaceListModel::removeUserRule(const QString& workspaceId, const QStrin
     return true;
 }
 
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) - distinct lists passed in fixed order from QML
 bool WorkspaceListModel::validateLayoutDraft(const QVariantList& profiles,
                                              const QVariantList& userRules) {
     QString error;
@@ -942,7 +945,7 @@ QVariantMap WorkspaceListModel::workspaceInfo(const QString& id) const {
             {QStringLiteral("iconName"), workspace.iconName},
             {QStringLiteral("accentColor"), workspace.accentColor},
             {QStringLiteral("favorite"), workspace.favorite},
-            {QStringLiteral("archived"), workspace.archived}};
+            {QStringLiteral("archived"), workspace.archived},};
 }
 
 QString WorkspaceListModel::statusMessage() const {

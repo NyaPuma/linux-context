@@ -196,8 +196,8 @@ bool isTransientNode(const QJsonObject& node, const QJsonObject& properties) {
     return type != QStringLiteral("normal");
 }
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity, bugprone-easily-swappable-parameters) -
-// complex validation/dispatch flow; desktop/screen order is stable
+// reason: internal/protocol signature; parameter order is stable
+// NOLINTNEXTLINE(readability-function-cognitive-complexity, bugprone-easily-swappable-parameters)
 void collectWindows(const QJsonObject& node, int desktop, int screen, const QString& outputName,
                     QList<WindowInfo>& windows, int depth, int& visited, bool& invalidId,
                     bool& invalidGeometry, bool& invalidWorkspace) {
@@ -352,8 +352,8 @@ QList<WindowInfo> parseWindows(const QByteArray& payload, QString* error) {
     return windows;
 }
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity) - complex validation/dispatch flow;
-// extracted helpers would obscure behavior
+// reason: complex validation/dispatch flow; extracted helpers would obscure behavior
+// NOLINTNEXTLINE(readability-function-cognitive-complexity)
 QList<DisplayInfo> parseDisplays(const QByteArray& payload, QString* error) {
     QJsonParseError parseError;
     const QJsonDocument document = QJsonDocument::fromJson(payload, &parseError);
@@ -535,8 +535,8 @@ bool appendSwayGeometryCommands(const WindowRule& rule, int index, const QString
     return true;
 }
 
-// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) - internal helper; set types are distinct by
-// role
+// reason: internal/protocol signature; parameter order is stable
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
 bool appendSwayPlacementCommands(const WindowRule& rule, int index, const QString& conId,
                                  const QSet<QString>& knownOutputs,
                                  const QSet<QString>& knownWorkspaces,
@@ -926,8 +926,8 @@ void SwayBackend::restoreLayout(const WindowLayout& layout,
     restoreLayoutValidated(layout, std::move(callback));
 }
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity) - complex validation/dispatch flow;
-// extracted helpers would obscure behavior
+// reason: complex validation/dispatch flow; extracted helpers would obscure behavior
+// NOLINTNEXTLINE(readability-function-cognitive-complexity)
 void SwayBackend::restoreLayoutValidated(const WindowLayout& layout,
                                          std::function<void(BackendResult)> callback) {
     if (!m_capabilities.contains(Capability::EnumerateWindows)) {
@@ -938,8 +938,8 @@ void SwayBackend::restoreLayoutValidated(const WindowLayout& layout,
     }
 
     // C1: full preflight before the first send - fetch current inventory.
-    // NOLINTNEXTLINE(readability-function-cognitive-complexity) - complex validation/dispatch flow;
-    // extracted helpers would obscure behavior
+    // reason: complex validation/dispatch flow; extracted helpers would obscure behavior
+    // NOLINTNEXTLINE(readability-function-cognitive-complexity)
     request(RequestType::GetTree, [this, layout, callback = std::move(callback)](
                                       bool treeOk, const QByteArray& treePayload) mutable {
         if (!treeOk) {
@@ -1204,8 +1204,8 @@ std::optional<QByteArray> SwayCommandBuilder::resizeSetPx(const QString& conId, 
     return buildConIdCommand(conId, command, error);
 }
 
-// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) - Sway command signature mirrors protocol
-// args
+// reason: internal/protocol signature; parameter order is stable
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
 std::optional<QByteArray> SwayCommandBuilder::moveContainerToOutput(const QString& conId,
                                                                     const QString& output,
                                                                     QString* error) {
@@ -1217,8 +1217,8 @@ std::optional<QByteArray> SwayCommandBuilder::moveContainerToOutput(const QStrin
     return buildConIdCommand(conId, command, error);
 }
 
-// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) - Sway command signature mirrors protocol
-// args
+// reason: internal/protocol signature; parameter order is stable
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
 std::optional<QByteArray> SwayCommandBuilder::moveContainerToWorkspace(const QString& conId,
                                                                        const QString& workspace,
                                                                        QString* error) {
@@ -1230,8 +1230,8 @@ std::optional<QByteArray> SwayCommandBuilder::moveContainerToWorkspace(const QSt
     return buildConIdCommand(conId, command, error);
 }
 
-// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) - Sway command signature mirrors protocol
-// args
+// reason: internal/protocol signature; parameter order is stable
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
 std::optional<QByteArray>
 SwayCommandBuilder::moveContainerToOutput(const QString& conId, const QString& output,
                                           const QSet<QString>& knownOutputs, QString* error) {
