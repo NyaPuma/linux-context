@@ -624,6 +624,152 @@ class AutomationTriggersTest final : public QObject {
         QVERIFY(fixture.launcher.targets.contains(QStringLiteral("app-shared-b")));
     }
 
+    void dispatcherDestructionWithActiveWatchersIsSafe() {
+        Fixture fixture;
+        QVERIFY2(fixture.valid, qPrintable(fixture.error));
+        QTemporaryDir watched(QDir::homePath() + QStringLiteral("/lc-trigger-XXXXXX"));
+        QVERIFY(watched.isValid());
+
+        Automation file =
+            makeAutomation(QStringLiteral("destroy-file"), fixture.workspaceId,
+                           QStringLiteral("fileAppeared"), QStringLiteral("app-destroy"));
+        file.triggerPath = watched.path() + QStringLiteral("/input.txt");
+        QVERIFY2(fixture.repository.saveAutomation(file, &fixture.error),
+                 qPrintable(fixture.error));
+        Automation timerAutomation =
+            makeAutomation(QStringLiteral("destroy-timer"), fixture.workspaceId,
+                           QStringLiteral("timer"), QStringLiteral("app-destroy-timer"));
+        timerAutomation.triggerIntervalMs = kMinAutomationIntervalMs;
+        QVERIFY2(fixture.repository.saveAutomation(timerAutomation, &fixture.error),
+                 qPrintable(fixture.error));
+
+        QSignalSpy finished(&fixture.engine, &AutomationEngine::runFinished);
+        auto* dispatcher = new AutomationTriggerDispatcher(&fixture.repository, &fixture.engine);
+        dispatcher->registerTriggers();
+        QCOMPARE(statusFor(*dispatcher, file.id), QStringLiteral("active"));
+        QCOMPARE(statusFor(*dispatcher, timerAutomation.id), QStringLiteral("active"));
+
+        delete dispatcher;
+
+        touch(file.triggerPath);
+        QTest::qWait(100);
+        QCOMPARE(finished.count(), 0);
+        QVERIFY(fixture.launcher.targets.isEmpty());
+    }
+
+    void multipleAutomationsWatchDifferentPaths() {
+        Fixture fixture;
+        QVERIFY2(fixture.valid, qPrintable(fixture.error));
+        QTemporaryDir watchedA(QDir::homePath() + QStringLiteral("/lc-trigger-a-XXXXXX"));
+        QTemporaryDir watchedB(QDir::homePath() + QStringLiteral("/lc-trigger-b-XXXXXX"));
+        QVERIFY(watchedA.isValid());
+        QVERIFY(watchedB.isValid());
+
+        Automation first = makeAutomation(QStringLiteral("file-a"), fixture.workspaceId,
+                                          QStringLiteral("fileAppeared"), QStringLiteral("app-a"));
+        first.triggerPath = watchedA.path() + QStringLiteral("/a.txt");
+        Automation second = makeAutomation(QStringLiteral("file-b"), fixture.workspaceId,
+                                           QStringLiteral("fileAppeared"), QStringLiteral("app-b"));
+        second.triggerPath = watchedB.path() + QStringLiteral("/b.txt");
+        QVERIFY2(fixture.repository.saveAutomation(first, &fixture.error),
+                 qPrintable(fixture.error));
+        QVERIFY2(fixture.repository.saveAutomation(second, &fixture.error),
+                 qPrintable(fixture.error));
+
+        QSignalSpy finished(&fixture.engine, &AutomationEngine::runFinished);
+        fixture.dispatcher.registerTriggers();
+        QCOMPARE(statusFor(fixture.dispatcher, first.id), QStringLiteral("active"));
+        QCOMPARE(statusFor(fixture.dispatcher, second.id), QStringLiteral("active"));
+
+        touch(second.triggerPath);
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 3000);
+        QCOMPARE(fixture.launcher.targets, (QStringList{QStringLiteral("app-b")}));
+
+        touch(first.triggerPath);
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 2, 3000);
+        QVERIFY(fixture.launcher.targets.contains(QStringLiteral("app-a")));
+        QVERIFY(fixture.launcher.targets.contains(QStringLiteral("app-b")));
+    }
+
+    void staleWatcherSignalAfterShutdownDoesNotFire() {
+        Fixture fixture;
+        QVERIFY2(fixture.valid, qPrintable(fixture.error));
+        QTemporaryDir watched(QDir::homePath() + QStringLiteral("/lc-trigger-XXXXXX"));
+        QVERIFY(watched.isValid());
+
+        Automation automation =
+            makeAutomation(QStringLiteral("file-stale"), fixture.workspaceId,
+                           QStringLiteral("fileAppeared"), QStringLiteral("app-stale"));
+        automation.triggerPath = watched.path() + QStringLiteral("/input.txt");
+        QVERIFY2(fixture.repository.saveAutomation(automation, &fixture.error),
+                 qPrintable(fixture.error));
+
+        QSignalSpy finished(&fixture.engine, &AutomationEngine::runFinished);
+        fixture.dispatcher.registerTriggers();
+        QPointer<QFileSystemWatcher> watcher;
+        for (QFileSystemWatcher* candidate :
+             fixture.dispatcher.findChildren<QFileSystemWatcher*>()) {
+            watcher = candidate;
+        }
+        QVERIFY(!watcher.isNull());
+
+        fixture.dispatcher.shutdown();
+        touch(automation.triggerPath);
+        if (!watcher.isNull()) {
+            QVERIFY(QMetaObject::invokeMethod(watcher.data(), "directoryChanged",
+                                              Q_ARG(QString, watched.path())));
+        }
+        QTest::qWait(100);
+
+        QCOMPARE(finished.count(), 0);
+        QVERIFY(fixture.launcher.targets.isEmpty());
+    }
+
+    void reregisterFileAppearedReplacesWatcher() {
+        Fixture fixture;
+        QVERIFY2(fixture.valid, qPrintable(fixture.error));
+        QTemporaryDir watchedA(QDir::homePath() + QStringLiteral("/lc-trigger-a-XXXXXX"));
+        QTemporaryDir watchedB(QDir::homePath() + QStringLiteral("/lc-trigger-b-XXXXXX"));
+        QVERIFY(watchedA.isValid());
+        QVERIFY(watchedB.isValid());
+
+        Automation automation =
+            makeAutomation(QStringLiteral("file-reregister"), fixture.workspaceId,
+                           QStringLiteral("fileAppeared"), QStringLiteral("app-reregister"));
+        automation.triggerPath = watchedA.path() + QStringLiteral("/input.txt");
+        QVERIFY2(fixture.repository.saveAutomation(automation, &fixture.error),
+                 qPrintable(fixture.error));
+
+        QSignalSpy finished(&fixture.engine, &AutomationEngine::runFinished);
+        fixture.dispatcher.registerTriggers(false);
+        QCOMPARE(statusFor(fixture.dispatcher, automation.id), QStringLiteral("active"));
+
+        QList<QPointer<QFileSystemWatcher>> oldWatchers;
+        for (QFileSystemWatcher* candidate :
+             fixture.dispatcher.findChildren<QFileSystemWatcher*>()) {
+            oldWatchers.append(candidate);
+        }
+        QCOMPARE(oldWatchers.size(), 1);
+
+        automation.triggerPath = watchedB.path() + QStringLiteral("/input.txt");
+        QVERIFY2(fixture.repository.saveAutomation(automation, &fixture.error),
+                 qPrintable(fixture.error));
+        fixture.dispatcher.registerTriggers(false);
+
+        for (const QPointer<QFileSystemWatcher>& oldWatcher : oldWatchers) {
+            QTRY_VERIFY(oldWatcher.isNull());
+        }
+        QCOMPARE(fixture.dispatcher.findChildren<QFileSystemWatcher*>().size(), 1);
+
+        touch(watchedA.path() + QStringLiteral("/input.txt"));
+        QTest::qWait(100);
+        QCOMPARE(finished.count(), 0);
+
+        touch(automation.triggerPath);
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 3000);
+        QCOMPARE(fixture.launcher.targets, (QStringList{QStringLiteral("app-reregister")}));
+    }
+
     void symlinkOutsideAllowedRootIsRejected() {
         Fixture fixture;
         QVERIFY2(fixture.valid, qPrintable(fixture.error));

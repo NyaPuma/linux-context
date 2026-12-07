@@ -4,7 +4,9 @@
 #include "application/automation_path_guard.h"
 #include "infrastructure/workspace_repository.h"
 
+#include <QCoreApplication>
 #include <QDir>
+#include <QEvent>
 #include <QFileInfo>
 #include <QFileSystemWatcher>
 #include <QLoggingCategory>
@@ -12,6 +14,7 @@
 #include <QTimer>
 #include <QVariantMap>
 #include <algorithm>
+#include <memory>
 
 namespace {
 
@@ -82,9 +85,7 @@ AutomationTriggerDispatcher::AutomationTriggerDispatcher(WorkspaceRepository* re
                                                          AutomationEngine* engine, QObject* parent)
     : QObject(parent), m_repository(repository), m_engine(engine) {}
 
-AutomationTriggerDispatcher::~AutomationTriggerDispatcher() {
-    shutdown();
-}
+AutomationTriggerDispatcher::~AutomationTriggerDispatcher() = default;
 
 void AutomationTriggerDispatcher::registerTriggers(bool fireSessionStart) {
     shutdown();
@@ -157,20 +158,19 @@ void AutomationTriggerDispatcher::registerFileAppeared(const QString& workspaceI
     }
 
     if (status == QStringLiteral("active")) {
-        auto* watcher = new QFileSystemWatcher(this);
+        auto watcher = std::make_unique<QFileSystemWatcher>(this);
         watcher->setObjectName(automation.id);
         if (watcher->addPath(parent)) {
-            connect(watcher, &QFileSystemWatcher::directoryChanged, this,
-                    [this, id = automation.id]() { onDirectoryChanged(id); });
-            m_watchers.insert(automation.id, watcher);
+            connect(watcher.get(), &QFileSystemWatcher::directoryChanged, this,
+                    [this, id = automation.id] { onDirectoryChanged(id); });
             m_paths.insert(automation.id, resolved);
             m_automations.insert(automation.id, automation);
             if (QFileInfo::exists(resolved)) {
-                m_seenPaths[automation.id].insert(resolved);
+                m_seenPaths.insert(automation.id, QSet<QString>{resolved});
             }
+            m_watchers.insert(automation.id, watcher.release());
         } else {
             qCWarning(automationTriggers) << "Failed to watch trigger folder:" << parent;
-            delete watcher;
             status = QStringLiteral("trigger path unavailable");
         }
     }
@@ -184,17 +184,20 @@ void AutomationTriggerDispatcher::registerTimer(const QString& workspaceId,
         addRegistration(workspaceId, automation, QStringLiteral("trigger interval invalid"));
         return;
     }
-    if (QTimer* previous = m_timers.take(automation.id)) {
+    if (QTimer* const previous = m_timers.take(automation.id); previous != nullptr) {
         previous->stop();
-        delete previous;
+        previous->disconnect(this);
+        previous->setParent(nullptr);
+        previous->deleteLater();
+        QCoreApplication::sendPostedEvents(previous, QEvent::DeferredDelete);
     }
-    auto* timer = new QTimer(this);
+    auto timer = std::make_unique<QTimer>(this);
     timer->setObjectName(automation.id);
     timer->setInterval(automation.triggerIntervalMs);
-    connect(timer, &QTimer::timeout, this, [this, id = automation.id]() { fire(id); });
-    m_timers.insert(automation.id, timer);
+    connect(timer.get(), &QTimer::timeout, this, [this, id = automation.id] { fire(id); });
     m_automations.insert(automation.id, automation);
     timer->start();
+    m_timers.insert(automation.id, timer.release());
     addRegistration(workspaceId, automation, QStringLiteral("active"));
 }
 
@@ -218,7 +221,11 @@ void AutomationTriggerDispatcher::onDirectoryChanged(const QString& automationId
         }
         return;
     }
-    QSet<QString>& seen = m_seenPaths[automationId];
+    auto seenIt = m_seenPaths.find(automationId);
+    if (seenIt == m_seenPaths.end()) {
+        seenIt = m_seenPaths.insert(automationId, QSet<QString>{});
+    }
+    QSet<QString>& seen = *seenIt;
     if (!QFileInfo::exists(path)) {
         seen.remove(path);
         return;
@@ -235,7 +242,8 @@ void AutomationTriggerDispatcher::fire(const QString& automationId) {
     if (!allowedNow(automationId, &current)) {
         return;
     }
-    // The guard key is the id: the engine prevents re-entry and enforces cooldown for the same automation.
+    // The guard key is the id: the engine prevents re-entry and enforces cooldown for the same
+    // automation.
     (void)m_engine->run(current, automationId, {}, true);
 }
 
@@ -283,12 +291,26 @@ QVariantList AutomationTriggerDispatcher::registeredTriggers() const {
 }
 
 void AutomationTriggerDispatcher::shutdown() {
-    for (QFileSystemWatcher* watcher : m_watchers) {
-        delete watcher;
+    const QList<QFileSystemWatcher*> watchers = m_watchers.values();
+    for (QFileSystemWatcher* watcher : watchers) {
+        if (watcher == nullptr) {
+            continue;
+        }
+        watcher->disconnect(this);
+        watcher->setParent(nullptr);
+        watcher->deleteLater();
+        QCoreApplication::sendPostedEvents(watcher, QEvent::DeferredDelete);
     }
-    for (QTimer* timer : m_timers) {
+    const QList<QTimer*> timers = m_timers.values();
+    for (QTimer* timer : timers) {
+        if (timer == nullptr) {
+            continue;
+        }
         timer->stop();
-        delete timer;
+        timer->disconnect(this);
+        timer->setParent(nullptr);
+        timer->deleteLater();
+        QCoreApplication::sendPostedEvents(timer, QEvent::DeferredDelete);
     }
     m_watchers.clear();
     m_timers.clear();
