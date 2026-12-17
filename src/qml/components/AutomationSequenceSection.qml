@@ -1,26 +1,27 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.linuxcontext.app
 
-ColumnLayout {
+AutoSection {
     id: root
+
     required property var editor
 
-    readonly property bool compactLayout: width < Kirigami.Units.gridUnit * 36
+    readonly property var typeIcons: ["chronometer", "application-x-executable", "insert-link", "preferences-desktop-virtual"]
 
-    spacing: AppTheme.spacing
-
-    SectionHeader {
-        Layout.fillWidth: true
-        title: i18n("Action sequence")
-        description: i18n("Define the order and parameters of the actions to run.")
-    }
+    title: i18n("Action sequence")
+    description: i18n("Actions run in order, top to bottom.")
 
     Repeater {
         model: root.editor.actionModel
-        delegate: Controls.GroupBox {
+
+        delegate: RowLayout {
+            id: row
+
             required property int index
             required property string type
             required property string target
@@ -28,247 +29,260 @@ ColumnLayout {
             required property string conditions
             required property string requiredPermissions
             required property bool confirmBeforeRun
-            property int actionIndex: index
+
+            readonly property bool last: row.index === root.editor.actionModel.count - 1
+            readonly property var missing: root.editor.missingConditionIds(row.conditions)
+            readonly property bool hasConditions: root.editor.conditionModel.count > 0 || row.missing.length > 0
+
             Layout.fillWidth: true
-            title: i18n("Action %1", actionIndex + 1)
+            Layout.bottomMargin: row.last ? 0 : AppTheme.spacing * 1.5
+            spacing: AppTheme.spacing * 1.5
 
-            ColumnLayout {
-                anchors.fill: parent
-                spacing: AppTheme.tightSpacing
+            // Step marker; the line joins it to the next step because order is the point here.
+            Item {
+                Layout.alignment: Qt.AlignTop
+                Layout.fillHeight: true
+                implicitWidth: marker.width
 
-                GridLayout {
-                    Layout.fillWidth: true
-                    columns: root.compactLayout ? 1 : 2
-                    rowSpacing: AppTheme.tightSpacing
-                    columnSpacing: AppTheme.tightSpacing
+                Rectangle {
+                    id: marker
+                    width: Math.round(AppTheme.fontSize * 1.7)
+                    height: width
+                    radius: width / 2
+                    color: "transparent"
+                    border.width: 1
+                    border.color: AppTheme.textSecondary
 
-                    Controls.ComboBox {
-                        Layout.fillWidth: true
-                        model: root.editor.actionTypes
-                        currentIndex: Math.max(0, root.editor.indexOf(root.editor.typeIds, type))
-                        onActivated: root.editor.actionModel.setProperty(actionIndex, "type", root.editor.typeIds[currentIndex])
-                        activeFocusOnTab: true
-                        Accessible.name: i18n("Action type")
-                    }
-                    Controls.TextField {
-                        visible: type !== "delay"
-                        Layout.fillWidth: true
-                        text: target
-                        placeholderText: type === "launch" ? i18n("ID .desktop")
-                                         : type === "openUrl" ? i18n("URL")
-                                                              : i18n("Desktop")
-                        onTextEdited: root.editor.actionModel.setProperty(index, "target", text)
-                        activeFocusOnTab: true
-                        Accessible.name: i18n("Action destination")
-                    }
-                    Controls.SpinBox {
-                        visible: type === "delay"
-                        Layout.fillWidth: true
-                        from: 0
-                        to: 300000
-                        stepSize: 100
-                        value: delayMs
-                        onValueModified: root.editor.actionModel.setProperty(index, "delayMs", value)
-                        activeFocusOnTab: true
-                        Accessible.name: i18n("Delay in milliseconds")
+                    Controls.Label {
+                        anchors.centerIn: parent
+                        text: row.index + 1
+                        color: AppTheme.textPrimary
+                        font.family: Kirigami.Theme.fixedWidthFont.family
+                        font.pixelSize: AppTheme.captionFontSize * 0.95
                     }
                 }
+
+                Rectangle {
+                    visible: !row.last
+                    x: Math.round(marker.width / 2)
+                    y: marker.height + 3
+                    width: 1
+                    height: Math.max(0, parent.height - marker.height + AppTheme.spacing * 3.25 - 6)
+                    color: AppTheme.border
+                }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: AppTheme.spacing
 
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: AppTheme.tightSpacing
 
-                    Controls.ToolButton {
+                    AutoChoice {
+                        Layout.fillWidth: true
+                        model: root.editor.actionTypes
+                        icons: root.typeIcons
+                        currentIndex: Math.max(0, root.editor.indexOf(root.editor.typeIds, row.type))
+                        onActivated: (index) => {
+                            const nextType = root.editor.typeIds[index]
+                            root.editor.actionModel.setProperty(row.index, "type", nextType)
+                            // A delay action cannot carry a target.
+                            if (nextType === "delay")
+                                root.editor.actionModel.setProperty(row.index, "target", "")
+                        }
+                    }
+
+                    AutoButton {
+                        kind: "ghost"
+                        iconOnly: true
+                        iconName: "go-up"
                         text: i18n("Move action up")
-                        icon.name: "go-up"
-                        display: Controls.AbstractButton.IconOnly
-                        enabled: index > 0
-                        onClicked: root.editor.actionModel.move(index, index - 1, 1)
-                        activeFocusOnTab: true
-                        Accessible.name: i18n("Move action %1 up", index + 1)
-                        Accessible.description: i18n("Moves this action one position up in the sequence.")
-                        Controls.ToolTip.visible: hovered
-                        Controls.ToolTip.text: text
+                        enabled: row.index > 0
+                        onClicked: root.editor.actionModel.move(row.index, row.index - 1, 1)
                     }
 
-                    Controls.ToolButton {
+                    AutoButton {
+                        kind: "ghost"
+                        iconOnly: true
+                        iconName: "go-down"
                         text: i18n("Move action down")
-                        icon.name: "go-down"
-                        display: Controls.AbstractButton.IconOnly
-                        enabled: index < root.editor.actionModel.count - 1
-                        onClicked: root.editor.actionModel.move(index, index + 1, 1)
-                        activeFocusOnTab: true
-                        Accessible.name: i18n("Move action %1 down", index + 1)
-                        Accessible.description: i18n("Moves this action one position down in the sequence.")
-                        Controls.ToolTip.visible: hovered
-                        Controls.ToolTip.text: text
+                        enabled: !row.last
+                        onClicked: root.editor.actionModel.move(row.index, row.index + 1, 1)
                     }
 
-                    Controls.ToolButton {
+                    AutoButton {
+                        kind: "ghost"
+                        iconOnly: true
+                        iconName: "list-remove"
                         text: i18n("Remove action")
-                        icon.name: "list-remove"
-                        display: Controls.AbstractButton.IconOnly
-                        onClicked: root.editor.actionModel.remove(index)
-                        activeFocusOnTab: true
-                        Accessible.name: text
+                        onClicked: root.editor.actionModel.remove(row.index)
                     }
                 }
 
-                ColumnLayout {
+                AutoField {
+                    visible: row.type !== "delay"
                     Layout.fillWidth: true
-                    spacing: AppTheme.tightSpacing
+                    mono: true
+                    placeholderText: row.type === "launch" ? i18n("e.g. org.kde.dolphin.desktop")
+                                     : row.type === "openUrl" ? i18n("e.g. https://kde.org")
+                                                              : i18n("Desktop name or number")
+                    text: row.target
+                    onTextEdited: root.editor.actionModel.setProperty(row.index, "target", text)
+                    Accessible.name: i18n("Action destination")
+                }
 
-                    Controls.Label {
-                        text: i18n("Conditions (IDs)")
-                        Accessible.name: text
-                    }
-
-                    Controls.TextField {
-                        Layout.fillWidth: true
-                        text: conditions
-                        placeholderText: i18n("Comma-separated IDs")
-                        onTextEdited: root.editor.actionModel.setProperty(actionIndex, "conditions", text)
-                        activeFocusOnTab: true
-                        Accessible.name: i18n("Action condition identifiers")
-                    }
+                AutoNumber {
+                    visible: row.type === "delay"
+                    value: row.delayMs / 1000
+                    from: 0
+                    to: 300
+                    step: 0.5
+                    decimals: 1
+                    suffix: i18n("seconds")
+                    accessibleName: i18n("Delay in seconds")
+                    onValueModified: (seconds) => root.editor.actionModel.setProperty(row.index, "delayMs", Math.round(seconds * 1000))
                 }
 
                 GridLayout {
                     Layout.fillWidth: true
-                    columns: root.compactLayout ? 1 : 4
-                    rowSpacing: AppTheme.tightSpacing
-                    columnSpacing: AppTheme.tightSpacing
+                    columns: 2
+                    columnSpacing: AppTheme.spacing * 1.5
+                    rowSpacing: AppTheme.spacing
 
                     Controls.Label {
-                        text: i18n("Required permissions")
-                        Accessible.name: text
+                        visible: row.hasConditions
+                        Layout.alignment: Qt.AlignTop
+                        Layout.topMargin: AppTheme.tightSpacing
+                        text: i18n("Only run if")
+                        color: AppTheme.textSecondary
+                        font.pixelSize: AppTheme.captionFontSize
                     }
 
-                    Repeater {
-                        model: root.editor.permissionNames
-                        delegate: Controls.CheckBox {
-                            required property string modelData
-                            text: modelData
-                            checked: root.editor.hasId(requiredPermissions, modelData)
-                            onToggled: root.editor.actionModel.setProperty(
-                                actionIndex, "requiredPermissions",
-                                root.editor.toggleId(requiredPermissions, modelData, checked))
-                            activeFocusOnTab: true
-                            Accessible.name: i18n("Require permission %1", modelData)
+                    Flow {
+                        visible: row.hasConditions
+                        Layout.fillWidth: true
+                        spacing: AppTheme.tightSpacing * 1.5
+
+                        Repeater {
+                            model: root.editor.conditionModel
+
+                            delegate: AutoChip {
+                                required property string conditionId
+                                required property string variableName
+                                required property string op
+                                required property string value
+
+                                text: root.editor.conditionSummary(variableName, op, value)
+                                on: root.editor.hasId(row.conditions, conditionId)
+                                onClicked: root.editor.actionModel.setProperty(
+                                               row.index, "conditions",
+                                               root.editor.toggleId(row.conditions, conditionId, !on))
+                            }
+                        }
+
+                        Repeater {
+                            model: row.missing
+
+                            delegate: AutoChip {
+                                required property string modelData
+
+                                text: i18n("Missing condition")
+                                tone: "warning"
+                                on: true
+                                hint: i18n("This condition no longer exists. Click to remove the reference.")
+                                onClicked: root.editor.actionModel.setProperty(
+                                               row.index, "conditions",
+                                               root.editor.toggleId(row.conditions, modelData, false))
+                            }
+                        }
+                    }
+
+                    Controls.Label {
+                        visible: row.type !== "delay" || row.requiredPermissions.length > 0
+                        Layout.alignment: Qt.AlignTop
+                        Layout.topMargin: AppTheme.tightSpacing
+                        text: i18n("Required permissions")
+                        color: AppTheme.textSecondary
+                        font.pixelSize: AppTheme.captionFontSize
+                    }
+
+                    Flow {
+                        visible: row.type !== "delay" || row.requiredPermissions.length > 0
+                        Layout.fillWidth: true
+                        spacing: AppTheme.tightSpacing * 1.5
+
+                        Repeater {
+                            model: root.editor.permissionNames
+
+                            delegate: AutoChip {
+                                required property string modelData
+
+                                readonly property bool granted: root.editor.grantedPermissions.indexOf(modelData) >= 0
+
+                                text: root.editor.permissionLabel(modelData)
+                                on: root.editor.hasId(row.requiredPermissions, modelData)
+                                tone: on && !granted ? "warning" : "accent"
+                                hint: on && !granted ? i18n("Not granted yet. Turn it on under Granted permissions.") : ""
+                                onClicked: root.editor.actionModel.setProperty(
+                                               row.index, "requiredPermissions",
+                                               root.editor.toggleId(row.requiredPermissions, modelData, !on))
+                                Accessible.name: i18n("Require permission %1", modelData)
+                            }
                         }
                     }
                 }
 
-                Controls.CheckBox {
+                AutoToggle {
+                    Layout.fillWidth: true
+                    kind: "check"
                     text: i18n("Ask for confirmation before running")
-                    checked: confirmBeforeRun
-                    onToggled: root.editor.actionModel.setProperty(index, "confirmBeforeRun", checked)
-                    activeFocusOnTab: true
-                    Accessible.name: text
+                    on: row.confirmBeforeRun
+                    onUserToggled: (value) => root.editor.actionModel.setProperty(row.index, "confirmBeforeRun", value)
                 }
 
-                Controls.Label {
+                RowLayout {
+                    visible: row.type === "setDesktop"
                     Layout.fillWidth: true
-                    visible: type === "setDesktop"
-                    text: i18n("Warning: changing the desktop requires confirmation and modifies the environment.")
-                    color: AppTheme.negative
-                    wrapMode: Text.WordWrap
-                    Accessible.name: text
+                    spacing: AppTheme.tightSpacing * 1.5
+
+                    Kirigami.Icon {
+                        source: "dialog-warning"
+                        color: AppTheme.warning
+                        isMask: true
+                        Layout.alignment: Qt.AlignTop
+                        Layout.preferredWidth: AppTheme.iconSizeSmall
+                        Layout.preferredHeight: AppTheme.iconSizeSmall
+                    }
+
+                    Controls.Label {
+                        Layout.fillWidth: true
+                        text: i18n("Warning: changing the desktop requires confirmation and modifies the environment.")
+                        color: AppTheme.warning
+                        font.pixelSize: AppTheme.captionFontSize
+                        wrapMode: Text.WordWrap
+                    }
                 }
             }
         }
     }
 
     Controls.Label {
-        Layout.fillWidth: true
         visible: root.editor.actionModel.count === 0
+        Layout.fillWidth: true
         text: i18n("No actions yet. Add a delay or an action to get started.")
         color: AppTheme.textSecondary
+        font.pixelSize: AppTheme.captionFontSize
         wrapMode: Text.WordWrap
-        Accessible.name: text
     }
 
-    GridLayout {
-        Layout.fillWidth: true
-        rowSpacing: AppTheme.tightSpacing
-        columnSpacing: AppTheme.tightSpacing
-        columns: root.compactLayout ? 2 : 5
-
-        Controls.Button {
-            Layout.fillWidth: root.compactLayout
-            text: i18n("Add action")
-            icon.name: "list-add"
-            enabled: root.editor.hasUsableContext
-            onClicked: root.editor.actionModel.append({type: "delay", target: "", delayMs: 1000,
-                                                       conditions: "", requiredPermissions: "",
-                                                       confirmBeforeRun: false})
-            activeFocusOnTab: true
-            Accessible.name: text
-        }
-
-        Controls.Button {
-            Layout.fillWidth: root.compactLayout
-            text: i18n("Save sequence")
-            icon.name: "document-save"
-            enabled: root.editor.hasUsableContext
-                     && root.editor.automationName.trim().length > 0
-                     && root.editor.actionModel.count > 0
-            onClicked: root.editor.saveSequence()
-            activeFocusOnTab: true
-            Accessible.name: text
-        }
-
-        Controls.Button {
-            Layout.fillWidth: root.compactLayout
-            text: i18n("Preview")
-            icon.name: "view-list-details"
-            enabled: root.editor.hasUsableContext
-            onClicked: {
-                root.editor.previewLines = automationEngine.previewDraft(root.editor.encodedActions(),
-                                                                         root.editor.triggerValue(),
-                                                                         root.editor.automationConsentChecked)
-                root.editor.statusMessage = ""
-            }
-            activeFocusOnTab: true
-            Accessible.name: text
-        }
-
-        Controls.Button {
-            Layout.fillWidth: root.compactLayout
-            text: root.editor.savedId.length > 0 ? i18n("Run saved")
-                                                 : i18n("Run sequence")
-            icon.name: "system-run"
-            enabled: root.editor.hasUsableContext && !automationEngine.running
-            onClicked: {
-                if (!root.editor.validateDraft()) {
-                    root.editor.statusMessage = ""
-                    return
-                }
-                if (root.editor.savedId.length > 0) {
-                    root.editor.lastRunId = automationEngine.runSaved(
-                        root.editor.selectedWorkspaceId(), root.editor.savedId,
-                        root.editor.automationConsentChecked)
-                    return
-                }
-                root.editor.lastRunId = automationEngine.runDraft(root.editor.selectedWorkspaceId(),
-                                                                 root.editor.automationName,
-                                                                 root.editor.triggerValue(),
-                                                                 root.editor.encodedActions(),
-                                                                 root.editor.automationConsentChecked,
-                                                                 root.editor.draftId)
-            }
-            activeFocusOnTab: true
-            Accessible.name: text
-        }
-
-        Controls.Button {
-            Layout.fillWidth: root.compactLayout
-            text: i18n("Cancel")
-            icon.name: "dialog-cancel"
-            enabled: automationEngine.running && root.editor.lastRunId.length > 0
-            onClicked: automationEngine.cancelRun(root.editor.lastRunId)
-            activeFocusOnTab: true
-            Accessible.name: text
-        }
+    AutoButton {
+        text: i18n("Add action")
+        iconName: "list-add"
+        enabled: root.editor.hasUsableContext
+        onClicked: root.editor.actionModel.append({type: "delay", target: "", delayMs: 1000,
+                                                   conditions: "", requiredPermissions: "",
+                                                   confirmBeforeRun: false})
     }
 }
