@@ -7,6 +7,7 @@ import org.linuxcontext.app
 Kirigami.Page {
     id: root
     title: i18n("Automations")
+    padding: 0
 
     property string workspaceId: ""
     property int _modelRev: 0
@@ -32,10 +33,11 @@ Kirigami.Page {
 
     ColumnLayout {
         anchors.fill: parent
-        spacing: AppTheme.spacing
+        spacing: 0
 
         AppHeader {
             Layout.fillWidth: true
+            Layout.margins: AppTheme.spacing * 2
             title: root.title
             subtitle: root.workspaceId.length > 0
                       ? (root.workspaceName().length > 0 ? root.workspaceName() : i18n("Selected context"))
@@ -50,17 +52,18 @@ Kirigami.Page {
             }
         }
 
-        Surface {
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: 1
+            color: AppTheme.border
+        }
+
+        AutomationEditor {
+            id: editor
             Layout.fillWidth: true
             Layout.fillHeight: true
-
-            AutomationEditor {
-                id: editor
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                title: ""
-                workspaceId: root.workspaceId
-            }
+            title: ""
+            workspaceId: root.workspaceId
         }
     }
 }
